@@ -1,0 +1,46 @@
+# Reglas y decisiones
+
+Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial queda en [BITACORA.md](BITACORA.md).
+
+## Producto
+- La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
+- Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
+- No manda nada a internet ni muestra archivos con secretos.
+- Tipos de archivo, piezas y opciones son configuración, no código.
+- Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
+- Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
+- Lo que se ve en pantalla también existe en texto que un agente pueda leer.
+
+## Pantallas
+Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+
+| Pantalla | Vistas |
+|---|---|
+| Escoger proyecto | Hilo |
+| Archivo de contexto | Lienzo (Mesa) y Lectura (Hilo) |
+| Carpeta e instrucciones | Lienzo (Mesa), Cuadros (Taller) y Lectura (Hilo) |
+| Armar un prompt | Lienzo (Mesa) y Documento (Taller) |
+| Revisar una propuesta | Mesa |
+| Arquitectura | Hilo |
+
+- Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
+- Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
+- Los datos UML se prenden y se apagan.
+- El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra.
+- Pensada para pantallas de alta resolución.
+- En modo oscuro ningún archivo se muestra con fondo claro.
+- Hay paletas opcionales: Laguna (inicial), Cobalto, Ciruela y Grafito.
+
+## Versiones de un prompt
+- Al aceptar una propuesta, la versión anterior se borra por completo. La pantalla lo avisa antes de aceptar.
+- Un prompt marcado como «usado» guarda su texto exacto y no cambia.
+
+## Forma de trabajar
+- Respuestas en español, cortas y sin tecnicismos innecesarios.
+- Se hace lo pedido y nada más. Las ideas extra se proponen aparte.
+- Sin subagentes, publicaciones ni subidas sin permiso.
+- Cuidar el gasto de tokens: leer solo lo necesario y hacer pocas rondas de retoques.
+- Lo que quedó a medias o sin probar se dice en la primera línea.
+- Se trabaja por etapas y se espera aprobación entre una y otra.
+- Cada encargo deja commits locales y una fila en la bitácora, con el prompt sanitizado.
+- Los commits van sin nombre ni correo («Sin autor») hasta que se resuelva el acceso a GitHub.
