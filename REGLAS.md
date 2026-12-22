@@ -12,7 +12,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 
 ## Pantallas
-Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|

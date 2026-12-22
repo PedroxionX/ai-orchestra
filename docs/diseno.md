@@ -1,0 +1,373 @@
+# Diseño técnico
+
+**Estado: propuesta, sin aprobar.** No hay código de la aplicación todavía. El comando se llama aquí `cuaderno` de forma provisional.
+
+## 1. Partes del sistema
+
+| Parte | Qué hace | Qué no hace |
+|---|---|---|
+| **Núcleo** (Rust) | Escanea, clasifica, conecta, detecta problemas, valida y arma prompts. Todas las reglas viven aquí. | No sabe nada de pantallas. |
+| **Escritorio** (Tauri 2) | Abre la ventana, pide la carpeta con el diálogo del sistema y pasa las peticiones al núcleo. | No tiene reglas propias. |
+| **Terminal** | Lo mismo, para agentes y para ti. | No tiene reglas propias. |
+| **Servidor** (Rust, después) | Lo mismo, por `127.0.0.1`, en contenedor. | No abre carpetas fuera de la que le indiques. |
+| **Pantalla** (React) | Muestra y pide. Es la misma en escritorio y web. | No arma el texto final: lo pide al núcleo. |
+
+Por eso el texto final es idéntico en los tres lados: lo produce una sola función.
+
+```text
+nucleo/        reglas y pruebas
+escritorio/    Tauri 2
+terminal/      el comando
+servidor/      parte 6; no existe hasta entonces
+pantalla/      React; incluye tipos/ generados desde Rust
+config/
+  tipos.toml   reglas generales de tipos de archivo
+  lenguajes/   qué leer de cada lenguaje para los datos UML
+piezas/        las siete iniciales
+ejemplos/      dos proyectos pequeños para las pruebas
+docs/
+```
+
+**Dependencias principales**, todas estables hoy:
+
+| Para qué | Elección | Por qué |
+|---|---|---|
+| Recorrer carpetas | `ignore` | Entiende `.gitignore` y es rápida. |
+| Avisar de cambios | `notify` | La opción habitual en Rust. |
+| Leer Markdown | `pulldown-cmark` | Distingue texto, código y enlaces de verdad. |
+| Leer y guardar opciones | `toml`, `toml_edit` | Guarda sin perder tus comentarios. |
+| Datos UML | `tree-sitter` | Lee código sin ejecutarlo. |
+| Tipos para TypeScript | `ts-rs` | Estable e igual para escritorio y web. |
+| Lienzo | `@xyflow/react` | Mover, acercar y conectar cuadros ya resuelto. |
+| Editor de prompts | CodeMirror 6 | Muestra fichas dentro del texto, con deshacer y selección. Lexical aún no llega a su versión 1. |
+
+### Cómo aguanta 5,000 archivos
+- El lienzo nunca dibuja todos. Una carpeta cerrada es **un** cuadro; al abrirla aparecen los suyos.
+- Solo se dibuja lo que está a la vista. De lejos, un cuadro muestra ícono y nombre; de cerca, los datos UML.
+- Una carpeta con más de 60 archivos del mismo tipo se agrupa en un montón. El número se configura.
+- Dónde dejaste los cuadros se guarda en tu carpeta personal, no en el proyecto.
+
+**Riesgo principal.** Esta computadora usa gráficos Intel integrados. Lo primero de la parte 2 será medir el lienzo con 5,000 archivos dentro de Tauri. Si no va fluido, te lo enseño antes de seguir.
+
+## 2. Cómo se representa cada cosa
+
+**Archivo**
+
+| Dato | Ejemplo |
+|---|---|
+| ruta | `servicios/reservas/CLAUDE.md` |
+| tipo | `contexto` |
+| motivo | regla «Archivos de contexto», de las reglas generales |
+| lenguaje | `java`, o vacío |
+| origen | proyecto, o fuera del proyecto |
+| huella | para saber si cambió por fuera |
+
+**Tipo**: nombre, ícono, silueta, color y las reglas que lo asignan. Se lee de configuración.
+
+**Conexión**
+
+| Dato | Ejemplo |
+|---|---|
+| de / a | `CLAUDE.md` → `AGENTS.md` |
+| clase | importa, menciona, prueba, hereda o usa |
+| línea | 1 |
+| existe | sí o no |
+
+**Problema**
+
+| Clase | Gravedad | Cuándo aparece |
+|---|---|---|
+| Enlace roto | error | Una conexión apunta a algo que no existe. |
+| Guía que no se lee | aviso | Es contexto, pero la herramienta la ignora. |
+| Guía sin menciones | aviso | Nadie lleva a ella. |
+| Carpeta sin guía | aviso | Está marcada como importante, o tiene más de 25 archivos de código, y no tiene contexto propio. |
+| Importación en círculo | error | Un archivo termina importándose a sí mismo. |
+
+Cada problema dice archivo, línea, explicación y cómo resolverlo.
+
+### Instrucciones de Claude Code
+Un adaptador en el núcleo sigue la [documentación oficial](https://code.claude.com/docs/en/memory):
+
+1. Instrucciones de la organización y luego `~/.claude/CLAUDE.md`.
+2. Desde la carpeta más alta hasta la actual: `CLAUDE.md` o `.claude/CLAUDE.md`, y después `CLAUDE.local.md`.
+3. Las importaciones `@ruta` entran donde se mencionan, con cuatro saltos como máximo. No cuentan dentro de código.
+4. `.claude/rules/` sin `paths` entra siempre; con `paths`, solo al tocar archivos que coinciden.
+5. Las subcarpetas entran después, cuando el agente trabaja en ellas.
+6. `AGENTS.md` se lee solo si no hay `CLAUDE.md` ni `CLAUDE.local.md` en la carpeta o más arriba, o si uno lo importa.
+
+Se muestra el comportamiento **de fábrica**. Claude Code permite cambiarlo en sus ajustes; la pantalla lo dirá. Las pruebas usan los ejemplos de la documentación.
+
+`CLAUDE.local.md` suele estar en `.gitignore`. Se muestra igual, porque el agente sí lo recibe.
+
+### Seguridad
+- Los archivos con secretos (`.env`, llaves, credenciales) no se leen ni se muestran. Solo se dice cuántos se ocultaron.
+- No se siguen accesos directos que salgan de la carpeta permitida.
+- El contenido de un proyecto se muestra como texto: no corre código, HTML ni imágenes remotas.
+- Al guardar se compara la huella. Si el archivo cambió por fuera, no se pisa y se avisa.
+
+## 3. Formato del cuaderno
+
+El mismo prompt en tres formatos. Los tres producen el mismo texto final.
+
+### A. Markdown con bloques de pieza (recomendado)
+
+````markdown
++++
+formato = 1
+titulo = "Rediseñar la pantalla de disponibilidad"
++++
+
+Rediseña la pantalla de disponibilidad para que recepción vea
+qué habitaciones quedan libres esta semana.
+
+```pieza mockups
+cantidad = 3
+modos = ["claro", "oscuro"]
+capturas = 6
+```
+
+La pantalla actual está en `web/src/pantallas/disponibilidad`.
+
+```pieza limites
+no_tocar = ["servicios/cobros"]
+```
+
+```pieza terminado-cuando
+condiciones = [
+  "Lo puedo abrir y usar. Un plan o un mockup no cuentan.",
+  "Se ve como el mockup aprobado.",
+]
+```
+````
+
+- **A favor:** se lee como un documento normal. Los agentes ya escriben bloques así todo el tiempo. Un cambio de opción es una línea en Git. Las llaves del texto no significan nada.
+- **Costo:** una pieza siempre ocupa su propio párrafo; no va a media frase. Los textos llevan comillas.
+
+### B. Markdown con marcas en línea
+
+```markdown
+---
+formato: 1
+titulo: Rediseñar la pantalla de disponibilidad
+---
+
+Rediseña la pantalla de disponibilidad para que recepción vea
+qué habitaciones quedan libres esta semana.
+
+::mockups{cantidad=3 modos="claro,oscuro" capturas=6}
+
+La pantalla actual está en `web/src/pantallas/disponibilidad`.
+
+::limites{no_tocar="servicios/cobros"}
+
+::terminado-cuando{condiciones="Lo puedo abrir y usar. Un plan o un mockup no cuentan.|Se ve como el mockup aprobado."}
+```
+
+- **A favor:** es el más corto y admite piezas a media frase.
+- **Costo:** listas y textos largos quedan apretados en una línea, con separadores inventados. Git marca la línea entera. El texto normal con `::nombre{` hay que protegerlo.
+
+### C. Todo en datos (YAML)
+
+```yaml
+formato: 1
+titulo: Rediseñar la pantalla de disponibilidad
+partes:
+  - texto: |
+      Rediseña la pantalla de disponibilidad para que recepción vea
+      qué habitaciones quedan libres esta semana.
+  - pieza: mockups
+    opciones: { cantidad: 3, modos: [claro, oscuro], capturas: 6 }
+  - texto: |
+      La pantalla actual está en `web/src/pantallas/disponibilidad`.
+  - pieza: limites
+    opciones: { no_tocar: [servicios/cobros] }
+  - pieza: terminado-cuando
+    opciones:
+      condiciones:
+        - Lo puedo abrir y usar. Un plan o un mockup no cuentan.
+        - Se ve como el mockup aprobado.
+```
+
+- **A favor:** es el más estricto y el más fácil de validar.
+- **Costo:** escribir prosa dentro de datos es incómodo, y un espacio de más lo rompe. En YAML, palabras como `no` pueden leerse como falso.
+
+### Recomendación: A
+Es el que un agente acierta a la primera y tú puedes leer sin la aplicación. Reglas que lo completan:
+
+- **Opción sencilla:** si la pieza declara una opción principal, basta con ```` ```pieza mockups 3 ````.
+- **Mostrar un bloque sin usarlo:** se envuelve en uno con más comillas invertidas, como en cualquier Markdown.
+- **Versión:** `formato = 1`. Una versión nueva sabe abrir las anteriores; nunca reescribe un archivo sin avisar.
+- **Errores:** dicen línea, qué pasó y qué hacer. Ejemplo: «Línea 9: a `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 3`».
+
+### Una pieza por dentro
+
+````markdown
++++
+formato = 1
+nombre = "mockups"
+descripcion = "Propuestas visuales antes de programar"
+principal = "cantidad"
+
+[opciones.cantidad]
+tipo = "numero"
+obligatoria = true
+minimo = 2
+maximo = 6
+
+[opciones.modos]
+tipo = "varias"
+valores = ["claro", "oscuro"]
+inicial = ["claro", "oscuro"]
+frase = "Muéstralas en modo {{modos}}."
+
+[opciones.capturas]
+etiqueta = "Máximo de capturas"
+tipo = "numero"
+frase = "Haz como máximo {{capturas}} capturas para revisar y no te quedes puliendo sin fin."
+
+[opciones.detenerse]
+etiqueta = "Detenerse y esperar mi respuesta"
+tipo = "si_no"
+inicial = true
+frase = "Detente y espera mi respuesta."
++++
+
+Antes de la arquitectura y del código, enséñame {{cantidad}} propuestas
+que de verdad sean distintas en acomodo y forma de usarse, no solo en
+colores. {{modos}}
+
+{{capturas}} Al terminar, recomienda una y dime por qué en pocas líneas.
+{{detenerse}}
+````
+
+- El formulario sale de `[opciones]`. Agregar una opción es agregar un bloque.
+- Tipos: `texto`, `texto_largo`, `numero`, `si_no`, `una`, `varias` y `lista`.
+- `{{nombre}}` solo significa algo dentro de una pieza y solo si es una opción declarada. Cualquier otra llave es texto.
+- Una pieza puede incluir otra con el mismo bloque. Si se forma un círculo, el error muestra el camino: `a → b → a`.
+
+**Condiciones y ciclos: no hacen falta.** Lo único que los pedía era que una frase desaparezca si su opción está vacía. Lo resuelve `frase`: aparece cuando la opción tiene valor y, si no, no deja rastro.
+
+## 4. Dónde vive cada cosa
+
+La misma estructura en los dos cuadernos:
+
+| | Personal | Del proyecto |
+|---|---|---|
+| Carpeta | `~/.local/share/cuaderno/` | `.cuaderno/` |
+| Se activa | Siempre está | Apruebas la carpeta una vez |
+
+```text
+piezas/       una por archivo
+prompts/      uno por archivo
+propuestas/   la bandeja; una carpeta por propuesta
+usados/       texto final exacto, con fecha; no se modifica
+arquitectura.toml   solo en el del proyecto
+```
+
+- **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
+- **Propuesta:** trae el archivo propuesto, quién lo hizo, por qué y la huella de lo que quiere cambiar. Si tú lo cambiaste mientras tanto, avisa antes de aceptar.
+- **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial.
+- **Git:** `propuestas/` se ignora por defecto; lo demás se puede versionar.
+
+### Comando para agentes
+
+| Orden | Qué hace |
+|---|---|
+| `cuaderno piezas` | Lista piezas y opciones, también las personales. |
+| `cuaderno validar archivo.md` | Dice si está bien y, si no, qué corregir. |
+| `cuaderno armar archivo.md` | Muestra el texto final. |
+| `cuaderno proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. |
+| `cuaderno mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
+
+Todas aceptan `--json`. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+
+### Arquitectura
+La escribe un agente y entra por la bandeja, como todo:
+
+```toml
+formato = 1
+
+[[partes]]
+id = "reservas"
+nombre = "Reservas"
+capa = "Servicios"
+tecnologia = "Java, Spring Boot"
+fuente = "servicios/reservas/build.gradle.kts"
+
+[[conexiones]]
+de = "web"
+a = "reservas"
+texto = "pide y reserva"
+```
+
+La aplicación acomoda el diagrama. Si una `fuente` cambia después, avisa que puede estar desactualizado.
+
+## 5. Dos proyectos muy distintos
+
+Las reglas generales ya reconocen lo común: `CLAUDE.md`, `AGENTS.md`, documentos, pruebas, datos y lenguajes. Cada proyecto solo escribe lo que lo distingue, en `.cuaderno/ajustes.toml`. Sin ese archivo también funciona.
+
+**Videojuego** (Godot y C#)
+
+```toml
+formato = 1
+importantes = ["escenas", "scripts/combate"]
+ignorar = [".godot/"]
+
+[tipos.escena]
+nombre = "Escena"
+icono = "clapperboard"
+color = "ciruela"
+archivos = ["**/*.tscn"]
+
+[tipos.contexto]
+agregar = ["docs/biblia-del-mundo.md"]
+
+[tipos.datos]
+agregar = ["dialogos/**/*.csv"]
+```
+
+**Aplicación web** (Java, Python y TypeScript)
+
+```toml
+formato = 1
+importantes = ["servicios/*", "web"]
+
+[tipos.decision]
+agregar = ["docs/decisiones/*.md"]
+
+[tipos.migracion]
+nombre = "Migración"
+icono = "database-zap"
+color = "ocre"
+archivos = ["**/db/migration/*.sql"]
+```
+
+Gana la regla más específica del proyecto y después las generales. Al tocar un archivo se ve cuál ganó.
+
+### Datos UML
+Leer clases exige una gramática por lenguaje, y esas sí van dentro de la aplicación. **Qué** se lee de cada una es configuración, en `config/lenguajes/`.
+
+- Propongo empezar con **Java, Python, TypeScript y C#**.
+- Un lenguaje sin gramática funciona en todo lo demás; solo no muestra datos UML.
+- Agregar uno requiere una versión nueva de la aplicación. Es la única excepción a «sin programar».
+
+## 6. Liquid glass
+
+Probé el mockup aprobado en WebKitGTK 2.54.5, el motor que Tauri usa en este Linux. El vidrio hecho con CSS se ve igual que en Chrome.
+
+| | Codrops Liquid Glass UI | Liquefy UI | shadcn-glass-ui | Solo CSS |
+|---|---|---|---|---|
+| Licencia | MIT, según su página | MIT | MIT en npm; el repositorio indica Apache-2.0 | Propia |
+| Mantenimiento | No lo pude comprobar | Activo, muy nuevo (8 estrellas) | npm sin cambios desde diciembre de 2025 (39 estrellas) | Nuestro, unas 10 líneas |
+| Accesibilidad | No la pude comprobar | Buena en teclado; **ignora por defecto** la preferencia de menos movimiento o transparencia | Sin datos claros en su README | Ya respeta ambas |
+| En Tauri con Linux | Sin comprobar | Efecto completo solo en Chromium; en otros, versión reducida | Sin comprobar | **Comprobado** |
+
+**Recomendación: ninguna.** El vidrio sutil que aprobaste ya está hecho con CSS. Una colección agregaría peso y efectos que este motor no muestra completos.
+
+Un fallo conocido: con algunas tarjetas NVIDIA, el desenfoque [puede no aparecer](https://bugs.webkit.org/show_bug.cgi?id=303811). Por eso las barras deben verse bien sin él. Esta computadora no usa NVIDIA.
+
+## Lo que falta comprobar
+- Fluidez del lienzo con 5,000 archivos dentro de Tauri.
+- Las piezas iniciales, salvo `mockups`: te las enseño al empezar la parte 3.
+
+Fuentes: [memoria de Claude Code](https://code.claude.com/docs/en/memory), [gráficos de Tauri en Linux](https://v2.tauri.app/develop/debug/linux-graphics/), [Codrops Liquid Glass UI](https://tympanus.net/codrops/discover/liquid-glass-ui/), [Liquefy UI](https://github.com/liquefy-ui/liquefy-ui), [shadcn-glass-ui](https://github.com/artyhoo/shadcn-glass-ui-library).
