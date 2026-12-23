@@ -117,7 +117,7 @@ Está terminado cuando:
 fn the_initial_pieces_are_valid_and_their_examples_work() {
     let empty = tempfile::tempdir().unwrap();
     let pieces = Notebooks::open(empty.path().join("nada"), None).pieces();
-    assert_eq!(pieces.len(), 8);
+    assert_eq!(pieces.len(), 9);
     for s in pieces {
         let p = s.content.unwrap();
         assert_eq!(p.warnings, [], "{}", p.name);
@@ -387,11 +387,11 @@ fn the_initial_pieces_can_be_changed_and_deleted() {
     let n = Notebooks::open(d.path().into(), None);
     let read = n.read(Origin::Personal, Kind::Piece, "limites").unwrap();
     n.save(Origin::Personal, Kind::Piece, "limites", &piece("limites", "", "Otros."), Some(&read.hash)).unwrap();
-    assert_eq!(n.pieces().len(), 8);
+    assert_eq!(n.pieces().len(), 9);
     assert_eq!(assemble("```pieza limites\n```", &n.library()).unwrap(), "Otros.\n");
     std::fs::remove_file(d.path().join("piezas/mockups.md")).unwrap();
     n.seed().unwrap();
-    assert_eq!(n.pieces().len(), 7);
+    assert_eq!(n.pieces().len(), 8);
 }
 
 #[test]

@@ -25,7 +25,7 @@ config/
   lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura
   tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
 installer/     el instalador para Linux
-pieces/        las ocho piezas iniciales
+pieces/        las nueve piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
 docs/
 ```
