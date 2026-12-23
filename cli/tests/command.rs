@@ -177,3 +177,17 @@ fn proposes_without_touching_the_original() {
         (&".ai-orchestra/cuaderno/piezas/tope.md".into(), &1.into())
     );
 }
+
+#[test]
+fn shows_the_architecture_and_how_to_make_it() {
+    let (out, _, code) = run(&["arquitectura"], "");
+    assert!(code == 0 && out.contains("→ Tarifas: pregunta el precio"), "{out}");
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("AGENTS.md"), "# Guía\n").unwrap();
+    let project = folder.path().to_str().unwrap();
+    let (out, _, code) = run(&["arquitectura", "--proyecto", project], "");
+    assert!(code == 0 && out.contains("todavía no tiene diagrama") && out.contains("proponer arquitectura.toml"), "{out}");
+    let (out, _, _) = run(&["arquitectura", "--proyecto", project, "--json"], "");
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert!(data["arquitectura"].is_null() && data["encargo"].is_string(), "{out}");
+}

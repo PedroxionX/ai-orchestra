@@ -1,0 +1,125 @@
+formato = 1
+
+[[capas]]
+nombre = "Quién lo usa"
+descripcion = "Recepción todo el día; huéspedes desde su teléfono."
+
+[[capas]]
+nombre = "Pantalla"
+descripcion = "Una sola aplicación para ambos."
+
+[[capas]]
+nombre = "Servicios"
+descripcion = "Reservas manda. Tarifas y cobros nunca se hablan entre sí."
+
+[[capas]]
+nombre = "Datos"
+descripcion = "Cada servicio tiene su base. Decisión 0007."
+
+[[capas]]
+nombre = "Fuera"
+descripcion = "Lo que no está en este proyecto."
+
+[[partes]]
+id = "recepcion"
+nombre = "Recepción"
+capa = "Quién lo usa"
+tecnologia = "Navegador"
+tipo = "usuario"
+icono = "monitor"
+
+[[partes]]
+id = "huespedes"
+nombre = "Huéspedes"
+capa = "Quién lo usa"
+tecnologia = "Web o teléfono"
+tipo = "usuario"
+
+[[partes]]
+id = "web"
+nombre = "Web"
+capa = "Pantalla"
+tecnologia = "React, TypeScript"
+fuente = "web/package.json"
+
+[[partes]]
+id = "reservas"
+nombre = "Reservas"
+capa = "Servicios"
+tecnologia = "Java"
+fuente = "servicios/reservas/build.gradle.kts"
+
+[[partes]]
+id = "tarifas"
+nombre = "Tarifas"
+capa = "Servicios"
+tecnologia = "Python"
+fuente = "servicios/tarifas/calculadora_de_tarifas.py"
+
+[[partes]]
+id = "base-reservas"
+nombre = "Datos de reservas"
+capa = "Datos"
+tipo = "datos"
+fuente = "docs/decisiones/0007-separar-cobros-del-calendario.md"
+
+[[partes]]
+id = "cobros"
+nombre = "Cobros"
+capa = "Fuera"
+tecnologia = "Vive aparte"
+tipo = "externo"
+icono = "credit-card"
+fuente = "docs/arquitectura.md"
+
+[[conexiones]]
+de = "recepcion"
+a = "web"
+
+[[conexiones]]
+de = "huespedes"
+a = "web"
+
+[[conexiones]]
+de = "web"
+a = "reservas"
+texto = "pide y reserva"
+
+[[conexiones]]
+de = "reservas"
+a = "tarifas"
+texto = "pregunta el precio"
+
+[[conexiones]]
+de = "reservas"
+a = "base-reservas"
+
+[[conexiones]]
+de = "reservas"
+a = "cobros"
+texto = "avisa cada reserva"
+
+[[tecnologias]]
+nombre = "Java"
+fuente = "servicios/reservas/build.gradle.kts"
+
+[[tecnologias]]
+nombre = "Python"
+fuente = "servicios/tarifas/calculadora_de_tarifas.py"
+
+[[tecnologias]]
+nombre = "React"
+fuente = "web/src/Calendario.tsx"
+
+# Lo anota la aplicación al proponerlo, para avisar si una fuente cambia después.
+[hecho]
+autor = "Claude Code"
+fecha = 2026-12-23T05:40:53Z
+
+[hecho.huellas]
+"docs/arquitectura.md" = "3dacd92484c7"
+"docs/decisiones/0007-separar-cobros-del-calendario.md" = "eec0c312e20b"
+"servicios/reservas/build.gradle.kts" = "09e794adfb2b"
+"servicios/tarifas/calculadora_de_tarifas.py" = "61b048ee4437"
+"web/package.json" = "9ca9dab49d82"
+"web/src/Calendario.tsx" = "5511ae1683aa"

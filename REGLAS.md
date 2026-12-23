@@ -35,7 +35,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
 - El lienzo es propio. Si hay muchas conexiones, se ven solo las del cuadro elegido y la pantalla lo dice.
-- El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra.
+- El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra y avisa si una de sus fuentes cambió. Cada parte propia y cada versión se comprueban contra un archivo del proyecto.
 - Pensada para pantallas de alta resolución.
 - En modo oscuro ningún archivo se muestra con fondo claro.
 - Hay paletas opcionales: Laguna (inicial), Cobalto, Ciruela y Grafito.

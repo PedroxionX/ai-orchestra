@@ -396,10 +396,14 @@ El índice es Markdown y se puede escribir a mano. Lo que la aplicación no enti
 Avisa en «Problemas» si una ruta del índice ya no existe o si una carpeta importante no está. Importante es la que tiene guía, es un módulo, está marcada o pasa de `codigo_sin_guia` archivos.
 
 ### Arquitectura
-La escribe un agente y entra por la bandeja, como todo:
+La escribe un agente en `.ai-orchestra/arquitectura.toml` y entra por la bandeja, como todo:
 
 ```toml
 formato = 1
+
+[[capas]]                  # opcional: el orden, de arriba abajo, y qué hay que saber de cada una
+nombre = "Servicios"
+descripcion = "Reservas manda."
 
 [[partes]]
 id = "reservas"
@@ -412,9 +416,24 @@ fuente = "servicios/reservas/build.gradle.kts"
 de = "web"
 a = "reservas"
 texto = "pide y reserva"
+
+[[tecnologias]]
+nombre = "Spring Boot"
+version = "4"
+fuente = "servicios/reservas/build.gradle.kts"
+
+[hecho]                    # lo anota la aplicación al proponerlo
+autor = "Claude Code"
+fecha = 2026-12-22T18:00:00Z
+[hecho.huellas]
+"servicios/reservas/build.gradle.kts" = "09e794adfb2b"
 ```
 
-La aplicación acomoda el diagrama. Si una `fuente` cambia después, avisa que puede estar desactualizado.
+- `tipo` de una parte: `propio`, que es lo normal, `datos`, `externo` o `usuario`. `icono` es opcional, de lucide.dev.
+- Para que el agente no invente: una parte propia necesita `fuente`, la fuente tiene que existir y no ser secreta, y la versión tiene que estar escrita en ella. Si algo falla, `proponer` dice qué corregir y no deja nada en la bandeja.
+- La aplicación acomoda el diagrama: cada capa es una franja, y dentro pone cerca lo que se habla.
+- Si una `fuente` cambia o desaparece después, avisa que puede estar desactualizado. Proponer el mismo diagrama otra vez, ya revisado, quita el aviso.
+- `ai-orchestra arquitectura` lo muestra como texto. Si no hay, da el encargo para hacerlo, el mismo que se copia desde la ventana.
 
 ## 5. Dos proyectos muy distintos
 

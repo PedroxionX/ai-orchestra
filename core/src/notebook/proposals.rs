@@ -5,6 +5,7 @@ use super::assemble::{Library, Prompt, check_piece};
 use super::piece::Piece;
 use super::store::{Kind, Notebooks, Origin, SaveResult};
 use super::{Diagnostic, FORMAT, is_name, is_piece, name_from};
+use crate::architecture;
 use crate::compare::{Stretch, compare};
 use crate::files;
 use crate::index;
@@ -31,6 +32,7 @@ enum Target {
     Prompt(String),
     Index,
     Context(String),
+    Architecture,
 }
 
 impl Target {
@@ -42,6 +44,9 @@ impl Target {
         let inner = folders.iter().find_map(|f| path.strip_prefix(f)).unwrap_or(path);
         if inner == "INDICE.md" {
             return Some(Target::Index);
+        }
+        if inner == "arquitectura.toml" {
+            return Some(Target::Architecture);
         }
         let (folder, file) = inner.split_once('/')?;
         let name = file.strip_suffix(".md").filter(|n| is_name(n))?.to_string();
@@ -58,6 +63,7 @@ impl Target {
             Target::Piece(n) => format!("piezas/{n}.md"),
             Target::Prompt(n) => format!("prompts/{n}.md"),
             Target::Index => "INDICE.md".into(),
+            Target::Architecture => "arquitectura.toml".into(),
             Target::Context(n) => format!("contexto/{n}.md"),
         }
     }
@@ -66,7 +72,7 @@ impl Target {
         match self {
             Target::Piece(n) => Some((Kind::Piece, n)),
             Target::Prompt(n) => Some((Kind::Prompt, n)),
-            Target::Index | Target::Context(_) => None,
+            Target::Index | Target::Context(_) | Target::Architecture => None,
         }
     }
 
@@ -74,6 +80,7 @@ impl Target {
         match self {
             Target::Piece(n) | Target::Prompt(n) | Target::Context(n) => n,
             Target::Index => "indice",
+            Target::Architecture => "arquitectura",
         }
     }
 }
@@ -194,12 +201,16 @@ impl<'a> Tray<'a> {
         if !errors.is_empty() {
             return Err(Error::Invalid(errors));
         }
-        if current.as_ref() == Some(&text) {
+        let stamped = match (&target, self.project) {
+            (Target::Architecture, Some(p)) => architecture::stamp(p, &text, &line(new.author), current.as_deref())?,
+            _ => Some(text).filter(|t| current.as_ref() != Some(t)),
+        };
+        let Some(text) = stamped else {
             return Err(Error::Proposal(format!(
                 "Es igual a `{}`: no hay nada que proponer. Escribe tu versión en otro archivo, sin tocar el original.",
                 target.written()
             )));
-        }
+        };
         let tray = if whose == Origin::Project && self.has_notebook() { Origin::Project } else { Origin::Personal };
         let about = About {
             format: FORMAT,
@@ -323,6 +334,7 @@ impl<'a> Tray<'a> {
         let root = self.project.map(Project::root).ok_or_else(|| Error::Unavailable(target.written()))?;
         let path = match target {
             Target::Index => root.join(INDEX),
+            Target::Architecture => root.join(architecture::PATH),
             other => root.join(CONTEXT).join(format!("{}.md", other.name())),
         };
         if files::stays_inside(root, &path) { Ok(path) } else { Err(Error::Unavailable(target.written())) }
@@ -337,6 +349,7 @@ impl<'a> Tray<'a> {
             },
             Target::Prompt(_) => Prompt::parse(text).and_then(|p| p.assemble(&library)).err().unwrap_or_default(),
             Target::Index => self.project.map(|p| index::check(p, text)).unwrap_or_default(),
+            Target::Architecture => self.project.map(|p| architecture::check(p, text)).unwrap_or_default(),
             Target::Context(_) if text.trim().is_empty() => vec![Diagnostic::error(1, "El archivo está vacío.", "")],
             Target::Context(_) => vec![],
         }
@@ -459,6 +472,7 @@ impl<'a> Tray<'a> {
                 (title, if exists { format!("Cambia un prompt {mine}") } else { "Prompt nuevo".into() })
             }
             Target::Index => ("Dónde trabajar".into(), if exists { "Cambia el índice" } else { "Índice nuevo" }.into()),
+            Target::Architecture => ("Arquitectura".into(), if exists { "Cambia el diagrama" } else { "Diagrama nuevo" }.into()),
             Target::Context(_) => (name, if exists { "Cambia el contexto del proyecto" } else { "Contexto nuevo del proyecto" }.into()),
         }
     }
@@ -534,7 +548,7 @@ impl<'a> Tray<'a> {
 /// Which file it changes: what was said, or what its name and its text tell.
 fn guess(new: &NewProposal) -> Result<Target, Error> {
     if let Some(t) = new.target {
-        let only = "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md` o `contexto/nombre.md`";
+        let only = "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md`, `arquitectura.toml` o `contexto/nombre.md`";
         return Target::parse(t).ok_or_else(|| {
             Error::Proposal(format!("No puedo proponer cambios a «{t}». {only}, con minúsculas sin acento, números y guiones."))
         });

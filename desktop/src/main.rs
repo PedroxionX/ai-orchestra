@@ -1,6 +1,7 @@
 //! Desktop window. Forwards the UI's requests to the core and has no rules of its own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::model::Error;
@@ -237,6 +238,11 @@ fn save_index(zones: Vec<Zone>, expected: String, app: State<AppState>) -> Reply
 }
 
 #[tauri::command(async)]
+fn project_architecture(app: State<AppState>) -> Reply<ArchitectureView> {
+    architecture::view(&*app.project()?).map_err(text)
+}
+
+#[tauri::command(async)]
 fn preparation(app: State<AppState>) -> Reply<Plan> {
     // As it is now: the last change may not have been noticed yet.
     prepare::plan(&Project::open(app.project()?.root()).map_err(text)?).map_err(text)
@@ -417,6 +423,7 @@ fn main() {
             project_index,
             review_index,
             save_index,
+            project_architecture,
             preparation,
             accept_preparation,
             proposals,

@@ -1,6 +1,6 @@
 # Cuaderno
 
-Un prompt se arma con texto libre y piezas: partes que se reutilizan y dicen qué son. Aquí está cómo usarlas, cómo diseñar una y cómo proponerla. No escribas directo en `piezas/`, `prompts/`, `INDICE.md` ni `contexto/`: propón, y una persona decide.
+Un prompt se arma con texto libre y piezas: partes que se reutilizan y dicen qué son. Aquí está cómo usarlas, cómo diseñar una y cómo proponerla. No escribas directo en `piezas/`, `prompts/`, `INDICE.md`, `arquitectura.toml` ni `contexto/`: propón, y una persona decide.
 
 ## Usar una pieza
 
@@ -79,3 +79,7 @@ Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `s
 4. Avisa a la persona y espera. La revisa en AI Orchestra, en Propuestas. `ai-orchestra propuestas` dice cuáles siguen ahí.
 
 También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--para contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.
+
+## Diagrama de arquitectura
+
+`ai-orchestra arquitectura` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.

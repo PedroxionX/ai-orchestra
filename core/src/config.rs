@@ -203,10 +203,7 @@ impl Config {
         let mut c = Self::general()?;
         let Some(text) = settings else { return Ok((c, None)) };
         let error = match toml::from_str::<Settings>(text) {
-            Err(e) => SettingsError {
-                line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
-                message: in_spanish(e.message()),
-            },
+            Err(e) => toml_error(text, &e),
             Ok(a) => match c.apply_settings(a) {
                 Ok(()) => return Ok((c, None)),
                 Err(message) => SettingsError { line: None, message },
@@ -289,6 +286,11 @@ fn check_format(f: u32) -> Result<(), String> {
         1 => Ok(()),
         _ => Err(format!("`formato = {f}` es más nuevo que esta aplicación. Usa `formato = 1` o actualízala")),
     }
+}
+
+pub(crate) fn toml_error(text: &str, e: &toml::de::Error) -> SettingsError {
+    let line = e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1);
+    SettingsError { line, message: in_spanish(e.message()) }
 }
 
 /// Translates the most common TOML errors; the rest go through unchanged.

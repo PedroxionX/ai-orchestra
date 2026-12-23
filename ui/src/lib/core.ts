@@ -1,6 +1,7 @@
 // The only door to the core. The web version will answer the same requests over HTTP.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
 import type { BlockView } from "@/types/BlockView";
 import type { CanvasLayout } from "@/types/CanvasLayout";
@@ -41,6 +42,7 @@ export const core = {
   index: () => invoke<IndexView | null>("project_index"),
   reviewIndex: (zones: Zone[]) => invoke<ZoneReview[]>("review_index", { zones }),
   saveIndex: (zones: Zone[], expected: string) => invoke<SaveResult>("save_index", { zones, expected }),
+  architecture: () => invoke<ArchitectureView>("project_architecture"),
   preparation: () => invoke<Plan>("preparation"),
   acceptPreparation: (seen: PlannedFile[]) => invoke<void>("accept_preparation", { seen }),
   proposals: () => invoke<TrayState>("proposals"),

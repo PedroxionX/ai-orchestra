@@ -13,8 +13,8 @@ import { IssueRow } from "./IssueList";
 
 const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
-export type Section = "project" | "notebook" | "proposals";
-const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen]] as const;
+export type Section = "project" | "notebook" | "architecture" | "proposals";
+const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow]] as const;
 
 export function TopBar({ project, home, recent, appearance, narrow, section, proposals, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
   project: Project;
@@ -62,7 +62,6 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
 
       <nav className="glass bar" aria-label="Secciones">
         {SECTIONS.map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
-        <button type="button" className="nav" disabled title="Todavía no está hecho" aria-label="Arquitectura, todavía no está hecho"><Workflow className="size-4" />{!narrow && "Arquitectura"}</button>
       </nav>
 
       <div className="glass bar justify-self-end">

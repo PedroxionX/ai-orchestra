@@ -1,5 +1,6 @@
 //! The core of the explorer and the notebook. It knows nothing about screens and never runs what it reads.
 
+pub mod architecture;
 pub mod claude;
 mod compare;
 pub mod config;

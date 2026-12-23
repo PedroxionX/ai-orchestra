@@ -1,5 +1,6 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
+use app_core::architecture;
 use app_core::claude::{When, instructions};
 use app_core::model::{Error, Severity};
 use app_core::notebook::{
@@ -26,6 +27,7 @@ No cambia ningún archivo sin que una persona lo acepte.
                                     Deja un cambio en la bandeja, sin tocar el original; una persona decide
   ai-orchestra propuestas           Lo que hay en la bandeja, quién lo propuso y por qué
   ai-orchestra mapa [carpeta]       Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+  ai-orchestra arquitectura         Las partes del proyecto y cómo se hablan; si no hay diagrama, cómo hacerlo
   ai-orchestra init                 Prepara el proyecto: guía de entrada e índice de dónde trabajar, si aceptas
   ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
 
@@ -146,10 +148,11 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["propuestas"] => list_proposals(args),
         ["mapa"] => map(args, None),
         ["mapa", folder] => map(args, Some(folder)),
+        ["arquitectura"] => show_architecture(args),
         ["init"] => prepare_project(args),
         ["mudar"] => relocate(args),
         ["validar" | "armar" | "proponer"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
-        ["init" | "mudar" | "propuestas", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
+        ["init" | "mudar" | "propuestas" | "arquitectura", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
         ["piezas" | "validar" | "armar" | "proponer" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
         [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
     }
@@ -511,6 +514,26 @@ fn list_proposals(args: &Args) -> Result<Answer, Failure> {
     Ok(Answer {
         text,
         data: json!({ "propuestas": list.iter().map(proposal_data).collect::<Vec<_>>(), "de_otros_proyectos": elsewhere }),
+        ok: true,
+    })
+}
+
+fn show_architecture(args: &Args) -> Result<Answer, Failure> {
+    let here = Path::new(".");
+    let root = project_root(args, here)?.map_or_else(|| here.canonicalize(), |r| r.canonicalize())?;
+    let v = architecture::view(&Project::open(&root)?)?;
+    if !v.errors.is_empty() {
+        return Ok(rejected(&v.errors));
+    }
+    let text = match &v.drawing {
+        Some(a) => a.text.clone(),
+        None => format!("Este proyecto todavía no tiene diagrama de arquitectura. Así se hace:\n\n{}", v.assignment),
+    };
+    Ok(Answer {
+        text,
+        data: json!({ "arquitectura": v.drawing.map(|a| json!({
+        "archivo": a.path, "autor": a.author, "fecha": a.date, "cambiaron": a.outdated, "texto": a.text,
+    })), "encargo": v.assignment }),
         ok: true,
     })
 }
