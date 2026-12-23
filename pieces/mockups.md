@@ -25,7 +25,7 @@ frase = "Muéstralas en modo {{modos}}."
 [opciones.cubrir]
 etiqueta = "Qué deben cubrir"
 tipo = "lista"
-ejemplo = "la semana completa"
+ejemplo = "la pantalla sin datos"
 frase = """
 Todas cubren:
 - {{cubrir}}"""

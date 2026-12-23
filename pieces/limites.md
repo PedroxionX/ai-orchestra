@@ -7,7 +7,7 @@ principal = "no_tocar"
 [opciones.no_tocar]
 etiqueta = "No tocar"
 tipo = "lista"
-ejemplo = "servicios/cobros"
+ejemplo = "carpeta/que-no-se-toca"
 frase = "No toques {{no_tocar}}."
 
 [opciones.ideas_extra]

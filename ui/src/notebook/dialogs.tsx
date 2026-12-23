@@ -85,7 +85,7 @@ export function NewPromptDialog({ onCreate, onClose }: { onCreate: (origin: Orig
     <Frame title="Nuevo prompt" note="El título es para encontrarlo. Quien recibe el texto no lo ve." onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, title)); }}>
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="title">Título</label>
-        <input id="title" autoFocus className="field selectable mb-4" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Por ejemplo: Rediseñar la pantalla de disponibilidad" />
+        <input id="title" autoFocus className="field selectable mb-4" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Por ejemplo: Mejorar la pantalla de inicio" />
         <Place value={origin} onChange={setOrigin} />
         {error}
         <Buttons label="Crear" disabled={busy || !title.trim()} onClose={onClose} />

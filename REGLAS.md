@@ -7,6 +7,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
 - No manda nada a internet ni muestra archivos con secretos.
 - Tipos de archivo, piezas y opciones son configuración, no código.
+- Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.
 - Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
 - Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
@@ -48,4 +49,4 @@ Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **M
 - Lo que quedó a medias o sin probar se dice en la primera línea.
 - Se trabaja por etapas y se espera aprobación entre una y otra.
 - Cada encargo deja commits locales y una fila en la bitácora, con el prompt sanitizado.
-- Los commits van sin nombre ni correo («Sin autor») hasta que se resuelva el acceso a GitHub.
+- Los commits llevan de autor a PedroxionX, con el correo privado de GitHub.

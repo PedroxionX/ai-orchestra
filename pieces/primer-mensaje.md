@@ -14,7 +14,7 @@ maximo = 10
 [opciones.ademas]
 etiqueta = "También quiero que conteste"
 tipo = "lista"
-ejemplo = "Las tres ideas de mockup, una frase cada una."
+ejemplo = "Qué archivos piensas cambiar."
 +++
 
 Todavía sin hacer nada, contéstame solo esto y espera mi respuesta:
