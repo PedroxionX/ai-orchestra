@@ -164,6 +164,11 @@ fn proposes_without_touching_the_original() {
         "Está en la bandeja del proyecto: cambia una pieza que nadie usa todavía, «tope».\nNo cambié el original. Una persona lo revisa en AI Orchestra, en Propuestas.\n"
     );
     assert_eq!(std::fs::read_to_string(d.path().join("p/.ai-orchestra/cuaderno/piezas/tope.md")).unwrap(), piece(3));
+    write("p/.ai-orchestra/cuaderno/prompts/a.md", "+++\nformato = 1\ntitulo = \"A\"\n+++\n\n```pieza tope\n```\n");
+    write("tope.md", &piece(5).replace("+++\n\n", "\n[opciones.n]\ntipo = \"numero\"\nobligatoria = true\n+++\n\n{{n}} "));
+    let (out, code) = run(&["proponer", "../tope.md", "--motivo", "x"]);
+    assert!(code == 0 && out.contains("Aviso: si se acepta, deja de funcionar el prompt «A». "), "{out}");
+    std::fs::remove_dir_all(d.path().join("p/.ai-orchestra/cuaderno/propuestas/tope-2")).unwrap();
     let (out, _) = run(&["propuestas"]);
     assert!(out.contains("  Quién: Un agente\n  Por qué: Tres es poco\n  Estado: espera a que una persona la revise\n"), "{out}");
     let data: serde_json::Value = serde_json::from_str(&run(&["propuestas", "--json"]).0).unwrap();

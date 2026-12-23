@@ -57,15 +57,16 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
     [p?.changes, shown, editing],
   );
   const blocked = p !== undefined && (p.errors.length > 0 || p.outdated);
+  const warned = blocked || error !== null || (p?.breaks.length ?? 0) > 0;
   // What changes is what matters: it starts there. If something is wrong, that goes first.
   useEffect(() => {
     const el = page.current;
-    if (el && (blocked || error)) el.scrollTop = 0;
+    if (el && warned) el.scrollTop = 0;
     const first = el?.querySelector("[data-wire]");
-    if (!el || !first || blocked || error) return;
+    if (!el || !first || warned) return;
     const y = first.getBoundingClientRect().top - el.getBoundingClientRect().top;
     el.scrollTop = y > el.clientHeight - 160 ? el.scrollTop + y - 160 : 0;
-  }, [shown, blocked, error]);
+  }, [shown, warned, error]);
 
   const choose = (x: Proposal) => {
     setChosen(keyOf(x));
@@ -142,6 +143,11 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
             {error && <Warning><span className="whitespace-pre-line"><Code text={error} /></span></Warning>}
             {p.outdated && !editing && <Warning><b>Cambiaste este archivo después de esta propuesta.</b> No lo toqué, y así no se puede aceptar. Con «Editar» la ajustas a lo que hay ahora; si no, recházala y pide otra.</Warning>}
             {p.errors.length > 0 && !error && <Warning><b>Hay que corregirla.</b> {p.errors.map((e, n) => <span key={n} className="block"><Code text={explain(e)} /></span>)}</Warning>}
+            {p.breaks.length > 0 && !editing && !error && (
+              <Warning><b>Si la aceptas, {p.breaks.length === 1 ? "algo deja" : `${p.breaks.length} cosas dejan`} de funcionar.</b>
+                {p.breaks.map((b, n) => <span key={n} className="block">{b.kind === "prompt" ? "El prompt" : "La pieza"} «{b.title}»: <Code text={explain(b.error)} /></span>)}
+              </Warning>
+            )}
             {editing
               ? <textarea className="exact selectable" aria-label="Texto propuesto" spellCheck={false} autoFocus rows={editing.text.split("\n").length + 1} value={editing.text} onChange={(e) => setDraft({ ...editing, text: e.target.value })} />
               : <Text list={p.after} side="after" />}

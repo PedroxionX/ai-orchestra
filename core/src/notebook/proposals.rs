@@ -1,7 +1,7 @@
 //! The tray: what an agent proposes to change, until a person accepts or rejects it.
 //! Proposing never touches the original.
 
-use super::assemble::{Prompt, check_piece};
+use super::assemble::{Library, Prompt, check_piece};
 use super::piece::Piece;
 use super::store::{Kind, Notebooks, Origin, SaveResult};
 use super::{Diagnostic, FORMAT, is_name, is_piece, name_from};
@@ -111,6 +111,15 @@ struct About {
     base: Option<String>,
 }
 
+/// Something that works today and would stop working.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Broken {
+    pub kind: Kind,
+    pub title: String,
+    pub error: Diagnostic,
+}
+
 /// A proposal next to what there is now.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -127,6 +136,8 @@ pub struct Proposal {
     /// Milliseconds since 1970.
     pub created_at: u64,
     pub errors: Vec<Diagnostic>,
+    /// What uses this piece and would stop working. It does not prevent accepting it.
+    pub breaks: Vec<Broken>,
     /// The file changed after this was proposed.
     pub outdated: bool,
     /// The user has not allowed writing in this project's notebook yet.
@@ -331,6 +342,34 @@ impl<'a> Tray<'a> {
         }
     }
 
+    /// Only what is in sight from here: the personal notebook and this project's.
+    fn breaks(&self, f: &Found) -> Vec<Broken> {
+        let Target::Piece(name) = &f.target else { return vec![] };
+        // The project has its own with the same name, so nothing here uses the personal one.
+        let overridden = f.whose == Origin::Personal && self.notebooks.text(Origin::Project, Kind::Piece, name).is_some();
+        let Ok(piece) = Piece::parse(&f.text).and_then(|p| p.named(name)) else { return vec![] };
+        if overridden {
+            return vec![];
+        }
+        let now = self.notebooks.library();
+        let mut then = now.clone();
+        then.insert(name.clone(), Ok(piece));
+        // What was already wrong is not this change's fault.
+        let stops = |check: &dyn Fn(&Library) -> Option<Diagnostic>| check(&now).is_none().then(|| check(&then)).flatten();
+        let first = |errors: Vec<Diagnostic>| errors.into_iter().next();
+        let prompts = self.notebooks.prompts().into_iter().filter_map(|s| {
+            let p = s.content.ok()?;
+            let error = stops(&|l| p.assemble(l).err().and_then(first))?;
+            Some(Broken { kind: Kind::Prompt, title: p.title.clone(), error })
+        });
+        let pieces = self.notebooks.pieces().into_iter().filter(|s| !s.overridden && s.name != *name).filter_map(|s| {
+            let p = s.content.ok()?;
+            let error = stops(&|l| first(check_piece(&p, l)))?;
+            Some(Broken { kind: Kind::Piece, title: s.name, error })
+        });
+        prompts.chain(pieces).collect()
+    }
+
     /// `None` if it is for another project.
     fn view(&self, tray: Origin, id: &str) -> Option<Proposal> {
         let read = |file: &str| read_text(&self.inside(tray, id).ok()?.join(file)).map(|l| l.text);
@@ -353,6 +392,7 @@ impl<'a> Tray<'a> {
             reason: reason.clone(),
             created_at,
             errors,
+            breaks: vec![],
             outdated: false,
             needs_approval: false,
             before: None,
@@ -380,6 +420,7 @@ impl<'a> Tray<'a> {
             action,
             path: self.path(&f),
             errors: self.check(&f.target, &f.text),
+            breaks: self.breaks(&f),
             outdated: hash != f.about.base,
             needs_approval: f.whose == Origin::Project && f.target.in_notebook().is_some() && !self.notebooks.is_approved(),
             before: current.is_some().then_some(compared.before),

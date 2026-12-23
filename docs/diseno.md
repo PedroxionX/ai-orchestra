@@ -347,6 +347,7 @@ huella = "…"
 - **A qué bandeja va:** a la del proyecto, si lo que cambia es del proyecto y este tiene cuaderno. Si no, a la personal, que anota para qué proyecto es.
 - **Confianza:** una propuesta que ya venía en un proyecto solo puede cambiar ese proyecto. Se revisa otra vez al mostrarla y al aceptarla.
 - **Huella:** es la del archivo cuando se propuso. Si lo cambiaste después, no se puede aceptar. Al corregirla en la pantalla, viendo tu versión actual, pasa a ser un cambio sobre esa.
+- **Lo que se rompería:** al cambiar una pieza se vuelven a armar los prompts y piezas que están a la vista, y se avisa cuáles dejarían de funcionar. No impide aceptar. Los prompts de otros proyectos no se revisan.
 - **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial. Solo se escribe lo que estaba en pantalla.
 - **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
 - **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. La de este repositorio es la misma que `init` copia en otros proyectos, y una prueba comprueba sus ejemplos.

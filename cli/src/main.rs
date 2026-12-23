@@ -3,8 +3,8 @@
 use app_core::claude::{When, instructions};
 use app_core::model::{Error, Severity};
 use app_core::notebook::{
-    Diagnostic, NewProposal, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray, check_piece, is_piece,
-    list_of,
+    Broken, Diagnostic, Kind, NewProposal, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray, check_piece,
+    is_piece, list_of,
 };
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
@@ -465,7 +465,7 @@ fn propose(args: &Args, file: &str) -> Result<Answer, Failure> {
                     "Está en la bandeja {where_}: {}, «{}».\nNo cambié el original. Una persona lo revisa en AI Orchestra, en Propuestas.\n{anonymous}",
                     p.action.to_lowercase(),
                     p.title
-                );
+                ) + &breaks(&p, "");
                 Answer { text, data: json!({ "valido": true, "propuesta": proposal_data(&p) }), ok: true }
             }
             Err(Error::Invalid(errors)) => rejected(&errors),
@@ -474,10 +474,21 @@ fn propose(args: &Args, file: &str) -> Result<Answer, Failure> {
     })
 }
 
+/// What would stop working, so whoever proposes it can fix that too.
+fn breaks(p: &Proposal, indent: &str) -> String {
+    let line = |b: &Broken| format!("{indent}Aviso: si se acepta, deja de funcionar {}. {}\n", named(b), b.error);
+    p.breaks.iter().map(line).collect()
+}
+
+fn named(b: &Broken) -> String {
+    format!("{} «{}»", if b.kind == Kind::Prompt { "el prompt" } else { "la pieza" }, b.title)
+}
+
 fn proposal_data(p: &Proposal) -> Value {
     json!({
         "nombre": p.id, "bandeja": if p.tray == Origin::Project { "proyecto" } else { "personal" }, "titulo": p.title, "que_hace": p.action,
-        "archivo": p.path, "autor": p.author, "motivo": p.reason, "cambios": p.changes, "errores": diagnostics(&p.errors), "cambio_por_fuera": p.outdated,
+        "archivo": p.path, "autor": p.author, "motivo": p.reason, "cambios": p.changes, "errores": diagnostics(&p.errors),
+        "deja_de_funcionar": p.breaks.iter().map(|b| json!({ "que": named(b), "error": diagnostics(std::slice::from_ref(&b.error))[0] })).collect::<Vec<_>>(), "cambio_por_fuera": p.outdated,
     })
 }
 
@@ -491,6 +502,7 @@ fn list_proposals(args: &Args) -> Result<Answer, Failure> {
         };
         let author = if p.author.is_empty() { "no lo dice" } else { &p.author };
         format!("{}: {}\n  Archivo: {}\n  Quién: {author}\n  Por qué: {}\n  Estado: {state}\n", p.title, p.action, p.path, p.reason)
+            + &breaks(p, "  ")
     };
     let mut text = if list.is_empty() { "No hay propuestas.\n".into() } else { list.iter().map(describe).collect::<Vec<_>>().join("\n") };
     if elsewhere > 0 {

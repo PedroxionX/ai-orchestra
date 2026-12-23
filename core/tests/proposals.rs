@@ -250,3 +250,38 @@ fn following_only_the_guide_makes_a_valid_piece() {
     assert!(text.contains("resume en 5 renglones o menos") && text.contains("Di primero lo que no probaste"), "{text}");
     assert!(GUIDE.lines().count() < 110, "it stays short");
 }
+
+#[test]
+fn says_what_would_stop_working() {
+    let options = |name: &str| {
+        LIMITS.replace("+++\n\nNo pases de tres.", &format!("\n[opciones.{name}]\ntipo = \"numero\"\n+++\n\nNo pases de {{{{{name}}}}}."))
+    };
+    let using = PROMPT.replace("```pieza tope\n", "```pieza tope\ncuantos = 3\n");
+    let c = Case::new(
+        true,
+        &[
+            ("p/.ai-orchestra/cuaderno/piezas/tope.md", &options("cuantos")),
+            ("p/.ai-orchestra/cuaderno/prompts/ordenar.md", &using),
+            ("p/.ai-orchestra/cuaderno/prompts/simple.md", PROMPT),
+            ("p/.ai-orchestra/cuaderno/prompts/ya-mal.md", &PROMPT.replace("pieza tope", "pieza nada")),
+            (
+                "p/.ai-orchestra/cuaderno/piezas/junta.md",
+                &using.replace("titulo = \"Ordenar\"", "nombre = \"junta\"\ndescripcion = \"Otra\""),
+            ),
+        ],
+    );
+    let p = c.propose("tope.md", None, &options("cuantos").replace("No pases", "Nunca pases")).unwrap();
+    assert_eq!(p.breaks, [], "changing its text breaks nothing");
+    let p = c.propose("tope.md", None, &options("maximo")).unwrap();
+    let broken: Vec<_> = p.breaks.iter().map(|b| (b.kind, b.title.as_str())).collect();
+    assert_eq!(broken, [(Kind::Prompt, "Ordenar"), (Kind::Piece, "junta")]);
+    assert!(p.breaks[0].error.message.contains("cuantos"), "{:?}", p.breaks);
+    // It is up to the person.
+    c.accept(&p).unwrap();
+    assert_eq!(c.read("p/.ai-orchestra/cuaderno/prompts/ordenar.md"), using);
+    // A personal one that the project replaces with its own does not matter here.
+    c.write("mine/piezas/tope.md", LIMITS);
+    c.write("mine/propuestas/x/propuesta.toml", "formato = 1\narchivo = \"piezas/tope.md\"\n");
+    c.write("mine/propuestas/x/archivo.md", &options("otra"));
+    assert_eq!(c.list().iter().find(|p| p.tray == Origin::Personal).unwrap().breaks, []);
+}
