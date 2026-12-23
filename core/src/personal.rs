@@ -3,6 +3,7 @@
 use crate::claude::{OutsidePlace, Permissions};
 use crate::files;
 use crate::model::Error;
+use crate::notebook::Notebooks;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ pub struct Personal {
 pub struct PersonalState {
     pub appearance: Appearance,
     pub permissions: GrantedPermissions,
+    /// Projects whose notebook the user allowed to be written.
+    pub notebooks: Vec<String>,
     /// The last one opened goes first.
     pub recent: Vec<RecentProject>,
 }
@@ -129,6 +132,20 @@ impl Personal {
             personal: home().filter(|_| p.personal).map(|c| c.join(".claude")),
             organization: p.organization.then(|| "/etc/claude-code/CLAUDE.md".into()),
             parent_folders: p.parent_folders,
+        }
+    }
+
+    pub fn notebooks(&self, root: &Path) -> Notebooks {
+        Notebooks::open(self.folder.clone(), Some(root)).with_approval(self.approved(root))
+    }
+
+    pub fn approved(&self, root: &Path) -> bool {
+        self.state.notebooks.iter().any(|n| Path::new(n) == root)
+    }
+
+    pub fn approve(&mut self, root: &Path) {
+        if !self.approved(root) {
+            self.state.notebooks.push(root.display().to_string());
         }
     }
 

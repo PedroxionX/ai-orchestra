@@ -12,14 +12,17 @@ import { IssueRow } from "./IssueList";
 
 const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
-const SECTIONS = [["Cuaderno", BookOpen], ["Arquitectura", Workflow]] as const;
+export type Section = "project" | "notebook";
+const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen]] as const;
 
-export function TopBar({ project, home, recent, appearance, narrow, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
+export function TopBar({ project, home, recent, appearance, narrow, section, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
   project: Project;
   home: string;
   recent: RecentProject[];
   appearance: Appearance;
   narrow: boolean;
+  section: Section;
+  onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
@@ -55,8 +58,8 @@ export function TopBar({ project, home, recent, appearance, narrow, onAppearance
       </DropdownMenu>
 
       <nav className="glass bar" aria-label="Secciones">
-        <button type="button" className="nav" aria-current="page"><Boxes className="size-4" />Proyecto</button>
-        {SECTIONS.map(([label, Icon]) => <button type="button" key={label} className="nav" disabled title="Todavía no está hecho" aria-label={`${label}, todavía no está hecho`}><Icon className="size-4" />{!narrow && label}</button>)}
+        {SECTIONS.map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
+        <button type="button" className="nav" disabled title="Todavía no está hecho" aria-label="Arquitectura, todavía no está hecho"><Workflow className="size-4" />{!narrow && "Arquitectura"}</button>
       </nav>
 
       <div className="glass bar justify-self-end">

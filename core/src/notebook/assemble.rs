@@ -1,10 +1,12 @@
 //! Turns a prompt into the text that gets copied. The window, the web and the terminal all use this.
 
-use super::piece::{Piece, Value};
+use super::piece::{OptionKind, Piece, Value};
 use super::render::{self, Values};
 use super::source::{self, Block, Entry, Raw, Segment};
 use super::{Diagnostic, is_name};
+use serde::Serialize;
 use std::collections::BTreeMap;
+use ts_rs::TS;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
@@ -55,13 +57,75 @@ impl Prompt {
     }
 
     pub fn assemble(&self, library: &Library) -> Result<Assembled, Vec<Diagnostic>> {
-        let mut work = Work { library, path: vec![], used: vec![], errors: vec![] };
-        let text = work.expand(&self.body, None);
+        let mut work = Work::new(library);
+        let parts: Vec<String> = self.body.iter().map(|s| work.expand(s, None)).collect();
+        let text = join(&parts);
         if work.errors.is_empty() && text.is_empty() {
             work.errors.push(Diagnostic::error(1, "El prompt está vacío.", "Escribe algo después del encabezado."));
         }
         if work.errors.is_empty() { Ok(Assembled { text: text + "\n", pieces: work.used }) } else { Err(work.errors) }
     }
+}
+
+/// Each part is its own paragraph. A piece may produce nothing.
+fn join(parts: &[String]) -> String {
+    parts.iter().filter(|p| !p.is_empty()).map(String::as_str).collect::<Vec<_>>().join("\n\n")
+}
+
+/// The result while writing: it shows what can be shown and says what is missing.
+/// Lines count from the start of the body.
+pub fn preview(body: &str, library: &Library) -> Preview {
+    let (segments, errors) = source::segments(&source::clean(body), 1);
+    let mut work = Work::new(library);
+    let mut blocks = vec![];
+    let mut parts = vec![];
+    for s in &segments {
+        let text = work.expand(s, None);
+        let found = std::mem::take(&mut work.errors);
+        let block = if let Segment::Block(b) = s {
+            blocks.push(library.view(b, found));
+            Some(blocks.len() - 1)
+        } else {
+            None
+        };
+        parts.push(Part { block, text });
+    }
+    let complete = errors.is_empty() && blocks.iter().all(|b| b.errors.is_empty());
+    let text = join(&parts.iter().map(|p| p.text.clone()).collect::<Vec<_>>());
+    parts.retain(|p| !p.text.is_empty());
+    Preview { text: (complete && !text.is_empty()).then(|| text + "\n"), parts, blocks, errors }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Preview {
+    /// What gets copied. `None` while something is wrong or there is nothing.
+    pub text: Option<String>,
+    pub parts: Vec<Part>,
+    pub blocks: Vec<BlockView>,
+    /// What does not belong to any block that could be read.
+    pub errors: Vec<Diagnostic>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Part {
+    /// Which block it comes from. `None` if it is the user's own text.
+    pub block: Option<usize>,
+    pub text: String,
+}
+
+/// A piece placed in a prompt, ready for its form.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct BlockView {
+    pub raw: String,
+    pub piece: String,
+    /// With the initial ones included.
+    pub values: Values,
+    /// The options written in the block; the rest have their initial value.
+    pub written: Vec<String>,
+    pub errors: Vec<Diagnostic>,
 }
 
 pub fn uses(body: &[Segment], piece: &str) -> bool {
@@ -73,6 +137,71 @@ impl Library {
         self.pieces.insert(name, piece);
     }
 
+    fn piece(&self, name: &str) -> Option<&Piece> {
+        self.pieces.get(name)?.as_ref().ok()
+    }
+
+    fn view(&self, b: &Block, errors: Vec<Diagnostic>) -> BlockView {
+        let piece = self.piece(&b.piece);
+        let mut written: Vec<String> = b.values.iter().map(|e| e.key.clone()).collect();
+        written.extend(piece.and_then(|p| p.primary.clone()).filter(|_| b.shorthand.is_some()));
+        BlockView {
+            raw: b.raw.clone(),
+            piece: b.piece.clone(),
+            values: piece.map(|p| resolve(b, p, None).0).unwrap_or_default(),
+            written,
+            errors,
+        }
+    }
+
+    /// A block ready to insert, with a first value where one is needed and there is no doubt how it looks.
+    pub fn new_block(&self, name: &str) -> Option<BlockView> {
+        let piece = self.piece(name)?;
+        let needed =
+            piece.options.iter().filter(|o| o.required && o.initial.is_none() && matches!(o.kind, OptionKind::Number | OptionKind::One));
+        let mut values: Values = piece.options.iter().filter_map(|o| Some((o.name.clone(), o.initial.clone()?))).collect();
+        values.extend(needed.map(|o| (o.name.clone(), o.sample())));
+        self.edit_block(&format!("```pieza {name}\n```"), &values)
+    }
+
+    /// The same block with other values. Comments and the order of what does not change are kept.
+    pub fn edit_block(&self, raw: &str, values: &Values) -> Option<BlockView> {
+        let read = |raw: &str| match &source::segments(raw, 1).0[..] {
+            [Segment::Block(b)] => Some(b.clone()),
+            _ => None,
+        };
+        let block = read(raw)?;
+        let piece = self.piece(&block.piece)?;
+        let inner = block.raw.split_once('\n').and_then(|(_, r)| r.rsplit_once('\n')).map_or("", |(c, _)| c);
+        let mut table: toml_edit::DocumentMut = inner.parse().ok()?;
+        let before = resolve(&block, piece, None).0;
+        for o in &piece.options {
+            let new = values.get(&o.name).filter(|v| !v.is_empty() || o.initial.is_some());
+            let same = before.get(&o.name) == new && (table.contains_key(&o.name) || new == o.initial.as_ref());
+            if new == o.initial.as_ref() {
+                table.remove(&o.name);
+            } else if let (Some(v), false) = (new, same) {
+                let item = v.item();
+                match table.get_mut(&o.name).and_then(|i| i.as_value_mut()) {
+                    Some(old) => {
+                        let decor = old.decor().clone();
+                        *old = item;
+                        *old.decor_mut() = decor;
+                    }
+                    None => table[&o.name] = toml_edit::value(item),
+                }
+            } else if new.is_none() {
+                table.remove(&o.name);
+            }
+        }
+        let inner = table.to_string();
+        let inner = if inner.trim().is_empty() { String::new() } else { format!("{}\n", inner.trim_end()) };
+        let block = read(&format!("```pieza {}\n{inner}```", piece.name))?;
+        let mut work = Work::new(self);
+        work.expand(&Segment::Block(block.clone()), None);
+        Some(self.view(&block, work.errors))
+    }
+
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.pieces.keys().map(String::as_str)
     }
@@ -82,9 +211,12 @@ impl Library {
 pub fn check_piece(piece: &Piece, library: &Library) -> Vec<Diagnostic> {
     let mut library = library.clone();
     library.insert(piece.name.clone(), Ok(piece.clone()));
-    let mut work = Work { library: &library, path: vec![piece.name.clone()], used: vec![], errors: vec![] };
+    let mut work = Work::new(&library);
+    work.path.push(piece.name.clone());
     // Without values: only what the piece itself writes matters here.
-    work.expand(&piece.body, Some((piece, &Values::new())));
+    for s in &piece.body {
+        work.expand(s, Some((piece, &Values::new())));
+    }
     work.errors
 }
 
@@ -96,24 +228,21 @@ struct Work<'a> {
     errors: Vec<Diagnostic>,
 }
 
-impl Work<'_> {
-    fn expand(&mut self, body: &[Segment], inside: Option<(&Piece, &Values)>) -> String {
-        let mut parts = vec![];
-        for s in body {
-            parts.push(match (s, inside) {
-                (Segment::Text(t), None) => t.clone(),
-                (Segment::Text(t), Some((piece, values))) => render::fill(t, &piece.options, values),
-                (Segment::Block(b), _) => match self.piece(b, inside.map(|(p, _)| p)) {
-                    Ok(text) => text,
-                    Err(errors) => {
-                        self.errors.extend(errors);
-                        continue;
-                    }
-                },
-            });
+impl<'a> Work<'a> {
+    fn new(library: &'a Library) -> Self {
+        Self { library, path: vec![], used: vec![], errors: vec![] }
+    }
+
+    /// `inside` is the piece this belongs to, with its values.
+    fn expand(&mut self, segment: &Segment, inside: Option<(&Piece, &Values)>) -> String {
+        match (segment, inside) {
+            (Segment::Text(t), None) => t.clone(),
+            (Segment::Text(t), Some((piece, values))) => render::fill(t, &piece.options, values),
+            (Segment::Block(b), _) => self.piece(b, inside.map(|(p, _)| p)).unwrap_or_else(|errors| {
+                self.errors.extend(errors);
+                String::new()
+            }),
         }
-        parts.retain(|p| !p.is_empty());
-        parts.join("\n\n")
     }
 
     fn piece(&mut self, b: &Block, parent: Option<&Piece>) -> Result<String, Vec<Diagnostic>> {
@@ -131,22 +260,25 @@ impl Work<'_> {
                 return Err(vec![Diagnostic::error(b.line, format!("No existe la pieza `{name}`."), format!("Las que hay son: {known}."))]);
             }
         };
-        let values = resolve(b, piece, parent)?;
+        let (values, errors) = resolve(b, piece, parent);
+        if !errors.is_empty() {
+            return Err(errors);
+        }
         if !self.used.contains(name) {
             self.used.push(name.clone());
         }
         self.path.push(name.clone());
         let before = self.errors.len();
-        let text = self.expand(&piece.body, Some((piece, &values)));
+        let parts: Vec<String> = piece.body.iter().map(|s| self.expand(s, Some((piece, &values)))).collect();
         self.path.pop();
         let inner = self.errors.split_off(before).into_iter().map(|e| e.in_piece(name));
         self.errors.extend(inner);
-        Ok(text)
+        Ok(join(&parts))
     }
 }
 
-/// The values of a block, completed with the initial ones.
-fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> Result<Values, Vec<Diagnostic>> {
+/// The values of a block, completed with the initial ones, and what is wrong with them.
+fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> (Values, Vec<Diagnostic>) {
     let name = &piece.name;
     let mut errors = vec![];
     let mut values: Values = piece.options.iter().filter_map(|o| Some((o.name.clone(), o.initial.clone()?))).collect();
@@ -203,7 +335,7 @@ fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> Result<Values, V
         }
     }
     errors.sort_by_key(|e| e.line);
-    if errors.is_empty() { Ok(values) } else { Err(errors) }
+    (values, errors)
 }
 
 /// An option of the outer piece written as a value of the inner one: it would reach the final text as is.

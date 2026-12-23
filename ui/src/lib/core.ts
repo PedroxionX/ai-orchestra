@@ -2,12 +2,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Appearance } from "@/types/Appearance";
+import type { BlockView } from "@/types/BlockView";
 import type { CanvasLayout } from "@/types/CanvasLayout";
+import type { Diagnostic } from "@/types/Diagnostic";
+import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
 import type { Instructions } from "@/types/Instructions";
+import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
+import type { Origin } from "@/types/Origin";
 import type { OutsidePlace } from "@/types/OutsidePlace";
+import type { Preview } from "@/types/Preview";
 import type { ProjectView } from "@/types/ProjectView";
+import type { PromptDocument } from "@/types/PromptDocument";
+import type { SaveResult } from "@/types/SaveResult";
 import type { Startup } from "@/types/Startup";
 
 export const core = {
@@ -20,6 +28,21 @@ export const core = {
   setPermission: (place: OutsidePlace, allowed: boolean) => invoke<void>("set_permission", { place, allowed }),
   saveAppearance: (appearance: Appearance) => invoke<void>("save_appearance", { appearance }),
   saveCanvas: (canvas: CanvasLayout) => invoke<void>("save_canvas", { canvas }),
+  notebook: () => invoke<NotebookState>("notebook"),
+  approveNotebook: () => invoke<void>("approve_notebook"),
+  readPrompt: (origin: Origin, name: string) => invoke<PromptDocument>("read_prompt", { origin, name }),
+  createPrompt: (origin: Origin, title: string) => invoke<string>("create_prompt", { origin, title }),
+  savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => invoke<SaveResult>("save_prompt", { origin, name, title, body, expected }),
+  preview: (body: string) => invoke<Preview>("preview_prompt", { body }),
+  newBlock: (piece: string) => invoke<BlockView | null>("new_block", { piece }),
+  editBlock: (raw: string, values: BlockView["values"]) => invoke<BlockView | null>("edit_block", { raw, values }),
+  readPiece: (origin: Origin, name: string) => invoke<Document>("read_piece", { origin, name }),
+  checkPiece: (content: string) => invoke<Diagnostic[]>("check_piece_text", { content }),
+  savePiece: (origin: Origin, name: string, content: string, expected: string | null) => invoke<SaveResult>("save_piece", { origin, name, content, expected }),
+  createPiece: (origin: Origin, name: string, description: string, content: string) => invoke<SaveResult>("create_piece", { origin, name, description, content }),
+  markUsed: (origin: Origin, name: string, when: string) => invoke<string>("mark_used", { origin, name, when }),
+  readUsed: (origin: Origin, file: string) => invoke<string>("read_used", { origin, file }),
+  exportText: (name: string, content: string) => invoke<boolean>("export_text", { name, content }),
   onProjectChanged: (listener: (view: ProjectView) => void) => listen<ProjectView>("project-changed", (e) => listener(e.payload)),
 };
 

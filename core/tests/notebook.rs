@@ -3,7 +3,11 @@
 mod common;
 
 use app_core::model::Error;
-use app_core::notebook::{Kind, Library, Notebooks, OptionKind, Origin, Piece, Prompt, Value, check_piece};
+use app_core::notebook::{
+    Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, SaveResult, Value, Values, check_piece, name_from,
+    piece_from_text, preview,
+};
+use app_core::personal::Personal;
 use common::write_files;
 use std::path::Path;
 
@@ -321,9 +325,108 @@ fn a_project_notebook_cannot_reach_outside() {
     write_files(d.path(), &[("fuera/secreto.md", &piece("secreto", "", "Clave.")), ("p/.cuaderno/piezas/a.md", &piece("a", "", "x"))]);
     symlink(d.path().join("fuera/secreto.md"), root.join(".cuaderno/piezas/secreto.md")).unwrap();
     symlink(d.path().join("fuera"), root.join(".cuaderno/prompts")).unwrap();
-    let n = Notebooks::open(d.path().join("yo"), Some(&root));
+    let n = Notebooks::open(d.path().join("yo"), Some(&root)).with_approval(true);
     let e = assemble("```pieza secreto\n```", &n.library()).unwrap_err();
     assert!(e.contains("fuera del proyecto") && !e.contains("Clave"), "{e}");
     assert!(n.save(Origin::Project, Kind::Prompt, "x", "x", None).is_err());
     assert!(!d.path().join("fuera/x.md").exists());
+}
+
+fn values(list: &[(&str, Value)]) -> Values {
+    list.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
+}
+
+#[test]
+fn the_preview_shows_what_it_can_and_matches_the_final_text() {
+    let l = initial();
+    let body = "Hola.\n\n```pieza limites\n```\n\nAdiós.\n";
+    let p = preview(body, &l);
+    assert_eq!(p.text.unwrap(), assemble(body, &l).unwrap());
+    assert_eq!(p.parts.iter().map(|p| p.block).collect::<Vec<_>>(), [None, Some(0), None]);
+
+    let Preview { text, parts, blocks, errors } = preview("Hola.\n\n```pieza mockups\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
+    assert_eq!((text, parts.len(), blocks.len(), errors.len()), (None, 1, 1, 1));
+    // What is right is kept, so the form can show it.
+    assert_eq!(blocks[0].values["capturas"], Value::Number(4));
+    assert!(blocks[0].errors[0].message.contains("le falta `cantidad`") && blocks[0].errors[0].line == Some(3));
+    assert_eq!(errors[0].line, Some(8));
+    assert_eq!(preview("", &l).text, None);
+}
+
+#[test]
+fn the_form_changes_only_what_it_must() {
+    let l = initial();
+    let new = l.new_block("mockups").unwrap();
+    assert_eq!((new.raw.as_str(), new.errors.len()), ("```pieza mockups\ncantidad = 2\n```", 0));
+    let raw = "```pieza mockups 3\n# para revisar rápido\ncapturas = 6 # pocas\n```";
+    let edit = |raw: &str, change: &[(&str, Value)]| {
+        let mut v = preview(raw, &l).blocks[0].values.clone();
+        v.extend(values(change));
+        l.edit_block(raw, &v).unwrap().raw
+    };
+    assert_eq!(
+        edit(raw, &[("capturas", Value::Number(4))]),
+        "```pieza mockups\n# para revisar rápido\ncapturas = 4 # pocas\ncantidad = 3\n```"
+    );
+    // Going back to the initial value removes the line.
+    let one = edit(&new.raw, &[("detenerse", Value::YesNo(false))]);
+    assert_eq!(one, "```pieza mockups\ncantidad = 2\ndetenerse = false\n```");
+    assert_eq!(edit(&one, &[("detenerse", Value::YesNo(true))]), new.raw);
+    let long: Vec<String> = ["Lo puedo abrir y usar. Un plan no cuenta.", "Dice \"hola\" y C:\\ sin romperse."].map(String::from).into();
+    let b = l.edit_block("```pieza terminado-cuando\n```", &values(&[("condiciones", Value::List(long.clone()))])).unwrap();
+    assert_eq!(b.raw.lines().count(), 6, "{}", b.raw);
+    assert_eq!((b.values["condiciones"].clone(), b.errors.len()), (Value::List(long), 0));
+    assert_eq!(l.edit_block(&b.raw, &values(&[])).unwrap().raw, "```pieza terminado-cuando\n```");
+}
+
+#[test]
+fn a_prompt_is_created_edited_and_kept_whole() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let me = Origin::Personal;
+    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí").unwrap(), "redisenar-la-pagina-si");
+    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí").unwrap(), "redisenar-la-pagina-si-2");
+    assert_eq!(name_from("¡!"), "sin-titulo");
+    let name = "redisenar-la-pagina-si";
+    let file = d.path().join("prompts").join(format!("{name}.md"));
+    std::fs::write(&file, "+++\n# mío\nformato = 1\ntitulo = \"A\" # corto\n+++\nuno\n").unwrap();
+    let p = n.prompt(me, name).unwrap();
+    assert_eq!((p.title.as_str(), p.body.as_str()), ("A", "uno\n"));
+    let SaveResult::Saved(hash) = n.save_prompt(me, name, "A", "dos\n\n```pieza limites\n```\n\n", &p.hash).unwrap() else { panic!() };
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "+++\n# mío\nformato = 1\ntitulo = \"A\" # corto\n+++\n\ndos\n\n```pieza limites\n```\n"
+    );
+    assert_eq!(n.save_prompt(me, name, "A", "tres", &p.hash).unwrap(), SaveResult::ChangedOutside);
+    n.save_prompt(me, name, "Dice \"B\"", "tres", &hash).unwrap();
+    assert_eq!(n.prompt(me, name).unwrap().title, "Dice \"B\"");
+}
+
+#[test]
+fn a_selected_text_becomes_a_piece() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let text = piece_from_text("saludo", "Para \"empezar\"", "Hola.\n\n```pieza limites\n```\n");
+    assert!(matches!(n.save_piece(Origin::Personal, "saludo", &text, None), Ok(SaveResult::Saved(_))));
+    assert!(assemble("```pieza saludo\n```", &n.library()).unwrap().starts_with("Hola.\n\nHaz lo que pido"));
+    let circle = text.replace("limites", "saludo");
+    assert!(matches!(n.save_piece(Origin::Personal, "saludo", &circle, None), Err(Error::Invalid(_))));
+    let view = NotebookView::from(&n);
+    assert_eq!(view.pieces.iter().find(|p| p.name == "limites").unwrap().uses.len(), 1);
+}
+
+#[test]
+fn a_project_is_read_only_until_its_notebook_is_approved() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("p");
+    std::fs::create_dir(&root).unwrap();
+    let mut me = Personal::open(d.path().join("yo"));
+    assert!(matches!(me.notebooks(&root).create_prompt(Origin::Project, "x"), Err(Error::NotApproved)));
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    me.approve(&root);
+    me.save().unwrap();
+    let me = Personal::open(d.path().join("yo"));
+    me.notebooks(&root).create_prompt(Origin::Project, "x").unwrap();
+    assert!(root.join(".cuaderno/prompts/x.md").exists());
+    assert!(!me.approved(d.path()));
 }

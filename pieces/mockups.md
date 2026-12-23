@@ -10,6 +10,12 @@ obligatoria = true
 minimo = 2
 maximo = 6
 
+[opciones.capturas]
+etiqueta = "Máximo de capturas"
+tipo = "numero"
+minimo = 1
+frase = "Haz como máximo {{capturas}} capturas para revisar y no te quedes puliendo sin fin."
+
 [opciones.modos]
 tipo = "varias"
 valores = ["claro", "oscuro"]
@@ -23,12 +29,6 @@ ejemplo = "la semana completa"
 frase = """
 Todas cubren:
 - {{cubrir}}"""
-
-[opciones.capturas]
-etiqueta = "Máximo de capturas"
-tipo = "numero"
-minimo = 1
-frase = "Haz como máximo {{capturas}} capturas para revisar y no te quedes puliendo sin fin."
 
 [opciones.detenerse]
 etiqueta = "Detenerse y esperar mi respuesta"

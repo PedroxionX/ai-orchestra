@@ -2,6 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app_core::claude::{Instructions, OutsidePlace, instructions};
+use app_core::model::Error;
+use app_core::notebook::{
+    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, SaveResult, Values,
+    check_piece, piece_from_text, preview,
+};
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, home};
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
 use serde::Serialize;
@@ -54,7 +59,7 @@ impl AppState {
     }
 }
 
-fn text(e: app_core::model::Error) -> String {
+fn text(e: Error) -> String {
     e.to_string()
 }
 
@@ -149,6 +154,110 @@ fn save_canvas(canvas: CanvasLayout, app: State<AppState>) -> Reply<()> {
     lock(&app.personal).save_canvas(project.root(), &canvas).map_err(text)
 }
 
+#[derive(Serialize, TS)]
+#[ts(export)]
+struct NotebookState {
+    view: NotebookView,
+    /// Whether the user allowed writing in the project's notebook.
+    approved: bool,
+}
+
+impl AppState {
+    fn notebooks(&self) -> Reply<Notebooks> {
+        let project = self.project()?;
+        Ok(lock(&self.personal).notebooks(project.root()))
+    }
+}
+
+#[tauri::command(async)]
+fn notebook(app: State<AppState>) -> Reply<NotebookState> {
+    let approved = lock(&app.personal).approved(app.project()?.root());
+    Ok(NotebookState { view: NotebookView::from(&app.notebooks()?), approved })
+}
+
+/// Called after the user saw which folder it is and accepted.
+#[tauri::command]
+fn approve_notebook(app: State<AppState>) -> Reply<()> {
+    let project = app.project()?;
+    let mut p = lock(&app.personal);
+    p.approve(project.root());
+    p.save().map_err(text)
+}
+
+#[tauri::command(async)]
+fn read_prompt(origin: Origin, name: String, app: State<AppState>) -> Reply<PromptDocument> {
+    app.notebooks()?.prompt(origin, &name).map_err(text)
+}
+
+#[tauri::command(async)]
+fn create_prompt(origin: Origin, title: String, app: State<AppState>) -> Reply<String> {
+    app.notebooks()?.create_prompt(origin, &title).map_err(text)
+}
+
+#[tauri::command(async)]
+fn save_prompt(origin: Origin, name: String, title: String, body: String, expected: String, app: State<AppState>) -> Reply<SaveResult> {
+    app.notebooks()?.save_prompt(origin, &name, &title, &body, &expected).map_err(text)
+}
+
+#[tauri::command(async)]
+fn preview_prompt(body: String, app: State<AppState>) -> Reply<Preview> {
+    Ok(preview(&body, &app.notebooks()?.library()))
+}
+
+#[tauri::command(async)]
+fn new_block(piece: String, app: State<AppState>) -> Reply<Option<BlockView>> {
+    Ok(app.notebooks()?.library().new_block(&piece))
+}
+
+#[tauri::command(async)]
+fn edit_block(raw: String, values: Values, app: State<AppState>) -> Reply<Option<BlockView>> {
+    Ok(app.notebooks()?.library().edit_block(&raw, &values))
+}
+
+#[tauri::command(async)]
+fn read_piece(origin: Origin, name: String, app: State<AppState>) -> Reply<Document> {
+    app.notebooks()?.read(origin, Kind::Piece, &name).map_err(text)
+}
+
+/// What is wrong with a piece while it is being written.
+#[tauri::command(async)]
+fn check_piece_text(content: String, app: State<AppState>) -> Reply<Vec<Diagnostic>> {
+    let library = app.notebooks()?.library();
+    Ok(match Piece::parse(&content) {
+        Ok(p) => check_piece(&p, &library).into_iter().chain(p.warnings).collect(),
+        Err(errors) => errors,
+    })
+}
+
+#[tauri::command(async)]
+fn save_piece(origin: Origin, name: String, content: String, expected: Option<String>, app: State<AppState>) -> Reply<SaveResult> {
+    app.notebooks()?.save_piece(origin, &name, &content, expected.as_deref()).map_err(text)
+}
+
+#[tauri::command(async)]
+fn create_piece(origin: Origin, name: String, description: String, content: String, app: State<AppState>) -> Reply<SaveResult> {
+    app.notebooks()?.save_piece(origin, &name, &piece_from_text(&name, &description, &content), None).map_err(text)
+}
+
+#[tauri::command(async)]
+fn mark_used(origin: Origin, name: String, when: String, app: State<AppState>) -> Reply<String> {
+    app.notebooks()?.mark_used(origin, &name, &when).map_err(text)
+}
+
+#[tauri::command(async)]
+fn read_used(origin: Origin, file: String, app: State<AppState>) -> Reply<String> {
+    app.notebooks()?.read_used(origin, &file).map_err(text)
+}
+
+/// Saves the final text wherever the user chooses in the system's dialog. `false` if they cancel.
+#[tauri::command(async)]
+fn export_text(name: String, content: String, app: AppHandle) -> Reply<bool> {
+    let dialog = app.dialog().file().set_title("Guardar el resultado").set_file_name(format!("{name}.md")).add_filter("Markdown", &["md"]);
+    let Some(file) = dialog.blocking_save_file() else { return Ok(false) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, content).map(|()| true).map_err(|e| format!("No pude guardar «{}»: {e}", path.display()))
+}
+
 fn main() {
     let folder = Personal::default_folder().expect("no encuentro tu carpeta personal");
     tauri::Builder::default()
@@ -163,7 +272,22 @@ fn main() {
             outline,
             set_permission,
             save_appearance,
-            save_canvas
+            save_canvas,
+            notebook,
+            approve_notebook,
+            read_prompt,
+            create_prompt,
+            save_prompt,
+            preview_prompt,
+            new_block,
+            edit_block,
+            read_piece,
+            check_piece_text,
+            save_piece,
+            create_piece,
+            mark_used,
+            read_used,
+            export_text
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo abrir la ventana");

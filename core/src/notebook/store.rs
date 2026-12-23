@@ -2,13 +2,15 @@
 
 use super::assemble::{Library, Prompt, check_piece};
 use super::piece::Piece;
-use super::{Diagnostic, is_name};
+use super::{Diagnostic, FORMAT, is_name, name_from, source};
 use crate::files;
 use crate::model::Error;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+use ts_rs::TS;
 
 /// The notebook's folder inside a project.
 pub const PROJECT_FOLDER: &str = ".cuaderno";
@@ -25,14 +27,16 @@ const INITIAL_PIECES: [(&str, &str); 7] = [
     ("terminado-cuando", include_str!("../../../pieces/terminado-cuando.md")),
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
     Personal,
     Project,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, rename = "NotebookKind")]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Piece,
@@ -51,10 +55,40 @@ impl Kind {
 const USED: &str = "usados";
 
 /// The text of a file, with what is needed to notice whether it changed.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct Document {
     pub text: String,
     pub hash: String,
+}
+
+/// A prompt open for editing. The header stays in the file; only its title is shown.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct PromptDocument {
+    pub title: String,
+    pub body: String,
+    pub hash: String,
+}
+
+/// Saving does not fail when the file changed outside: the user decides what to do.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum SaveResult {
+    /// With the new fingerprint.
+    Saved(String),
+    ChangedOutside,
+}
+
+/// The exact text a prompt had one day.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct UsedPrompt {
+    pub file: String,
+    pub origin: Origin,
+    /// Milliseconds since 1970.
+    pub saved_at: u64,
 }
 
 /// A piece or a prompt found in a notebook. If it is wrong, it says why instead.
@@ -68,7 +102,8 @@ pub struct Stored<T> {
 }
 
 /// Who would change if a piece changes.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct Usage {
     pub kind: Kind,
     pub name: String,
@@ -78,12 +113,19 @@ pub struct Usage {
 pub struct Notebooks {
     personal: PathBuf,
     project: Option<PathBuf>,
+    approved: bool,
 }
 
 impl Notebooks {
     /// The project's is used if its folder exists; nothing is created here.
     pub fn open(personal: PathBuf, project_root: Option<&Path>) -> Self {
-        Self { personal, project: project_root.map(|r| r.join(PROJECT_FOLDER)) }
+        Self { personal, project: project_root.map(|r| r.join(PROJECT_FOLDER)), approved: false }
+    }
+
+    /// A project is read-only until the user approves its notebook's folder, once.
+    pub fn with_approval(mut self, approved: bool) -> Self {
+        self.approved = approved;
+        self
     }
 
     pub fn pieces(&self) -> Vec<Stored<Piece>> {
@@ -141,6 +183,67 @@ impl Notebooks {
         Ok(files::fingerprint(text.as_bytes()))
     }
 
+    pub fn prompt(&self, origin: Origin, name: &str) -> Result<PromptDocument, Error> {
+        let Document { text, hash } = self.read(origin, Kind::Prompt, name)?;
+        // The body may still have mistakes: they are fixed while editing.
+        let text = source::clean(&text);
+        let (header, body) = source::split(&text).map_err(Error::Invalid)?;
+        let title = Prompt::parse(&format!("+++\n{header}\n+++\n")).map_err(Error::Invalid)?.title;
+        Ok(PromptDocument { title, body: body.trim_start_matches('\n').into(), hash })
+    }
+
+    /// Creates an empty prompt and returns its name, which comes from the title.
+    pub fn create_prompt(&self, origin: Origin, title: &str) -> Result<String, Error> {
+        let base = name_from(title);
+        for n in 1.. {
+            let name = if n == 1 { base.clone() } else { format!("{base}-{n}") };
+            match self.save(origin, Kind::Prompt, &name, &prompt_text(&format!("formato = {FORMAT}\n"), title, "")?, None) {
+                Err(Error::Exists(_)) => {}
+                other => return other.map(|_| name),
+            }
+        }
+        unreachable!("there is always a free number")
+    }
+
+    /// Keeps whatever else the header has.
+    pub fn save_prompt(&self, origin: Origin, name: &str, title: &str, body: &str, expected: &str) -> Result<SaveResult, Error> {
+        let current = match self.read(origin, Kind::Prompt, name) {
+            Ok(d) if d.hash == expected => source::clean(&d.text),
+            Ok(_) | Err(Error::Unavailable(_)) => return Ok(SaveResult::ChangedOutside),
+            Err(e) => return Err(e),
+        };
+        let (header, _) = source::split(&current).map_err(Error::Invalid)?;
+        result(self.save(origin, Kind::Prompt, name, &prompt_text(header, title, body)?, Some(expected)))
+    }
+
+    /// A piece with mistakes is not saved: others depend on it.
+    pub fn save_piece(&self, origin: Origin, name: &str, text: &str, expected: Option<&str>) -> Result<SaveResult, Error> {
+        let piece = Piece::parse(text).and_then(|p| p.named(name)).map_err(Error::Invalid)?;
+        let errors = check_piece(&piece, &self.library());
+        if !errors.is_empty() {
+            return Err(Error::Invalid(errors));
+        }
+        result(self.save(origin, Kind::Piece, name, text, expected))
+    }
+
+    /// The most recent goes first.
+    pub fn used(&self) -> Vec<UsedPrompt> {
+        let mut list = vec![];
+        for origin in [Origin::Project, Origin::Personal] {
+            for file in self.files(origin, USED) {
+                let path = self.base(origin).map(|b| b.join(USED).join(format!("{file}.md")));
+                let saved = path.and_then(|p| fs::metadata(p).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok());
+                list.push(UsedPrompt { file, origin, saved_at: saved.map_or(0, |d| d.as_millis() as u64) });
+            }
+        }
+        list.sort_by(|a, b| b.saved_at.cmp(&a.saved_at).then_with(|| b.file.cmp(&a.file)));
+        list
+    }
+
+    pub fn read_used(&self, origin: Origin, file: &str) -> Result<String, Error> {
+        self.text_in(origin, USED, file).ok_or_else(|| Error::Unavailable(file.into()))?
+    }
+
     /// Keeps the exact text a prompt had when it was used. It never changes again.
     /// `when` comes from whoever knows the user's clock: `2026-12-22-1403`.
     pub fn mark_used(&self, origin: Origin, name: &str, when: &str) -> Result<String, Error> {
@@ -181,6 +284,9 @@ impl Notebooks {
     fn writable(&self, origin: Origin, folder: &str) -> Result<PathBuf, Error> {
         let base = self.base(origin).ok_or_else(|| Error::Unavailable(PROJECT_FOLDER.into()))?;
         let path = base.join(folder);
+        if origin == Origin::Project && !self.approved {
+            return Err(Error::NotApproved);
+        }
         if origin == Origin::Project && [base, &path].iter().any(|p| p.is_symlink()) {
             return Err(Error::Unavailable(format!("{PROJECT_FOLDER}/{folder}")));
         }
@@ -209,6 +315,11 @@ impl Notebooks {
         if starts_with_initial(origin, kind, &folder) {
             return INITIAL_PIECES.iter().map(|(n, _)| n.to_string()).collect();
         }
+        self.files(origin, kind.folder())
+    }
+
+    fn files(&self, origin: Origin, folder: &str) -> Vec<String> {
+        let Some(folder) = self.base(origin).map(|b| b.join(folder)) else { return vec![] };
         let files = fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path());
         let names = files.filter(|p| p.extension().is_some_and(|e| e == "md")).filter_map(|p| Some(p.file_stem()?.to_str()?.to_string()));
         let mut list: Vec<String> = names.collect();
@@ -218,15 +329,18 @@ impl Notebooks {
 
     /// `None` if it does not exist.
     fn text(&self, origin: Origin, kind: Kind, name: &str) -> Option<Result<String, Error>> {
+        if starts_with_initial(origin, kind, &self.base(origin)?.join(kind.folder())) {
+            return INITIAL_PIECES.iter().find(|(n, _)| *n == name).map(|(_, t)| Ok(t.to_string()));
+        }
+        self.text_in(origin, kind.folder(), name)
+    }
+
+    fn text_in(&self, origin: Origin, folder: &str, name: &str) -> Option<Result<String, Error>> {
         if name.contains(['/', '\\']) {
             return None;
         }
         let base = self.base(origin)?;
-        let folder = base.join(kind.folder());
-        if starts_with_initial(origin, kind, &folder) {
-            return INITIAL_PIECES.iter().find(|(n, _)| *n == name).map(|(_, t)| Ok(t.to_string()));
-        }
-        let path = folder.join(format!("{name}.md"));
+        let path = base.join(folder).join(format!("{name}.md"));
         let real = path.canonicalize().ok()?;
         // What a project brings is not trusted: its notebook cannot point outside of it.
         if origin == Origin::Project && !base.parent()?.canonicalize().is_ok_and(|root| real.starts_with(root.join(PROJECT_FOLDER))) {
@@ -244,6 +358,27 @@ impl Notebooks {
 /// Not saved yet: agents may only be able to read this folder, so listing must not write.
 fn starts_with_initial(origin: Origin, kind: Kind, folder: &Path) -> bool {
     origin == Origin::Personal && kind == Kind::Piece && !folder.exists()
+}
+
+fn result(saved: Result<String, Error>) -> Result<SaveResult, Error> {
+    match saved {
+        Ok(hash) => Ok(SaveResult::Saved(hash)),
+        Err(Error::ChangedOutside(_)) => Ok(SaveResult::ChangedOutside),
+        Err(e) => Err(e),
+    }
+}
+
+/// Changes the title and nothing else in the header.
+fn prompt_text(header: &str, title: &str, body: &str) -> Result<String, Error> {
+    let mut header: toml_edit::DocumentMut = header.parse().map_err(|e: toml_edit::TomlError| Error::Notebook(e.to_string()))?;
+    let title = title.trim();
+    let title = if title.is_empty() { "Sin título" } else { title };
+    if header.get("titulo").and_then(|t| t.as_str()) != Some(title) {
+        header["titulo"] = toml_edit::value(title);
+    }
+    let body = body.trim_matches('\n');
+    let body = if body.is_empty() { String::new() } else { format!("\n{body}\n") };
+    Ok(format!("+++\n{}\n+++\n{body}", header.to_string().trim_end()))
 }
 
 fn library_of(list: &[Stored<Piece>]) -> Library {

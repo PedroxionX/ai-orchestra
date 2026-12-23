@@ -191,6 +191,8 @@ pub enum Error {
     Notebook(String),
     #[error("«{0}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.")]
     BadName(String),
+    #[error("Todavía no apruebas que se guarde en el cuaderno de este proyecto.")]
+    NotApproved,
     #[error("Ya existe «{0}».")]
     Exists(String),
     #[error("«{0}» cambió por fuera mientras lo editabas. No lo toqué.")]

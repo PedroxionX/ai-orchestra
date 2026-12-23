@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useState } from "react";
 export interface Link {
   from: string;
   to: string;
-  tone?: "brand" | "error";
+  tone?: "brand" | "error" | "piece";
   label?: string;
 }
 
@@ -35,12 +35,17 @@ export function Wires({ host, links }: { host: RefObject<HTMLElement | null>; li
     const watch = new ResizeObserver(update);
     watch.observe(el);
     for (const child of el.querySelectorAll("[data-wire]")) watch.observe(child);
-    return () => watch.disconnect();
+    // Whatever is inside something that scrolls moves with it.
+    el.addEventListener("scroll", update, { capture: true, passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("scroll", update, { capture: true });
+    };
   }, [host, links]);
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
       {paths.map(({ d, link, x, y }) => {
-        const color = link.tone === "error" ? "var(--error)" : link.tone === "brand" ? "var(--brand)" : "var(--line-2)";
+        const color = link.tone === "error" ? "var(--error)" : link.tone === "brand" ? "var(--brand)" : link.tone === "piece" ? "var(--piece)" : "var(--line-2)";
         return (
           <g key={`${link.from}>${link.to}`}>
             <path d={d} fill="none" stroke={color} strokeWidth={link.tone ? 2.25 : 1.75} strokeDasharray={link.tone === "error" ? "5 5" : undefined} />

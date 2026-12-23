@@ -5,20 +5,25 @@ mod piece;
 mod render;
 mod source;
 mod store;
+mod view;
 
-pub use assemble::{Assembled, Library, Prompt, check_piece};
-pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of};
-pub use store::{Document, Kind, Notebooks, Origin, PROJECT_FOLDER, Stored, Usage};
+pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, check_piece, preview};
+pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text};
+pub use render::Values;
+pub use store::{Document, Kind, Notebooks, Origin, PROJECT_FOLDER, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
+pub use view::{NotebookView, PieceView, PromptView};
 
 use crate::model::Severity;
 use serde::Serialize;
 use std::fmt;
+use ts_rs::TS;
 
 /// The version of the format this program writes. It also opens the earlier ones.
 pub const FORMAT: i64 = 1;
 
 /// Something to fix in a prompt or a piece.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct Diagnostic {
     pub severity: Severity,
     /// The piece whose file has it, if it is not in the file being read.
@@ -55,6 +60,33 @@ impl fmt::Display for Diagnostic {
         write!(f, "{}", self.message)?;
         if self.fix.is_empty() { Ok(()) } else { write!(f, " {}", self.fix) }
     }
+}
+
+/// A name for a file out of a title: «Rediseñar la pantalla» → `redisenar-la-pantalla`.
+pub fn name_from(title: &str) -> String {
+    let plain = |c: char| match c {
+        'á' | 'à' | 'ä' | 'â' => 'a',
+        'é' | 'è' | 'ë' | 'ê' => 'e',
+        'í' | 'ì' | 'ï' | 'î' => 'i',
+        'ó' | 'ò' | 'ö' | 'ô' => 'o',
+        'ú' | 'ù' | 'ü' | 'û' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        c if c.is_ascii_alphanumeric() => c,
+        _ => '-',
+    };
+    let text: String = title.to_lowercase().chars().map(plain).collect();
+    let mut name = String::new();
+    for word in text.split('-').filter(|w| !w.is_empty()) {
+        if !name.is_empty() && name.len() + word.len() > 50 {
+            break;
+        }
+        if !name.is_empty() {
+            name.push('-');
+        }
+        name.extend(word.chars().take(50));
+    }
+    if name.is_empty() { "sin-titulo".into() } else { name }
 }
 
 /// Names of pieces and prompts are also file names.

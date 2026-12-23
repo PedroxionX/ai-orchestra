@@ -37,6 +37,8 @@ pub struct Block {
     pub shorthand: Option<String>,
     pub values: Vec<Entry>,
     pub line: u32,
+    /// As it is in the file, without the line break at the end.
+    pub raw: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,7 +48,22 @@ pub struct Source {
 }
 
 pub fn parse(text: &str) -> Result<Source, Vec<Diagnostic>> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n");
+    let text = clean(text);
+    let (header, body) = split(&text)?;
+    let first_body_line = line_at(&text, text.len() - body.len());
+    let header = table(header, 2).map_err(|d| vec![d])?;
+    check_format(&header).map_err(|d| vec![d])?;
+    let (body, errors) = segments(body, first_body_line);
+    if errors.is_empty() { Ok(Source { header, body }) } else { Err(errors) }
+}
+
+/// Without the marks some systems add.
+pub fn clean(text: &str) -> String {
+    text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n")
+}
+
+/// The header, without its marks, and what follows.
+pub fn split(text: &str) -> Result<(&str, &str), Vec<Diagnostic>> {
     let missing = || {
         vec![Diagnostic::error(
             1,
@@ -64,10 +81,7 @@ pub fn parse(text: &str) -> Result<Source, Vec<Diagnostic>> {
     if !tail.trim().is_empty() {
         return Err(missing());
     }
-    let first_body_line = line_at(&text, text.len() - body.len());
-    let header = table(header, 2).map_err(|d| vec![d])?;
-    check_format(&header).map_err(|d| vec![d])?;
-    Ok(Source { header, body: segments(body, first_body_line)? })
+    Ok((header, body))
 }
 
 /// Files made by a newer version must not be misread.
@@ -87,7 +101,8 @@ fn check_format(header: &[Entry]) -> Result<(), Diagnostic> {
 }
 
 /// Splits the text at its `pieza` blocks. Everything else stays exactly as written.
-fn segments(body: &str, first_line: u32) -> Result<Vec<Segment>, Vec<Diagnostic>> {
+/// A block with errors is left out and explained.
+pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) {
     let mut found = vec![];
     let mut errors = vec![];
     let mut at = 0;
@@ -126,7 +141,7 @@ fn segments(body: &str, first_line: u32) -> Result<Vec<Segment>, Vec<Diagnostic>
         }
     }
     push_text(&mut found, &body[at..]);
-    if errors.is_empty() { Ok(found) } else { Err(errors) }
+    (found, errors)
 }
 
 fn is_block(info: &str) -> bool {
@@ -164,7 +179,7 @@ fn block(info: &str, raw: &str, line: u32) -> Result<Block, Diagnostic> {
             "Agrega un renglón con ``` después de sus opciones.",
         ));
     }
-    Ok(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line })
+    Ok(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line, raw: raw.into() })
 }
 
 /// Reads TOML. `first_line` is where it starts in the file.

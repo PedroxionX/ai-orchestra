@@ -4,12 +4,13 @@ import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
 import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
 import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/components/Inspector";
 import { SearchDialog } from "@/components/SearchDialog";
-import { TopBar } from "@/components/TopBar";
+import { type Section, TopBar } from "@/components/TopBar";
 import { core, messageOf } from "@/lib/core";
 import { useLoaded, useWindowWidth } from "@/lib/hooks";
 import { isLater, relevant } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
+import { Notebook } from "@/notebook/Notebook";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { OutsidePlace } from "@/types/OutsidePlace";
@@ -44,6 +45,8 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const narrow = width < 1180;
   const panel = narrow ? 304 : 360;
 
+  const [section, setSection] = useState<Section>("project");
+  const [notebookOpened, setNotebookOpened] = useState(false);
   const [selected, setSelected] = useState("");
   const [view, setView] = useState<View>("canvas");
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
@@ -91,6 +94,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const go = useCallback((path: string) => {
     const found = project.find(path);
     if (!found) return;
+    setSection("project");
     setSelected(found.id);
     const group = found.type === "file" ? project.groupOf(path) : undefined;
     setOpen((s) => {
@@ -180,6 +184,8 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
 
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {/* Kept as it is while in the notebook: coming back finds everything in its place. */}
+      <div style={section === "project" ? undefined : { visibility: "hidden" }} inert={section !== "project"}>
       {shownView === "canvas" && (
         <Canvas ref={canvas} project={project} options={options} edgesOf={report} selected={selectedTile(item.id, selected)} order={order} isDimmed={isDimmed} hand={hand} panel={panel + 16} bottom={() => (bars.current?.offsetHeight ?? 48) + 40} theme={theme}
           onSelect={pick} onActivate={activate} onClose={close} onMove={(id, offset) => setMoved((m) => ({ ...m, [id]: offset }))} />
@@ -187,8 +193,6 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
       {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} />}
-
-      <TopBar project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={go} />
 
       {showPanel && (
         <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
@@ -256,6 +260,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
         )}
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
+      </div>
+      {notebookOpened && <Notebook root={project.view.root} version={project} active={section === "notebook"} onNotice={onNotice} />}
+      <TopBar section={section} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={go} />
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

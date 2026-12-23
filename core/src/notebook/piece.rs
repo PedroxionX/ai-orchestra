@@ -2,7 +2,8 @@
 
 use super::source::{self, Entry, Raw, Segment};
 use super::{Diagnostic, is_name, render};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Piece {
@@ -17,7 +18,8 @@ pub struct Piece {
     pub warnings: Vec<Diagnostic>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct OptionSpec {
     pub name: String,
     pub label: String,
@@ -33,7 +35,8 @@ pub struct OptionSpec {
     pub example: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum OptionKind {
     Text,
@@ -43,6 +46,12 @@ pub enum OptionKind {
     One,
     Several,
     List,
+}
+
+/// Starts a piece from a text the user already had.
+pub fn piece_from_text(name: &str, description: &str, text: &str) -> String {
+    let quote = |t: &str| toml::Value::String(t.trim().into()).to_string();
+    format!("+++\nformato = {}\nnombre = {}\ndescripcion = {}\n+++\n\n{}\n", super::FORMAT, quote(name), quote(description), text.trim())
 }
 
 /// The names people write in the files.
@@ -62,7 +71,8 @@ impl OptionKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, rename = "OptionValue")]
 #[serde(untagged)]
 pub enum Value {
     YesNo(bool),
@@ -72,6 +82,24 @@ pub enum Value {
 }
 
 impl Value {
+    /// For writing it in a file. A long list takes one line per item, so changes compare well.
+    pub(super) fn item(&self) -> toml_edit::Value {
+        match self {
+            Value::YesNo(b) => (*b).into(),
+            Value::Number(n) => (*n).into(),
+            Value::Text(t) => t.as_str().into(),
+            Value::List(l) => {
+                let mut list: toml_edit::Array = l.iter().map(String::as_str).collect();
+                if l.iter().map(|t| t.chars().count() + 4).sum::<usize>() > 72 {
+                    list.iter_mut().for_each(|v| v.decor_mut().set_prefix("\n  "));
+                    list.set_trailing("\n");
+                    list.set_trailing_comma(true);
+                }
+                list.into()
+            }
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         match self {
             Value::YesNo(b) => !b,

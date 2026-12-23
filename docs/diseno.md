@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 a 3: el explorador en escritorio, el núcleo del cuaderno y el comando. El comando se llama aquí `cuaderno` de forma provisional.
+**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando. El comando se llama aquí `cuaderno` de forma provisional.
 
 ## 1. Partes del sistema
 
@@ -270,6 +270,9 @@ arquitectura.toml   solo en el del proyecto
 
 - **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si borras una, no vuelve.
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
+- **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
+- **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
+- **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
 - **Propuesta:** trae el archivo propuesto, quién lo hizo, por qué y la huella de lo que quiere cambiar. Si tú lo cambiaste mientras tanto, avisa antes de aceptar.
 - **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial.
 - **Git:** `propuestas/` se ignora por defecto; lo demás se puede versionar.

@@ -74,9 +74,9 @@ export function App() {
       ) : (
         startup && <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
       )}
-      <div role="status" className="pointer-events-none fixed inset-x-0 top-20 z-50 grid place-items-center">
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 grid place-items-center">
         {(notice || (opening && project)) && (
-          <div className="glass pointer-events-auto flex max-w-[560px] items-center gap-3 py-2.5 pr-2 pl-4">
+          <div className="glass pointer-events-auto flex max-w-[440px] items-center gap-3 py-2.5 pr-2 pl-4">
             <span className="selectable">{notice ?? "Abriendo el proyecto…"}</span>
             {notice && <button type="button" className="icon-btn" aria-label="Cerrar aviso" onClick={() => setNotice(null)}><X className="size-4" /></button>}
           </div>
