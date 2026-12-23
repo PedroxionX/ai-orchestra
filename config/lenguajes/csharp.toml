@@ -16,4 +16,6 @@ consulta = '''
 (field_declaration (variable_declaration type: (_) @campo.tipo (variable_declarator name: (identifier) @campo.nombre))) @campo
 (property_declaration type: (_) @campo.tipo name: (identifier) @campo.nombre) @campo
 (method_declaration returns: (_) @metodo.tipo name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(constructor_declaration name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(enum_member_declaration name: (_) @opcion.nombre) @opcion
 '''

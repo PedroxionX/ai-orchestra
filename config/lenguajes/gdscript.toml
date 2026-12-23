@@ -1,0 +1,23 @@
+[lenguajes.gdscript]
+nombre = "GDScript"
+marca = "Gd"
+color = "azul"
+extensiones = ["gd"]
+pruebas = ["{}_test"]
+gramatica = "gdscript"
+visibilidad = "publico"
+guion_es_privado = true
+devuelve = " -> "
+consulta = '''
+; Con `class_name`, todo el archivo es esa clase.
+(source (class_name_statement name: (_) @nombre)) @clase
+(class_definition name: (_) @nombre) @clase
+(extends_statement (type) @hereda)
+(enum_definition name: (_) @nombre) @enumeracion
+(enumerator left: (_) @opcion.nombre) @opcion
+(signal_statement name: (_) @senal.nombre parameters: (_)? @senal.parametros) @senal
+(const_statement name: (_) @constante.nombre type: (type)? @constante.tipo) @constante
+(variable_statement name: (_) @campo.nombre type: (type)? @campo.tipo) @campo
+(constructor_definition "_init" @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(function_definition name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type)? @metodo.tipo) @metodo
+'''

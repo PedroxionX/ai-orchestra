@@ -1,0 +1,23 @@
+[lenguajes.javascript]
+nombre = "JavaScript"
+marca = "Js"
+color = "ocre"
+extensiones = ["js", "mjs", "cjs", "jsx"]
+pruebas = ["{}.test", "{}.spec"]
+gramatica = "javascript"
+visibilidad = "publico"
+fuera_de_clase = { export = "publico" }
+consulta = '''
+(class_declaration name: (_) @nombre) @clase
+(class_heritage (_) @hereda)
+(class_body (field_definition property: (_) @campo.nombre) @campo)
+(class_body (method_definition name: (_) @metodo.nombre parameters: (_) @metodo.parametros) @metodo)
+; Fuera de una función: lo demás es de adentro y nadie más lo ve.
+(program [(lexical_declaration (variable_declarator name: (identifier) @metodo.nombre value: [(arrow_function parameters: (_) @metodo.parametros) (arrow_function parameter: (_) @metodo.parametros) (function_expression parameters: (_) @metodo.parametros)])) @metodo (export_statement (lexical_declaration (variable_declarator name: (identifier) @metodo.nombre value: [(arrow_function parameters: (_) @metodo.parametros) (arrow_function parameter: (_) @metodo.parametros) (function_expression parameters: (_) @metodo.parametros)])) @metodo)])
+(program [(lexical_declaration "const" (variable_declarator name: (identifier) @constante.nombre)) @constante (export_statement (lexical_declaration "const" (variable_declarator name: (identifier) @constante.nombre)) @constante)])
+(program [(lexical_declaration "let" (variable_declarator name: (identifier) @campo.nombre)) @campo (export_statement (lexical_declaration "let" (variable_declarator name: (identifier) @campo.nombre)) @campo)])
+(program [(variable_declaration (variable_declarator name: (identifier) @campo.nombre)) @campo (export_statement (variable_declaration (variable_declarator name: (identifier) @campo.nombre)) @campo)])
+(function_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(generator_function_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(export_statement "export" @seccion)
+'''

@@ -1,0 +1,22 @@
+[lenguajes.go]
+nombre = "Go"
+marca = "Go"
+color = "azul"
+extensiones = ["go"]
+pruebas = ["{}_test"]
+gramatica = "go"
+mayuscula_es_publica = true
+devuelve = " "
+consulta = '''
+(type_spec name: (_) @nombre type: (struct_type)) @estructura
+(type_spec name: (_) @nombre type: (interface_type)) @interfaz
+(type_spec name: (_) @nombre) @tipo
+(type_alias name: (_) @nombre) @tipo
+(field_declaration !name type: (_) @hereda)
+(field_declaration name: (_) @campo.nombre type: (_) @campo.tipo) @campo
+(var_spec name: (identifier) @campo.nombre type: (_)? @campo.tipo) @campo
+(const_spec name: (identifier) @constante.nombre type: (_)? @constante.tipo) @constante
+(method_elem name: (_) @metodo.nombre parameters: (_) @metodo.parametros result: (_)? @metodo.tipo) @metodo
+(function_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros result: (_)? @metodo.tipo) @metodo
+(method_declaration receiver: (parameter_list (parameter_declaration type: (_) @metodo.de)) name: (_) @metodo.nombre parameters: (_) @metodo.parametros result: (_)? @metodo.tipo) @metodo
+'''

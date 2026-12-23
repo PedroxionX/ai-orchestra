@@ -1,76 +1,10 @@
-# Lenguajes que se reconocen, todavía sin datos UML.
-
-[lenguajes.rust]
-nombre = "Rust"
-marca = "Rs"
-color = "rojo"
-extensiones = ["rs"]
-
-[lenguajes.javascript]
-nombre = "JavaScript"
-marca = "Js"
-color = "ocre"
-extensiones = ["js", "mjs", "cjs", "jsx"]
-
-[lenguajes.go]
-nombre = "Go"
-marca = "Go"
-color = "azul"
-extensiones = ["go"]
-
-[lenguajes.kotlin]
-nombre = "Kotlin"
-marca = "Kt"
-color = "ciruela"
-extensiones = ["kt", "kts"]
-
-[lenguajes.c]
-nombre = "C"
-marca = "C"
-color = "gris"
-extensiones = ["c", "h"]
-
-[lenguajes.cpp]
-nombre = "C++"
-marca = "C+"
-color = "azul"
-extensiones = ["cpp", "cc", "cxx", "hpp"]
-
-[lenguajes.gdscript]
-nombre = "GDScript"
-marca = "Gd"
-color = "azul"
-extensiones = ["gd"]
+# Lenguajes que se reconocen, sin leer su estructura.
 
 [lenguajes.sombreador]
 nombre = "Sombreador"
 marca = "Sh"
 color = "ciruela"
 extensiones = ["gdshader", "glsl", "hlsl", "wgsl"]
-
-[lenguajes.ruby]
-nombre = "Ruby"
-marca = "Rb"
-color = "rojo"
-extensiones = ["rb"]
-
-[lenguajes.php]
-nombre = "PHP"
-marca = "Ph"
-color = "ciruela"
-extensiones = ["php"]
-
-[lenguajes.swift]
-nombre = "Swift"
-marca = "Sw"
-color = "naranja"
-extensiones = ["swift"]
-
-[lenguajes.dart]
-nombre = "Dart"
-marca = "Da"
-color = "azul"
-extensiones = ["dart"]
 
 [lenguajes.lua]
 nombre = "Lua"

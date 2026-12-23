@@ -9,11 +9,21 @@ use std::collections::BTreeMap;
 use ts_rs::TS;
 
 const FILE_KINDS: &str = include_str!("../../config/tipos.toml");
-const LANGUAGES: [&str; 5] = [
+const LANGUAGES: [&str; 15] = [
     include_str!("../../config/lenguajes/java.toml"),
     include_str!("../../config/lenguajes/python.toml"),
     include_str!("../../config/lenguajes/typescript.toml"),
     include_str!("../../config/lenguajes/csharp.toml"),
+    include_str!("../../config/lenguajes/rust.toml"),
+    include_str!("../../config/lenguajes/c.toml"),
+    include_str!("../../config/lenguajes/go.toml"),
+    include_str!("../../config/lenguajes/javascript.toml"),
+    include_str!("../../config/lenguajes/kotlin.toml"),
+    include_str!("../../config/lenguajes/php.toml"),
+    include_str!("../../config/lenguajes/ruby.toml"),
+    include_str!("../../config/lenguajes/swift.toml"),
+    include_str!("../../config/lenguajes/dart.toml"),
+    include_str!("../../config/lenguajes/gdscript.toml"),
     include_str!("../../config/lenguajes/otros.toml"),
 ];
 const COLORS: [&str; 8] = ["acento", "azul", "ciruela", "naranja", "verde", "ocre", "rojo", "gris"];
@@ -106,6 +116,20 @@ pub struct LanguageConfig {
     pub underscore_is_private: bool,
     #[serde(default, rename = "omitir_parametros")]
     pub omit_params: Vec<String>,
+    /// Inside a struct, when it is not the same as inside a class.
+    #[serde(rename = "visibilidad_en_estructura")]
+    pub struct_visibility: Option<Visibility>,
+    /// Outside of a class: what each word means. The empty one is when there is none.
+    #[serde(rename = "fuera_de_clase")]
+    pub outside: Option<BTreeMap<String, Visibility>>,
+    #[serde(default, rename = "mayuscula_es_publica")]
+    pub capital_is_public: bool,
+    /// What goes between the parameters and what it returns; `: ` if it is not said.
+    #[serde(rename = "devuelve")]
+    pub returns: Option<String>,
+    /// Languages that use each other's code share it; if it is not said, it is the badge.
+    #[serde(rename = "familia")]
+    pub family: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

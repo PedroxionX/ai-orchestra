@@ -4,6 +4,7 @@ import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
 import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
 import { ArchitectureSection } from "@/architecture/ArchitectureSection";
 import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/components/Inspector";
+import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { type Section, TopBar } from "@/components/TopBar";
 import { core, messageOf } from "@/lib/core";
@@ -58,6 +59,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const version = useMemo(() => ({ project, tray }), [project, tray]);
   const [indexOpened, setIndexOpened] = useState(false);
   const [selected, setSelected] = useState("");
+  const [outline, setOutline] = useState<Outline>(NOTHING_SEEN);
   const [view, setView] = useState<View>("canvas");
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
   const [moved, setMoved] = useState<CanvasLayout["moved"]>(saved.moved);
@@ -214,12 +216,13 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
-      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} />}
+      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} />}
       {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
       {showPanel && (
         <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
-          {item.type === "file" ? <FileInspector {...common} file={item.file} onRead={() => setView("reading")} />
+          {item.type === "file" ? <FileInspector {...common} file={item.file} outline={outline} onOutline={(next) => setOutline((o) => ({ ...o, ...next }))}
+              onRead={(line) => { setOutline((o) => ({ ...o, at: line === null ? null : { path: item.id, line } })); setView("reading"); }} />
             : item.type === "group" ? <GroupInspector {...common} group={item.group} />
             : <FolderInspector {...common} home={home} node={item.node} instructions={instructions} onAllow={allow} />}
         </div>

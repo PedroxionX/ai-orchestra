@@ -18,4 +18,6 @@ consulta = '''
 (field_declaration type: (_) @campo.tipo declarator: (variable_declarator name: (identifier) @campo.nombre)) @campo
 (record_declaration parameters: (formal_parameters (formal_parameter type: (_) @campo.tipo name: (identifier) @campo.nombre) @campo))
 (method_declaration type: (_) @metodo.tipo name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(constructor_declaration name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+(enum_constant name: (_) @opcion.nombre) @opcion
 '''

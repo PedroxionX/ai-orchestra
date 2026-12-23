@@ -191,3 +191,22 @@ fn shows_the_architecture_and_how_to_make_it() {
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert!(data["arquitectura"].is_null() && data["encargo"].is_string(), "{out}");
 }
+
+#[test]
+fn shows_the_structure_of_a_file() {
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../examples/central-reservas-mirador/servicios/reservas/src/main/java/mx/mirador/reservas/ReservaService.java"
+    );
+    let (out, _, code) = run(&["estructura", file], "");
+    assert!(
+        code == 0 && out.starts_with("servicios/reservas/") && out.contains("    9   + método cancelar(UUID, String): Reembolso\n"),
+        "{out}"
+    );
+    let (out, _, _) = run(&["estructura", file, "--json"], "");
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(data["estructura"][0]["contiene"][4]["visibilidad"], "protegido", "{out}");
+    let guide = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/central-reservas-mirador/AGENTS.md");
+    assert_eq!(run(&["estructura", guide], "").2, 1);
+    assert_eq!(run(&["estructura"], "").2, 2);
+}

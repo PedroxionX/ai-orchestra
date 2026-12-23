@@ -1,0 +1,25 @@
+[lenguajes.swift]
+nombre = "Swift"
+marca = "Sw"
+color = "naranja"
+extensiones = ["swift"]
+gramatica = "swift"
+visibilidad = "paquete"
+devuelve = " -> "
+consulta = '''
+(class_declaration declaration_kind: ["class" "actor"] name: (_) @nombre) @clase
+(class_declaration declaration_kind: "struct" name: (_) @nombre) @estructura
+(class_declaration declaration_kind: "enum" name: (_) @nombre) @enumeracion
+(class_declaration declaration_kind: "extension" name: (_) @nombre) @implementa
+(protocol_declaration name: (_) @nombre) @interfaz
+(typealias_declaration name: (_) @nombre) @tipo
+(inheritance_specifier inherits_from: (_) @hereda)
+(enum_entry name: (simple_identifier) @opcion.nombre . data_contents: (_)? @opcion.datos) @opcion
+(property_declaration name: (pattern bound_identifier: (simple_identifier) @campo.nombre) (type_annotation (_) @campo.tipo)?) @campo
+(protocol_property_declaration name: (pattern bound_identifier: (simple_identifier) @campo.nombre) (type_annotation (_) @campo.tipo)?) @campo
+(init_declaration name: "init" @metodo.nombre) @metodo
+(function_declaration name: (simple_identifier) @metodo.nombre) @metodo
+(function_declaration name: (simple_identifier) @metodo.nombre "->" . (_) @metodo.tipo) @metodo
+(protocol_function_declaration name: (simple_identifier) @metodo.nombre) @metodo
+(protocol_function_declaration name: (simple_identifier) @metodo.nombre "->" . (_) @metodo.tipo) @metodo
+'''

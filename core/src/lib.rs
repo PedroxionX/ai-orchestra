@@ -18,7 +18,7 @@ pub mod personal;
 pub mod places;
 pub mod prepare;
 mod project;
-mod uml;
+pub mod structure;
 mod view;
 mod watch;
 

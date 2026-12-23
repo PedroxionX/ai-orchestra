@@ -44,6 +44,8 @@ pub struct LanguageBadge {
     pub name: String,
     pub badge: String,
     pub color: String,
+    /// The app can read what its files declare.
+    pub structure: bool,
 }
 
 impl From<&Class> for ClassCard {
@@ -62,8 +64,12 @@ impl From<&Class> for ClassCard {
 
 impl From<&Project> for ProjectView {
     fn from(p: &Project) -> Self {
-        let badge =
-            |l: &crate::config::LanguageConfig| LanguageBadge { name: l.name.clone(), badge: l.badge.clone(), color: l.color.clone() };
+        let badge = |l: &crate::config::LanguageConfig| LanguageBadge {
+            name: l.name.clone(),
+            badge: l.badge.clone(),
+            color: l.color.clone(),
+            structure: l.grammar.is_some(),
+        };
         Self {
             name: p.name(),
             root: p.root().display().to_string(),

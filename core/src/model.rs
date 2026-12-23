@@ -147,7 +147,8 @@ pub struct Member {
     pub type_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
+#[ts(export)]
 pub enum Visibility {
     #[serde(rename = "publico")]
     Public,
@@ -159,15 +160,20 @@ pub enum Visibility {
     Private,
 }
 
+impl Visibility {
+    pub fn sign(self) -> char {
+        match self {
+            Self::Public => '+',
+            Self::Protected => '#',
+            Self::Package => '~',
+            Self::Private => '-',
+        }
+    }
+}
+
 impl std::fmt::Display for Member {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let sign = match self.visibility {
-            Visibility::Public => '+',
-            Visibility::Protected => '#',
-            Visibility::Package => '~',
-            Visibility::Private => '-',
-        };
-        write!(f, "{sign} {}{}", self.name, self.params.as_deref().unwrap_or(""))?;
+        write!(f, "{} {}{}", self.visibility.sign(), self.name, self.params.as_deref().unwrap_or(""))?;
         match &self.type_name {
             Some(t) => write!(f, ": {t}"),
             None => Ok(()),
@@ -185,6 +191,8 @@ pub enum Error {
     Secret(String),
     #[error("«{0}» no es texto o es demasiado grande para mostrarse.")]
     NotText(String),
+    #[error("Todavía no sé leer la estructura de «{0}».")]
+    NoStructure(String),
     #[error("La configuración incluida tiene un error: {0}")]
     Config(String),
     #[error("No puedo avisar de los cambios en la carpeta: {0}")]

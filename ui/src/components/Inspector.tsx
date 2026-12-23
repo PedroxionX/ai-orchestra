@@ -12,6 +12,7 @@ import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { ProjectFile } from "@/types/ProjectFile";
 import { Code, IssueRow } from "./IssueList";
 import { isMarkdown, Markdown } from "./Markdown";
+import { type Outline, StructureTree } from "./StructureTree";
 
 interface Common {
   project: Project;
@@ -19,21 +20,26 @@ interface Common {
   onNotice: (text: string) => void;
 }
 
-function Panel({ title, note, tag, children, footer }: { title: string; note: string; tag: ReactNode; children: ReactNode; footer?: ReactNode }) {
+function Panel({ title, note, tag, tabs, children, footer }: { title: string; note: string; tag: ReactNode; tabs?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     <aside className="panel flex h-full flex-col overflow-hidden" aria-label="Detalles">
-      <header className="flex items-start gap-2 border-b border-line px-4 py-3.5">
-        <div className="min-w-0 flex-1">
-          <h2 className="title selectable">{title}</h2>
-          <small className="block [overflow-wrap:anywhere]">{note}</small>
+      <header className="border-b border-line px-4 py-3.5">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="title selectable">{title}</h2>
+            <small className="block [overflow-wrap:anywhere]">{note}</small>
+          </div>
+          {tag}
         </div>
-        {tag}
+        {tabs}
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">{children}</div>
+      {children}
       {footer && <footer className="flex gap-2 border-t border-line bg-surface-2 px-4 py-3">{footer}</footer>}
     </aside>
   );
 }
+
+const Body = ({ children }: { children: ReactNode }) => <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">{children}</div>;
 
 const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section>
@@ -74,18 +80,26 @@ function Links({ project, list, incoming, onOpen }: { project: Project; list: Co
   });
 }
 
-export function FileInspector({ project, file, onOpen, onNotice, onRead }: Common & { file: ProjectFile; onRead: () => void }) {
+export function FileInspector({ project, file, outline, onOutline, onOpen, onNotice, onRead }: Common & { file: ProjectFile; outline: Outline; onOutline: (next: Partial<Outline>) => void; onRead: (line: number | null) => void }) {
   const look = lookOf(project, file);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
   const issues = project.issues.get(file.path) ?? [];
   const { level, rule } = file.reason;
+  const structured = file.language !== null && project.view.languages[file.language]?.structure === true;
+  const tab = structured ? outline.tab : "details";
   return (
     <Panel title={nameOf(file.path)} note={parentOf(file.path) || project.view.name}
       tag={<span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>}
+      tabs={structured && (
+        <div className="seg mt-3 flex!" role="tablist" aria-label="Qué ver del archivo">
+          {(["structure", "details"] as const).map((t) => <button type="button" role="tab" key={t} className="flex-1" aria-selected={t === tab} aria-pressed={t === tab} onClick={() => onOutline({ tab: t })}>{t === "structure" ? "Estructura" : "Detalles"}</button>)}
+        </div>
+      )}
       footer={<>
-        <button type="button" className="btn flex-1" onClick={onRead}><BookOpen className="size-4" />Leer completo</button>
+        <button type="button" className="btn flex-1" onClick={() => onRead(null)}><BookOpen className="size-4" />Leer completo</button>
         <button type="button" className="btn" onClick={async () => onNotice((await copy(file.path)) ? "Ruta copiada." : "No pude copiar la ruta.")}><Copy className="size-4" />Copiar ruta</button>
       </>}>
+      {tab === "structure" ? <StructureTree key={file.path} project={project} path={file.path} outline={outline} onOutline={onOutline} onPick={onRead} /> : <Body>
       {issues.length > 0 && <div>{issues.map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} fix />)}</div>}
       <Section title={`Por qué es «${look.kindName}»`}>
         <p className="text-soft">
@@ -103,6 +117,7 @@ export function FileInspector({ project, file, onOpen, onNotice, onRead }: Commo
           </div>
         )}
       </Section>
+      </Body>}
     </Panel>
   );
 }
@@ -129,6 +144,7 @@ export function FolderInspector({ project, home, node, instructions, onOpen, onA
   return (
     <Panel title={node.path || project.view.name} note={plural(node.total, "archivo") + (node.path || !project.view.hidden_files ? "" : `. ${plural(project.view.hidden_files, "oculto")} por posibles secretos`)}
       tag={<span className="tag"><Terminal />Claude Code</span>}>
+      <Body>
       <Section title="Lo que recibe un agente aquí, en orden">
         {instructions.error && <p className="text-error">{instructions.error}</p>}
         {instructions.data && !items.length && <p className="text-soft">Nada: no hay instrucciones para esta carpeta.</p>}
@@ -152,6 +168,7 @@ export function FolderInspector({ project, home, node, instructions, onOpen, onA
       {near.length > 0 && <Section title={node.path ? "Problemas que le afectan" : "Problemas"} count={near.length}>{near.slice(0, LIMIT).map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} />)}</Section>}
       {far.length > 0 && <Section title="En el resto del proyecto" count={far.length}>{far.slice(0, 8).map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} />)}</Section>}
       <small className="block">Es lo que hace Claude Code de fábrica. Sus ajustes pueden cambiarlo.</small>
+      </Body>
     </Panel>
   );
 }
@@ -161,10 +178,10 @@ export function GroupInspector({ project, group, onOpen }: Common & { group: Fil
   const kind = project.view.kinds[group.kind];
   return (
     <Panel title={group.folder || project.view.name} note={`${plural(group.count, "archivo")}${group.extension ? ` .${group.extension}` : ""} parecidos, juntos en un cuadro`} tag={<span className="tag">{kind?.name}</span>}>
-      <Section title="Archivos" count={files.length}>
+      <Body><Section title="Archivos" count={files.length}>
         {files.slice(0, 200).map((f) => <button type="button" key={f.path} className="link-row" onClick={() => onOpen(f.path)}><span className="[overflow-wrap:anywhere]">{nameOf(f.path)}</span></button>)}
         {files.length > 200 && <small>Y {files.length - 200} más. Búscalos por nombre con Ctrl K.</small>}
-      </Section>
+      </Section></Body>
     </Panel>
   );
 }

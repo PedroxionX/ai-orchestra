@@ -1,0 +1,25 @@
+[lenguajes.rust]
+nombre = "Rust"
+marca = "Rs"
+color = "rojo"
+extensiones = ["rs"]
+gramatica = "rust"
+visibilidad = "privado"
+devuelve = " -> "
+consulta = '''
+(struct_item name: (_) @nombre) @estructura
+(union_item name: (_) @nombre) @estructura
+(enum_item name: (_) @nombre) @enumeracion
+(trait_item name: (_) @nombre) @interfaz
+(impl_item type: (_) @nombre) @implementa
+(mod_item name: (_) @nombre) @modulo
+(type_item name: (_) @nombre) @tipo
+(trait_bounds (_) @hereda)
+(impl_item trait: (_) @hereda)
+(enum_variant name: (_) @opcion.nombre body: (ordered_field_declaration_list)? @opcion.datos) @opcion
+(field_declaration name: (_) @campo.nombre type: (_) @campo.tipo) @campo
+(static_item name: (_) @campo.nombre type: (_) @campo.tipo) @campo
+(const_item name: (_) @constante.nombre type: (_) @constante.tipo) @constante
+(function_item name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (_)? @metodo.tipo) @metodo
+(function_signature_item name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (_)? @metodo.tipo) @metodo
+'''

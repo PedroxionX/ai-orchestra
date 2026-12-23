@@ -13,6 +13,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, data_folder, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
+use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -134,6 +135,11 @@ fn open(path: String, window: AppHandle, app: State<AppState>) -> Reply<OpenedPr
 #[tauri::command(async)]
 fn read(path: String, app: State<AppState>) -> Reply<FileContent> {
     app.project()?.content(&path).map_err(text)
+}
+
+#[tauri::command(async)]
+fn structure(path: String, app: State<AppState>) -> Reply<Structure> {
+    app.project()?.structure(&path).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -435,6 +441,7 @@ fn main() {
             choose_folder,
             open,
             read,
+            structure,
             received_instructions,
             outline,
             set_permission,

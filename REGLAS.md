@@ -18,7 +18,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto) y `mockup-bitacora-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado` y `mockup-estructura-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -34,6 +34,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
+- Al elegir un archivo de código en el lienzo, el panel abre en Estructura: un árbol en el orden del archivo. Elegir algo lleva a su línea. Detalles queda en la otra pestaña.
 - El lienzo es propio. Si hay muchas conexiones, se ven solo las del cuadro elegido y la pantalla lo dice.
 - El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra y avisa si una de sus fuentes cambió. Cada parte propia y cada versión se comprueban contra un archivo del proyecto.
 - Pensada para pantallas de alta resolución.

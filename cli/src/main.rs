@@ -10,6 +10,7 @@ use app_core::notebook::{
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
+use app_core::structure::Symbol;
 use app_core::{Project, outline};
 use serde_json::{Value, json};
 use std::io::{ErrorKind, IsTerminal, Read, Write};
@@ -27,6 +28,7 @@ No cambia ningún archivo sin que una persona lo acepte.
                                     Deja un cambio en la bandeja, sin tocar el original; una persona decide
   ai-orchestra propuestas           Lo que hay en la bandeja, quién lo propuso y por qué
   ai-orchestra mapa [carpeta]       Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+  ai-orchestra estructura archivo   Lo que declara un archivo de código, con su línea y quién puede usarlo
   ai-orchestra arquitectura         Las partes del proyecto y cómo se hablan; si no hay diagrama, cómo hacerlo
   ai-orchestra init                 Prepara el proyecto: guía de entrada e índice de dónde trabajar, si aceptas
   ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
@@ -148,12 +150,16 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["propuestas"] => list_proposals(args),
         ["mapa"] => map(args, None),
         ["mapa", folder] => map(args, Some(folder)),
+        ["estructura", file] => show_structure(args, file),
         ["arquitectura"] => show_architecture(args),
         ["init"] => prepare_project(args),
         ["mudar"] => relocate(args),
+        ["estructura"] => Err(Failure::Usage("Falta el archivo: `ai-orchestra estructura src/main.rs`.".into())),
         ["validar" | "armar" | "proponer"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
         ["init" | "mudar" | "propuestas" | "arquitectura", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
-        ["piezas" | "validar" | "armar" | "proponer" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
+        ["piezas" | "validar" | "armar" | "proponer" | "mapa" | "estructura", ..] => {
+            Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0])))
+        }
         [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
     }
 }
@@ -535,6 +541,33 @@ fn show_architecture(args: &Args) -> Result<Answer, Failure> {
         "archivo": a.path, "autor": a.author, "fecha": a.date, "cambiaron": a.outdated, "texto": a.text,
     })), "encargo": v.assignment }),
         ok: true,
+    })
+}
+
+fn show_structure(args: &Args, file: &str) -> Result<Answer, Failure> {
+    let path = Path::new(file);
+    if !path.is_file() {
+        return Err(Failure::Other(format!("No encuentro el archivo «{file}».")));
+    }
+    let real = path.canonicalize()?;
+    let folder = real.parent().unwrap_or(&real);
+    let root = project_root(args, folder)?.map_or_else(|| Ok(folder.to_path_buf()), |r| r.canonicalize())?;
+    let inside = real.strip_prefix(&root).map_err(|_| Failure::Other("Ese archivo está fuera del proyecto.".into()))?;
+    let inside = inside.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+    let s = Project::to_read(&root)?.structure(&inside)?;
+    let list = if s.symbols.is_empty() { "No declara clases, funciones ni valores.\n".into() } else { s.text() };
+    let more = if s.cut { "Hay más: solo salen las primeras.\n" } else { "" };
+    Ok(Answer {
+        text: format!("{inside}\nLínea; + todos, # las que heredan, ~ el paquete, - nadie más; qué es y cómo se llama\n\n{list}{more}"),
+        data: json!({ "archivo": inside, "estructura": s.symbols.iter().map(symbol_data).collect::<Vec<_>>(), "hay_mas": s.cut }),
+        ok: true,
+    })
+}
+
+fn symbol_data(s: &Symbol) -> Value {
+    json!({
+        "linea": s.line, "que_es": s.kind.word(), "visibilidad": s.visibility, "nombre": s.label,
+        "contiene": s.children.iter().map(symbol_data).collect::<Vec<_>>(),
     })
 }
 

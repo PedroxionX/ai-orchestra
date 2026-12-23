@@ -1,0 +1,30 @@
+[lenguajes.dart]
+nombre = "Dart"
+marca = "Da"
+color = "azul"
+extensiones = ["dart"]
+pruebas = ["{}_test"]
+gramatica = "dart"
+visibilidad = "publico"
+guion_es_privado = true
+consulta = '''
+(class_declaration name: (_) @nombre) @clase
+(mixin_declaration name: (_) @nombre) @clase
+(enum_declaration name: (_) @nombre) @enumeracion
+(extension_declaration name: (_) @nombre) @implementa
+(superclass type: (_) @hereda)
+(mixins (_) @hereda)
+(interfaces (_) @hereda)
+(enum_entry name: (_) @opcion.nombre) @opcion
+(top_level_variable_declaration (type)? @campo.tipo (initialized_identifier_list (initialized_identifier name: (_) @campo.nombre))) @campo
+(top_level_variable_declaration (type)? @constante.tipo (static_final_declaration_list (static_final_declaration name: (_) @constante.nombre))) @constante
+(declaration (type)? @campo.tipo (initialized_identifier_list (initialized_identifier name: (_) @campo.nombre))) @campo
+(declaration (type)? @constante.tipo (static_final_declaration_list (static_final_declaration name: (_) @constante.nombre))) @constante
+(method_declaration signature: (method_signature (getter_signature return_type: (_)? @campo.tipo name: (_) @campo.nombre))) @campo
+(declaration (getter_signature return_type: (_)? @campo.tipo name: (_) @campo.nombre)) @campo
+(declaration (constructor_signature name: (identifier) @metodo.nombre . parameters: (_) @metodo.parametros)) @metodo
+(method_declaration signature: (method_signature (constructor_signature name: (identifier) @metodo.nombre . parameters: (_) @metodo.parametros))) @metodo
+(declaration (function_signature return_type: (_)? @metodo.tipo name: (_) @metodo.nombre parameters: (_) @metodo.parametros)) @metodo
+(method_declaration signature: (method_signature (function_signature return_type: (_)? @metodo.tipo name: (_) @metodo.nombre parameters: (_) @metodo.parametros))) @metodo
+(function_declaration signature: (function_signature return_type: (_)? @metodo.tipo name: (_) @metodo.nombre parameters: (_) @metodo.parametros)) @metodo
+'''

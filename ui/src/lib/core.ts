@@ -28,12 +28,14 @@ import type { Startup } from "@/types/Startup";
 import type { TrayState } from "@/types/TrayState";
 import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
+import type { Structure } from "@/types/Structure";
 
 export const core = {
   startup: () => invoke<Startup>("startup"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   open: (path: string) => invoke<OpenedProject>("open", { path }),
   read: (path: string) => invoke<FileContent>("read", { path }),
+  structure: (path: string) => invoke<Structure>("structure", { path }),
   instructions: (folder: string) => invoke<Instructions>("received_instructions", { folder }),
   outline: (folder: string) => invoke<string>("outline", { folder }),
   setPermission: (place: OutsidePlace, allowed: boolean) => invoke<void>("set_permission", { place, allowed }),

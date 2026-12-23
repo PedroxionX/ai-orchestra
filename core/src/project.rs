@@ -1,17 +1,21 @@
 //! An open project: its files, their kinds and how they connect.
 //! Read only. Never leaves its folder nor opens files with secrets.
 
-use crate::config::{Config, extension};
+use crate::config::{Config, SettingsError, extension};
 use crate::files;
 use crate::model::*;
-use crate::{claude, issues, links, paths, places, uml};
+use crate::structure::Structure;
+use crate::{claude, issues, links, paths, places, structure};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::UNIX_EPOCH;
 
 const MAX_READ: u64 = 2 * 1024 * 1024;
+/// Larger ones are generated code: their classes are not worth the wait when opening a project.
+const MAX_CLASSES: u64 = 512 * 1024;
 
 pub struct Project {
     root: PathBuf,
@@ -62,6 +66,33 @@ impl Project {
 
     /// Same as `open`, without reading again the classes of files that did not change.
     pub(crate) fn open_with_cache(root: &Path, cache: &ClassCache) -> Result<Self, Error> {
+        let (mut p, error) = Self::unlisted(root)?;
+        p.scan();
+        p.read_classes(cache)?;
+        p.connect();
+        p.issues = issues::find_issues(&p);
+        if let Some(e) = error {
+            p.issues.insert(
+                0,
+                Issue {
+                    kind: IssueKind::InvalidSettings,
+                    severity: Severity::Error,
+                    path: places::in_project(&p.root).settings.into(),
+                    line: e.line,
+                    message: format!("Los ajustes del proyecto no se aplicaron: {}.", e.message),
+                    fix: "Corrige ese punto. Mientras tanto se usan las reglas generales.".into(),
+                },
+            );
+        }
+        Ok(p)
+    }
+
+    /// To read one file without waiting for all the others.
+    pub fn to_read(root: &Path) -> Result<Self, Error> {
+        Ok(Self::unlisted(root)?.0)
+    }
+
+    fn unlisted(root: &Path) -> Result<(Self, Option<SettingsError>), Error> {
         let root = root.canonicalize().ok().filter(|r| r.is_dir()).ok_or_else(|| Error::NotAFolder(root.display().to_string()))?;
         let base = Self {
             root,
@@ -76,25 +107,7 @@ impl Project {
         let settings_file = places::in_project(&base.root).settings;
         let settings = base.read(settings_file).ok();
         let (config, error) = Config::with_settings(settings.as_ref().map(|l| l.text.as_str()))?;
-        let mut p = Self { config, ..base };
-        p.scan();
-        p.read_classes(cache)?;
-        p.connect();
-        p.issues = issues::find_issues(&p);
-        if let Some(e) = error {
-            p.issues.insert(
-                0,
-                Issue {
-                    kind: IssueKind::InvalidSettings,
-                    severity: Severity::Error,
-                    path: settings_file.into(),
-                    line: e.line,
-                    message: format!("Los ajustes del proyecto no se aplicaron: {}.", e.message),
-                    fix: "Corrige ese punto. Mientras tanto se usan las reglas generales.".into(),
-                },
-            );
-        }
-        Ok(p)
+        Ok((Self { config, ..base }, error))
     }
 
     pub(crate) fn cache(&self) -> ClassCache {
@@ -127,6 +140,17 @@ impl Project {
         let FileText { text, hash } = self.read(path)?;
         let link_targets = if is_markdown(path) { self.link_targets(path, &links::analyze(&text).links) } else { BTreeMap::new() };
         Ok(FileContent { text, hash, link_targets })
+    }
+
+    /// What a code file declares. It is read when asked: only its classes are kept.
+    pub fn structure(&self, path: &str) -> Result<Structure, Error> {
+        let text = self.read(path)?.text;
+        let language = self.config.language(path).ok_or_else(|| Error::NoStructure(path.into()))?;
+        let reader = structure::Reader::new(&self.config, |l| l == language)?;
+        if !reader.supports(language) {
+            return Err(Error::NoStructure(path.into()));
+        }
+        Ok(reader.structure(language, &text))
     }
 
     pub(crate) fn link_targets(&self, path: &str, links: &[(String, usize)]) -> BTreeMap<String, LinkTarget> {
@@ -240,10 +264,11 @@ impl Project {
 
     /// Reads the classes on several threads: it is the slowest part of opening a project.
     fn read_classes(&mut self, cache: &ClassCache) -> Result<(), Error> {
-        let reader = uml::ClassReader::new(&self.config)?;
+        let used: BTreeSet<&str> = self.files.values().filter_map(|a| a.language.as_deref()).collect();
+        let reader = structure::Reader::new(&self.config, |l| used.contains(l))?;
         let mut classes: BTreeMap<String, Vec<Class>> = BTreeMap::new();
         let mut code: Vec<(&str, &str)> = vec![];
-        for a in self.files.values().filter(|a| a.points_to.is_none()) {
+        for a in self.files.values().filter(|a| a.points_to.is_none() && a.size <= MAX_CLASSES) {
             let Some(l) = a.language.as_deref().filter(|l| reader.supports(l)) else { continue };
             match cache.0.get(&a.path) {
                 Some((size, modified, k)) if (*size, *modified) == (a.size, a.modified) => {
@@ -252,19 +277,20 @@ impl Project {
                 _ => code.push((&a.path, l)),
             }
         }
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let per_thread = code.len().div_ceil(threads).max(1);
+        // One file at a time: with equal parts, a thread could be left with all the big ones.
+        let next = AtomicUsize::new(0);
+        let work = || {
+            let mut done = vec![];
+            while let Some((path, l)) = code.get(next.fetch_add(1, Ordering::Relaxed)) {
+                if let Ok(file) = self.read(path) {
+                    done.push((path.to_string(), reader.classes(l, &file.text)));
+                }
+            }
+            done
+        };
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(code.len());
         classes.extend(std::thread::scope(|s| {
-            let tasks: Vec<_> = code
-                .chunks(per_thread)
-                .map(|part| {
-                    s.spawn(|| {
-                        part.iter()
-                            .filter_map(|(path, l)| Some((path.to_string(), reader.classes(l, &self.read(path).ok()?.text))))
-                            .collect::<Vec<_>>()
-                    })
-                })
-                .collect();
+            let tasks: Vec<_> = (0..threads).map(|_| s.spawn(work)).collect();
             tasks.into_iter().flat_map(|t| t.join().unwrap_or_default()).collect::<Vec<_>>()
         }));
         classes.retain(|_, c| !c.is_empty());
@@ -344,7 +370,7 @@ impl Project {
         let mut by_name: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
         for a in self.files.values().filter(|a| a.kind != "prueba") {
             if let Some(l) = &a.language {
-                by_name.entry((badge(self, l), stem(&a.path))).or_default().push(&a.path);
+                by_name.entry((family(self, l), stem(&a.path))).or_default().push(&a.path);
             }
         }
         for a in self.files.values().filter(|a| a.kind == "prueba") {
@@ -353,7 +379,7 @@ impl Project {
             let tested = self.config.languages[l].tests.iter().find_map(|p| {
                 let (before, later) = p.split_once("{}")?;
                 let n = name.strip_prefix(before)?.strip_suffix(later)?;
-                by_name.get(&(badge(self, l), n))
+                by_name.get(&(family(self, l), n))
             });
             // If several share the name, do not guess which one it is.
             if let Some([only]) = tested.map(Vec::as_slice) {
@@ -371,13 +397,13 @@ impl Project {
     fn connect_classes(&self, c: &mut BTreeSet<Connection>) {
         let mut place: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
         for (path, classes) in &self.classes {
-            let m = badge(self, self.files[path].language.as_deref().unwrap_or(""));
+            let m = family(self, self.files[path].language.as_deref().unwrap_or(""));
             for k in classes {
                 place.entry((m, &k.name)).or_default().insert(path);
             }
         }
         for (path, classes) in &self.classes {
-            let m = badge(self, self.files[path].language.as_deref().unwrap_or(""));
+            let m = family(self, self.files[path].language.as_deref().unwrap_or(""));
             let mut put = |text: &str, kind, line| {
                 for n in text.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|n| !n.is_empty()) {
                     let Some(d) = place.get(&(m, n)).filter(|d| d.len() == 1).and_then(|d| d.first()) else { continue };
@@ -404,8 +430,8 @@ impl Project {
     }
 }
 
-fn badge<'a>(p: &'a Project, language: &str) -> &'a str {
-    p.config.languages.get(language).map_or("", |l| &l.badge)
+fn family<'a>(p: &'a Project, language: &str) -> &'a str {
+    p.config.languages.get(language).map_or("", |l| l.family.as_ref().unwrap_or(&l.badge))
 }
 
 fn stem(path: &str) -> &str {

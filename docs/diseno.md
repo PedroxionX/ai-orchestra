@@ -22,7 +22,7 @@ server/        la versión web; parte 6
 ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
-  lenguajes/   qué leer de cada lenguaje para los datos UML
+  lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura
   tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
 installer/     el instalador para Linux
 pieces/        las ocho piezas iniciales
@@ -373,6 +373,7 @@ huella = "…"
 | `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--autor` y `--para`. |
 | `ai-orchestra propuestas` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
+| `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Ver abajo. |
 | `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
 
@@ -488,11 +489,16 @@ archivos = ["**/db/migration/*.sql"]
 
 Gana la regla más específica del proyecto y después las generales. Al tocar un archivo se ve cuál ganó.
 
-### Datos UML
+### Datos UML y estructura
+El cuadro de un archivo muestra su primera clase. La **estructura** es todo lo que declara, como árbol: se ve en el panel del lienzo y con `ai-orchestra estructura archivo`.
+
 Leer clases exige una gramática por lenguaje, y esas sí van dentro de la aplicación. **Qué** se lee de cada una es configuración, en `config/lenguajes/`.
 
-- Propongo empezar con **Java, Python, TypeScript y C#**.
-- Un lenguaje sin gramática funciona en todo lo demás; solo no muestra datos UML.
+- **Se leen:** C, C++, C#, Dart, GDScript, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift y TypeScript. Un `.h` se lee como C++, que también entiende C.
+- Un lenguaje sin gramática funciona en todo lo demás; solo no muestra datos UML ni estructura.
+- **Solo lo escrito:** no adivina tipos. Las macros complicadas de C y C++ pueden esconder partes, y en Kotlin no se lee un `object` con su contenido en una sola línea.
+- **Cuándo se lee:** la estructura, al elegir el archivo. Las clases, al abrir el proyecto, y después solo las de los archivos que cambian. Los de más de 512 KB casi siempre los genera una máquina: su cuadro no muestra clases, pero su estructura sí se puede ver.
+- **Medido en esta computadora:** 5,000 clases de Java abren en 1.3 s, igual que antes de sumar lenguajes. Un caso extremo, 4,094 archivos con 65 MB de código en Rust, C y JavaScript, tarda 6 s la primera vez.
 - Agregar uno requiere una versión nueva de la aplicación. Es la única excepción a «sin programar».
 
 ## 6. Liquid glass

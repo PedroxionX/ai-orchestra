@@ -1,0 +1,22 @@
+[lenguajes.php]
+nombre = "PHP"
+marca = "Ph"
+color = "ciruela"
+extensiones = ["php"]
+gramatica = "php"
+visibilidad = "publico"
+consulta = '''
+(class_declaration name: (_) @nombre) @clase
+(trait_declaration name: (_) @nombre) @clase
+(interface_declaration name: (_) @nombre) @interfaz
+(enum_declaration name: (_) @nombre) @enumeracion
+(base_clause (_) @hereda)
+(class_interface_clause (_) @hereda)
+(enum_case name: (_) @opcion.nombre) @opcion
+(const_declaration (const_element (name) @constante.nombre)) @constante
+(property_declaration type: (_)? @campo.tipo (property_element name: (_) @campo.nombre)) @campo
+; Un parámetro del constructor que también es un campo.
+(property_promotion_parameter visibility: (_) @propio type: (_)? @campo.tipo name: (_) @campo.nombre) @campo
+(method_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (_)? @metodo.tipo) @metodo
+(function_definition name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (_)? @metodo.tipo) @metodo
+'''

@@ -1,0 +1,18 @@
+[lenguajes.ruby]
+nombre = "Ruby"
+marca = "Rb"
+color = "rojo"
+extensiones = ["rb"]
+pruebas = ["{}_test"]
+gramatica = "ruby"
+visibilidad = "publico"
+consulta = '''
+(class name: (_) @nombre) @clase
+(module name: (_) @nombre) @modulo
+(superclass (_) @hereda)
+((identifier) @seccion (#any-of? @seccion "public" "protected" "private"))
+(assignment left: (constant) @constante.nombre) @constante
+((call method: (identifier) @_a arguments: (argument_list (simple_symbol) @campo.nombre)) @campo (#any-of? @_a "attr_reader" "attr_writer" "attr_accessor"))
+(method name: (_) @metodo.nombre parameters: (_)? @metodo.parametros) @metodo
+(singleton_method name: (_) @metodo.nombre parameters: (_)? @metodo.parametros) @metodo
+'''

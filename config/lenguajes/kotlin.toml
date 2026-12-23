@@ -1,0 +1,22 @@
+[lenguajes.kotlin]
+nombre = "Kotlin"
+marca = "Kt"
+color = "ciruela"
+extensiones = ["kt", "kts"]
+gramatica = "kotlin"
+visibilidad = "publico"
+consulta = '''
+(class_declaration "interface" (type_identifier) @nombre) @interfaz
+(class_declaration (type_identifier) @nombre (enum_class_body)) @enumeracion
+(class_declaration (modifiers (class_modifier) @_m) (type_identifier) @nombre (#eq? @_m "data")) @registro
+(class_declaration (type_identifier) @nombre) @clase
+(object_declaration (type_identifier) @nombre) @clase
+(companion_object "companion" @nombre) @clase
+(type_alias (type_identifier) @nombre) @tipo
+(delegation_specifier [(user_type) @hereda (constructor_invocation (user_type) @hereda)])
+(class_parameter (binding_pattern_kind) (simple_identifier) @campo.nombre . (_) @campo.tipo) @campo
+(property_declaration (variable_declaration (simple_identifier) @campo.nombre (_)? @campo.tipo)) @campo
+((property_declaration (modifiers (property_modifier) @_c) (variable_declaration (simple_identifier) @constante.nombre (_)? @constante.tipo)) @constante (#eq? @_c "const"))
+(enum_entry (simple_identifier) @opcion.nombre) @opcion
+(function_declaration (simple_identifier) @metodo.nombre (function_value_parameters) @metodo.parametros . [(user_type) (nullable_type) (function_type) (parenthesized_type)]? @metodo.tipo) @metodo
+'''

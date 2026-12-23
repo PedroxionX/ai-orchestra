@@ -6,6 +6,7 @@ extensiones = ["ts", "mts", "cts"]
 pruebas = ["{}.test", "{}.spec"]
 gramatica = "typescript"
 visibilidad = "publico"
+fuera_de_clase = { export = "publico" }
 consulta = '''
 (class_declaration name: (type_identifier) @nombre) @clase
 (abstract_class_declaration name: (type_identifier) @nombre) @clase
@@ -18,6 +19,19 @@ consulta = '''
 (interface_body (property_signature name: (_) @campo.nombre type: (type_annotation (_) @campo.tipo)?) @campo)
 (class_body (method_definition name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo)
 (interface_body (method_signature name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo)
+(class_body (abstract_method_signature name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo)
+(enum_body (property_identifier) @opcion.nombre @opcion)
+(enum_assignment name: (_) @opcion.nombre) @opcion
+(type_alias_declaration name: (_) @nombre) @tipo
+(internal_module name: (_) @nombre) @modulo
+; Fuera de una función: lo demás es de adentro y nadie más lo ve.
+(program [(lexical_declaration (variable_declarator name: (identifier) @metodo.nombre value: [(arrow_function parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) (arrow_function parameter: (_) @metodo.parametros) (function_expression parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?)])) @metodo (export_statement (lexical_declaration (variable_declarator name: (identifier) @metodo.nombre value: [(arrow_function parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) (arrow_function parameter: (_) @metodo.parametros) (function_expression parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?)])) @metodo)])
+(program [(lexical_declaration "const" (variable_declarator name: (identifier) @constante.nombre type: (type_annotation (_) @constante.tipo)?)) @constante (export_statement (lexical_declaration "const" (variable_declarator name: (identifier) @constante.nombre type: (type_annotation (_) @constante.tipo)?)) @constante)])
+(program [(lexical_declaration "let" (variable_declarator name: (identifier) @campo.nombre type: (type_annotation (_) @campo.tipo)?)) @campo (export_statement (lexical_declaration "let" (variable_declarator name: (identifier) @campo.nombre type: (type_annotation (_) @campo.tipo)?)) @campo)])
+(program [(variable_declaration (variable_declarator name: (identifier) @campo.nombre type: (type_annotation (_) @campo.tipo)?)) @campo (export_statement (variable_declaration (variable_declarator name: (identifier) @campo.nombre type: (type_annotation (_) @campo.tipo)?)) @campo)])
+(function_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo
+(generator_function_declaration name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo
+(export_statement "export" @seccion)
 '''
 
 [lenguajes.tsx]
@@ -29,3 +43,4 @@ pruebas = ["{}.test", "{}.spec"]
 gramatica = "tsx"
 consulta_de = "typescript"
 visibilidad = "publico"
+fuera_de_clase = { export = "publico" }

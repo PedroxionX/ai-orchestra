@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { isMarkdown, Markdown } from "@/components/Markdown";
 import { FileTile, FolderTile, MissingTile } from "@/components/Tile";
 import { type Link, Wires } from "@/components/Wires";
@@ -13,9 +13,13 @@ import type { ProjectFile } from "@/types/ProjectFile";
 const SIDE = 9;
 const IN = { imports: "Lo importa", mentions: "Lo menciona", tests: "Lo prueba", inherits: "Hereda de él", uses: "Lo usa" };
 
-export function FileReading({ project, file, onOpen }: { project: Project; file: ProjectFile; onOpen: (id: string) => void }) {
+export function FileReading({ project, file, line, onOpen }: { project: Project; file: ProjectFile; line: number | null; onOpen: (id: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
+  const loaded = data !== null;
+  useEffect(() => {
+    if (loaded && line !== null) host.current?.querySelector(".at-line")?.scrollIntoView({ block: "center" });
+  }, [loaded, line]);
   const look = lookOf(project, file);
   const incoming = project.incoming.get(file.path) ?? [];
   const outgoing = useMemo(() => (project.outgoing.get(file.path) ?? []).filter((c) => c.status === "exists" || c.status === "missing"), [project, file]);
@@ -61,7 +65,7 @@ export function FileReading({ project, file, onOpen }: { project: Project; file:
             <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>
           </header>
           {error && <p className="text-soft">{error}</p>}
-          {data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]">{data.text}</pre>)}
+          {data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>)}
         </article>
         <div className="relative space-y-5">
           {outgoing.length > 0 && <h2 className="heading text-soft">Lleva a</h2>}
@@ -71,4 +75,12 @@ export function FileReading({ project, file, onOpen }: { project: Project; file:
       </div>
     </div>
   );
+}
+
+/** The text, with one line marked. */
+function AtLine({ text, line }: { text: string; line: number | null }) {
+  if (line === null) return text;
+  const lines = text.split("\n");
+  const before = lines.slice(0, line - 1);
+  return <>{before.map((l) => `${l}\n`).join("")}<span className="at-line">{lines[line - 1] || " "}</span>{lines.slice(line).join("\n")}</>;
 }

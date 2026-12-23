@@ -7,6 +7,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - La referencia visual es el mockup aprobado. Está en la etiqueta `mockup-aprobado`; para abrirlo: `git show mockup-aprobado:mockups/combinado.html > /tmp/mockup.html`.
 - Lo nuevo de piezas, índice y preparar el proyecto está en la etiqueta `mockup-piezas-aprobado`: `git show mockup-piezas-aprobado:mockups/piezas-e-indice.html > /tmp/mockup.html`.
 - El de la bitácora está en la etiqueta `mockup-bitacora-aprobado`: `git show mockup-bitacora-aprobado:mockups/bitacora.html > /tmp/mockup.html`.
+- El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos.
 - Falta la versión web. Lo anterior salió del prompt [.ai-orchestra/cuaderno/prompts/terminar-harness.md](.ai-orchestra/cuaderno/prompts/terminar-harness.md).
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
