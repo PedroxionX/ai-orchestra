@@ -218,7 +218,6 @@ maximo = 6
 [opciones.modos]
 tipo = "varias"
 valores = ["claro", "oscuro"]
-inicial = ["claro", "oscuro"]
 frase = "Muéstralas en modo {{modos}}."
 
 [opciones.capturas]

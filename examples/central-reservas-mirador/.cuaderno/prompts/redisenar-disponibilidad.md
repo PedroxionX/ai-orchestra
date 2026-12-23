@@ -7,6 +7,7 @@ Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qu
 
 ```pieza mockups
 cantidad = 3
+modos = ["claro", "oscuro"]
 capturas = 6
 ```
 

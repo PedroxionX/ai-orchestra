@@ -10,13 +10,12 @@ inicial = [
   "¿Todo se lee bien, sin nada cortado ni encimado?",
   "¿Se siente limpio, con lo importante primero?",
   "¿Se entiende cómo usarlo sin explicación?",
-  "¿El español está correcto y la página abre sin errores?",
+  "¿Los textos están correctos y abre sin errores?",
 ]
 
 [opciones.modos]
 tipo = "varias"
 valores = ["claro", "oscuro"]
-inicial = ["claro", "oscuro"]
 frase = "Míralo en modo {{modos}}."
 
 [opciones.tamanos]

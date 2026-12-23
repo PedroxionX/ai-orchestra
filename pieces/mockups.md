@@ -19,7 +19,6 @@ frase = "Haz como máximo {{capturas}} capturas para revisar y no te quedes puli
 [opciones.modos]
 tipo = "varias"
 valores = ["claro", "oscuro"]
-inicial = ["claro", "oscuro"]
 frase = "Muéstralas en modo {{modos}}."
 
 [opciones.cubrir]

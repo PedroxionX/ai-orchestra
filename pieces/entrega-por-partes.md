@@ -19,7 +19,6 @@ frase = "Corre solo las pruebas de lo que cambiaste, y la suite completa una vez
 [opciones.commit]
 etiqueta = "Un commit local por parte"
 tipo = "si_no"
-inicial = true
 frase = "Haz un commit local por parte."
 +++
 
