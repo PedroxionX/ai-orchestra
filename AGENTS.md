@@ -13,7 +13,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- ayuda`; sus pruebas: `cargo test -p cli`.
-- Pruebas de la pantalla: `npm test` en `ui/`. Para abrir la aplicación: `npm run build` en `ui/` y luego `cargo run --release -p desktop --features custom-protocol`.
+- Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
 - Instalador para Linux: `installer/linux/pack.sh`. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.
 - Los errores de `examples/` (enlaces rotos, guías sin leer) son a propósito: las pruebas los buscan.
