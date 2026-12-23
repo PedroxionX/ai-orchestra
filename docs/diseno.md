@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: propuesta, sin aprobar.** No hay código de la aplicación todavía. El comando se llama aquí `cuaderno` de forma provisional.
+**Estado: aprobado.** Construida la parte 1, el núcleo del explorador. El comando se llama aquí `cuaderno` de forma provisional.
 
 ## 1. Partes del sistema
 

@@ -1,0 +1,3 @@
+# Tono
+
+Melancólico, nunca cruel.

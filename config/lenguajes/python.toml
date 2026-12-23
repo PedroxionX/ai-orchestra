@@ -1,0 +1,18 @@
+[lenguajes.python]
+nombre = "Python"
+marca = "Py"
+color = "azul"
+extensiones = ["py", "pyi"]
+pruebas = ["test_{}", "{}_test"]
+gramatica = "python"
+visibilidad = "publico"
+guion_es_privado = true
+omitir_parametros = ["self", "cls"]
+consulta = '''
+(class_definition name: (identifier) @nombre) @clase
+(class_definition superclasses: (argument_list [(identifier) (attribute) (subscript)] @hereda))
+(class_definition body: (block (expression_statement (assignment left: (identifier) @campo.nombre type: (type)? @campo.tipo) @campo)))
+((assignment left: (attribute object: (identifier) @_yo attribute: (identifier) @campo.nombre) type: (type)? @campo.tipo) @campo (#eq? @_yo "self"))
+(class_definition body: (block (function_definition name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type)? @metodo.tipo) @metodo))
+(class_definition body: (block (decorated_definition definition: (function_definition name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type)? @metodo.tipo) @metodo)))
+'''

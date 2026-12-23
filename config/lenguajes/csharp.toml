@@ -1,0 +1,19 @@
+[lenguajes.csharp]
+nombre = "C#"
+marca = "C#"
+color = "verde"
+extensiones = ["cs"]
+pruebas = ["{}Test", "{}Tests"]
+gramatica = "csharp"
+visibilidad = "privado"
+consulta = '''
+(class_declaration name: (identifier) @nombre) @clase
+(struct_declaration name: (identifier) @nombre) @estructura
+(interface_declaration name: (identifier) @nombre) @interfaz
+(enum_declaration name: (identifier) @nombre) @enumeracion
+(record_declaration name: (identifier) @nombre) @registro
+(base_list (_) @hereda)
+(field_declaration (variable_declaration type: (_) @campo.tipo (variable_declarator name: (identifier) @campo.nombre))) @campo
+(property_declaration type: (_) @campo.tipo name: (identifier) @campo.nombre) @campo
+(method_declaration returns: (_) @metodo.tipo name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+'''

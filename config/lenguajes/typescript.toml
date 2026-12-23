@@ -1,0 +1,31 @@
+[lenguajes.typescript]
+nombre = "TypeScript"
+marca = "Ts"
+color = "azul"
+extensiones = ["ts", "mts", "cts"]
+pruebas = ["{}.test", "{}.spec"]
+gramatica = "typescript"
+visibilidad = "publico"
+consulta = '''
+(class_declaration name: (type_identifier) @nombre) @clase
+(abstract_class_declaration name: (type_identifier) @nombre) @clase
+(interface_declaration name: (type_identifier) @nombre) @interfaz
+(enum_declaration name: (identifier) @nombre) @enumeracion
+(extends_clause value: (_) @hereda)
+(implements_clause (_) @hereda)
+(extends_type_clause type: (_) @hereda)
+(class_body (public_field_definition name: (_) @campo.nombre type: (type_annotation (_) @campo.tipo)?) @campo)
+(interface_body (property_signature name: (_) @campo.nombre type: (type_annotation (_) @campo.tipo)?) @campo)
+(class_body (method_definition name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo)
+(interface_body (method_signature name: (_) @metodo.nombre parameters: (_) @metodo.parametros return_type: (type_annotation (_) @metodo.tipo)?) @metodo)
+'''
+
+[lenguajes.tsx]
+nombre = "TypeScript"
+marca = "Ts"
+color = "azul"
+extensiones = ["tsx"]
+pruebas = ["{}.test", "{}.spec"]
+gramatica = "tsx"
+consulta_de = "typescript"
+visibilidad = "publico"

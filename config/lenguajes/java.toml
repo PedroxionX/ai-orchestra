@@ -1,0 +1,21 @@
+# Los nombres que empiezan con @ dicen qué dato UML es cada parte.
+[lenguajes.java]
+nombre = "Java"
+marca = "Ja"
+color = "rojo"
+extensiones = ["java"]
+pruebas = ["{}Test", "{}Tests"]
+gramatica = "java"
+visibilidad = "paquete"
+consulta = '''
+(class_declaration name: (identifier) @nombre) @clase
+(interface_declaration name: (identifier) @nombre) @interfaz
+(enum_declaration name: (identifier) @nombre) @enumeracion
+(record_declaration name: (identifier) @nombre) @registro
+(superclass (_) @hereda)
+(super_interfaces (type_list (_) @hereda))
+(extends_interfaces (type_list (_) @hereda))
+(field_declaration type: (_) @campo.tipo declarator: (variable_declarator name: (identifier) @campo.nombre)) @campo
+(record_declaration parameters: (formal_parameters (formal_parameter type: (_) @campo.tipo name: (identifier) @campo.nombre) @campo))
+(method_declaration type: (_) @metodo.tipo name: (identifier) @metodo.nombre parameters: (_) @metodo.parametros) @metodo
+'''

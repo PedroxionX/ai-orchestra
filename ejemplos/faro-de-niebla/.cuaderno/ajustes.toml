@@ -1,0 +1,14 @@
+formato = 1
+importantes = ["escenas", "scripts/combate"]
+
+[tipos.escena]
+nombre = "Escena"
+icono = "clapperboard"
+color = "ciruela"
+archivos = ["**/*.tscn"]
+
+[tipos.contexto]
+agregar = ["docs/biblia-del-mundo.md"]
+
+[tipos.datos]
+agregar = ["dialogos/**/*.csv"]
