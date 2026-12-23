@@ -1,6 +1,6 @@
 // What the agent receives: part by part to read it, or the exact text that gets copied.
-import { Bookmark, ChevronDown, Copy, Download, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { Bookmark, BookmarkCheck, ChevronDown, Copy, Download, TriangleAlert } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { plural } from "@/lib/look";
@@ -12,10 +12,16 @@ const NO_TARGETS = {};
 const nothing = () => {};
 
 /** `lit` is the block being adjusted. Nothing can be taken while `ready` is false. */
-export function Result({ preview, lit, ready, onCopy, onExport, onUsed }: {
+export function Result({ preview, lit, ready, used, strip, asking, onCopy, onExport, onUsed }: {
   preview: Preview;
   lit: number | undefined;
   ready: boolean;
+  /** When this same text was marked: «Usado hoy 11:42». */
+  used: string | null;
+  /** What marking it as used asks and answers. */
+  strip: ReactNode;
+  /** It waits for an answer: in a short window, that matters more than copying again. */
+  asking: boolean;
   onCopy: (text: string, tagged: boolean) => void;
   onExport: () => void;
   onUsed: () => void;
@@ -50,7 +56,8 @@ export function Result({ preview, lit, ready, onCopy, onExport, onUsed }: {
         ))}
         {!parts.length && !problems && <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>}
       </div>
-      <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
+      {strip}
+      <footer className={`flex flex-wrap items-center gap-2 px-4 py-3 ${asking ? "[@media(max-height:760px)]:hidden" : ""}`}>
         <span className="split">
           <button type="button" className="btn primary" disabled={!ready} onClick={() => text && onCopy(text, true)}><Copy className="size-4" />Copiar</button>
           <DropdownMenu>
@@ -62,7 +69,7 @@ export function Result({ preview, lit, ready, onCopy, onExport, onUsed }: {
           </DropdownMenu>
         </span>
         <button type="button" className="btn" disabled={!ready} onClick={onExport}><Download className="size-4" />Guardar</button>
-        <button type="button" className="btn plain" disabled={!ready} onClick={onUsed}><Bookmark className="size-4" />Marcar como usado</button>
+        <button type="button" className="btn plain" disabled={!ready} onClick={onUsed} style={used ? { color: "var(--ok)" } : undefined} title={used ? "Marcarlo otra vez" : undefined}>{used ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />}{used ?? "Marcar como usado"}</button>
       </footer>
     </>
   );

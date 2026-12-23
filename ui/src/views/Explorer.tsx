@@ -284,7 +284,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
-      {notebookOpened && <Notebook version={version} active={section === "notebook"} onNotice={onNotice} />}
+      {notebookOpened && <Notebook version={version} active={section === "notebook"} onOpenFile={go} onNotice={onNotice} />}
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
       {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}
       <TopBar section={section} proposals={tray?.proposals.length ?? 0} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); if (s === "architecture") setArchitectureOpened(true); if (s === "proposals") { setTrayOpened(true); reload(); } }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={goToIssue} />

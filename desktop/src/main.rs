@@ -4,6 +4,7 @@
 use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
+use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
 use app_core::model::Error;
 use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, Proposal, SaveResult, Tray,
@@ -389,6 +390,28 @@ fn mark_used(origin: Origin, name: String, content: String, when: String, app: S
 }
 
 #[tauri::command(async)]
+fn logbook(app: State<AppState>) -> Reply<LogbookView> {
+    Ok(logbook::view(&*app.project()?, &app.notebooks()?))
+}
+
+/// The row as it would be written, to see it before accepting.
+#[tauri::command(async)]
+fn plan_log(change: LogChange, app: State<AppState>) -> Reply<LogPlan> {
+    logbook::plan(&*app.project()?, &app.notebooks()?, &change).map_err(text)
+}
+
+#[tauri::command(async)]
+fn save_log(change: LogChange, seen: LogPlan, app: State<AppState>) -> Reply<()> {
+    logbook::save(&*app.project()?, &app.notebooks()?, &change, &seen).map_err(text)
+}
+
+/// Keeps the exact text of the prompt too.
+#[tauri::command(async)]
+fn mark_in_log(change: LogChange, seen: LogPlan, content: String, when: String, app: State<AppState>) -> Reply<()> {
+    logbook::mark(&*app.project()?, &app.notebooks()?, &change, &seen, &content, &when).map_err(text)
+}
+
+#[tauri::command(async)]
 fn read_used(origin: Origin, file: String, app: State<AppState>) -> Reply<String> {
     app.notebooks()?.read_used(origin, &file).map_err(text)
 }
@@ -443,6 +466,10 @@ fn main() {
             create_piece,
             set_purpose,
             mark_used,
+            logbook,
+            plan_log,
+            save_log,
+            mark_in_log,
             read_used,
             export_text
         ])

@@ -83,3 +83,7 @@ También se proponen así el índice, con un archivo `INDICE.md`, y el contexto 
 ## Diagrama de arquitectura
 
 `ai-orchestra arquitectura` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.
+
+## Bitácora
+
+Si el proyecto tiene `BITACORA.md`, busca al terminar la fila de tu encargo: la que enlaza a tu prompt y no dice qué se hizo. Complétala en lugar de agregar otra. Si no hay, sigue lo que pida la guía del proyecto.

@@ -18,7 +18,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto). Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto) y `mockup-bitacora-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -26,7 +26,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 | Archivo de contexto | Lienzo (Mesa) y Lectura (Hilo) |
 | Índice y preparar el proyecto | Índice |
 | Carpeta e instrucciones | Lienzo (Mesa), Cuadros (Taller) y Lectura (Hilo) |
-| Armar un prompt | Lienzo (Mesa) y Documento (Taller) |
+| Armar un prompt | Lienzo (Mesa), Documento (Taller) y Bitácora |
 | Revisar una propuesta | Mesa |
 | Arquitectura | Hilo |
 
@@ -42,7 +42,8 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra por completo. La pantalla lo avisa antes de aceptar.
-- Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia.
+- Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia. Esa copia no se sube: se queda en la computadora de la persona.
+- Marcarlo lo anota en el `BITACORA.md` del proyecto, con enlace al prompt. La aplicación no lleva otro registro aparte ni toca el resto del archivo.
 
 ## Idioma
 - El código va en inglés: nombres, comentarios, pruebas, archivos y carpetas de código.

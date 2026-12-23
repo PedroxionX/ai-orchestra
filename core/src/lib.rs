@@ -9,6 +9,7 @@ mod files;
 pub mod index;
 mod issues;
 mod links;
+pub mod logbook;
 pub mod model;
 pub mod notebook;
 pub mod outline;

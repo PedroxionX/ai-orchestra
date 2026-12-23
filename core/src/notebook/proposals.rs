@@ -3,7 +3,7 @@
 
 use super::assemble::{Library, Prompt, check_piece};
 use super::piece::Piece;
-use super::store::{Kind, Notebooks, Origin, SaveResult};
+use super::store::{Kind, Notebooks, Origin, SaveResult, only_here};
 use super::{Diagnostic, FORMAT, is_name, is_piece, name_from};
 use crate::architecture;
 use crate::compare::{Stretch, compare};
@@ -514,10 +514,7 @@ impl<'a> Tray<'a> {
         let folder = self.folder(tray).ok_or_else(|| Error::Unavailable(TRAY.into()))?;
         fs::create_dir_all(&folder).map_err(save_error)?;
         // Git only sees what the user accepts.
-        match files::create(&folder.join(".gitignore"), "*\n") {
-            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(save_error(e)),
-            _ => {}
-        }
+        only_here(&folder)?;
         for n in 1.. {
             let id = if n == 1 { name.to_string() } else { format!("{name}-{n}") };
             match fs::create_dir(folder.join(&id)) {

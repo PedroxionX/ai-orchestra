@@ -10,6 +10,9 @@ import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
 import type { IndexView } from "@/types/IndexView";
 import type { Instructions } from "@/types/Instructions";
+import type { LogbookView } from "@/types/LogbookView";
+import type { LogChange } from "@/types/LogChange";
+import type { LogPlan } from "@/types/LogPlan";
 import type { Move } from "@/types/Move";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
@@ -63,6 +66,10 @@ export const core = {
   createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => invoke<SaveResult>("create_piece", { origin, name, description, purpose, content }),
   setPurpose: (content: string, purpose: string) => invoke<string | null>("set_purpose", { content, purpose }),
   markUsed: (origin: Origin, name: string, content: string, when: string) => invoke<string>("mark_used", { origin, name, content, when }),
+  logbook: () => invoke<LogbookView>("logbook"),
+  planLog: (change: LogChange) => invoke<LogPlan>("plan_log", { change }),
+  saveLog: (change: LogChange, seen: LogPlan) => invoke<void>("save_log", { change, seen }),
+  markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => invoke<void>("mark_in_log", { change, seen, content, when }),
   readUsed: (origin: Origin, file: string) => invoke<string>("read_used", { origin, file }),
   exportText: (name: string, content: string) => invoke<boolean>("export_text", { name, content }),
   onProjectChanged: (listener: (view: ProjectView) => void) => listen<ProjectView>("project-changed", (e) => listener(e.payload)),

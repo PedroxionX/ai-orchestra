@@ -71,6 +71,14 @@ pub struct PromptDocument {
     pub hash: String,
 }
 
+/// What this folder holds stays in this computer: Git does not see it.
+pub(super) fn only_here(folder: &Path) -> Result<(), Error> {
+    match files::create(&folder.join(".gitignore"), "*\n") {
+        Err(e) if e.kind() != ErrorKind::AlreadyExists => Err(save_error(e)),
+        _ => Ok(()),
+    }
+}
+
 /// Saving does not fail when the file changed outside: the user decides what to do.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -259,6 +267,9 @@ impl Notebooks {
             return Err(Error::BadName(name.into()));
         }
         let folder = self.writable(origin, USED)?;
+        if origin == Origin::Project {
+            only_here(&folder)?;
+        }
         for n in 1.. {
             let file = if n == 1 { format!("{when}-{name}.md") } else { format!("{when}-{name}-{n}.md") };
             match fs::File::create_new(folder.join(&file)) {
@@ -268,6 +279,13 @@ impl Notebooks {
             }
         }
         unreachable!("there is always a free number")
+    }
+
+    /// For a copy that was just made and is not needed after all.
+    pub(crate) fn forget_used(&self, origin: Origin, file: &str) {
+        if let Some(base) = self.base(origin) {
+            let _ = fs::remove_file(base.join(USED).join(file));
+        }
     }
 
     /// Writes the initial pieces, once. If the user deletes one later, it stays deleted.

@@ -307,7 +307,7 @@ La misma estructura en los dos cuadernos:
 piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
-usados/       el texto exacto que se copió, con fecha; no se modifica
+usados/       el texto exacto que se copió, con fecha; no se modifica ni sale de tu computadora
 ```
 
 La carpeta de un proyecto tiene además, en su raíz, `ajustes.toml` y `arquitectura.toml`. La personal guarda también lo que la aplicación recuerda de ti: `state.toml` y `canvases/`.
@@ -327,7 +327,18 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
-- **Git:** `propuestas/` se ignora por defecto, con un `.gitignore` dentro de ella; lo demás se puede versionar.
+- **Git:** `propuestas/` y `usados/` se ignoran por defecto, con un `.gitignore` dentro de cada una; lo demás se puede versionar.
+
+### Bitácora
+
+La vista Bitácora del cuaderno es el `BITACORA.md` de la raíz del proyecto, no una copia. La lógica está en `core/src/logbook.rs`.
+
+- **Leer:** toma la primera tabla con columnas de fecha, qué pidió y qué se hizo; número, commit y notas son opcionales. Se muestra lo más nuevo arriba, sin importar el orden del archivo.
+- **Marcar un prompt como usado:** agrega una fila, o enlaza el prompt a la última si el trabajo ya estaba anotado. Antes de escribir se ve la fila exacta. «Qué se hizo» puede quedar pendiente.
+- **El enlace** va al prompt, en `prompts/`. El texto exacto se queda en `usados/`, solo en tu computadora. Un prompt personal sale con su título y sin enlace, porque nadie más podría abrirlo.
+- **Corregir:** cambia solo esa fila. El resto del archivo queda igual, byte por byte.
+- **Si cambió por fuera** la fila que se corregía, no se pisa: se avisa y se puede copiar lo escrito.
+- **Sin `BITACORA.md`**, se ofrece crearlo con las seis columnas. Si no se entiende su tabla, se muestra sin escribir en él.
 
 ### Propuestas
 

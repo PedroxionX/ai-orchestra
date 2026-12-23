@@ -1,10 +1,15 @@
-import { Check, ChevronDown, FileText, History, Network, Plus } from "lucide-react";
+import { Check, ChevronDown, FileText, History, Network, NotebookPen, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { copy } from "@/lib/hooks";
+import { plural } from "@/lib/look";
+import { when } from "@/lib/when";
 import type { BlockView } from "@/types/BlockView";
+import type { LogbookView } from "@/types/LogbookView";
+import type { LogChange } from "@/types/LogChange";
+import type { LogPlan } from "@/types/LogPlan";
 import type { NotebookState } from "@/types/NotebookState";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
@@ -14,10 +19,13 @@ import { insertion, ownAt, repeats } from "./blocks";
 import { ApproveDialog, EditPieceDialog, EmptyState, NewPieceDialog, NewPromptDialog, UsedDialog } from "./dialogs";
 import { Draft } from "./draft";
 import { PromptEditor } from "./editor";
+import { Logbook } from "./Logbook";
+import { same } from "./logbook";
+import { Marked, MarkStrip } from "./MarkStrip";
 import { type Panel, PiecePanel } from "./PiecePanel";
 import { Result } from "./Result";
 
-type Layout = "canvas" | "document";
+type Layout = "canvas" | "document" | "logbook";
 type Asking =
   | { what: "approve"; then?: () => Promise<void> }
   | { what: "prompt" }
@@ -34,7 +42,7 @@ const stamp = (d = new Date()) => {
 };
 
 /** `version` changes when the project's files do. */
-export function Notebook({ version, active, onNotice }: { version: unknown; active: boolean; onNotice: (text: string) => void }) {
+export function Notebook({ version, active, onOpenFile, onNotice }: { version: unknown; active: boolean; onOpenFile: (path: string) => void; onNotice: (text: string) => void }) {
   const [state, setState] = useState<NotebookState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [body, setBody] = useState("");
@@ -45,6 +53,12 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
   const [choosing, setChoosing] = useState(false);
   /** What was taken from the open prompt, to keep exactly that when it is marked as used. */
   const [copied, setCopied] = useState<{ from: Draft; text: string } | null>(null);
+  const [log, setLog] = useState<LogbookView | null>(null);
+  /** The line of the chosen row in the logbook. */
+  const [row, setRow] = useState<string | null>(null);
+  /** The text about to be marked as used, and the last one that was. */
+  const [marking, setMarking] = useState<{ from: Draft; text: string; busy: boolean } | null>(null);
+  const [marked, setMarked] = useState<{ from: Draft; body: string; at: number; says: string; row: string | null } | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   const host = useRef<HTMLDivElement>(null);
@@ -55,7 +69,12 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
   latest.current = { state, draft, panel, body };
   const fail = useCallback((e: unknown) => onNotice(messageOf(e)), [onNotice]);
 
-  const load = useCallback(() => core.notebook().then((s) => (setState(s), s)), []);
+  const load = useCallback(async () => {
+    const [s, l] = await Promise.all([core.notebook(), core.logbook()]);
+    setState(s);
+    setLog(l);
+    return s;
+  }, []);
 
   const show = useCallback((d: Draft) => {
     setDraft(d);
@@ -66,6 +85,7 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
 
   const open = useCallback(async (origin: Origin, name: string, approved?: boolean) => {
     const before = latest.current.draft;
+    if (before && same(before, { origin, name })) return setChoosing(false);
     if (before && !(await before.flush())) {
       onNotice("El prompt abierto tiene cambios sin guardar. Resuélvelo antes de cambiar.");
       return;
@@ -166,7 +186,8 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
       current = false;
       clearTimeout(timer);
     };
-  }, [shown, state, fail]);
+    // Another prompt with the same text also has to learn its pieces.
+  }, [shown, state, draft, fail]);
 
   // Keeps the form's errors up to date.
   const focus = panel.mode === "list" ? null : repeats(shown, coming ? insertion(body, coming.at, coming.block.raw).start : panel.at);
@@ -251,19 +272,43 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
     if (draft) setCopied({ from: draft, text });
     onNotice(tagged ? "Copiado. Pégalo donde quieras." : "Copiado sin etiquetas.");
   };
-  const markUsed = async () => {
+  const startMarking = async () => {
     const text = copied?.from === draft ? copied?.text : preview.text;
     if (!draft || !text) return;
-    const old = text !== preview.text && text !== preview.plain;
-    await allowed(draft.origin, async () => {
+    // The row says its title: the one on screen.
+    await draft.flush();
+    setMarked(null);
+    setMarking({ from: draft, text, busy: false });
+  };
+  const finishMarking = async (write: (text: string) => Promise<{ says: string; row: string | null }>) => {
+    if (!marking) return;
+    const { from, text } = marking;
+    await allowed(from.origin, async () => {
+      setMarking({ ...marking, busy: true });
       try {
-        const file = await core.markUsed(draft.origin, draft.name, text, stamp());
+        const done = await write(text);
         await load();
-        onNotice(old ? `Guardé en usados/${file} lo que copiaste, sin tus cambios de después.` : `Guardé el texto exacto en usados/${file}. Ya no cambia.`);
+        setMarking(null);
+        setMarked({ from, body: from.body, at: Date.now(), ...done });
       } catch (e) {
+        // It may have changed outside: what would be written is shown again.
+        await load().catch(nothing);
+        setMarking({ ...marking, busy: false });
         fail(e);
       }
     });
+  };
+  const mark = (change: LogChange, seen: LogPlan) => finishMarking(async (text) => {
+    await core.markInLog(change, seen, text, stamp());
+    return { says: `Quedó en ${seen.path}${seen.number ? `, fila ${seen.number}` : ""}`, row: seen.row };
+  });
+  const keep = () => finishMarking(async (text) => {
+    const file = marking && (await core.markUsed(marking.from.origin, marking.from.name, text, stamp()));
+    return { says: `Guardé el texto exacto en usados/${file}`, row: null };
+  });
+  const seeRow = (raw: string) => {
+    setRow(raw);
+    setLayout("logbook");
   };
   const exportText = async () => {
     try {
@@ -274,13 +319,20 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
   };
 
   const ready = preview.text !== null && !coming;
+  const uses = draft ? (log?.table?.rows.filter((r) => r.prompts.some((p) => same(p, draft))) ?? []) : [];
+  const just = marked?.from === draft && marked?.body === body ? marked : null;
+  const strip = marking && marking.from === draft && log
+    ? <MarkStrip log={log} prompt={draft} date={stamp().slice(0, 10)} busy={marking.busy} onMark={(c, p) => void mark(c, p)} onKeep={() => void keep()} onCancel={() => setMarking(null)} />
+    : just && <Marked text={just.says} onSee={just.row === null ? null : () => seeRow(just.row ?? "")} />;
   const links = useMemo<Link[]>(() => [
     ...(layout === "document" || panel.mode === "list" ? [] : [{ from: "pieces", to: "block", tone: "brand" } as const]),
     ...(layout === "document" || !has ? [] : [{ from: "sheet", to: "result", tone: "piece" } as const]),
   ], [panel, layout, has]);
 
+  const shows = active && layout !== "logbook";
   return (
-    <div ref={host} className={`notebook ${layout}`} style={active ? undefined : { visibility: "hidden" }} inert={!active}
+    <>
+    <div ref={host} className={`notebook ${layout === "document" ? "document" : "canvas"}`} style={shows ? undefined : { visibility: "hidden" }} inert={!shows}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !asking && (panel.mode !== "list" || e.target === search.current)) {
           e.stopPropagation();
@@ -307,6 +359,7 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
               <input className="selectable" aria-label="Título" value={draft.title} onChange={(e) => { draft.edit({ title: e.target.value }); redraw(); }} />
               <div className="flex flex-wrap items-center gap-x-2">
                 <small>{draft.origin === "project" ? "Prompt del proyecto" : "Prompt personal"}, <Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} /></small>
+                {uses[0] && <button type="button" className="doc-link text-[12.5px]" title="Ver en la bitácora" onClick={() => seeRow(uses[0]?.raw ?? "")}>Usado {plural(uses.length, "vez", "veces")}</button>}
                 <Popover open={choosing} onOpenChange={setChoosing}>
                   <PopoverTrigger className="btn plain h-7! px-2! text-[12.5px]">Otros prompts<ChevronDown className="size-3.5" /></PopoverTrigger>
                   <PopoverContent align="start" className="max-h-[60vh] w-[340px] overflow-y-auto p-2">
@@ -323,14 +376,9 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
 
       <div className="notebook-result">
         <section data-wire="result" className="notebook-sheet flex max-h-full flex-col" aria-label="Resultado" hidden={!has}>
-          <Result preview={preview} lit={lit} ready={ready} onCopy={(text, tagged) => void take(text, tagged)} onExport={() => void exportText()} onUsed={() => void markUsed()} />
+          <Result preview={preview} lit={lit} ready={ready} used={just && `Usado ${when(just.at)}`} strip={strip} asking={marking?.from === draft} onCopy={(text, tagged) => void take(text, tagged)} onExport={() => void exportText()} onUsed={() => void startMarking()} />
         </section>
       </div>
-
-      <nav className="glass bar absolute bottom-4 left-1/2 z-[6] -translate-x-1/2" aria-label="Vista">
-        <button type="button" className="nav" aria-pressed={layout === "canvas"} onClick={() => setLayout("canvas")}><Network className="size-4" />Lienzo</button>
-        <button type="button" className="nav" aria-pressed={layout === "document"} onClick={() => setLayout("document")}><FileText className="size-4" />Documento</button>
-      </nav>
 
       {asking?.what === "approve" && <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
       {asking?.what === "prompt" && (
@@ -360,6 +408,17 @@ export function Notebook({ version, active, onNotice }: { version: unknown; acti
       )}
       {asking?.what === "used" && <UsedDialog used={asking.used} onNotice={onNotice} onClose={() => setAsking(null)} />}
     </div>
+    {log && <Logbook log={log} used={state?.view.used ?? []} prompts={state?.view.prompts ?? []} hidden={!active || layout !== "logbook"} selected={row} onSelect={setRow} onOpenFile={onOpenFile} onNotice={onNotice}
+      onOpenPrompt={(p) => { setLayout("canvas"); void open(p.origin, p.name); }} onLog={(l, raw) => { setLog(l); setRow(raw); }} />}
+    {/* Over the list, never over the buttons of the row next to it. */}
+    <div className="pointer-events-none absolute bottom-4 left-4 z-[6] flex justify-center" style={{ right: layout === "logbook" && log?.table?.rows.length ? "calc(clamp(320px, 33vw, 470px) + 32px)" : 16, visibility: active ? undefined : "hidden" }} inert={!active}>
+      <nav className="glass bar pointer-events-auto" aria-label="Vista">
+        <button type="button" className="nav" aria-pressed={layout === "canvas"} onClick={() => setLayout("canvas")}><Network className="size-4" />Lienzo</button>
+        <button type="button" className="nav" aria-pressed={layout === "document"} onClick={() => setLayout("document")}><FileText className="size-4" />Documento</button>
+        <button type="button" className="nav" aria-pressed={layout === "logbook"} onClick={() => { setLayout("logbook"); load().catch(fail); }}><NotebookPen className="size-4" />Bitácora</button>
+      </nav>
+    </div>
+    </>
   );
 }
 
