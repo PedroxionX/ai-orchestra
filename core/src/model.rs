@@ -99,7 +99,7 @@ pub enum IssueKind {
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
     Error,
-    Signal,
+    Warning,
 }
 
 /// Many similar files in one folder, shown as one.
@@ -187,4 +187,14 @@ pub enum Error {
     Watch(String),
     #[error("No pude guardar en tu carpeta personal: {0}")]
     Save(String),
+    #[error("No pude guardar en el cuaderno: {0}")]
+    Notebook(String),
+    #[error("«{0}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.")]
+    BadName(String),
+    #[error("Ya existe «{0}».")]
+    Exists(String),
+    #[error("«{0}» cambió por fuera mientras lo editabas. No lo toqué.")]
+    ChangedOutside(String),
+    #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"))]
+    Invalid(Vec<crate::notebook::Diagnostic>),
 }

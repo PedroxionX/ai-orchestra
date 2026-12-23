@@ -7,6 +7,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - La referencia visual es el mockup aprobado. Está en la etiqueta `mockup-aprobado`; para abrirlo: `git show mockup-aprobado:mockups/combinado.html > /tmp/mockup.html`.
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
+- Comando de terminal: `cargo run -p cli -- ayuda`; sus pruebas: `cargo test -p cli`.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para abrir la aplicación: `npm run build` en `ui/` y luego `cargo run --release -p desktop --features custom-protocol`.
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.
 - Los errores de `examples/` (enlaces rotos, guías sin leer) son a propósito: las pruebas los buscan.

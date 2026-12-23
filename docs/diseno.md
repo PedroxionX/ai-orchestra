@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 y 2: el explorador en escritorio. El comando se llama aquí `cuaderno` de forma provisional.
+**Estado: aprobado.** Construidas las partes 1 a 3: el explorador en escritorio, el núcleo del cuaderno y el comando. El comando se llama aquí `cuaderno` de forma provisional.
 
 ## 1. Partes del sistema
 
@@ -17,13 +17,13 @@ Por eso el texto final es idéntico en los tres lados: lo produce una sola funci
 ```text
 core/          el núcleo: reglas y pruebas
 desktop/       la ventana, con Tauri 2
-cli/           el comando; parte 3
+cli/           el comando
 server/        la versión web; parte 6
 ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML
-pieces/        las siete piezas iniciales; parte 3
+pieces/        las siete piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
 docs/
 ```
@@ -244,6 +244,9 @@ colores. {{modos}}
 - El formulario sale de `[opciones]`. Agregar una opción es agregar un bloque.
 - Tipos: `texto`, `texto_largo`, `numero`, `si_no`, `una`, `varias` y `lista`.
 - `{{nombre}}` solo significa algo dentro de una pieza y solo si es una opción declarada. Cualquier otra llave es texto.
+- Una lista se escribe según dónde esté. Dentro de una frase queda «a, b y c». Sola después de un marcador, como `- {{condiciones}}` o `3. {{ademas}}`, ocupa un renglón por elemento.
+- `ejemplo` ayuda en el formulario y en los errores. No aparece en el texto.
+- Una pieza va pegada al margen, no dentro de una lista, una cita o HTML.
 - Una pieza puede incluir otra con el mismo bloque. Si se forma un círculo, el error muestra el camino: `a → b → a`.
 
 **Condiciones y ciclos: no hacen falta.** Lo único que los pedía era que una frase desaparezca si su opción está vacía. Lo resuelve `frase`: aparece cuando la opción tiene valor y, si no, no deja rastro.
@@ -265,6 +268,7 @@ usados/       texto final exacto, con fecha; no se modifica
 arquitectura.toml   solo en el del proyecto
 ```
 
+- **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si borras una, no vuelve.
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
 - **Propuesta:** trae el archivo propuesto, quién lo hizo, por qué y la huella de lo que quiere cambiar. Si tú lo cambiaste mientras tanto, avisa antes de aceptar.
 - **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial.
@@ -274,13 +278,13 @@ arquitectura.toml   solo en el del proyecto
 
 | Orden | Qué hace |
 |---|---|
-| `cuaderno piezas` | Lista piezas y opciones, también las personales. |
+| `cuaderno piezas [nombre]` | Lista piezas y opciones, también las personales. |
 | `cuaderno validar archivo.md` | Dice si está bien y, si no, qué corregir. |
 | `cuaderno armar archivo.md` | Muestra el texto final. |
-| `cuaderno proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. |
+| `cuaderno proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Llega con la parte 5. |
 | `cuaderno mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
 
-Todas aceptan `--json`. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+Todas aceptan `--json`. Hasta la parte 5, el comando solo lee. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
 
 ### Arquitectura
 La escribe un agente y entra por la bandeja, como todo:
@@ -366,8 +370,5 @@ Probé el mockup aprobado en WebKitGTK 2.54.5, el motor que Tauri usa en este Li
 **Recomendación: ninguna.** El vidrio sutil que aprobaste ya está hecho con CSS. Una colección agregaría peso y efectos que este motor no muestra completos.
 
 Un fallo conocido: con algunas tarjetas NVIDIA, el desenfoque [puede no aparecer](https://bugs.webkit.org/show_bug.cgi?id=303811). Por eso las barras deben verse bien sin él. Esta computadora no usa NVIDIA.
-
-## Lo que falta comprobar
-- Las piezas iniciales, salvo `mockups`: te las enseño al empezar la parte 3.
 
 Fuentes: [memoria de Claude Code](https://code.claude.com/docs/en/memory), [gráficos de Tauri en Linux](https://v2.tauri.app/develop/debug/linux-graphics/), [Codrops Liquid Glass UI](https://tympanus.net/codrops/discover/liquid-glass-ui/), [Liquefy UI](https://github.com/liquefy-ui/liquefy-ui), [shadcn-glass-ui](https://github.com/artyhoo/shadcn-glass-ui-library).

@@ -1,0 +1,24 @@
++++
+formato = 1
+nombre = "primer-mensaje"
+descripcion = "Qué contestar antes de empezar"
+principal = "dudas"
+
+[opciones.dudas]
+etiqueta = "Máximo de dudas"
+tipo = "numero"
+inicial = 5
+minimo = 1
+maximo = 10
+
+[opciones.ademas]
+etiqueta = "También quiero que conteste"
+tipo = "lista"
+ejemplo = "Las tres ideas de mockup, una frase cada una."
++++
+
+Todavía sin hacer nada, contéstame solo esto y espera mi respuesta:
+
+1. Lo que entendiste, en pocas líneas.
+2. Tus dudas, {{dudas}} como máximo, cada una con lo que recomiendas.
+3. {{ademas}}

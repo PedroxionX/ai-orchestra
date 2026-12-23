@@ -1,0 +1,315 @@
+//! The terminal command, meant for agents as much as for people. All the rules are in the core.
+
+use app_core::claude::{When, instructions};
+use app_core::model::Severity;
+use app_core::notebook::{
+    Diagnostic, Notebooks, OptionKind, OptionSpec, Origin, PROJECT_FOLDER, Piece, Prompt, Stored, check_piece, list_of,
+};
+use app_core::personal::Personal;
+use app_core::{Project, outline};
+use serde_json::{Value, json};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const HELP: &str = "\
+Arma prompts con piezas reutilizables y muestra el contexto de un proyecto.
+No cambia ningún archivo.
+
+  cuaderno piezas [nombre]        Las piezas y sus opciones, también las personales
+  cuaderno validar archivo.md     Dice si un prompt o una pieza está bien y, si no, qué corregir
+  cuaderno armar archivo.md       El texto final de un prompt
+  cuaderno mapa [carpeta]         Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+
+  --json                          La respuesta como datos
+  --proyecto carpeta              El proyecto; si no, se busca desde donde estás
+
+Con - en lugar del archivo, lo lee de la entrada.
+Termina en 0 si todo está bien, en 1 si hay algo que corregir y en 2 si la orden no se entiende.
+";
+
+/// What to print, and whether everything was right.
+struct Answer {
+    text: String,
+    data: Value,
+    ok: bool,
+}
+
+enum Failure {
+    /// The order itself is wrong.
+    Usage(String),
+    Other(String),
+}
+
+impl<E: std::error::Error> From<E> for Failure {
+    fn from(e: E) -> Self {
+        Failure::Other(e.to_string())
+    }
+}
+
+#[derive(Default)]
+struct Args {
+    order: Vec<String>,
+    json: bool,
+    project: Option<PathBuf>,
+}
+
+fn main() -> ExitCode {
+    let args = match read_args(std::env::args().skip(1)) {
+        Ok(a) => a,
+        Err(message) => return fail(false, Failure::Usage(message)),
+    };
+    let json = args.json;
+    match run(&args) {
+        Ok(a) => {
+            let text = if json { format!("{:#}\n", a.data) } else { a.text };
+            match std::io::stdout().write_all(text.as_bytes()) {
+                // Whoever was reading had enough, as in `| head`.
+                Err(e) if e.kind() != ErrorKind::BrokenPipe => fail(false, e.into()),
+                _ => ExitCode::from(u8::from(!a.ok)),
+            }
+        }
+        Err(f) => fail(json, f),
+    }
+}
+
+fn fail(json: bool, f: Failure) -> ExitCode {
+    let (message, code) = match f {
+        Failure::Usage(m) => (format!("{m} Escribe `cuaderno ayuda` para ver las órdenes."), 2),
+        Failure::Other(m) => (m, 1),
+    };
+    if json {
+        println!("{:#}", json!({ "error": message }));
+    } else {
+        eprintln!("{message}");
+    }
+    ExitCode::from(code)
+}
+
+fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
+    let mut args = Args::default();
+    while let Some(a) = list.next() {
+        match a.as_str() {
+            "--json" => args.json = true,
+            "--proyecto" => args.project = Some(list.next().ok_or("Falta la carpeta después de --proyecto.")?.into()),
+            "-h" | "--help" | "--ayuda" => args.order = vec!["ayuda".into()],
+            other if other.starts_with("--") => return Err(format!("No conozco {other}.")),
+            _ => args.order.push(a),
+        }
+    }
+    Ok(args)
+}
+
+fn run(args: &Args) -> Result<Answer, Failure> {
+    let order: Vec<&str> = args.order.iter().map(String::as_str).collect();
+    match order[..] {
+        [] | ["ayuda"] => Ok(Answer { text: HELP.into(), data: json!({ "ayuda": HELP }), ok: true }),
+        ["piezas"] => list_pieces(args, None),
+        ["piezas", name] => list_pieces(args, Some(name)),
+        ["validar", file] => validate(args, file),
+        ["armar", file] => assemble(args, file),
+        ["mapa"] => map(args, None),
+        ["mapa", folder] => map(args, Some(folder)),
+        ["validar" | "armar"] => Err(Failure::Usage(format!("Falta el archivo: `cuaderno {} archivo.md`.", order[0]))),
+        ["piezas" | "validar" | "armar" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
+        [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
+    }
+}
+
+/// The given one, or the closest folder upwards with a notebook or a repository.
+fn project_root(args: &Args, from: &Path) -> Result<Option<PathBuf>, Failure> {
+    if let Some(p) = &args.project {
+        return p.is_dir().then(|| Some(p.clone())).ok_or_else(|| Failure::Other(format!("No encuentro la carpeta «{}».", p.display())));
+    }
+    let from = from.canonicalize()?;
+    let with = |mark: &str| from.ancestors().find(|a| a.join(mark).exists()).map(Path::to_path_buf);
+    Ok(with(PROJECT_FOLDER).or_else(|| with(".git")))
+}
+
+fn personal_folder() -> Result<PathBuf, Failure> {
+    Personal::default_folder().ok_or_else(|| Failure::Other("No encuentro tu carpeta personal.".into()))
+}
+
+fn notebooks(args: &Args) -> Result<Notebooks, Failure> {
+    Ok(Notebooks::open(personal_folder()?, project_root(args, Path::new("."))?.as_deref()))
+}
+
+fn read(file: &str) -> Result<String, Failure> {
+    let mut text = String::new();
+    let result =
+        if file == "-" { std::io::stdin().read_to_string(&mut text).map(|_| ()) } else { std::fs::read_to_string(file).map(|t| text = t) };
+    result.map(|()| text).map_err(|e| {
+        Failure::Other(match e.kind() {
+            ErrorKind::NotFound => format!("No encuentro el archivo «{file}»."),
+            ErrorKind::InvalidData => format!("«{file}» no es un archivo de texto."),
+            _ => format!("No pude leer «{file}»: {e}"),
+        })
+    })
+}
+
+fn list_pieces(args: &Args, name: Option<&str>) -> Result<Answer, Failure> {
+    let mut pieces = notebooks(args)?.pieces();
+    pieces.retain(|s| !s.overridden && name.is_none_or(|n| s.name == n));
+    pieces.sort_by(|a, b| a.name.cmp(&b.name));
+    if let (Some(n), true) = (name, pieces.is_empty()) {
+        return Err(Failure::Other(format!("No existe la pieza `{n}`. Usa `cuaderno piezas` para ver las que hay.")));
+    }
+    Ok(Answer {
+        text: pieces.iter().map(describe).collect::<Vec<_>>().join("\n"),
+        data: json!({ "piezas": pieces.iter().map(piece_data).collect::<Vec<_>>() }),
+        ok: pieces.iter().all(|s| s.content.is_ok()),
+    })
+}
+
+fn place(o: Origin) -> &'static str {
+    match o {
+        Origin::Personal => "personal",
+        Origin::Project => "del proyecto",
+    }
+}
+
+fn describe(s: &Stored<Piece>) -> String {
+    let head = format!("{} ({})", s.name, place(s.origin));
+    let p = match &s.content {
+        Ok(p) => p,
+        Err(errors) => return format!("{head}: tiene errores y no se puede usar\n{}", lines(errors, "  ")),
+    };
+    let options: String =
+        p.options.iter().map(|o| format!("  {}: {}\n", o.name, describe_option(o, p.primary.as_ref() == Some(&o.name)))).collect();
+    let example: String = p.example_block().lines().map(|l| format!("  {l}\n")).collect();
+    format!("{head}: {}\n{options}{example}", p.description)
+}
+
+fn describe_option(o: &OptionSpec, primary: bool) -> String {
+    let kind = match o.kind {
+        OptionKind::Text => "un texto".into(),
+        OptionKind::LongText => "un texto largo".into(),
+        OptionKind::Number => format!("un número {}", o.range()).trim_end().to_string(),
+        OptionKind::YesNo => "true o false".into(),
+        OptionKind::One => format!("uno de {}", list_of(&o.values)),
+        OptionKind::Several => format!("lista con algunos de {}", list_of(&o.values)),
+        OptionKind::List => "lista de textos".into(),
+    };
+    let mut notes = vec![kind];
+    if o.required {
+        notes.push("obligatoria".into());
+    }
+    if let Some(v) = &o.initial {
+        notes.push(format!("si no la pones: {}", v.written()));
+    }
+    if primary {
+        notes.push("puede ir junto al nombre".into());
+    }
+    let label = o.label.to_lowercase();
+    let label = if label == o.name.replace('_', " ") { String::new() } else { format!("{}; ", o.label) };
+    label + &notes.join("; ")
+}
+
+fn piece_data(s: &Stored<Piece>) -> Value {
+    let mut data = json!({ "nombre": s.name, "cuaderno": if s.origin == Origin::Project { "proyecto" } else { "personal" } });
+    let extra = match &s.content {
+        Err(errors) => json!({ "errores": diagnostics(errors) }),
+        Ok(p) => json!({
+            "descripcion": p.description,
+            "principal": p.primary,
+            "ejemplo": p.example_block(),
+            "opciones": p.options.iter().map(|o| json!({
+                "nombre": o.name, "etiqueta": o.label, "tipo": o.kind.written(), "obligatoria": o.required,
+                "minimo": o.min, "maximo": o.max, "valores": o.values, "inicial": o.initial,
+            })).collect::<Vec<_>>(),
+        }),
+    };
+    if let (Value::Object(a), Value::Object(b)) = (&mut data, extra) {
+        a.extend(b);
+    }
+    data
+}
+
+fn lines(list: &[Diagnostic], indent: &str) -> String {
+    list.iter().map(|d| format!("{indent}{d}\n")).collect()
+}
+
+fn diagnostics(list: &[Diagnostic]) -> Vec<Value> {
+    list.iter().map(|d| json!({ "linea": d.line, "pieza": d.piece, "mensaje": d.message, "solucion": d.fix })).collect()
+}
+
+fn rejected(errors: &[Diagnostic]) -> Answer {
+    Answer { text: lines(errors, ""), data: json!({ "valido": false, "errores": diagnostics(errors) }), ok: false }
+}
+
+fn validate(args: &Args, file: &str) -> Result<Answer, Failure> {
+    let text = read(file)?;
+    let library = notebooks(args)?.library();
+    if is_piece(&text) {
+        let (errors, warnings) = match Piece::parse(&text) {
+            Ok(p) => (check_piece(&p, &library), p.warnings),
+            Err(e) => (e, vec![]),
+        };
+        if !errors.is_empty() {
+            return Ok(rejected(&errors));
+        }
+        let text = format!("La pieza está bien.\n{}", lines(&warnings, "Aviso: "));
+        return Ok(Answer { text, data: json!({ "valido": true, "avisos": diagnostics(&warnings) }), ok: true });
+    }
+    Ok(match Prompt::parse(&text).and_then(|p| p.assemble(&library)) {
+        Ok(a) => {
+            let used = if a.pieces.is_empty() { "No usa piezas.".into() } else { format!("Usa: {}.", a.pieces.join(", ")) };
+            Answer { text: format!("El prompt está bien. {used}\n"), data: json!({ "valido": true, "piezas": a.pieces }), ok: true }
+        }
+        Err(errors) => rejected(&errors),
+    })
+}
+
+/// Only pieces have a name or options in their header.
+fn is_piece(text: &str) -> bool {
+    let header = text.trim_start_matches('\u{feff}').lines().skip(1).take_while(|l| !l.starts_with("+++"));
+    header.into_iter().any(|l| l.starts_with("[opciones") || l.split('=').next().is_some_and(|k| k.trim() == "nombre"))
+}
+
+fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
+    let text = read(file)?;
+    if is_piece(&text) {
+        return Err(Failure::Other("Es una pieza, no un prompt. Para revisarla usa `cuaderno validar`.".into()));
+    }
+    let library = notebooks(args)?.library();
+    match Prompt::parse(&text).and_then(|p| p.assemble(&library)) {
+        Ok(a) => Ok(Answer { data: json!({ "valido": true, "texto": a.text, "piezas": a.pieces }), text: a.text, ok: true }),
+        Err(errors) => {
+            // The text goes to the output and the errors do not, so `armar > archivo` never saves them.
+            if !args.json {
+                eprint!("{}", lines(&errors, ""));
+            }
+            Ok(Answer { text: String::new(), ..rejected(&errors) })
+        }
+    }
+}
+
+fn map(args: &Args, folder: Option<&str>) -> Result<Answer, Failure> {
+    let start = folder.map(PathBuf::from).unwrap_or_else(|| args.project.clone().unwrap_or(".".into()));
+    if !start.is_dir() {
+        return Err(Failure::Other(format!("No encuentro la carpeta «{}».", start.display())));
+    }
+    let root = project_root(args, &start)?.map_or_else(|| start.canonicalize(), |r| r.canonicalize())?;
+    let inside = start.canonicalize()?;
+    let inside = inside.strip_prefix(&root).map_err(|_| Failure::Other("Esa carpeta está fuera del proyecto.".into()))?;
+    let folder = inside.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+    let project = Project::open(&root)?;
+    let permissions = Personal::open(personal_folder()?).permissions();
+    let received = instructions(&project, &folder, &permissions);
+    let when = |w: &When| match w {
+        When::AtStart => json!("al iniciar"),
+        When::OnTouch(paths) => json!({ "al_tocar": paths }),
+        When::OnEnter(folder) => json!({ "al_trabajar_en": folder }),
+    };
+    let within = |path: &str| folder.is_empty() || path == folder || path.starts_with(&format!("{folder}/"));
+    let data = json!({
+        "proyecto": project.name(),
+        "carpeta": folder,
+        "instrucciones": received.items.iter().map(|i| json!({ "ruta": i.path, "cuando": when(&i.when), "importada_por": i.imported_by })).collect::<Vec<_>>(),
+        "archivos": project.files.values().filter(|f| within(&f.path)).map(|f| json!({ "ruta": f.path, "tipo": f.kind })).collect::<Vec<_>>(),
+        "problemas": project.issues.iter().filter(|i| within(&i.path)).map(|i| json!({
+            "ruta": i.path, "linea": i.line, "gravedad": if i.severity == Severity::Error { "error" } else { "aviso" }, "mensaje": i.message, "solucion": i.fix,
+        })).collect::<Vec<_>>(),
+    });
+    Ok(Answer { text: outline::outline(&project, &folder, &permissions), data, ok: true })
+}

@@ -1,10 +1,12 @@
-//! The explorer's core. It knows nothing about screens and never runs what it reads.
+//! The core of the explorer and the notebook. It knows nothing about screens and never runs what it reads.
 
 pub mod claude;
 pub mod config;
+mod files;
 mod issues;
 mod links;
 pub mod model;
+pub mod notebook;
 pub mod outline;
 mod paths;
 pub mod personal;

@@ -1,0 +1,329 @@
+//! The notebook's format, from what a person or an agent writes to the final text.
+
+mod common;
+
+use app_core::model::Error;
+use app_core::notebook::{Kind, Library, Notebooks, OptionKind, Origin, Piece, Prompt, Value, check_piece};
+use common::write_files;
+use std::path::Path;
+
+const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n\n";
+
+fn library(pieces: &[&str]) -> Library {
+    let mut l = Library::default();
+    for text in pieces {
+        let p = Piece::parse(text);
+        l.insert(p.as_ref().map_or("rota".into(), |p| p.name.clone()), p);
+    }
+    l
+}
+
+fn initial() -> Library {
+    let empty = tempfile::tempdir().unwrap();
+    Notebooks::open(empty.path().join("nada"), None).library()
+}
+
+fn piece(name: &str, options: &str, body: &str) -> String {
+    format!("+++\nformato = 1\nnombre = \"{name}\"\ndescripcion = \"D\"\n{options}+++\n{body}\n")
+}
+
+/// The final text, or the errors one per line.
+fn assemble(body: &str, l: &Library) -> Result<String, String> {
+    let all = |e: Vec<app_core::notebook::Diagnostic>| e.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
+    Prompt::parse(&format!("{HEAD}{body}")).and_then(|p| p.assemble(l)).map(|a| a.text).map_err(all)
+}
+
+#[test]
+fn the_approved_example_gives_the_agreed_text() {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador/.cuaderno/prompts/redisenar-disponibilidad.md"),
+    );
+    let empty = tempfile::tempdir().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador");
+    let n = Notebooks::open(empty.path().join("nada"), Some(&root));
+    let a = Prompt::parse(&text.unwrap()).unwrap().assemble(&n.library()).unwrap();
+    assert_eq!(a.pieces, ["mockups", "limites", "terminado-cuando"]);
+    assert_eq!(
+        a.text,
+        "\
+Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qué habitaciones quedan libres esta semana.
+
+Antes de la arquitectura y del código, enséñame 3 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores. Muéstralas en modo claro y oscuro.
+
+Haz como máximo 6 capturas para revisar y no te quedes puliendo sin fin. Al terminar, recomienda una y dime por qué en pocas líneas. Detente y espera mi respuesta.
+
+La pantalla actual está en `web/src/Calendario.tsx`. Conserva los atajos de teclado que ya usa recepción.
+
+Haz lo que pido y nada más. Si se te ocurre algo extra, proponlo aparte. No toques `servicios/cobros`.
+
+Cualquier cambio visible se prueba primero con recepción.
+
+Está terminado cuando:
+
+- Lo puedo abrir y usar. Un plan o un mockup no cuentan.
+- Se ve como el mockup aprobado.
+- Recepción encuentra una habitación libre sin ayuda.
+"
+    );
+}
+
+#[test]
+fn the_initial_pieces_are_valid_and_their_examples_work() {
+    let empty = tempfile::tempdir().unwrap();
+    let pieces = Notebooks::open(empty.path().join("nada"), None).pieces();
+    assert_eq!(pieces.len(), 7);
+    for s in pieces {
+        let p = s.content.unwrap();
+        assert_eq!(p.warnings, [], "{}", p.name);
+        let text = assemble(&p.example_block(), &initial()).unwrap();
+        assert!(!text.contains("{{") && !text.contains("  ") && !text.contains("\n\n\n"), "{text}");
+    }
+    assert!(!empty.path().join("nada").exists(), "listing must not write");
+}
+
+#[test]
+fn an_option_without_a_value_leaves_no_trace() {
+    let l = initial();
+    let text = assemble("```pieza mockups 2\nmodos = []\ndetenerse = false\n```", &l).unwrap();
+    assert_eq!(
+        text,
+        "Antes de la arquitectura y del código, enséñame 2 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores.\n\n\
+         Al terminar, recomienda una y dime por qué en pocas líneas.\n"
+    );
+    let text = assemble("```pieza primer-mensaje\nademas = [\"Tres ideas.\", \"Cómo se instala.\"]\n```", &l).unwrap();
+    assert!(text.ends_with("con lo que recomiendas.\n3. Tres ideas.\n4. Cómo se instala.\n"), "{text}");
+    assert!(assemble("```pieza primer-mensaje\n```", &l).unwrap().ends_with("con lo que recomiendas.\n"));
+}
+
+#[test]
+fn normal_text_is_never_touched() {
+    let l = initial();
+    let text = "Usa `{mockups: 3}` y {{cantidad}}.\n\n```rust\nfn main() { println!(\"{{}}\"); }\n```\n\n    ```pieza mockups\n\n````markdown\n```pieza mockups\ncantidad = 3\n```\n````\n\n- uno  \n- dos {{ x }}";
+    assert_eq!(assemble(text, &l).unwrap(), format!("{text}\n"));
+    // What someone writes in an option is text too, even if it looks like something else.
+    let l = library(&[&piece("p", "[opciones.a]\ntipo = \"texto\"\n[opciones.b]\ntipo = \"texto\"\n", "{{a}} {{b}}")]);
+    assert_eq!(assemble("```pieza p\na = \"{{b}}\"\nb = \"x\"\n```", &l).unwrap(), "{{b}} x\n");
+}
+
+#[test]
+fn errors_say_the_line_the_problem_and_the_fix() {
+    let l = initial();
+    let cases = [
+        ("```pieza mockups\n```", "Línea 6: A `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 2`."),
+        (
+            "hola\n\n```pieza mockups\nmodos = [\"claro\"]\ncantidad = 9\n```",
+            "Línea 10: En `mockups`, `cantidad` no puede ser 9. Usa un número de 2 a 6.",
+        ),
+        (
+            "```pieza mockups\ncantidad = \"3\"\n```",
+            "Línea 7: En `mockups`, `cantidad` debe ser un número entero de 2 a 6. Escribe, por ejemplo, `cantidad = 2`.",
+        ),
+        (
+            "```pieza mockups 3\nmodos = [\"azul\"]\n```",
+            "Línea 7: En `mockups`, `modos` no acepta \"azul\". Escoge entre \"claro\", \"oscuro\".",
+        ),
+        ("```pieza mockups 3\ncantidad = 3\n```", "Línea 6: `cantidad` está dos veces: junto al nombre y abajo. Deja solo una."),
+        (
+            "```pieza mockups 3\ncapturas 6\n```",
+            "Línea 7: No entiendo `capturas 6`. Revisa el signo `=`, las comillas, las comas y los corchetes. Los textos van entre comillas.",
+        ),
+        ("```pieza mockups 3\ncapturas = 6\ncapturas = 7\n```", "Línea 8: Está repetido: `capturas = 7`. Deja solo uno."),
+        (
+            "```pieza terminado-cuando ya\ncondiciones = [\"a\"]\n```",
+            "Línea 6: `terminado-cuando` no tiene opción principal, así que «ya» no va junto al nombre. Escribe cada opción abajo, en su renglón.",
+        ),
+        ("```pieza\n```", "Línea 6: Falta el nombre de la pieza. Escríbelo después de `pieza`, por ejemplo: ```pieza mockups"),
+        ("```pieza mockups 3", "Línea 6: La pieza `mockups` no se cierra. Agrega un renglón con ``` después de sus opciones."),
+        (
+            "- lista\n\n  ```pieza mockups 3\n  ```",
+            "Línea 8: Una pieza no puede ir dentro de una lista o una cita. Ponla en su propio párrafo, pegada al margen.",
+        ),
+        (
+            "<div>\n```pieza mockups 3\n```\n</div>",
+            "Línea 7: Una pieza no puede ir dentro de HTML. Deja un renglón vacío antes y después de la pieza.",
+        ),
+        ("", "Línea 1: El prompt está vacío. Escribe algo después del encabezado."),
+    ];
+    for (body, expected) in cases {
+        assert_eq!(assemble(body, &l).unwrap_err(), expected, "{body}");
+    }
+    let e = assemble("```pieza mokups 3\n```\n\n```pieza limites\nno_toques = []\n```", &l).unwrap_err();
+    assert!(e.starts_with("Línea 6: No existe la pieza `mokups`. Las que hay son: entrega-por-partes, forma-de-hablar,"), "{e}");
+    assert!(e.contains("\nLínea 10: `limites` no tiene la opción `no_toques`. Tiene: no_tocar, ideas_extra,"), "{e}");
+}
+
+#[test]
+fn the_header_is_checked_too() {
+    let errors = |t: &str| Prompt::parse(t).unwrap_err().iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
+    assert!(errors("hola").starts_with("Línea 1: Falta el encabezado."));
+    assert!(errors("+++\ntitulo = \"T\"\n+++\nx").starts_with("Línea 1: Falta la versión del formato."));
+    assert_eq!(
+        errors("+++\nformato = 2\n+++\nx"),
+        "Línea 2: Usa el formato 2, y esta versión entiende hasta el 1. Actualiza la aplicación para abrirlo."
+    );
+    assert!(errors("+++\nformato = 1\n+++\nx").starts_with("Línea 1: Falta el título."));
+    assert!(errors("+++\nformato = 1\ntitulo = \"T\"\nautor = \"x\"\n+++\nx").starts_with("Línea 4: No conozco `autor`"));
+    // Files made in Windows, or with a mark at the start, work the same.
+    assert!(Prompt::parse("\u{feff}+++\r\nformato = 1\r\ntitulo = \"T\"\r\n+++\r\nx\r\n").is_ok());
+}
+
+#[test]
+fn a_piece_can_include_others_but_not_in_circles() {
+    let inner = piece("b", "[opciones.n]\ntipo = \"numero\"\nobligatoria = true\n", "Son {{n}}.");
+    let l = library(&[&piece("a", "", "Antes.\n\n```pieza b\nn = 4\n```\n\nDespués."), &inner]);
+    assert_eq!(assemble("```pieza a\n```", &l).unwrap(), "Antes.\n\nSon 4.\n\nDespués.\n");
+
+    let l = library(&[&piece("a", "", "```pieza b\n```"), &piece("b", "", "```pieza c\n```"), &piece("c", "", "x\n\n```pieza a\n```")]);
+    let e = assemble("```pieza a\n```", &l).unwrap_err();
+    assert_eq!(e, "Pieza `c`, línea 8: Las piezas se incluyen en círculo: a → b → c → a. Quita una de ellas.");
+
+    let outer = piece("a", "[opciones.x]\ntipo = \"texto\"\n", "{{x}}\n\n```pieza c\nt = \"{{x}}\"\n```");
+    let l = library(&[&outer, &piece("c", "[opciones.t]\ntipo = \"texto\"\n", "{{t}}")]);
+    let e = check_piece(&Piece::parse(&outer).unwrap(), &l);
+    assert!(e[0].message.contains("no funciona dentro de las opciones de otra pieza"), "{e:?}");
+}
+
+#[test]
+fn a_piece_declares_its_form() {
+    let p = Piece::parse(&piece(
+        "x",
+        "principal = \"z_uno\"\n[opciones.z_uno]\ntipo = \"una\"\nvalores = [\"b\", \"a\"]\ninicial = \"a\"\n[opciones.a_dos]\ntipo = \"texto_largo\"\netiqueta = \"Dos\"\nobligatoria = true\n",
+        "{{z_uno}} {{a_dos}}",
+    ))
+    .unwrap();
+    // In the order they were written, not alphabetical.
+    assert_eq!(
+        p.options.iter().map(|o| (o.name.as_str(), o.label.as_str(), o.kind)).collect::<Vec<_>>(),
+        [("z_uno", "Z uno", OptionKind::One), ("a_dos", "Dos", OptionKind::LongText)]
+    );
+    assert_eq!(p.options[0].initial, Some(Value::Text("a".into())));
+    assert!(p.warnings.is_empty());
+
+    let fails = |options: &str, expected: &str| {
+        let e = Piece::parse(&piece("x", options, "{{o}}")).unwrap_err();
+        assert!(e[0].to_string().contains(expected), "{expected}\n{e:?}");
+    };
+    fails("[opciones.o]\n", "le falta su tipo");
+    fails(
+        "[opciones.o]\ntipo = \"color\"\n",
+        "Línea 6: El tipo `color` no existe. Usa uno de estos: texto, texto_largo, numero, si_no, una, varias, lista.",
+    );
+    fails("[opciones.o]\ntipo = \"una\"\n", "no dice qué se puede escoger");
+    fails("[opciones.o]\ntipo = \"si_no\"\n", "no dice qué escribir");
+    fails(
+        "[opciones.o]\ntipo = \"numero\"\nmaximo = 3\ninicial = 5\n",
+        "Línea 8: El valor inicial no sirve: `o` no puede ser 5. Usa un número hasta 3.",
+    );
+    fails("[opciones.o]\ntipo = \"texto\"\nobligatorio = true\n", "Línea 7: No conozco `obligatorio`");
+    fails("[opciones.o]\ntipo = \"texto\"\nfrase = \"{{otra}}\"\n", "Una frase solo puede usar su propia opción");
+    fails("principal = \"no\"\n[opciones.o]\ntipo = \"texto\"\n", "La opción principal `no` no existe");
+    let p = Piece::parse(&piece("x", "[opciones.o]\ntipo = \"texto\"\n", "{{oo}}")).unwrap();
+    assert_eq!(p.warnings.len(), 2);
+}
+
+#[test]
+fn lists_are_written_as_people_do() {
+    let o = "[opciones.l]\ntipo = \"lista\"\n";
+    let l = library(&[&piece("linea", o, "Usa {{l}}."), &piece("puntos", o, "  - [ ] {{l}}\n\nFin.")]);
+    let line = |items: &str| assemble(&format!("```pieza linea\nl = {items}\n```"), &l).unwrap();
+    assert_eq!(line("[\"a\"]"), "Usa a.\n");
+    assert_eq!(line("[\"a\", \"b\", \"c\"]"), "Usa a, b y c.\n");
+    assert_eq!(line("[\"Java\", \"inglés\"]"), "Usa Java e inglés.\n");
+    assert_eq!(
+        assemble("```pieza puntos\nl = [\"uno\\ndos\", \"tres\"]\n```", &l).unwrap(),
+        "  - [ ] uno\n    dos\n  - [ ] tres\n\nFin.\n"
+    );
+    assert_eq!(assemble("```pieza puntos\n```", &l).unwrap(), "Fin.\n");
+}
+
+#[test]
+fn the_project_wins_and_each_change_shows_who_it_affects() {
+    let d = tempfile::tempdir().unwrap();
+    let (me, root) = (d.path().join("yo"), d.path().join("p"));
+    write_files(
+        &me,
+        &[("piezas/a.md", &piece("a", "", "Personal.")), ("piezas/b.md", &piece("b", "", "```pieza a\n```")), ("piezas/mal.md", "nada")],
+    );
+    write_files(
+        &root,
+        &[(".cuaderno/piezas/a.md", &piece("a", "", "Del proyecto.")), (".cuaderno/prompts/x.md", &format!("{HEAD}```pieza a\n```"))],
+    );
+    let n = Notebooks::open(me.clone(), Some(&root));
+    assert_eq!(assemble("```pieza a\n```", &n.library()).unwrap(), "Del proyecto.\n");
+    assert_eq!(assemble("```pieza a\n```", &Notebooks::open(me, None).library()).unwrap(), "Personal.\n");
+    let list: Vec<_> = n.pieces().into_iter().map(|s| (s.name, s.origin, s.overridden, s.content.is_ok())).collect();
+    let expected = [
+        ("a", Origin::Project, false, true),
+        ("a", Origin::Personal, true, true),
+        ("b", Origin::Personal, false, true),
+        ("mal", Origin::Personal, false, false),
+    ];
+    assert_eq!(list, expected.map(|(n, o, s, c)| (n.to_string(), o, s, c)));
+    assert_eq!(
+        n.uses("a").into_iter().map(|u| (u.kind, u.name)).collect::<Vec<_>>(),
+        [(Kind::Prompt, "x".to_string()), (Kind::Piece, "b".to_string())]
+    );
+    assert!(assemble("```pieza mal\n```", &n.library()).unwrap_err().starts_with("Pieza `mal`, línea 1: Falta el encabezado."));
+}
+
+#[test]
+fn saving_never_steps_on_someone_elses_change() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().join("yo"), None);
+    let (me, prompt) = (Origin::Personal, Kind::Prompt);
+    let first = n.save(me, prompt, "x", &format!("{HEAD}uno"), None).unwrap();
+    assert!(matches!(n.save(me, prompt, "x", "otro", None), Err(Error::Exists(_))));
+    let file = d.path().join("yo/prompts/x.md");
+    std::fs::write(&file, "de fuera").unwrap();
+    assert!(matches!(n.save(me, prompt, "x", "mio", Some(&first)), Err(Error::ChangedOutside(_))));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "de fuera");
+    std::fs::remove_file(&file).unwrap();
+    assert!(matches!(n.save(me, prompt, "x", "mio", Some(&first)), Err(Error::ChangedOutside(_))));
+    assert!(matches!(n.save(me, prompt, "../x", "mio", None), Err(Error::BadName(_))));
+    assert!(matches!(n.save(Origin::Project, prompt, "x", "mio", None), Err(Error::Unavailable(_))));
+    assert_eq!(std::fs::read_dir(d.path().join("yo/prompts")).unwrap().count(), 0);
+}
+
+#[test]
+fn the_initial_pieces_can_be_changed_and_deleted() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let read = n.read(Origin::Personal, Kind::Piece, "limites").unwrap();
+    n.save(Origin::Personal, Kind::Piece, "limites", &piece("limites", "", "Otros."), Some(&read.hash)).unwrap();
+    assert_eq!(n.pieces().len(), 7);
+    assert_eq!(assemble("```pieza limites\n```", &n.library()).unwrap(), "Otros.\n");
+    std::fs::remove_file(d.path().join("piezas/mockups.md")).unwrap();
+    n.seed().unwrap();
+    assert_eq!(n.pieces().len(), 6);
+}
+
+#[test]
+fn a_used_prompt_keeps_its_exact_text() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let me = Origin::Personal;
+    n.save(me, Kind::Piece, "a", &piece("a", "", "Antes."), None).unwrap();
+    n.save(me, Kind::Prompt, "x", &format!("{HEAD}```pieza a\n```"), None).unwrap();
+    let file = n.mark_used(me, "x", "2026-12-22-1403").unwrap();
+    assert_eq!(file, "2026-12-22-1403-x.md");
+    std::fs::write(d.path().join("piezas/a.md"), piece("a", "", "Después.")).unwrap();
+    assert_eq!(n.mark_used(me, "x", "2026-12-22-1403").unwrap(), "2026-12-22-1403-x-2.md");
+    assert_eq!(std::fs::read_to_string(d.path().join("usados").join(file)).unwrap(), "Antes.\n");
+    assert!(n.mark_used(me, "x", "../2026").is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_project_notebook_cannot_reach_outside() {
+    use std::os::unix::fs::symlink;
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("p");
+    write_files(d.path(), &[("fuera/secreto.md", &piece("secreto", "", "Clave.")), ("p/.cuaderno/piezas/a.md", &piece("a", "", "x"))]);
+    symlink(d.path().join("fuera/secreto.md"), root.join(".cuaderno/piezas/secreto.md")).unwrap();
+    symlink(d.path().join("fuera"), root.join(".cuaderno/prompts")).unwrap();
+    let n = Notebooks::open(d.path().join("yo"), Some(&root));
+    let e = assemble("```pieza secreto\n```", &n.library()).unwrap_err();
+    assert!(e.contains("fuera del proyecto") && !e.contains("Clave"), "{e}");
+    assert!(n.save(Origin::Project, Kind::Prompt, "x", "x", None).is_err());
+    assert!(!d.path().join("fuera/x.md").exists());
+}

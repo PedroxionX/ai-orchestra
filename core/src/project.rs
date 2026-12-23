@@ -2,9 +2,9 @@
 //! Read only. Never leaves its folder nor opens files with secrets.
 
 use crate::config::{Config, SETTINGS_FILE, extension};
+use crate::files;
 use crate::model::*;
 use crate::{claude, issues, links, paths, uml};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
@@ -427,7 +427,7 @@ pub(crate) fn read_text(path: &Path) -> Option<FileText> {
     if data.len() as u64 > MAX_READ || data.contains(&0) {
         return None;
     }
-    let hash = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
+    let hash = files::fingerprint(&data);
     Some(FileText { text: String::from_utf8_lossy(&data).into_owned(), hash })
 }
 

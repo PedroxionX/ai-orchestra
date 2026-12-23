@@ -1,0 +1,216 @@
+//! Reads the notebook's files: a TOML header between `+++`, then Markdown with `pieza` blocks.
+
+use super::{Diagnostic, FORMAT};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
+use toml::de::{DeTable, DeValue};
+
+/// A TOML value that remembers where it was.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Raw {
+    Text(String),
+    Number(i64),
+    YesNo(bool),
+    List(Vec<Raw>),
+    Table(Vec<Entry>),
+    /// Decimals and dates: nothing uses them.
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub key: String,
+    pub line: u32,
+    pub value: Raw,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Segment {
+    Text(String),
+    Block(Block),
+}
+
+/// Where a piece goes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub piece: String,
+    /// The value written next to the name, as in `pieza mockups 3`.
+    pub shorthand: Option<String>,
+    pub values: Vec<Entry>,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Source {
+    pub header: Vec<Entry>,
+    pub body: Vec<Segment>,
+}
+
+pub fn parse(text: &str) -> Result<Source, Vec<Diagnostic>> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n");
+    let missing = || {
+        vec![Diagnostic::error(
+            1,
+            "Falta el encabezado.",
+            format!("El archivo empieza con un renglón `+++`, luego `formato = {FORMAT}` y lo demás, y otro renglón `+++`."),
+        )]
+    };
+    let rest = text.strip_prefix("+++\n").ok_or_else(missing)?;
+    let (header, body) = match rest.strip_prefix("+++") {
+        Some(body) => ("", body),
+        None => rest.split_once("\n+++").ok_or_else(missing)?,
+    };
+    // Whatever follows the closing marks on their own line.
+    let (tail, body) = body.split_once('\n').unwrap_or((body, ""));
+    if !tail.trim().is_empty() {
+        return Err(missing());
+    }
+    let first_body_line = line_at(&text, text.len() - body.len());
+    let header = table(header, 2).map_err(|d| vec![d])?;
+    check_format(&header).map_err(|d| vec![d])?;
+    Ok(Source { header, body: segments(body, first_body_line)? })
+}
+
+/// Files made by a newer version must not be misread.
+fn check_format(header: &[Entry]) -> Result<(), Diagnostic> {
+    let Some(e) = header.iter().find(|e| e.key == "formato") else {
+        return Err(Diagnostic::error(1, "Falta la versión del formato.", format!("Agrega `formato = {FORMAT}` al encabezado.")));
+    };
+    match e.value {
+        Raw::Number(FORMAT) => Ok(()),
+        Raw::Number(n) if n > FORMAT => Err(Diagnostic::error(
+            e.line,
+            format!("Usa el formato {n}, y esta versión entiende hasta el {FORMAT}."),
+            "Actualiza la aplicación para abrirlo.",
+        )),
+        _ => Err(Diagnostic::error(e.line, "La versión del formato no es válida.", format!("Escribe `formato = {FORMAT}`."))),
+    }
+}
+
+/// Splits the text at its `pieza` blocks. Everything else stays exactly as written.
+fn segments(body: &str, first_line: u32) -> Result<Vec<Segment>, Vec<Diagnostic>> {
+    let mut found = vec![];
+    let mut errors = vec![];
+    let mut at = 0;
+    let mut depth = 0;
+    let line = |offset: usize| first_line + line_at(body, offset) - 1;
+    for (event, range) in Parser::new_ext(body, Options::empty()).into_offset_iter() {
+        match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if is_block(&info) => {
+                if depth > 0 {
+                    errors.push(Diagnostic::error(
+                        line(range.start),
+                        "Una pieza no puede ir dentro de una lista o una cita.",
+                        "Ponla en su propio párrafo, pegada al margen.",
+                    ));
+                } else {
+                    push_text(&mut found, &body[at..range.start]);
+                    match block(&info, &body[range.clone()], line(range.start)) {
+                        Ok(b) => found.push(Segment::Block(b)),
+                        Err(d) => errors.push(d),
+                    }
+                    at = range.end;
+                }
+                depth += 1;
+            }
+            Event::Start(_) => depth += 1,
+            Event::End(_) => depth -= 1,
+            // Inside HTML, Markdown sees no blocks: it would reach whoever reads the result.
+            Event::Html(html) if html.trim_start().starts_with("```") && is_block(html.trim_start().trim_start_matches('`')) => {
+                errors.push(Diagnostic::error(
+                    line(range.start),
+                    "Una pieza no puede ir dentro de HTML.",
+                    "Deja un renglón vacío antes y después de la pieza.",
+                ));
+            }
+            _ => {}
+        }
+    }
+    push_text(&mut found, &body[at..]);
+    if errors.is_empty() { Ok(found) } else { Err(errors) }
+}
+
+fn is_block(info: &str) -> bool {
+    info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza"))
+}
+
+/// Blank lines around the blocks are not part of the text: they come back when joining.
+fn push_text(found: &mut Vec<Segment>, mut text: &str) {
+    while let Some((line, rest)) = text.split_once('\n')
+        && line.trim().is_empty()
+    {
+        text = rest;
+    }
+    let text = text.trim_end();
+    if !text.is_empty() {
+        found.push(Segment::Text(text.to_string()));
+    }
+}
+
+fn block(info: &str, raw: &str, line: u32) -> Result<Block, Diagnostic> {
+    let info = info.trim();
+    let rest = info.split_once(char::is_whitespace).map_or("", |(_, r)| r.trim());
+    let (piece, shorthand) = rest.split_once(char::is_whitespace).map_or((rest, None), |(p, s)| (p, Some(s.trim().to_string())));
+    if piece.is_empty() {
+        return Err(Diagnostic::error(line, "Falta el nombre de la pieza.", "Escríbelo después de `pieza`, por ejemplo: ```pieza mockups"));
+    }
+    let raw = raw.trim_end();
+    let content = raw.split_once('\n').map_or("", |(_, c)| c);
+    let (values, end) = content.rsplit_once('\n').unwrap_or(("", content));
+    let fence = raw.chars().next().unwrap_or('`');
+    if end.trim().chars().filter(|c| *c == fence).count() < 3 || end.trim().chars().any(|c| c != fence) {
+        return Err(Diagnostic::error(
+            line,
+            format!("La pieza `{piece}` no se cierra."),
+            "Agrega un renglón con ``` después de sus opciones.",
+        ));
+    }
+    Ok(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line })
+}
+
+/// Reads TOML. `first_line` is where it starts in the file.
+fn table(text: &str, first_line: u32) -> Result<Vec<Entry>, Diagnostic> {
+    let parsed = DeTable::parse(text).map_err(|e| {
+        let line = line_at(text, e.span().map_or(0, |s| s.start.min(text.len())));
+        let content = text.lines().nth(line as usize - 1).unwrap_or_default().trim();
+        let at = first_line + line - 1;
+        if e.message().contains("duplicate") {
+            Diagnostic::error(at, format!("Está repetido: `{content}`."), "Deja solo uno.")
+        } else {
+            Diagnostic::error(
+                at,
+                format!("No entiendo `{content}`."),
+                "Revisa el signo `=`, las comillas, las comas y los corchetes. Los textos van entre comillas.",
+            )
+        }
+    })?;
+    Ok(entries(parsed.get_ref(), text, first_line))
+}
+
+fn entries(t: &DeTable, text: &str, first_line: u32) -> Vec<Entry> {
+    let mut list: Vec<_> = t.iter().collect();
+    // In the order they were written: forms follow it.
+    list.sort_by_key(|(k, _)| k.span().start);
+    list.into_iter()
+        .map(|(k, v)| Entry {
+            key: k.get_ref().to_string(),
+            line: first_line + line_at(text, k.span().start) - 1,
+            value: raw(v.get_ref(), text, first_line),
+        })
+        .collect()
+}
+
+fn raw(v: &DeValue, text: &str, first_line: u32) -> Raw {
+    match v {
+        DeValue::String(s) => Raw::Text(s.to_string()),
+        DeValue::Boolean(b) => Raw::YesNo(*b),
+        DeValue::Integer(i) => i64::from_str_radix(i.as_str(), i.radix()).map_or(Raw::Other, Raw::Number),
+        DeValue::Array(a) => Raw::List(a.iter().map(|x| raw(x.get_ref(), text, first_line)).collect()),
+        DeValue::Table(t) => Raw::Table(entries(t, text, first_line)),
+        DeValue::Float(_) | DeValue::Datetime(_) => Raw::Other,
+    }
+}
+
+/// The line of a position, counting from 1.
+fn line_at(text: &str, offset: usize) -> u32 {
+    text.as_bytes()[..offset].iter().filter(|b| **b == b'\n').count() as u32 + 1
+}

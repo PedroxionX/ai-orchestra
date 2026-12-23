@@ -1,0 +1,77 @@
+//! Runs the real command, as an agent would.
+
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Output, errors and exit code. The personal folder is an empty one.
+fn run(args: &[&str], input: &str) -> (String, String, i32) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador");
+    let home = tempfile::tempdir().unwrap();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_cuaderno"));
+    c.args(args).current_dir(root).env("XDG_DATA_HOME", home.path()).env("HOME", home.path());
+    let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 0, "it must not write");
+    (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+}
+
+const PROMPT: &str = ".cuaderno/prompts/redisenar-disponibilidad.md";
+const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
+
+#[test]
+fn lists_the_pieces_of_both_notebooks() {
+    let (out, _, code) = run(&["piezas"], "");
+    assert_eq!(code, 0);
+    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  cantidad: un número de 2 a 6; obligatoria; puede ir junto al nombre\n"), "{out}");
+    assert!(out.contains("limites (del proyecto): Qué no se toca en Mirador"), "{out}");
+    assert!(!out.contains("limites (personal)"));
+    let (out, _, _) = run(&["piezas", "mockups", "--json"], "");
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(data["piezas"][0]["opciones"][0]["tipo"], "numero");
+    assert_eq!(run(&["piezas", "nada"], "").2, 1);
+}
+
+#[test]
+fn assembles_the_same_text_as_the_core() {
+    let (out, _, code) = run(&["armar", PROMPT], "");
+    assert_eq!(code, 0);
+    assert!(out.starts_with("Rediseña la pantalla") && out.ends_with("sin ayuda.\n"));
+    let (json, _, _) = run(&["armar", PROMPT, "--json"], "");
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&json).unwrap()["texto"], out);
+}
+
+#[test]
+fn says_what_to_fix() {
+    assert_eq!(run(&["validar", PROMPT], ""), ("El prompt está bien. Usa: mockups, limites, terminado-cuando.\n".into(), String::new(), 0));
+    let bad = format!("{HEAD}```pieza mockups\n```\n");
+    let expected = "Línea 5: A `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 2`.\n";
+    assert_eq!(run(&["validar", "-"], &bad), (expected.into(), String::new(), 1));
+    // The final text goes alone to the output, so a mistake is never saved as if it were one.
+    assert_eq!(run(&["armar", "-"], &bad), (String::new(), expected.into(), 1));
+    let (out, _, code) = run(&["validar", "-", "--json"], &bad);
+    assert_eq!((serde_json::from_str::<serde_json::Value>(&out).unwrap()["errores"][0]["linea"].as_u64(), code), (Some(5), 1));
+    assert_eq!(run(&["validar", ".cuaderno/piezas/limites.md"], "").2, 0);
+}
+
+#[test]
+fn shows_what_the_explorer_shows() {
+    let (out, _, code) = run(&["mapa", "servicios/reservas"], "");
+    assert_eq!(code, 0);
+    assert!(out.contains("servicios/reservas/CLAUDE.md"), "{out}");
+    let (out, _, _) = run(&["mapa", "servicios/reservas", "--json"], "");
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(data["carpeta"], "servicios/reservas");
+    assert_eq!(data["instrucciones"][0]["ruta"], "CLAUDE.md");
+}
+
+#[test]
+fn explains_an_order_it_does_not_understand() {
+    for args in [&["hacer"][..], &["armar"], &["armar", "a", "b"], &["--raro"], &["piezas", "--proyecto"]] {
+        let (out, err, code) = run(args, "");
+        assert!(out.is_empty() && err.contains("cuaderno ayuda") && code == 2, "{args:?} {err}");
+    }
+    assert_eq!(run(&["ayuda"], "").2, 0);
+    assert_eq!(run(&["armar", "no-existe.md"], ""), (String::new(), "No encuentro el archivo «no-existe.md».\n".into(), 1));
+}

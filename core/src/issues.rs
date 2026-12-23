@@ -82,7 +82,7 @@ fn unread_guides(p: &Project, v: &mut Vec<Issue>) {
     for (path, cause) in claude::unread(p) {
         v.push(Issue {
             kind: IssueKind::UnreadGuide,
-            severity: Severity::Signal,
+            severity: Severity::Warning,
             message: format!("Claude Code no lo lee, porque existe `{cause}`."),
             fix: "Impórtalo con `@AGENTS.md` desde un `CLAUDE.md` en la misma carpeta.".into(),
             path,
@@ -103,7 +103,7 @@ fn unmentioned_guides(p: &Project, v: &mut Vec<Issue>) {
         if (watched_kind || added_by_project) && !reachable {
             v.push(Issue {
                 kind: IssueKind::UnmentionedGuide,
-                severity: Severity::Signal,
+                severity: Severity::Warning,
                 path: a.path.clone(),
                 line: None,
                 message: "Ningún archivo lleva a esta guía, así que un agente no sabrá que existe.".into(),
@@ -125,7 +125,7 @@ fn folders_without_guide(p: &Project, v: &mut Vec<Issue>) {
     let file = if uses_agents { "AGENTS.md" } else { "CLAUDE.md" };
     let notice = |path: &str, message: String| Issue {
         kind: IssueKind::FolderWithoutGuide,
-        severity: Severity::Signal,
+        severity: Severity::Warning,
         path: path.into(),
         line: None,
         message,

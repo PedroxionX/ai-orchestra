@@ -1,9 +1,9 @@
 //! What the app remembers about the user, in their personal folder. Never stored in a project.
 
 use crate::claude::{OutsidePlace, Permissions};
+use crate::files;
 use crate::model::Error;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -141,9 +141,8 @@ impl Personal {
     }
 
     fn canvas_file(&self, root: &Path) -> PathBuf {
-        let hash = Sha256::digest(root.as_os_str().as_encoded_bytes());
-        let id: String = hash.iter().take(8).map(|b| format!("{b:02x}")).collect();
-        self.folder.join("canvases").join(format!("{id}.toml"))
+        let hash = files::fingerprint(root.as_os_str().as_encoded_bytes());
+        self.folder.join("canvases").join(format!("{}.toml", &hash[..16]))
     }
 }
 
@@ -156,13 +155,8 @@ fn read<T: DeserializeOwned + Default>(path: &Path) -> T {
     std::fs::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// Writes to a side file and then replaces, so no file is left half written.
 fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), Error> {
     let fail = |e: &dyn std::fmt::Display| Error::Save(format!("{}: {e}", path.display()));
     let text = toml::to_string(value).map_err(|e| fail(&e))?;
-    if let Some(c) = path.parent() {
-        std::fs::create_dir_all(c).map_err(|e| fail(&e))?;
-    }
-    let new = path.with_extension("new");
-    std::fs::write(&new, text).and_then(|()| std::fs::rename(&new, path)).map_err(|e| fail(&e))
+    files::replace(path, &text).map_err(|e| fail(&e))
 }
