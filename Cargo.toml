@@ -1,11 +1,27 @@
 [workspace]
 resolver = "3"
-members = ["nucleo"]
+members = ["core", "desktop"]
 
 [workspace.package]
 edition = "2024"
 version = "0.1.0"
 publish = false
 
-[profile.dev.package."*"]
+# The parsers are too slow without optimization; the rest builds faster this way.
+[profile.dev.package.tree-sitter]
 opt-level = 2
+
+[profile.dev.package.tree-sitter-java]
+opt-level = 2
+
+[profile.dev.package.tree-sitter-python]
+opt-level = 2
+
+[profile.dev.package.tree-sitter-typescript]
+opt-level = 2
+
+[profile.dev.package.tree-sitter-c-sharp]
+opt-level = 2
+
+[profile.release]
+strip = true

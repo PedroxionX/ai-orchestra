@@ -1,0 +1,156 @@
+//! What is wrong with a project's guides, and how to fix it.
+
+use crate::claude;
+use crate::model::*;
+use crate::paths;
+use crate::project::Project;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub fn find_issues(p: &Project) -> Vec<Issue> {
+    let mut v = vec![];
+    broken_links(p, &mut v);
+    import_cycles(p, &mut v);
+    unread_guides(p, &mut v);
+    folders_without_guide(p, &mut v);
+    unmentioned_guides(p, &mut v);
+    v.sort_by(|a, b| (a.severity, a.kind, &a.path, a.line).cmp(&(b.severity, b.kind, &b.path, b.line)));
+    v
+}
+
+fn broken_links(p: &Project, v: &mut Vec<Issue>) {
+    for c in p.connections.iter().filter(|c| c.status == TargetStatus::Missing) {
+        let similar = p.files.keys().find(|r| paths::name(r) == paths::name(&c.to));
+        v.push(Issue {
+            kind: IssueKind::BrokenLink,
+            severity: Severity::Error,
+            path: c.from.clone(),
+            line: c.line,
+            message: format!("Apunta a `{}`, que no existe.", c.to),
+            fix: match similar {
+                Some(r) => format!("Hay un archivo con ese nombre en `{r}`. Corrige la ruta."),
+                None => "Corrige la ruta, crea el archivo o quita el enlace.".into(),
+            },
+        });
+    }
+}
+
+fn import_cycles(p: &Project, v: &mut Vec<Issue>) {
+    let mut imports: BTreeMap<&str, Vec<&Connection>> = BTreeMap::new();
+    for c in p.connections.iter().filter(|c| c.kind == ConnectionKind::Imports) {
+        imports.entry(&c.from).or_default().push(c);
+    }
+    let mut reported: BTreeSet<Vec<&str>> = BTreeSet::new();
+    for start in imports.keys() {
+        let mut trail = vec![*start];
+        follow(&imports, &mut trail, &mut |trail, closing| {
+            // The same cycle is found from each of its files.
+            let mut members = trail.to_vec();
+            members.sort_unstable();
+            if reported.insert(members) {
+                let steps: Vec<&str> = trail.iter().copied().chain([trail[0]]).collect();
+                v.push(Issue {
+                    kind: IssueKind::ImportCycle,
+                    severity: Severity::Error,
+                    path: closing.from.clone(),
+                    line: closing.line,
+                    message: format!("Se importa en círculo: {}.", steps.join(" → ")),
+                    fix: "Quita una de esas importaciones.".into(),
+                });
+            }
+        });
+    }
+}
+
+fn follow<'a>(
+    imports: &BTreeMap<&'a str, Vec<&'a Connection>>,
+    trail: &mut Vec<&'a str>,
+    on_found: &mut impl FnMut(&[&'a str], &'a Connection),
+) {
+    let current = trail[trail.len() - 1];
+    for c in imports.get(current).into_iter().flatten() {
+        if c.to == trail[0] {
+            on_found(trail, c);
+        } else if !trail.contains(&c.to.as_str()) && trail.len() < 16 {
+            trail.push(&c.to);
+            follow(imports, trail, on_found);
+            trail.pop();
+        }
+    }
+}
+
+fn unread_guides(p: &Project, v: &mut Vec<Issue>) {
+    for (path, cause) in claude::unread(p) {
+        v.push(Issue {
+            kind: IssueKind::UnreadGuide,
+            severity: Severity::Signal,
+            message: format!("Claude Code no lo lee, porque existe `{cause}`."),
+            fix: "Impórtalo con `@AGENTS.md` desde un `CLAUDE.md` en la misma carpeta.".into(),
+            path,
+            line: None,
+        });
+    }
+}
+
+fn unmentioned_guides(p: &Project, v: &mut Vec<Issue>) {
+    let mentioned: BTreeSet<&str> = p.connections.iter().map(|c| c.to.as_str()).collect();
+    for a in p.files.values() {
+        let watched_kind = p.config.kinds.get(&a.kind).is_some_and(|t| t.warn_if_unmentioned);
+        // Context added by the project: Claude Code does not find it by itself.
+        let added_by_project = a.kind == "contexto" && a.reason.level == RuleLevel::Project && !claude::loads_by_itself(&a.path);
+        // Mentioning a folder leads to everything in it.
+        let reachable = mentioned.contains(a.path.as_str())
+            || paths::ancestry(paths::folder(&a.path)).iter().any(|c| !c.is_empty() && mentioned.contains(c.as_str()));
+        if (watched_kind || added_by_project) && !reachable {
+            v.push(Issue {
+                kind: IssueKind::UnmentionedGuide,
+                severity: Severity::Signal,
+                path: a.path.clone(),
+                line: None,
+                message: "Ningún archivo lleva a esta guía, así que un agente no sabrá que existe.".into(),
+                fix: "Enlázala desde un archivo de contexto, o bórrala si ya no sirve.".into(),
+            });
+        }
+    }
+}
+
+fn folders_without_guide(p: &Project, v: &mut Vec<Issue>) {
+    let guided: BTreeSet<String> = p.files.keys().filter_map(|r| claude::guided_folder(r)).collect();
+    let mut code: BTreeMap<String, usize> = BTreeMap::new();
+    for a in p.files.values().filter(|a| a.kind == "codigo") {
+        for c in paths::ancestry(paths::folder(&a.path)) {
+            *code.entry(c).or_default() += 1;
+        }
+    }
+    let uses_agents = p.files.contains_key("AGENTS.md") && !p.files.contains_key("CLAUDE.md");
+    let file = if uses_agents { "AGENTS.md" } else { "CLAUDE.md" };
+    let notice = |path: &str, message: String| Issue {
+        kind: IssueKind::FolderWithoutGuide,
+        severity: Severity::Signal,
+        path: path.into(),
+        line: None,
+        message,
+        fix: format!("Agrega un `{file}` corto con lo que un agente debe saber de esta carpeta."),
+    };
+    let mut flagged = BTreeSet::new();
+    for c in p.folders.iter().filter(|c| !c.is_empty() && p.config.is_important(c) && !guided.contains(*c)) {
+        flagged.insert(c.clone());
+        v.push(notice(c, "Está marcada como importante y no tiene guía propia.".into()));
+    }
+    // Goes down from the root and stops at the first large folder without a guide.
+    let mut pending = vec![String::new()];
+    while let Some(parent) = pending.pop() {
+        let children: Vec<&String> =
+            p.folders.iter().filter(|c| !c.is_empty() && paths::folder(c) == parent && code.contains_key(*c)).collect();
+        for c in &children {
+            if guided.contains(*c) || flagged.contains(*c) {
+                continue;
+            }
+            if guided.iter().chain(&flagged).any(|g| paths::inside(g, c)) {
+                pending.push(c.to_string());
+            } else if code[*c] > p.config.unguided_code_limit && children.len() > 1 {
+                // If it is the only one with code, its parent folder's guide is enough.
+                v.push(notice(c, format!("Tiene {} archivos de código y ninguna guía propia.", code[*c])));
+            }
+        }
+    }
+}

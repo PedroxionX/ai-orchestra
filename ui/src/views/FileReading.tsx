@@ -1,0 +1,74 @@
+import { useMemo, useRef } from "react";
+import { isMarkdown, Markdown } from "@/components/Markdown";
+import { FileTile, FolderTile, MissingTile } from "@/components/Tile";
+import { type Link, Wires } from "@/components/Wires";
+import { core } from "@/lib/core";
+import { useLoaded } from "@/lib/hooks";
+import { lookOf, plural } from "@/lib/look";
+import type { Project } from "@/lib/project";
+import type { Connection } from "@/types/Connection";
+import type { ProjectFile } from "@/types/ProjectFile";
+
+/** More tiles than this on one side would not fit next to the text. */
+const SIDE = 9;
+const IN = { imports: "Lo importa", mentions: "Lo menciona", tests: "Lo prueba", inherits: "Hereda de él", uses: "Lo usa" };
+
+export function FileReading({ project, file, onOpen }: { project: Project; file: ProjectFile; onOpen: (id: string) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
+  const look = lookOf(project, file);
+  const incoming = project.incoming.get(file.path) ?? [];
+  const outgoing = useMemo(() => (project.outgoing.get(file.path) ?? []).filter((c) => c.status === "exists" || c.status === "missing"), [project, file]);
+  const links = useMemo<Link[]>(() => [
+    ...incoming.slice(0, SIDE).map((c): Link => ({ from: `in:${c.from}:${c.kind}`, to: "sheet", ...(c.kind === "imports" ? { tone: "brand", label: "importa" } : {}) })),
+    ...outgoing.slice(0, SIDE).map((c): Link => ({ from: "sheet", to: `out:${c.to}:${c.kind}`, ...(c.status === "missing" ? { tone: "error" } : c.kind === "imports" ? { tone: "brand" } : {}) })),
+  ], [incoming, outgoing]);
+
+  const tile = (path: string, c: Connection, side: "in" | "out") => {
+    const other = project.files.get(path);
+    const node = project.folders.get(path);
+    const line = c.line === null ? "" : ` en la línea ${c.line}`;
+    const note = side === "in" ? `${IN[c.kind]}${line}` : undefined;
+    const key = `${side}:${path}:${c.kind}`;
+    return (
+      <div key={key} data-wire={key}>
+        {c.status === "missing" ? <MissingTile path={path} note={`No existe. Línea ${c.line}`} /> : (
+          <button type="button" className="block w-full rounded-[14px]" onClick={() => onOpen(path)}>
+            {other ? <FileTile project={project} file={other} note={note} /> : node && <FolderTile project={project} node={node} />}
+          </button>
+        )}
+      </div>
+    );
+  };
+  const more = (n: number) => n > SIDE && <small className="block">Y {n - SIDE} más, en el panel del lienzo.</small>;
+
+  return (
+    <div className="absolute inset-0 overflow-y-auto">
+      <div ref={host} className="relative mx-auto grid min-h-full max-w-[1360px] grid-cols-[minmax(170px,1fr)_minmax(0,660px)_minmax(180px,1.15fr)] items-start gap-x-[clamp(28px,6vw,100px)] px-[clamp(20px,4vw,56px)] pt-[88px] pb-24">
+        <Wires host={host} links={links} />
+        <div className="relative space-y-4 pt-12">
+          {incoming.length > 0 && <h2 className="heading text-soft">Llega desde</h2>}
+          {incoming.slice(0, SIDE).map((c) => tile(c.from, c, "in"))}
+          {more(incoming.length)}
+          <div className="pt-6">
+            <h2 className="heading">Por qué es «{look.kindName}»</h2>
+            <p className="mt-1 text-[13px] text-soft">{file.reason.level === "no_rule" ? "Ninguna regla lo reconoce." : <>Coincide con <code className="[overflow-wrap:anywhere]">{file.reason.rule}</code>, de {file.reason.level === "project" ? "los ajustes de este proyecto" : "las reglas generales"}.</>}</p>
+          </div>
+        </div>
+        <article data-wire="sheet" className="sheet relative min-w-0 px-[clamp(24px,3vw,44px)] pt-7 pb-8">
+          <header className="mb-3 flex flex-wrap items-center gap-2">
+            <span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>
+            <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>
+          </header>
+          {error && <p className="text-soft">{error}</p>}
+          {data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]">{data.text}</pre>)}
+        </article>
+        <div className="relative space-y-5">
+          {outgoing.length > 0 && <h2 className="heading text-soft">Lleva a</h2>}
+          {outgoing.slice(0, SIDE).map((c) => tile(c.to, c, "out"))}
+          {more(outgoing.length)}
+        </div>
+      </div>
+    </div>
+  );
+}

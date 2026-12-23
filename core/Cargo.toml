@@ -1,0 +1,25 @@
+[package]
+name = "app-core"
+description = "Rules of the explorer and the notebook, without any interface"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+globset = "0.4.22"
+ignore = "0.4.35"
+notify = "9.0.1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+toml = "1.2.3"
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
+tree-sitter = "0.27.3"
+tree-sitter-c-sharp = "0.25.0"
+tree-sitter-java = "0.23.5"
+tree-sitter-python = "0.25.0"
+tree-sitter-typescript = "0.23.2"
+
+[dev-dependencies]
+tempfile = "3.27.0"

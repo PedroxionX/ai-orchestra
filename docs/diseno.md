@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construida la parte 1, el núcleo del explorador. El comando se llama aquí `cuaderno` de forma provisional.
+**Estado: aprobado.** Construidas las partes 1 y 2: el explorador en escritorio. El comando se llama aquí `cuaderno` de forma provisional.
 
 ## 1. Partes del sistema
 
@@ -15,16 +15,16 @@
 Por eso el texto final es idéntico en los tres lados: lo produce una sola función.
 
 ```text
-nucleo/        reglas y pruebas
-escritorio/    Tauri 2
-terminal/      el comando
-servidor/      parte 6; no existe hasta entonces
-pantalla/      React; incluye tipos/ generados desde Rust
+core/          el núcleo: reglas y pruebas
+desktop/       la ventana, con Tauri 2
+cli/           el comando; parte 3
+server/        la versión web; parte 6
+ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML
-piezas/        las siete iniciales
-ejemplos/      dos proyectos pequeños para las pruebas
+pieces/        las siete piezas iniciales; parte 3
+examples/      dos proyectos pequeños para las pruebas
 docs/
 ```
 
@@ -38,16 +38,17 @@ docs/
 | Leer y guardar opciones | `toml`, `toml_edit` | Guarda sin perder tus comentarios. |
 | Datos UML | `tree-sitter` | Lee código sin ejecutarlo. |
 | Tipos para TypeScript | `ts-rs` | Estable e igual para escritorio y web. |
-| Lienzo | `@xyflow/react` | Mover, acercar y conectar cuadros ya resuelto. |
+| Lienzo | Propio, en `ui/src/canvas` | `@xyflow/react` no fue fluida en esta computadora: 22 cuadros por segundo con 70 clases, contra 54 a 57 del propio. |
 | Editor de prompts | CodeMirror 6 | Muestra fichas dentro del texto, con deshacer y selección. Lexical aún no llega a su versión 1. |
 
 ### Cómo aguanta 5,000 archivos
 - El lienzo nunca dibuja todos. Una carpeta cerrada es **un** cuadro; al abrirla aparecen los suyos.
-- Solo se dibuja lo que está a la vista. De lejos, un cuadro muestra ícono y nombre; de cerca, los datos UML.
+- Solo se crean los cuadros que están a la vista. De lejos se dibujan simples, con color y nombre; de cerca, completos y con datos UML.
+- Con más de 120 conexiones se ven solo las del cuadro elegido, y la pantalla lo dice.
 - Una carpeta con más de 60 archivos del mismo tipo se agrupa en un montón. El número se configura.
 - Dónde dejaste los cuadros se guarda en tu carpeta personal, no en el proyecto.
 
-**Riesgo principal.** Esta computadora usa gráficos Intel integrados. Lo primero de la parte 2 será medir el lienzo con 5,000 archivos dentro de Tauri. Si no va fluido, te lo enseño antes de seguir.
+**Medido** con 5,003 archivos en esta computadora, que usa gráficos Intel integrados. El detalle está en la [bitácora](../BITACORA.md).
 
 ## 2. Cómo se representa cada cosa
 
@@ -367,7 +368,6 @@ Probé el mockup aprobado en WebKitGTK 2.54.5, el motor que Tauri usa en este Li
 Un fallo conocido: con algunas tarjetas NVIDIA, el desenfoque [puede no aparecer](https://bugs.webkit.org/show_bug.cgi?id=303811). Por eso las barras deben verse bien sin él. Esta computadora no usa NVIDIA.
 
 ## Lo que falta comprobar
-- Fluidez del lienzo con 5,000 archivos dentro de Tauri.
 - Las piezas iniciales, salvo `mockups`: te las enseño al empezar la parte 3.
 
 Fuentes: [memoria de Claude Code](https://code.claude.com/docs/en/memory), [gráficos de Tauri en Linux](https://v2.tauri.app/develop/debug/linux-graphics/), [Codrops Liquid Glass UI](https://tympanus.net/codrops/discover/liquid-glass-ui/), [Liquefy UI](https://github.com/liquefy-ui/liquefy-ui), [shadcn-glass-ui](https://github.com/artyhoo/shadcn-glass-ui-library).

@@ -26,6 +26,7 @@ Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **M
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
+- El lienzo es propio. Si hay muchas conexiones, se ven solo las del cuadro elegido y la pantalla lo dice.
 - El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra.
 - Pensada para pantallas de alta resolución.
 - En modo oscuro ningún archivo se muestra con fondo claro.
@@ -34,6 +35,10 @@ Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **M
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra por completo. La pantalla lo avisa antes de aceptar.
 - Un prompt marcado como «usado» guarda su texto exacto y no cambia.
+
+## Idioma
+- El código va en inglés: nombres, comentarios, pruebas, archivos y carpetas de código.
+- En español: los textos de la aplicación, los documentos y los archivos de configuración que escriben las personas, como `ajustes.toml`.
 
 ## Forma de trabajar
 - Respuestas en español, cortas y sin tecnicismos innecesarios.

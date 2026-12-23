@@ -1,0 +1,87 @@
+//! Reads the project again when its files change.
+
+use crate::model::Error;
+use crate::project::Project;
+use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
+
+/// Gathers changes that come together, such as a save or a branch switch.
+const DEBOUNCE: Duration = Duration::from_millis(250);
+/// If the changes never stop, notify anyway.
+const MAX_WAIT: Duration = Duration::from_secs(2);
+
+enum Signal {
+    Change,
+    Stop,
+}
+
+/// While it exists, it reports changes. Dropping it stops the watching.
+pub struct ProjectWatcher(Sender<Signal>);
+
+impl Drop for ProjectWatcher {
+    fn drop(&mut self) {
+        let _ = self.0.send(Signal::Stop);
+    }
+}
+
+/// Calls `on_change` with the updated project every time something changes.
+/// Only watches folders the project shows: neither ignored nor outside ones.
+pub fn watch(project: &Project, on_change: impl Fn(Project) + Send + 'static) -> Result<ProjectWatcher, Error> {
+    let fail = |e: notify::Error| Error::Watch(e.to_string());
+    let (tx, rx) = channel();
+    let from_os = tx.clone();
+    let mut os_watcher = notify::recommended_watcher(move |e: notify::Result<notify::Event>| {
+        if !matches!(&e, Ok(e) if matches!(e.kind, EventKind::Access(_))) {
+            let _ = from_os.send(Signal::Change);
+        }
+    })
+    .map_err(fail)?;
+    let root = project.root().to_path_buf();
+    os_watcher.watch(&root, RecursiveMode::NonRecursive).map_err(fail)?;
+    let mut watched = BTreeSet::from([String::new()]);
+    watch_new(&mut os_watcher, &root, &mut watched, project);
+    let mut cache = project.cache();
+    std::thread::spawn(move || {
+        while wait_for_change(&rx) {
+            while let Ok(p) = Project::open_with_cache(&root, &cache) {
+                cache = p.cache();
+                // Whatever was created inside a new folder before it was watched
+                // raised no event: read again.
+                if !watch_new(&mut os_watcher, &root, &mut watched, &p) {
+                    on_change(p);
+                    break;
+                }
+            }
+        }
+    });
+    Ok(ProjectWatcher(tx))
+}
+
+/// Returns whether it started watching any new folder.
+fn watch_new(os_watcher: &mut RecommendedWatcher, root: &Path, watched: &mut BTreeSet<String>, p: &Project) -> bool {
+    watched.retain(|c| p.folders.contains(c));
+    let mut any_new = false;
+    for c in &p.folders {
+        if !watched.contains(c) && os_watcher.watch(&root.join(c), RecursiveMode::NonRecursive).is_ok() {
+            any_new = watched.insert(c.clone());
+        }
+    }
+    any_new
+}
+
+/// Waits for a change and for the ones right behind it. `false` when there is nothing left to watch.
+fn wait_for_change(rx: &Receiver<Signal>) -> bool {
+    let Ok(Signal::Change) = rx.recv() else { return false };
+    let start = Instant::now();
+    while start.elapsed() < MAX_WAIT {
+        match rx.recv_timeout(DEBOUNCE) {
+            Ok(Signal::Change) => {}
+            Ok(Signal::Stop) => return false,
+            Err(_) => break,
+        }
+    }
+    true
+}

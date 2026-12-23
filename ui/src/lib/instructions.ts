@@ -1,0 +1,35 @@
+import { isInside, nameOf, parentOf, type Project } from "@/lib/project";
+import type { Instruction } from "@/types/Instruction";
+import type { Issue } from "@/types/Issue";
+import type { OutsidePlace } from "@/types/OutsidePlace";
+
+export const isLater = (i: Instruction) => i.when !== "at_start";
+
+/** Those that count for someone who works in the folder. The ones of its subfolders come in later. */
+export const relevant = (items: Instruction[]) => items.filter((i) => i.when === "at_start" || "on_touch" in i.when);
+
+/** One line about why it comes in at that point. */
+export function reason(i: Instruction, folder: string): string {
+  if (i.when !== "at_start") return "on_touch" in i.when ? `Solo al tocar ${i.when.on_touch.join(", ")}` : `Al trabajar en ${i.when.on_enter}`;
+  if (i.imported_by) return `La importa ${nameOf(i.imported_by)}`;
+  if (i.outside_project) return "Vale para otros proyectos también";
+  if (i.path.includes(".claude/rules/")) return "Regla sin rutas: siempre aplica";
+  const own = parentOf(i.path).replace(/\/?\.claude$/, "");
+  if (own === folder) return folder ? "La de esta carpeta" : "La de la raíz del proyecto";
+  return own ? `La de ${own}` : "La de la raíz del proyecto";
+}
+
+export const PLACES: Record<OutsidePlace, { name: string; what: string }> = {
+  personal: { name: "~/.claude", what: "tus instrucciones personales" },
+  organization: { name: "/etc/claude-code", what: "las de tu organización" },
+  parent_folders: { name: "Carpetas de arriba", what: "las que están sobre el proyecto" },
+};
+
+/** Issues that matter for an agent working in a folder, and the rest. */
+export function splitIssues(project: Project, folder: string, items: Instruction[]): [Issue[], Issue[]] {
+  const read = new Set(items.map((i) => i.path));
+  const near: Issue[] = [];
+  const far: Issue[] = [];
+  for (const i of project.view.issues) (i.path === folder || isInside(i.path, folder) || read.has(i.path) ? near : far).push(i);
+  return [near, far];
+}

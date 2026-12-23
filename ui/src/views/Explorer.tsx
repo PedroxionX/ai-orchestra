@@ -1,0 +1,272 @@
+import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, Plus, RotateCcw, ScrollText, Shapes } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
+import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
+import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/components/Inspector";
+import { SearchDialog } from "@/components/SearchDialog";
+import { TopBar } from "@/components/TopBar";
+import { core, messageOf } from "@/lib/core";
+import { useLoaded, useWindowWidth } from "@/lib/hooks";
+import { isLater, relevant } from "@/lib/instructions";
+import { iconNamed, toneStyle } from "@/lib/look";
+import { groupId, parentOf, type Project } from "@/lib/project";
+import type { Appearance } from "@/types/Appearance";
+import type { CanvasLayout } from "@/types/CanvasLayout";
+import type { OutsidePlace } from "@/types/OutsidePlace";
+import type { RecentProject } from "@/types/RecentProject";
+import { FileReading } from "./FileReading";
+import { FolderReading } from "./FolderReading";
+import { FolderTiles } from "./FolderTiles";
+
+type View = "canvas" | "tiles" | "reading";
+const VIEWS: Record<View, [typeof Network, string]> = { canvas: [Network, "Lienzo"], tiles: [Shapes, "Cuadros"], reading: [ScrollText, "Lectura"] };
+
+/** With more connections than this, drawing them all is slow and unreadable: only the selected tile's are shown. */
+const MANY_EDGES = 120;
+
+interface Props {
+  project: Project;
+  saved: CanvasLayout;
+  home: string;
+  recent: RecentProject[];
+  theme: string;
+  appearance: Appearance;
+  onAppearance: (a: Appearance) => void;
+  onOpen: (path: string) => void;
+  onChoose: () => void;
+  onNotice: (text: string) => void;
+}
+
+export function Explorer({ project, saved, home, recent, theme, appearance, onAppearance, onOpen, onChoose, onNotice }: Props) {
+  const canvas = useRef<CanvasHandle>(null);
+  const bars = useRef<HTMLDivElement>(null);
+  const width = useWindowWidth();
+  const narrow = width < 1180;
+  const panel = narrow ? 304 : 360;
+
+  const [selected, setSelected] = useState("");
+  const [view, setView] = useState<View>("canvas");
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
+  const [moved, setMoved] = useState<CanvasLayout["moved"]>(saved.moved);
+  const [uml, setUml] = useState(true);
+  const [wires, setWires] = useState(true);
+  const [hand, setHand] = useState(false);
+  const [legend, setLegend] = useState(false);
+  const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
+  const [agentText, setAgentText] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [permissions, setPermissions] = useState(0);
+
+  // What was selected may have been deleted outside the app.
+  const item = project.find(selected) ?? { type: "folder" as const, id: "", node: project.root };
+  const folder = item.type === "folder" ? item.node.path : item.type === "file" ? parentOf(item.id) : item.group.folder;
+  const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
+  const steps = useMemo(() => (item.type === "folder" ? relevant(instructions.data?.items ?? []) : []), [item.type, instructions.data]);
+
+  const available: View[] = item.type === "folder" ? ["canvas", "tiles", "reading"] : item.type === "file" ? ["canvas", "reading"] : ["canvas"];
+  const shownView = available.includes(view) ? view : "canvas";
+
+  // The arrangement is remembered in the user's folder, never in the project.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const timer = setTimeout(() => core.saveCanvas({ open_folders: [...open], moved }).catch((e) => onNotice(messageOf(e))), 500);
+    return () => clearTimeout(timer);
+  }, [open, moved, onNotice]);
+
+  const toggle = useCallback((id: string, on?: boolean) => {
+    setOpen((s) => {
+      const next = new Set(s);
+      if (on ?? !next.has(id)) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const close = useCallback((id: string) => toggle(id, false), [toggle]);
+
+  /** Goes to a file or folder from anywhere, opening whatever hides it. */
+  const go = useCallback((path: string) => {
+    const found = project.find(path);
+    if (!found) return;
+    setSelected(found.id);
+    const group = found.type === "file" ? project.groupOf(path) : undefined;
+    setOpen((s) => {
+      const needed = project.ancestors(found.type === "group" ? `${found.group.folder}/x` : found.id).map((n) => n.path).concat(group ? groupId(group) : []);
+      return needed.every((n) => s.has(n)) ? s : new Set([...s, ...needed]);
+    });
+    canvas.current?.reveal(found.id);
+  }, [project]);
+
+  const pick = useCallback((tile: Tile | null) => {
+    if (!tile) return setSelected("");
+    const c = tile.content;
+    if (c.type === "missing") return setSelected(c.connection.from);
+    if (c.type === "outside" || c.type === "outside-box") return;
+    setSelected(tile.id);
+    if (c.type === "closed") toggle(tile.id, true);
+  }, [toggle]);
+
+  const activate = useCallback((tile: Tile) => {
+    const c = tile.content;
+    if (c.type === "file") setView("reading");
+    else if (c.type === "open") close(tile.id);
+    else if (c.type === "closed" || c.type === "group") toggle(tile.id, true);
+  }, [close, toggle]);
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((s) => !s);
+      }
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, []);
+
+  const options = useMemo<LayoutOptions>(() => ({
+    open, moved, uml, outside: steps.filter((s) => s.outside_project).map((s) => s.path),
+  }), [open, moved, uml, steps]);
+
+  const { order, chain } = useMemo(() => {
+    const ids = steps.map((s) => (s.outside_project ? outsideId(s.path) : s.path));
+    return { order: new Map(ids.map((id, i) => [id, i + 1])), chain: steps.flatMap((s, i) => (isLater(s) ? [] : [ids[i] as string])) };
+  }, [steps]);
+
+  const [hiddenEdges, setHiddenEdges] = useState(0);
+  const edgesOf = useCallback((tiles: Tile[]) => {
+    const byId = new Map(tiles.map((t) => [t.id, t]));
+    const path: Edge[] = [];
+    // The path an agent follows, from one instruction file to the next.
+    for (let i = 1; i < chain.length; i++) {
+      const [from, to] = [byId.get(chain[i - 1] ?? ""), byId.get(chain[i] ?? "")];
+      if (from && to) path.push({ from, to, kind: project.outgoing.get(from.id)?.some((c) => c.kind === "imports" && c.to === to.id) ? "imports" : "mentions", broken: false });
+    }
+    const all = wires ? edges(project, tiles) : [];
+    const key = (e: Edge) => `${e.from.id}>${e.to.id}`;
+    const inPath = new Set(path.map(key));
+    const own = (e: Edge) => e.from.id === item.id || e.to.id === item.id;
+    const shown = (all.length > MANY_EDGES ? all.filter((e) => own(e) || e.broken) : all).filter((e) => !inPath.has(key(e)));
+    return { edges: shown.concat(wires ? path : []), strong: (e: Edge) => inPath.has(key(e)) || (item.id !== "" && own(e)), hidden: all.length > MANY_EDGES ? all.length : 0 };
+  }, [project, wires, chain, item.id]);
+  const report = useCallback((tiles: Tile[]) => {
+    const result = edgesOf(tiles);
+    // Told after rendering: the canvas asks for the edges while it renders.
+    queueMicrotask(() => setHiddenEdges(result.hidden));
+    return result;
+  }, [edgesOf]);
+
+  const isDimmed = useCallback((t: Tile) => {
+    if (!kinds.size) return false;
+    const c = t.content;
+    return c.type === "file" ? !kinds.has(c.file.kind) : c.type === "group" ? !kinds.has(c.group.kind) : c.type === "missing" || c.type === "outside";
+  }, [kinds]);
+
+  const allow = async (place: OutsidePlace) => {
+    try {
+      await core.setPermission(place, true);
+      setPermissions((n) => n + 1);
+    } catch (e) {
+      onNotice(messageOf(e));
+    }
+  };
+
+  const common = { project, onOpen: go, onNotice };
+  const showPanel = shownView !== "reading";
+  const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
+
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      {shownView === "canvas" && (
+        <Canvas ref={canvas} project={project} options={options} edgesOf={report} selected={selectedTile(item.id, selected)} order={order} isDimmed={isDimmed} hand={hand} panel={panel + 16} bottom={() => (bars.current?.offsetHeight ?? 48) + 40} theme={theme}
+          onSelect={pick} onActivate={activate} onClose={close} onMove={(id, offset) => setMoved((m) => ({ ...m, [id]: offset }))} />
+      )}
+      {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
+      {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
+      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} />}
+
+      <TopBar project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={go} />
+
+      {showPanel && (
+        <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
+          {item.type === "file" ? <FileInspector {...common} file={item.file} onRead={() => setView("reading")} />
+            : item.type === "group" ? <GroupInspector {...common} group={item.group} />
+            : <FolderInspector {...common} home={home} node={item.node} instructions={instructions} onAllow={allow} />}
+        </div>
+      )}
+
+      {shownView === "canvas" && (
+        <>
+          <div className="glass absolute top-1/2 left-4 z-[5] flex w-12 -translate-y-1/2 flex-col gap-1 p-1.5" role="toolbar" aria-orientation="vertical" aria-label="Herramientas del lienzo">
+            <Tool icon={MousePointer2} label="Seleccionar. Arrastra el cuadro elegido para moverlo" on={!hand} onClick={() => setHand(false)} />
+            <Tool icon={Hand} label="Mover el lienzo" on={hand} onClick={() => setHand(true)} />
+            <Line />
+            <Tool icon={ListFilter} label="Nombres de los tipos" on={legend} onClick={() => setLegend(!legend)} />
+            <Tool icon={Shapes} label="Datos UML" on={uml} onClick={() => setUml(!uml)} />
+            <Tool icon={Network} label="Conexiones" on={wires} onClick={() => setWires(!wires)} />
+            <Line />
+            <Tool icon={Bot} label="Ver como agente" on={agentText} onClick={() => setAgentText(!agentText)} />
+            <Tool icon={Maximize} label="Ver todo" onClick={() => canvas.current?.fit()} />
+            {Object.keys(moved).length > 0 && <Tool icon={RotateCcw} label="Regresar los cuadros a su lugar" onClick={() => setMoved({})} />}
+          </div>
+          {hiddenEdges > 0 && <p className="glass absolute top-20 left-[84px] z-[4] px-3 py-1.5 text-[12.5px] text-soft">Hay {hiddenEdges.toLocaleString("es-MX")} conexiones. Se ven solo las del cuadro elegido.</p>}
+        </>
+      )}
+
+      {agentText && showPanel && (
+        <div className="absolute bottom-20 z-[6] flex max-h-[60%] w-[min(520px,45%)] flex-col" style={{ right: panel + 32 }}>
+          <AgentText project={project} folder={folder} onNotice={onNotice} onClose={() => setAgentText(false)} refresh={permissions} />
+        </div>
+      )}
+
+      {/* One row that wraps upwards when the window is narrow or there are many kinds. */}
+      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : 16 }}>
+        {shownView === "canvas" && (
+          <div className={`glass flex min-w-0 flex-wrap gap-0 p-1.5 ${legend ? "max-w-[560px]" : ""}`} role="group" aria-label="Filtrar por tipo">
+            {kindList.map(([id, kind]) => {
+              const Icon = iconNamed(kind.icon);
+              const on = kinds.has(id);
+              return (
+                <button type="button" key={id} className="nav gap-1! px-[7px]!" aria-pressed={on} title={kind.name} aria-label={`${kind.name}: ${project.kindCounts.get(id)}`}
+                  onClick={() => setKinds((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; })}>
+                  <Icon className="size-4" style={on ? undefined : { ...toneStyle(kind.color), color: "var(--tone)" }} />
+                  {legend && <span>{kind.name}</span>}
+                  <small className="tabular-nums" style={on ? { color: "inherit" } : undefined}>{project.kindCounts.get(id)}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {available.length > 1 && (
+          <nav className="glass bar" aria-label="Vista">
+            {available.map((v) => {
+              const [Icon, label] = VIEWS[v];
+              return <button type="button" key={v} className="nav" aria-pressed={v === shownView} onClick={() => setView(v)}><Icon className="size-4" />{label}</button>;
+            })}
+          </nav>
+        )}
+        {shownView === "canvas" && (
+          <div className="glass bar ml-auto">
+            <button type="button" className="icon-btn" title="Alejar" aria-label="Alejar" onClick={() => canvas.current?.zoomBy(0.8)}><Minus className="size-4" /></button>
+            <button type="button" className="icon-btn" title="Acercar" aria-label="Acercar" onClick={() => canvas.current?.zoomBy(1.25)}><Plus className="size-4" /></button>
+          </div>
+        )}
+      </div>
+      <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
+      <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
+    </div>
+  );
+}
+
+/** The root is not a tile: it only counts as selected when nothing else is. */
+const selectedTile = (id: string, chosen: string) => (id === "" ? null : id || chosen);
+
+const Line = () => <span className="mx-1.5 my-1 h-px w-[22px] bg-line-2 opacity-60" />;
+
+function Tool({ icon: Icon, label, on, onClick }: { icon: typeof Network; label: string; on?: boolean; onClick: () => void }): ReactNode {
+  return <button type="button" className="icon-btn" title={label} aria-label={label} aria-pressed={on} onClick={onClick}><Icon className="size-4" /></button>;
+}
+

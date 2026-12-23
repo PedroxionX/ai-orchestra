@@ -1,0 +1,168 @@
+//! What the app remembers about the user, in their personal folder. Never stored in a project.
+
+use crate::claude::{OutsidePlace, Permissions};
+use crate::model::Error;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use ts_rs::TS;
+
+const MAX_RECENT: usize = 12;
+
+pub struct Personal {
+    folder: PathBuf,
+    pub state: PersonalState,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PersonalState {
+    pub appearance: Appearance,
+    pub permissions: GrantedPermissions,
+    /// The last one opened goes first.
+    pub recent: Vec<RecentProject>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(default)]
+pub struct Appearance {
+    pub mode: ThemeMode,
+    pub palette: Palette,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum Palette {
+    #[default]
+    Lagoon,
+    Cobalt,
+    Plum,
+    Graphite,
+}
+
+/// Places outside a project the user allowed to be read. Asked once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GrantedPermissions {
+    pub organization: bool,
+    pub personal: bool,
+    pub parent_folders: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RecentProject {
+    pub path: String,
+    pub name: String,
+    pub files: usize,
+    pub issues: usize,
+    /// Milliseconds since 1970.
+    pub opened_at: u64,
+    /// Checked when shown; not stored.
+    #[serde(skip_deserializing, default)]
+    pub exists: bool,
+}
+
+/// How the user left a project's canvas.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(default)]
+pub struct CanvasLayout {
+    /// `None` if it was never arranged: the UI picks what to open.
+    pub open_folders: Option<Vec<String>>,
+    /// How far each tile was moved from its place.
+    pub moved: BTreeMap<String, (f64, f64)>,
+}
+
+impl Personal {
+    /// `~/.local/share/cuaderno`, or wherever the system says.
+    pub fn default_folder() -> Option<PathBuf> {
+        let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+        Some(data.or_else(|| Some(home()?.join(".local/share")))?.join("cuaderno"))
+    }
+
+    pub fn open(folder: PathBuf) -> Self {
+        let state = read(&folder.join("state.toml"));
+        Self { folder, state }
+    }
+
+    pub fn save(&self) -> Result<(), Error> {
+        save(&self.folder.join("state.toml"), &self.state)
+    }
+
+    pub fn remember(&mut self, r: RecentProject) {
+        self.state.recent.retain(|x| x.path != r.path);
+        self.state.recent.insert(0, r);
+        self.state.recent.truncate(MAX_RECENT);
+    }
+
+    pub fn recent(&self) -> Vec<RecentProject> {
+        self.state.recent.iter().map(|r| RecentProject { exists: Path::new(&r.path).is_dir(), ..r.clone() }).collect()
+    }
+
+    pub fn set_permission(&mut self, place: OutsidePlace, allowed: bool) {
+        let p = &mut self.state.permissions;
+        match place {
+            OutsidePlace::Organization => p.organization = allowed,
+            OutsidePlace::Personal => p.personal = allowed,
+            OutsidePlace::ParentFolders => p.parent_folders = allowed,
+        }
+    }
+
+    /// The permissions, resolved to this computer's locations.
+    pub fn permissions(&self) -> Permissions {
+        let p = self.state.permissions;
+        Permissions {
+            personal: home().filter(|_| p.personal).map(|c| c.join(".claude")),
+            organization: p.organization.then(|| "/etc/claude-code/CLAUDE.md".into()),
+            parent_folders: p.parent_folders,
+        }
+    }
+
+    pub fn canvas(&self, root: &Path) -> CanvasLayout {
+        read(&self.canvas_file(root))
+    }
+
+    pub fn save_canvas(&self, root: &Path, l: &CanvasLayout) -> Result<(), Error> {
+        save(&self.canvas_file(root), l)
+    }
+
+    fn canvas_file(&self, root: &Path) -> PathBuf {
+        let hash = Sha256::digest(root.as_os_str().as_encoded_bytes());
+        let id: String = hash.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        self.folder.join("canvases").join(format!("{id}.toml"))
+    }
+}
+
+pub fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+/// Starts from scratch if missing or damaged: these are conveniences, and permissions stay off.
+fn read<T: DeserializeOwned + Default>(path: &Path) -> T {
+    std::fs::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// Writes to a side file and then replaces, so no file is left half written.
+fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), Error> {
+    let fail = |e: &dyn std::fmt::Display| Error::Save(format!("{}: {e}", path.display()));
+    let text = toml::to_string(value).map_err(|e| fail(&e))?;
+    if let Some(c) = path.parent() {
+        std::fs::create_dir_all(c).map_err(|e| fail(&e))?;
+    }
+    let new = path.with_extension("new");
+    std::fs::write(&new, text).and_then(|()| std::fs::rename(&new, path)).map_err(|e| fail(&e))
+}

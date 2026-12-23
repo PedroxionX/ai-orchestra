@@ -1,0 +1,18 @@
+//! The explorer's core. It knows nothing about screens and never runs what it reads.
+
+pub mod claude;
+pub mod config;
+mod issues;
+mod links;
+pub mod model;
+pub mod outline;
+mod paths;
+pub mod personal;
+mod project;
+mod uml;
+mod view;
+mod watch;
+
+pub use project::{FileContent, FileText, LinkTarget, Project};
+pub use view::ProjectView;
+pub use watch::{ProjectWatcher, watch};

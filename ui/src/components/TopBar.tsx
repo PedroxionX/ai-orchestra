@@ -1,0 +1,75 @@
+import { BookOpen, Boxes, Check, ChevronDown, FolderOpen, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
+import { useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { withTilde } from "@/lib/look";
+import type { Project } from "@/lib/project";
+import type { Appearance } from "@/types/Appearance";
+import type { Palette } from "@/types/Palette";
+import type { RecentProject } from "@/types/RecentProject";
+import type { ThemeMode } from "@/types/ThemeMode";
+import { IssueRow } from "./IssueList";
+
+const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
+const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
+const SECTIONS = [["Cuaderno", BookOpen], ["Arquitectura", Workflow]] as const;
+
+export function TopBar({ project, home, recent, appearance, narrow, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
+  project: Project;
+  home: string;
+  recent: RecentProject[];
+  appearance: Appearance;
+  narrow: boolean;
+  onAppearance: (a: Appearance) => void;
+  onOpen: (path: string) => void;
+  onChoose: () => void;
+  onSearch: () => void;
+  onIssue: (path: string) => void;
+}) {
+  const [showIssues, setShowIssues] = useState(false);
+  const { name, root, issues } = project.view;
+  const others = recent.filter((r) => r.path !== root && r.exists).slice(0, 6);
+  const errors = issues.some((i) => i.severity === "error");
+  return (
+    <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
+      <DropdownMenu>
+        <DropdownMenuTrigger className="glass bar max-w-full justify-self-start gap-2! pl-3!" title={withTilde(root, home)}>
+          <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
+          {!narrow && <span className="tag"><Lock />Solo lectura</span>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-[280px]">
+          {others.length > 0 && <DropdownMenuLabel>Otros proyectos</DropdownMenuLabel>}
+          {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
+          <DropdownMenuItem onSelect={onChoose}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Modo</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={appearance.mode} onValueChange={(mode) => onAppearance({ ...appearance, mode: mode as ThemeMode })}>
+            {Object.entries(MODES).map(([id, label]) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Paleta</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={appearance.palette} onValueChange={(palette) => onAppearance({ ...appearance, palette: palette as Palette })}>
+            {Object.entries(PALETTES).map(([id, [label, color]]) => <DropdownMenuRadioItem key={id} value={id}><span className="size-3 rounded-full" style={{ background: color }} />{label}</DropdownMenuRadioItem>)}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <nav className="glass bar" aria-label="Secciones">
+        <button type="button" className="nav" aria-current="page"><Boxes className="size-4" />Proyecto</button>
+        {SECTIONS.map(([label, Icon]) => <button type="button" key={label} className="nav" disabled title="Todavía no está hecho" aria-label={`${label}, todavía no está hecho`}><Icon className="size-4" />{!narrow && label}</button>)}
+      </nav>
+
+      <div className="glass bar justify-self-end">
+        <button type="button" className="nav" onClick={onSearch} aria-label="Buscar"><Search className="size-4" />{!narrow && "Buscar"} <kbd>Ctrl K</kbd></button>
+        <Popover open={showIssues} onOpenChange={setShowIssues}>
+          <PopoverTrigger className="nav px-2!" title="Problemas" aria-label={`Problemas: ${issues.length}`}>
+            {issues.length ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{issues.length}</span>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="max-h-[70vh] w-[400px] overflow-y-auto px-4 py-2">
+            {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={(p) => { setShowIssues(false); onIssue(p); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
+          </PopoverContent>
+        </Popover>
+      </div>
+    </header>
+  );
+}
