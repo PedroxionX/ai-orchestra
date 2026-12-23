@@ -2,6 +2,7 @@
 formato = 1
 nombre = "entrega-por-partes"
 descripcion = "Avanzar por etapas y detenerse"
+proposito = "instrucciones"
 
 [opciones.partes]
 tipo = "lista"

@@ -2,6 +2,7 @@
 formato = 1
 nombre = "forma-de-hablar"
 descripcion = "Idioma, tono y largo de las respuestas"
+proposito = "rol"
 principal = "idioma"
 
 [opciones.idioma]

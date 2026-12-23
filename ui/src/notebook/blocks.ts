@@ -5,8 +5,8 @@ import { parser } from "@lezer/markdown";
 export interface Span {
   from: number;
   to: number;
-  /** A fenced block marked as `pieza`. */
-  piece: boolean;
+  /** Fenced blocks marked as `pieza` or `pieza-propia`; everything else is text. */
+  kind: "text" | "piece" | "own";
 }
 
 /** Paragraphs, lists, code and pieces, in order. */
@@ -14,9 +14,10 @@ export function spans(text: string): Span[] {
   const list: Span[] = [];
   for (let node = parser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
     const info = node.name === "FencedCode" ? node.getChild("CodeInfo") : null;
-    const piece = info !== null && /^pieza(\s|$)/i.test(text.slice(info.from, info.to));
+    const mark = info && /^pieza(-propia)?(?=\s|$)/i.exec(text.slice(info.from, info.to));
+    const kind = !mark ? "text" : mark[1] ? "own" : "piece";
     // Up to three spaces may come before the first mark.
-    list.push({ from: text.lastIndexOf("\n", node.from - 1) + 1, to: node.to, piece });
+    list.push({ from: text.lastIndexOf("\n", node.from - 1) + 1, to: node.to, kind });
   }
   return list;
 }
@@ -75,9 +76,60 @@ export function removal(text: string, span: Span): Omit<Change, "start"> {
 
 /** Which of the identical pieces this one is, to find it in what the core answers. */
 export function repeats(text: string, at: number): { raw: string; nth: number } | null {
-  const pieces = spans(text).filter((s) => s.piece);
+  const pieces = spans(text).filter((s) => s.kind !== "text");
   const own = pieces.find((s) => s.from === at);
   if (!own) return null;
   const raw = text.slice(own.from, own.to).trim();
   return { raw, nth: pieces.filter((s) => s.from < at && text.slice(s.from, s.to).trim() === raw).length };
+}
+
+/** A piece that exists only in one prompt. */
+export interface Own {
+  purpose: string;
+  title: string;
+  text: string;
+}
+
+/** The same rule as the core. */
+const PURPOSE = /^\p{Ll}(?:-?[\p{Ll}\d])*$/u;
+
+/** Turns what someone types, as in «Pistas técnicas», into `pistas-técnicas`. Empty if nothing is left. */
+export function purposeFrom(text: string): string {
+  const clean = text.normalize("NFC").toLowerCase().replace(/[^\p{Ll}\d]+/gu, "-").replace(/^[-\d]+/, "").slice(0, 40).replace(/-+$/, "");
+  return PURPOSE.test(clean) ? clean : "";
+}
+
+export function readOwn(raw: string): Own | null {
+  const lines = raw.trim().split("\n");
+  const head = /^(`{3,}|~{3,})\s*pieza-propia\s+(\S+)[ \t]*(.*)$/i.exec(lines[0] ?? "");
+  const [, fence = "", purpose = "", title = ""] = head ?? [];
+  const last = lines.at(-1)?.trim() ?? "";
+  const closed = lines.length > 1 && last.length >= fence.length && [...last].every((c) => c === fence[0]);
+  return head && closed && PURPOSE.test(purpose) ? { purpose, title: title.trim(), text: lines.slice(1, -1).join("\n") } : null;
+}
+
+export function writeOwn({ purpose, title, text }: Own): string {
+  // Longer than any fence inside, so the text can show code.
+  const longest = Math.max(2, ...[...text.matchAll(/^\s*(`{3,})/gm)].map((m) => m[1]?.length ?? 0));
+  const fence = "`".repeat(longest + 1);
+  const name = title.replace(/[`\n]/g, "").trim();
+  return `${fence}pieza-propia ${purpose}${name && ` ${name}`}\n${text && `${text}\n`}${fence}`;
+}
+
+/** The piece of its own that starts there. */
+export function ownAt(text: string, at: number): (Own & { to: number }) | null {
+  const span = spans(text).find((s) => s.from === at && s.kind === "own");
+  const own = span && readOwn(text.slice(span.from, span.to));
+  return own ? { ...own, to: span.to } : null;
+}
+
+/** The smallest change that turns one text into the other, so undoing goes little by little.
+ *  With repeated letters it could be in several places: `caret`, where writing ended, says which. */
+export function difference(before: string, after: string, caret = after.length): { from: number; to: number; insert: string } {
+  const most = Math.max(0, Math.min(before.length, after.length, caret - Math.max(0, after.length - before.length)));
+  let start = 0;
+  while (start < most && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < Math.min(before.length, after.length) - start && before.at(-1 - end) === after.at(-1 - end)) end++;
+  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) };
 }

@@ -5,7 +5,7 @@ mod common;
 use app_core::model::Error;
 use app_core::notebook::{
     Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, SaveResult, Value, Values, check_piece, name_from,
-    piece_from_text, preview,
+    piece_from_text, preview, with_purpose,
 };
 use app_core::personal::Personal;
 use common::write_files;
@@ -406,7 +406,7 @@ fn a_prompt_is_created_edited_and_kept_whole() {
 fn a_selected_text_becomes_a_piece() {
     let d = tempfile::tempdir().unwrap();
     let n = Notebooks::open(d.path().into(), None);
-    let text = piece_from_text("saludo", "Para \"empezar\"", "Hola.\n\n```pieza limites\n```\n");
+    let text = piece_from_text("saludo", "Para \"empezar\"", "instrucciones", "Hola.\n\n```pieza limites\n```\n");
     assert!(matches!(n.save_piece(Origin::Personal, "saludo", &text, None), Ok(SaveResult::Saved(_))));
     assert!(assemble("```pieza saludo\n```", &n.library()).unwrap().starts_with("Hola.\n\nHaz lo que pido"));
     let circle = text.replace("limites", "saludo");
@@ -429,4 +429,51 @@ fn a_project_is_read_only_until_its_notebook_is_approved() {
     me.notebooks(&root).create_prompt(Origin::Project, "x").unwrap();
     assert!(root.join(".cuaderno/prompts/x.md").exists());
     assert!(!me.approved(d.path()));
+}
+
+#[test]
+fn a_piece_of_its_own_carries_its_text_untouched() {
+    let l = initial();
+    let own = "```pieza-propia pistas-técnicas Dónde empezar a buscar\n- `a.gd` {{x}}\n\n  - dos\n```";
+    let code = "````pieza-propia contexto\n```pieza limites\n```\n````";
+    let body = format!("Hola.\n\n{own}\n\n{code}\n\n```pieza-propia rol\n```\n");
+    assert_eq!(assemble(&body, &l).unwrap(), "Hola.\n\n- `a.gd` {{x}}\n\n  - dos\n\n```pieza limites\n```\n");
+    let p = preview(&body, &l);
+    assert_eq!(p.blocks.iter().map(|b| (b.raw.as_str(), b.piece.is_none())).collect::<Vec<_>>()[..2], [(own, true), (code, true)]);
+    assert_eq!((p.blocks.len(), p.parts.last().unwrap().block), (3, Some(1)));
+
+    for (block, expected) in [
+        ("```pieza-propia\nx\n```", "Falta decir qué es"),
+        ("```pieza-propia Contexto\nx\n```", "`Contexto` no sirve"),
+        ("```pieza-propia contexto\nx", "no se cierra"),
+    ] {
+        let e = assemble(block, &l).unwrap_err();
+        assert!(e.contains(expected) && e.starts_with("Línea 6"), "{e}");
+    }
+}
+
+#[test]
+fn a_piece_says_what_it_is() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    assert!(n.pieces().iter().all(|p| p.content.as_ref().unwrap().purpose.is_some()));
+    let old = "+++\n# mía\nformato = 1\nnombre = \"a\"\ndescripcion = \"b\"\n\n[opciones.x]\ntipo = \"texto\"\n+++\n\nHola {{x}}\n";
+    // Older pieces do not say it, and still work.
+    assert_eq!(Piece::parse(old).unwrap().purpose, None);
+    let new = with_purpose(old, "contexto").unwrap();
+    assert_eq!(new, old.replace("descripcion = \"b\"\n", "descripcion = \"b\"\nproposito = \"contexto\"\n"));
+    assert_eq!(Piece::parse(&with_purpose(&new, "tono-propio").unwrap()).unwrap().purpose.as_deref(), Some("tono-propio"));
+    assert!(Piece::parse(&new.replace("\"contexto\"", "\"Mi contexto\"")).is_err());
+}
+
+#[test]
+fn an_initial_piece_saved_before_still_says_what_it_is() {
+    let d = tempfile::tempdir().unwrap();
+    let old = "+++\nformato = 1\nnombre = \"NAME\"\ndescripcion = \"b\"\n+++\n\nHola\n";
+    let (initial, mine) = (old.replace("NAME", "limites"), old.replace("NAME", "mia"));
+    write_files(d.path(), &[("piezas/limites.md", &initial), ("piezas/mia.md", &mine)]);
+    let n = Notebooks::open(d.path().into(), None);
+    let purpose = |name: &str| n.pieces().into_iter().find(|p| p.name == name).unwrap().content.unwrap().purpose;
+    assert_eq!((purpose("limites").as_deref(), purpose("mia")), (Some("restricciones"), None));
+    assert_eq!(std::fs::read_to_string(d.path().join("piezas/limites.md")).unwrap(), initial);
 }

@@ -207,6 +207,7 @@ Es el que un agente acierta a la primera y tú puedes leer sin la aplicación. R
 formato = 1
 nombre = "mockups"
 descripcion = "Propuestas visuales antes de programar"
+proposito = "entrega"
 principal = "cantidad"
 
 [opciones.cantidad]
@@ -240,6 +241,8 @@ colores. {{modos}}
 {{detenerse}}
 ````
 
+- `proposito` dice qué es la pieza para el agente. Los conocidos son `objetivo`, `contexto`, `instrucciones`, `restricciones`, `rol`, `herramientas`, `entrega` y `terminado-cuando`; cada uno tiene ícono y color. Se puede inventar otro, con minúsculas, números y guiones.
+- `proposito` es opcional: las piezas anteriores se abren igual. Una pieza inicial guardada antes toma el de la actual, sin cambiar su archivo.
 - El formulario sale de `[opciones]`. Agregar una opción es agregar un bloque.
 - Tipos: `texto`, `texto_largo`, `numero`, `si_no`, `una`, `varias` y `lista`.
 - `{{nombre}}` solo significa algo dentro de una pieza y solo si es una opción declarada. Cualquier otra llave es texto.
@@ -249,6 +252,20 @@ colores. {{modos}}
 - Una pieza puede incluir otra con el mismo bloque. Si se forma un círculo, el error muestra el camino: `a → b → a`.
 
 **Condiciones y ciclos: no hacen falta.** Lo único que los pedía era que una frase desaparezca si su opción está vacía. Lo resuelve `frase`: aparece cuando la opción tiene valor y, si no, no deja rastro.
+
+### Una pieza propia de un prompt
+
+Existe solo en ese prompt. Dice qué es, puede llevar título y su texto va ahí mismo, sin opciones:
+
+````markdown
+```pieza-propia contexto Lo que ya medí
+Hoy va a 30 fps cuando hay mucha gente en pantalla.
+```
+````
+
+- Su texto llega tal cual: ahí `{{nombre}}` no significa nada.
+- Si el texto lleva código entre ```` ``` ````, el bloque se abre y se cierra con una comilla más.
+- Se puede guardar como pieza reutilizable. Al revés, «Cambiar solo en este prompt» copia el texto de una reutilizable y no toca la original.
 
 ## 4. Dónde vive cada cosa
 

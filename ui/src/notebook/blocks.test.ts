@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Change, insertion, insertionPoint, move, removal, repeats, spans } from "./blocks.ts";
+import { type Change, difference, insertion, insertionPoint, move, ownAt, purposeFrom, readOwn, removal, repeats, spans, writeOwn } from "./blocks.ts";
 
 const A = "```pieza a\nn = 1\n```";
 const text = `Uno\nsigue.\n\n${A}\n\n- x\n- y\n\n${"````"}\n${A}\n${"````"}\n`;
@@ -8,9 +8,9 @@ const apply = (t: string, c: Omit<Change, "start"> | null) => (c ? t.slice(0, c.
 const parts = (t: string) => spans(t).map((s) => t.slice(s.from, s.to));
 
 test("finds each paragraph and only the real pieces", () => {
-  assert.deepEqual(spans(text).map((s) => s.piece), [false, true, false, false]);
+  assert.deepEqual(spans(text).map((s) => s.kind), ["text", "piece", "text", "text"]);
   assert.equal(parts(text)[1], A);
-  assert.deepEqual(spans(`  ${A}`)[0], { from: 0, to: A.length + 2, piece: true });
+  assert.deepEqual(spans(`  ${A}`)[0], { from: 0, to: A.length + 2, kind: "piece" });
 });
 
 test("a piece is inserted in its own paragraph", () => {
@@ -42,7 +42,7 @@ test("moving a block changes the order and nothing else", () => {
 });
 
 test("removing a block leaves one blank line", () => {
-  const out = (t: string, i: number) => apply(t, removal(t, spans(t)[i] ?? { from: 0, to: 0, piece: false }));
+  const out = (t: string, i: number) => apply(t, removal(t, spans(t)[i] ?? { from: 0, to: 0, kind: "text" }));
   assert.equal(out(`Uno\n\n${A}\n\nDos`, 1), "Uno\n\nDos");
   assert.equal(out(`${A}\n\nDos`, 0), "Dos");
   assert.equal(out(`Uno\n\n${A}\n`, 1), "Uno\n");
@@ -52,4 +52,33 @@ test("identical pieces are told apart by their order", () => {
   const t = `${A}\n\nx\n\n${A}\n`;
   assert.deepEqual(repeats(t, t.lastIndexOf(A)), { raw: A, nth: 1 });
   assert.equal(repeats(t, 3), null);
+});
+
+test("a piece of its own is written and read without losing anything", () => {
+  for (const text of ["", "Uno", "Uno\n", "\n", "- a\n\n- b", "```pieza limites\n```", "````md\n```\n````"]) {
+    const own = { purpose: "pistas-técnicas", title: "Dónde buscar", text };
+    const raw = writeOwn(own);
+    assert.deepEqual(readOwn(raw), own);
+    const doc = `Hola\n\n${raw}\n\nAdiós`;
+    assert.deepEqual(spans(doc).map((s) => s.kind), ["text", "own", "text"]);
+    assert.deepEqual(ownAt(doc, 6), { ...own, to: 6 + raw.length });
+  }
+  assert.equal(writeOwn({ purpose: "rol", title: " a`b ", text: "x" }), "```pieza-propia rol ab\nx\n```");
+  assert.equal(readOwn("```pieza-propia\nx\n```"), null);
+  assert.equal(readOwn("```pieza-propia Rol\nx\n```"), null);
+});
+
+test("any word can say what a piece is", () => {
+  assert.equal(purposeFrom(" Pistas  técnicas! "), "pistas-técnicas");
+  assert.equal(purposeFrom("3 reglas"), "reglas");
+  assert.equal(purposeFrom("¿?"), "");
+});
+
+test("only what changed is replaced", () => {
+  assert.deepEqual(difference("abc", "abXc"), { from: 2, to: 2, insert: "X" });
+  assert.deepEqual(difference("aa", "a"), { from: 1, to: 2, insert: "" });
+  // A space typed before another one.
+  assert.deepEqual(difference("a b", "a  b", 2), { from: 1, to: 1, insert: " " });
+  assert.deepEqual(difference("a b", "a  b"), { from: 2, to: 2, insert: " " });
+  assert.deepEqual(difference("igual", "igual"), { from: 5, to: 5, insert: "" });
 });

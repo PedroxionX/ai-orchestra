@@ -2,6 +2,7 @@
 formato = 1
 nombre = "revision-visual"
 descripcion = "Lista para revisar lo que se ve"
+proposito = "terminado-cuando"
 
 [opciones.preguntas]
 tipo = "lista"

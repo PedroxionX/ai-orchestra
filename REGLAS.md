@@ -13,7 +13,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 
 ## Pantallas
-Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto). Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -25,6 +25,7 @@ Mockup aprobado, en la etiqueta `mockup-aprobado`. Base visual: la propuesta **M
 | Arquitectura | Hilo |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
+- Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
 - El lienzo es propio. Si hay muchas conexiones, se ven solo las del cuadro elegido y la pantalla lo dice.

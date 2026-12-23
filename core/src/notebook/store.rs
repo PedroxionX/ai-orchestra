@@ -129,7 +129,7 @@ impl Notebooks {
     }
 
     pub fn pieces(&self) -> Vec<Stored<Piece>> {
-        let mut list = self.stored(Kind::Piece, |name, text| Piece::parse(text)?.named(name));
+        let mut list = self.stored(Kind::Piece, read_piece);
         let library = library_of(&list);
         for s in &mut list {
             if let Ok(p) = &s.content {
@@ -143,7 +143,7 @@ impl Notebooks {
     }
 
     pub fn library(&self) -> Library {
-        library_of(&self.stored(Kind::Piece, |name, text| Piece::parse(text)?.named(name)))
+        library_of(&self.stored(Kind::Piece, read_piece))
     }
 
     pub fn prompts(&self) -> Vec<Stored<Prompt>> {
@@ -356,6 +356,17 @@ impl Notebooks {
 }
 
 /// Not saved yet: agents may only be able to read this folder, so listing must not write.
+/// Initial pieces saved before they said what they are take it from the current ones. The file stays as it is.
+fn read_piece(name: &str, text: &str) -> Result<Piece, Vec<Diagnostic>> {
+    let mut piece = Piece::parse(text)?.named(name)?;
+    if piece.purpose.is_none()
+        && let Some((_, initial)) = INITIAL_PIECES.iter().find(|(n, _)| *n == name)
+    {
+        piece.purpose = Piece::parse(initial).ok().and_then(|p| p.purpose);
+    }
+    Ok(piece)
+}
+
 fn starts_with_initial(origin: Origin, kind: Kind, folder: &Path) -> bool {
     origin == Origin::Personal && kind == Kind::Piece && !folder.exists()
 }

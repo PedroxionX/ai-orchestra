@@ -2,6 +2,7 @@
 formato = 1
 nombre = "limites"
 descripcion = "Qué no se toca y qué hacer con las ideas extra"
+proposito = "restricciones"
 principal = "no_tocar"
 
 [opciones.no_tocar]

@@ -8,6 +8,7 @@ import type { Diagnostic } from "@/types/Diagnostic";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
 import type { UsedPrompt } from "@/types/UsedPrompt";
+import { PurposePicker } from "./purpose";
 
 function Frame({ title, note, wide, onClose, children }: { title: string; note: ReactNode; wide?: boolean; onClose: () => void; children: ReactNode }) {
   return (
@@ -96,26 +97,35 @@ export function NewPromptDialog({ onCreate, onClose }: { onCreate: (origin: Orig
 
 const slug = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-/, "");
 
-/** From a selected text, or from nothing. */
-export function NewPieceDialog({ text, onCreate, onClose }: { text: string | null; onCreate: (origin: Origin, name: string, description: string, content: string) => Promise<void>; onClose: () => void }) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [content, setContent] = useState(text ?? "");
+export interface NewPiece {
+  name: string;
+  description: string;
+  purpose: string;
+  content: string;
+}
+
+/** From a selected text, or from a piece that only existed in one prompt. */
+export function NewPieceDialog({ from, onCreate, onClose }: { from: { text: string; purpose?: string; title?: string }; onCreate: (origin: Origin, piece: NewPiece) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(slug(from.title ?? ""));
+  const [description, setDescription] = useState(from.title ?? "");
+  const [purpose, setPurpose] = useState(from.purpose ?? "contexto");
+  const [content, setContent] = useState(from.text);
   const [origin, setOrigin] = useState<Origin>("personal");
   const { error, busy, attempt } = useAttempt();
   const clean = name.replace(/-+$/, "");
   return (
-    <Frame title={text === null ? "Nueva pieza" : "Convertir en pieza"} note={text === null ? "Un texto que puedes usar en muchos prompts." : "Se toman los párrafos completos. En su lugar queda la pieza, y el resultado no cambia."} onClose={onClose}>
-      <form className="min-h-0 overflow-y-auto px-0.5" onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, clean, description, content)); }}>
+    <Frame title={from.purpose ? "Guardar para usarla en otros prompts" : "Convertir en pieza"} note={from.purpose ? "En este prompt queda la pieza guardada, y el resultado no cambia." : "Se toman los párrafos completos. En su lugar queda la pieza, y el resultado no cambia."} onClose={onClose}>
+      <form className="min-h-0 overflow-y-auto px-0.5" onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, { name: clean, description, purpose, content })); }}>
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="name">Nombre</label>
         <input id="name" autoFocus className="field selectable mb-3 font-mono" value={name} onChange={(e) => setName(slug(e.target.value))} placeholder="primer-mensaje" />
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="description">Para qué sirve</label>
         <input id="description" className="field selectable mb-3" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Qué contestar antes de empezar" />
+        <div className="mb-3"><PurposePicker value={purpose} onChange={setPurpose} /></div>
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="content">Texto</label>
         <textarea id="content" className="field selectable mb-3 min-h-28" rows={6} value={content} onChange={(e) => setContent(e.target.value)} />
         <Place value={origin} onChange={setOrigin} />
         {error}
-        <Buttons label={text === null ? "Crear pieza" : "Convertir"} disabled={busy || !clean || !description.trim() || !content.trim()} onClose={onClose} />
+        <Buttons label={from.purpose ? "Guardar pieza" : "Convertir"} disabled={busy || !clean || !description.trim() || !content.trim()} onClose={onClose} />
       </form>
     </Frame>
   );
@@ -137,6 +147,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
       clearTimeout(timer);
     };
   }, [content]);
+  const purpose = /^proposito\s*=\s*"([^"]*)"/m.exec(content.split("\n+++")[0] ?? "")?.[1] ?? null;
   const broken = found.some((d) => d.severity === "error");
   const save = async () => {
     const result = await core.savePiece(piece.origin, piece.name, content, data?.hash ?? null);
@@ -148,7 +159,8 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
       note={piece.uses.length ? <>Si la cambias, cambia el resultado de: {piece.uses.map((u) => u.name).join(", ")}. Los usados no cambian.</> : "Ningún prompt la usa todavía."}>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); void attempt(save); }}>
         {unread && <p className="text-error">{unread}</p>}
-        <textarea aria-label="Texto y opciones de la pieza" spellCheck={false} className="field selectable min-h-[46vh] flex-1 font-mono text-[12.5px]! leading-[1.6]!" value={content} onChange={(e) => setText(e.target.value)} />
+        {data && <div className="mb-3"><PurposePicker value={purpose} onChange={(p) => void core.setPurpose(content, p).then((t) => t && setText(t), () => {})} /></div>}
+        <textarea aria-label="Texto y opciones de la pieza" spellCheck={false} className="field selectable min-h-[34vh] flex-1 font-mono text-[12.5px]! leading-[1.6]!" value={content} onChange={(e) => setText(e.target.value)} />
         <div className="my-3 max-h-28 overflow-y-auto text-[13px]" role="status">
           {found.length === 0 ? <p className="text-ok">Está bien escrita.</p> : found.map((d, i) => <p key={i} className={d.severity === "error" ? "text-error" : "text-warning"}>{d.line !== null && `Línea ${d.line}: `}{d.message} {d.fix}</p>)}
         </div>

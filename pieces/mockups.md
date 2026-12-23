@@ -2,6 +2,7 @@
 formato = 1
 nombre = "mockups"
 descripcion = "Propuestas visuales antes de programar"
+proposito = "entrega"
 principal = "cantidad"
 
 [opciones.cantidad]

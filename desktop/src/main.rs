@@ -5,7 +5,7 @@ use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::model::Error;
 use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, SaveResult, Values,
-    check_piece, piece_from_text, preview,
+    check_piece, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, home};
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
@@ -235,8 +235,21 @@ fn save_piece(origin: Origin, name: String, content: String, expected: Option<St
 }
 
 #[tauri::command(async)]
-fn create_piece(origin: Origin, name: String, description: String, content: String, app: State<AppState>) -> Reply<SaveResult> {
-    app.notebooks()?.save_piece(origin, &name, &piece_from_text(&name, &description, &content), None).map_err(text)
+fn create_piece(
+    origin: Origin,
+    name: String,
+    description: String,
+    purpose: String,
+    content: String,
+    app: State<AppState>,
+) -> Reply<SaveResult> {
+    app.notebooks()?.save_piece(origin, &name, &piece_from_text(&name, &description, &purpose, &content), None).map_err(text)
+}
+
+/// The text of a piece, saying what it is.
+#[tauri::command]
+fn set_purpose(content: String, purpose: String) -> Option<String> {
+    with_purpose(&content, &purpose)
 }
 
 #[tauri::command(async)]
@@ -285,6 +298,7 @@ fn main() {
             check_piece_text,
             save_piece,
             create_piece,
+            set_purpose,
             mark_used,
             read_used,
             export_text

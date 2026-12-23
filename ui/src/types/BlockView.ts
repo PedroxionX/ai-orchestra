@@ -5,7 +5,11 @@ import type { OptionValue } from "./OptionValue";
 /**
  * A piece placed in a prompt, ready for its form.
  */
-export type BlockView = { raw: string, piece: string, 
+export type BlockView = { raw: string, 
+/**
+ * `None` if it exists only in this prompt.
+ */
+piece: string | null, 
 /**
  * With the initial ones included.
  */

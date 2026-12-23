@@ -1,0 +1,51 @@
+// What each piece is. The known ones have their icon and color; anyone can make up others.
+import { CircleCheckBig, ListChecks, type LucideIcon, Map as MapIcon, MessageSquareText, Package, Puzzle, Shield, Tag, Target, UserRound, Wrench } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { purposeFrom } from "./blocks";
+
+const KNOWN: Record<string, LucideIcon> = {
+  objetivo: Target, contexto: MapIcon, instrucciones: ListChecks, restricciones: Shield, rol: UserRound, herramientas: Wrench, entrega: Package, "terminado-cuando": CircleCheckBig,
+};
+/** What the user writes outside any piece. */
+export const TASK = "tarea";
+export const PURPOSE_ICONS: LucideIcon[] = [...Object.values(KNOWN), MessageSquareText, Puzzle, Tag];
+export const purposeIcon = (p: string | null): LucideIcon => (p === null ? Puzzle : p === TASK ? MessageSquareText : (KNOWN[p] ?? Tag));
+export const purposeName = (p: string) => p.charAt(0).toUpperCase() + p.slice(1).replaceAll("-", " ");
+/** For grouping: the known ones first, then the made up ones, and last those that do not say. */
+export const purposeOrder = (p: string | null) => {
+  const i = p === null ? Infinity : Object.keys(KNOWN).indexOf(p);
+  return i < 0 ? 100 : i;
+};
+
+export function Purpose({ of, children }: { of: string; children?: ReactNode }) {
+  const Icon = purposeIcon(of);
+  return <span className="purpose" data-purpose={of}><Icon aria-hidden />{purposeName(of)}{children}</span>;
+}
+
+export function PurposePicker({ value, onChange }: { value: string | null; onChange: (p: string) => void }) {
+  const id = useId();
+  const known = value !== null && value in KNOWN;
+  // What is being typed, while it still means the same.
+  const [typed, setTyped] = useState("");
+  const shown = known || value === null ? "" : purposeFrom(typed) === value ? typed : purposeName(value);
+  return (
+    <div className="space-y-3">
+      <div role="group" aria-labelledby={`${id}-label`}>
+        <span id={`${id}-label`} className="mb-1.5 block text-[13px] font-semibold">Qué es</span>
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(KNOWN).map(([p, Icon]) => <button type="button" key={p} className="choice purpose-choice" data-purpose={p} aria-pressed={p === value} onClick={() => onChange(p)}><Icon className="size-[15px]" />{purposeName(p)}</button>)}
+        </div>
+      </div>
+      <div>
+        <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold">O escríbelo tú</label>
+        <input id={id} className="field selectable" maxLength={40} value={shown} placeholder="Por ejemplo: Pistas, Presupuesto, Tono"
+          onChange={(e) => {
+            setTyped(e.target.value);
+            const p = purposeFrom(e.target.value);
+            // Without a word it goes back to the most common one.
+            onChange(p || "contexto");
+          }} />
+      </div>
+    </div>
+  );
+}

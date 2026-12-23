@@ -1,7 +1,7 @@
 //! A reusable piece of text and the options it declares. The form comes out of here.
 
 use super::source::{self, Entry, Raw, Segment};
-use super::{Diagnostic, is_name, render};
+use super::{Diagnostic, is_name, is_purpose, render};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -9,6 +9,8 @@ use ts_rs::TS;
 pub struct Piece {
     pub name: String,
     pub description: String,
+    /// What it is for whoever reads the prompt: context, restrictions…
+    pub purpose: Option<String>,
     /// The option that can be written right after the name.
     pub primary: Option<String>,
     pub options: Vec<OptionSpec>,
@@ -49,9 +51,26 @@ pub enum OptionKind {
 }
 
 /// Starts a piece from a text the user already had.
-pub fn piece_from_text(name: &str, description: &str, text: &str) -> String {
+pub fn piece_from_text(name: &str, description: &str, purpose: &str, text: &str) -> String {
     let quote = |t: &str| toml::Value::String(t.trim().into()).to_string();
-    format!("+++\nformato = {}\nnombre = {}\ndescripcion = {}\n+++\n\n{}\n", super::FORMAT, quote(name), quote(description), text.trim())
+    let (name, description, purpose, text) = (quote(name), quote(description), quote(purpose), text.trim());
+    format!("+++\nformato = {}\nnombre = {name}\ndescripcion = {description}\nproposito = {purpose}\n+++\n\n{text}\n", super::FORMAT)
+}
+
+/// The same piece saying what it is. `None` if its header cannot be read.
+pub fn with_purpose(text: &str, purpose: &str) -> Option<String> {
+    let text = source::clean(text);
+    let (header, body) = source::split(&text).ok()?;
+    let mut header: toml_edit::DocumentMut = header.parse().ok()?;
+    match header.get_mut("proposito").and_then(|i| i.as_value_mut()) {
+        Some(old) => {
+            let decor = old.decor().clone();
+            *old = purpose.into();
+            *old.decor_mut() = decor;
+        }
+        None => header["proposito"] = toml_edit::value(purpose),
+    }
+    Some(format!("+++\n{}\n+++\n{body}", header.to_string().trim_end()))
 }
 
 /// The names people write in the files.
@@ -220,7 +239,7 @@ impl Piece {
     pub fn parse(text: &str) -> Result<Piece, Vec<Diagnostic>> {
         let source = source::parse(text)?;
         let mut errors = vec![];
-        let (mut name, mut description, mut primary, mut options) = (None, None, None, vec![]);
+        let (mut name, mut description, mut purpose, mut primary, mut options) = (None, None, None, None, vec![]);
         for e in &source.header {
             match (e.key.as_str(), &e.value) {
                 ("formato", _) => {}
@@ -231,6 +250,12 @@ impl Piece {
                     "Usa minúsculas sin acento, números y guiones, como `primer-mensaje`.",
                 )),
                 ("descripcion", Raw::Text(t)) if !t.trim().is_empty() => description = Some(t.trim().to_string()),
+                ("proposito", Raw::Text(t)) if is_purpose(t) => purpose = Some(t.clone()),
+                ("proposito", _) => errors.push(Diagnostic::error(
+                    e.line,
+                    "El propósito no es válido.",
+                    "Di qué es con minúsculas, números y guiones, como `contexto` o `terminado-cuando`. Puedes inventarlo.",
+                )),
                 ("principal", Raw::Text(t)) => primary = Some((t.clone(), e.line)),
                 ("opciones", Raw::Table(list)) => options = list.iter().filter_map(|o| option(o, &mut errors)).collect(),
                 ("descripcion" | "principal", _) => {
@@ -244,7 +269,7 @@ impl Piece {
                 (other, _) => errors.push(Diagnostic::error(
                     e.line,
                     format!("No conozco `{other}` en una pieza."),
-                    "Puedes usar: formato, nombre, descripcion, principal y opciones.",
+                    "Puedes usar: formato, nombre, descripcion, proposito, principal y opciones.",
                 )),
             }
         }
@@ -266,7 +291,7 @@ impl Piece {
             ));
         }
         let (Some(name), Some(description), true) = (name, description, errors.is_empty()) else { return Err(errors) };
-        let mut piece = Piece { name, description, primary: primary.map(|p| p.0), options, body: source.body, warnings: vec![] };
+        let mut piece = Piece { name, description, purpose, primary: primary.map(|p| p.0), options, body: source.body, warnings: vec![] };
         piece.warnings = piece.look_for_slips();
         Ok(piece)
     }
@@ -281,7 +306,7 @@ impl Piece {
         for s in &self.body {
             match s {
                 Segment::Text(t) => used.extend(render::placeholders(t)),
-                Segment::Block(_) => {}
+                Segment::Block(_) | Segment::Own(_) => {}
             }
         }
         let unknown = used.iter().filter(|u| self.option(u).is_none()).map(|u| {

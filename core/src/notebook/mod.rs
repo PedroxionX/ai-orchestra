@@ -8,7 +8,7 @@ mod store;
 mod view;
 
 pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, check_piece, preview};
-pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text};
+pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text, with_purpose};
 pub use render::Values;
 pub use store::{Document, Kind, Notebooks, Origin, PROJECT_FOLDER, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
 pub use view::{NotebookView, PieceView, PromptView};
@@ -87,6 +87,15 @@ pub fn name_from(title: &str) -> String {
         name.extend(word.chars().take(50));
     }
     if name.is_empty() { "sin-titulo".into() } else { name }
+}
+
+/// What a piece is, in a word anyone can make up: `contexto`, `terminado-cuando`, `pistas-técnicas`.
+pub fn is_purpose(text: &str) -> bool {
+    text.chars().count() <= 40
+        && text.starts_with(|c: char| c.is_lowercase())
+        && !text.ends_with('-')
+        && !text.contains("--")
+        && text.chars().all(|c| c.is_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// Names of pieces and prompts are also file names.

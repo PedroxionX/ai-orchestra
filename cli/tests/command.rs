@@ -24,12 +24,13 @@ const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 fn lists_the_pieces_of_both_notebooks() {
     let (out, _, code) = run(&["piezas"], "");
     assert_eq!(code, 0);
-    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  cantidad: un número de 2 a 6; obligatoria; puede ir junto al nombre\n"), "{out}");
+    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  Qué es: entrega\n  cantidad: un número de 2 a 6; obligatoria; puede ir junto al nombre\n"), "{out}");
     assert!(out.contains("limites (del proyecto): Qué no se toca en Mirador"), "{out}");
     assert!(!out.contains("limites (personal)"));
     let (out, _, _) = run(&["piezas", "mockups", "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(data["piezas"][0]["opciones"][0]["tipo"], "numero");
+    assert_eq!(data["piezas"][0]["proposito"], "entrega");
     assert_eq!(run(&["piezas", "nada"], "").2, 1);
 }
 

@@ -20,6 +20,7 @@ pub struct PieceView {
     /// The project has another with the same name, and that one wins.
     pub overridden: bool,
     pub description: String,
+    pub purpose: Option<String>,
     pub options: Vec<OptionSpec>,
     /// Who would change if it changes.
     pub uses: Vec<Usage>,
@@ -39,11 +40,11 @@ impl From<&Notebooks> for NotebookView {
     fn from(n: &Notebooks) -> Self {
         let pieces = n.pieces().into_iter().map(|s| {
             let uses = if s.overridden { vec![] } else { n.uses(&s.name) };
-            let (description, options, errors) = match s.content {
-                Ok(p) => (p.description, p.options, vec![]),
-                Err(e) => (String::new(), vec![], e),
+            let (description, purpose, options, errors) = match s.content {
+                Ok(p) => (p.description, p.purpose, p.options, vec![]),
+                Err(e) => (String::new(), None, vec![], e),
             };
-            PieceView { name: s.name, origin: s.origin, overridden: s.overridden, description, options, uses, errors }
+            PieceView { name: s.name, origin: s.origin, overridden: s.overridden, description, purpose, options, uses, errors }
         });
         let prompts = n.prompts().into_iter().map(|s| {
             // One with mistakes in its text still has a title.

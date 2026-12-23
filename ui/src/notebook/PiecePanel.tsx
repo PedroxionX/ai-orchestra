@@ -1,17 +1,21 @@
-import { ChevronLeft, Folder, Pencil, Plus, Puzzle, Search, TriangleAlert, User } from "lucide-react";
+import { ChevronLeft, Folder, Pencil, PencilLine, Puzzle, Search, TriangleAlert, User } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { plural } from "@/lib/look";
 import type { BlockView } from "@/types/BlockView";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
+import type { Own } from "./blocks";
 import { PieceForm } from "./PieceForm";
+import { Purpose, PurposePicker, purposeIcon, purposeOrder } from "./purpose";
 
 export type Panel =
   | { mode: "list" }
   /** A piece chosen but not in the text yet. */
   | { mode: "insert"; block: BlockView; at: number }
   /** One that is already in the text. */
-  | { mode: "adjust"; block: BlockView; at: number };
+  | { mode: "adjust"; block: BlockView; at: number }
+  /** One that exists only in this prompt. */
+  | { mode: "own"; at: number };
 
 export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -19,9 +23,11 @@ export function OriginTag({ origin }: { origin: Origin }) {
   return origin === "project" ? <span className="tag"><Folder />Del proyecto</span> : <span className="tag"><User />Personal</span>;
 }
 
-export function PiecePanel({ pieces, panel, search, disabled, onPick, onChange, onInsert, onCancel, onRemove, onDone, onEdit, onNew, onDrag }: {
+export function PiecePanel({ pieces, panel, own, search, disabled, onPick, onChange, onInsert, onCancel, onRemove, onDone, onEdit, onOwn, onNewOwn, onLocal, onSave, onDrag }: {
   pieces: PieceView[];
   panel: Panel;
+  /** The one being adjusted, if it exists only in this prompt. */
+  own: Own | null;
   search: RefObject<HTMLInputElement | null>;
   disabled: boolean;
   onPick: (name: string) => void;
@@ -31,7 +37,11 @@ export function PiecePanel({ pieces, panel, search, disabled, onPick, onChange, 
   onRemove: () => void;
   onDone: () => void;
   onEdit: (piece: PieceView) => void;
-  onNew: () => void;
+  onOwn: (own: Own) => void;
+  onNewOwn: () => void;
+  /** Turns the one being adjusted into one of this prompt only. `null` while it cannot. */
+  onLocal: (() => void) | null;
+  onSave: () => void;
   onDrag: (name: string, e: React.PointerEvent) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -41,31 +51,66 @@ export function PiecePanel({ pieces, panel, search, disabled, onPick, onChange, 
   /** The project has its own version of a personal piece. */
   const replaces = (name: string) => pieces.some((p) => p.overridden && p.name === name);
   const rank = (p: PieceView) => (words.every((w) => plain(p.name).includes(w)) ? 0 : 1);
-  const found = active.filter((p) => words.every((w) => plain(`${p.name} ${p.description}`).includes(w))).sort((a, b) => rank(a) - rank(b));
-  const chosen = panel.mode === "list" ? undefined : active.find((p) => p.name === panel.block.piece);
+  const matches = active.filter((p) => words.every((w) => plain(`${p.name} ${p.description} ${p.purpose ?? ""}`).includes(w)));
+  // Together by what they are. While searching, the best match goes first.
+  const best = (p: PieceView) => Math.min(...matches.filter((o) => o.purpose === p.purpose).map(rank));
+  const found = matches.sort((a, b) => best(a) - best(b) || purposeOrder(a.purpose) - purposeOrder(b.purpose) || (a.purpose ?? "").localeCompare(b.purpose ?? "") || rank(a) - rank(b));
+  const chosen = panel.mode === "insert" || panel.mode === "adjust" ? active.find((p) => p.name === panel.block.piece) : undefined;
   useEffect(() => setCursor(0), [query]);
   useEffect(() => {
     if (panel.mode === "list") setQuery("");
   }, [panel.mode]);
 
+  const back = (
+    <header className="border-b border-line p-3">
+      <button type="button" className="flex h-9 items-center gap-2 font-[550] text-soft hover:text-ink" onClick={onDone}><ChevronLeft className="size-4" />Todas las piezas</button>
+    </header>
+  );
+  if (panel.mode === "own" && own) {
+    return (
+      <>
+        {back}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <div>
+            <label htmlFor="own-title" className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-semibold">Título<small className="font-normal">opcional</small></label>
+            <TitleField key={panel.at} value={own.title} onChange={(title) => onOwn({ ...own, title })} />
+          </div>
+          <PurposePicker key={panel.at} value={own.purpose} onChange={(purpose) => onOwn({ ...own, purpose })} />
+          <p className="text-[13px] text-soft">Solo existe en este prompt.</p>
+        </div>
+        <footer className="flex flex-wrap gap-2 border-t border-line p-3">
+          <button type="button" className="btn wrap w-full" disabled={!own.text.trim()} onClick={onSave}><Puzzle className="size-4 shrink-0" />Guardar para usarla en otros prompts</button>
+          <button type="button" className="btn plain text-error" onClick={onRemove}>Quitar</button>
+          <button type="button" className="btn primary flex-1" onClick={onDone}>Listo</button>
+        </footer>
+      </>
+    );
+  }
+
   if (panel.mode === "adjust") {
+    const Icon = purposeIcon(chosen?.purpose ?? null);
     const uses = chosen?.uses.filter((u) => u.kind === "prompt").length ?? 0;
     return (
       <>
-        <header className="border-b border-line p-3">
-          <button type="button" className="flex h-9 items-center gap-2 font-[550] text-soft hover:text-ink" onClick={onDone}><ChevronLeft className="size-4" />Todas las piezas</button>
-        </header>
+        {back}
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="flex flex-wrap items-center gap-2"><Puzzle className="size-4 shrink-0 text-piece" /><h2 className="title flex-1 whitespace-nowrap">{panel.block.piece}</h2>{chosen && <OriginTag origin={chosen.origin} />}</div>
+          <div className="flex flex-wrap items-center gap-2" data-purpose={chosen?.purpose}><Icon className="size-4 shrink-0 text-piece" /><h2 className="title flex-1 whitespace-nowrap">{panel.block.piece}</h2>{chosen && <OriginTag origin={chosen.origin} />}</div>
           {chosen ? (
             <p className="mt-1.5 mb-4 text-[13px] text-soft">
+              <span className="mb-1 block">{chosen.purpose ? <Purpose of={chosen.purpose} /> : "Todavía no dice qué es. Puedes decirlo al editarla."}</span>
               {chosen.description}. {uses > 0 && `La ${uses === 1 ? "usa" : "usan"} ${plural(uses, "prompt")}.`}{" "}
               <button type="button" className="plain-link inline-flex items-center gap-1 text-brand" onClick={() => onEdit(chosen)}><Pencil className="size-3" />Editar la pieza</button>
             </p>
           ) : <p className="mt-1.5 mb-4 text-[13px] text-soft">Esta pieza no existe en tus cuadernos.</p>}
-          {replaces(panel.block.piece) && <p className="-mt-2.5 mb-4 text-[13px] text-brand">También tienes una personal con este nombre. Aquí se usa la del proyecto.</p>}
+          {panel.block.piece && replaces(panel.block.piece) && <p className="-mt-2.5 mb-4 text-[13px] text-brand">También tienes una personal con este nombre. Aquí se usa la del proyecto.</p>}
           <Errors block={panel.block} />
-          {chosen && <PieceForm key={panel.at} options={chosen.options} values={panel.block.values} onChange={onChange} />}
+          {chosen && chosen.options.length > 0 && <PieceForm key={panel.at} options={chosen.options} values={panel.block.values} onChange={onChange} />}
+          {chosen && (
+            <div className="mt-5">
+              <button type="button" className="btn wrap" disabled={!onLocal} onClick={() => onLocal?.()}><PencilLine className="size-4 shrink-0" />Cambiar solo en este prompt</button>
+              <small className="mt-1.5 block">Se vuelve una pieza propia, con su texto a la vista. La original no cambia.</small>
+            </div>
+          )}
         </div>
         <footer className="flex gap-2 border-t border-line p-3">
           <button type="button" className="btn plain text-error" onClick={onRemove}>Quitar</button>
@@ -93,9 +138,15 @@ export function PiecePanel({ pieces, panel, search, disabled, onPick, onChange, 
         </label>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {panel.mode !== "insert" && (
+          <button type="button" className="new-own" disabled={disabled} onClick={onNewOwn}>
+            <PencilLine className="mt-0.5 size-4 shrink-0" /><span><b>Escribir una pieza aquí</b><small className="block">Tú dices qué es y qué dice. Sin campos.</small></span>
+          </button>
+        )}
         <ul className="p-2" aria-label="Piezas">
-          {(panel.mode === "insert" && !query ? found.filter((p) => p === chosen) : found).map((p, i) => (
-            <li key={`${p.origin}/${p.name}`} className="group relative">
+          {(panel.mode === "insert" && !query ? found.filter((p) => p === chosen) : found).map((p, i, list) => (
+            <li key={`${p.origin}/${p.name}`} data-purpose={p.purpose}>
+              {panel.mode !== "insert" && (i === 0 || list[i - 1]?.purpose !== p.purpose) && <h3 className="px-2.5 pt-2.5 pb-1">{p.purpose ? <Purpose of={p.purpose} /> : <span className="purpose">No dicen qué son</span>}</h3>}
               <button type="button" className="piece-row" aria-current={panel.mode === "insert" ? p === chosen : query !== "" && i === cursor} disabled={disabled}
                 onClick={() => (p.errors.length ? onEdit(p) : pick(p))} onPointerDown={(e) => !p.errors.length && onDrag(p.name, e)}>
                 <Puzzle className="mt-0.5 size-4 shrink-0 text-piece" />
@@ -120,10 +171,7 @@ export function PiecePanel({ pieces, panel, search, disabled, onPick, onChange, 
             <button type="button" className="btn primary flex-1" onClick={onInsert}>Insertar pieza</button>
           </>
         ) : (
-          <>
-            <small className="flex-1">Toca una para insertarla donde está el cursor, o arrástrala.</small>
-            <button type="button" className="btn plain h-8! px-2!" onClick={onNew}><Plus className="size-4" />Nueva</button>
-          </>
+          <small className="flex-1">Toca una para insertarla donde está el cursor, o arrástrala.</small>
         )}
       </footer>
     </>
@@ -136,5 +184,18 @@ function Errors({ block }: { block: BlockView }) {
     <div className="mb-4 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">
       {block.errors.map((e, i) => <p key={i}>{e.piece ? `En la pieza ${e.piece}: ` : ""}{e.message} {e.fix}</p>)}
     </div>
+  );
+}
+
+/** What is written keeps the space at the end while typing; the file does not have it. */
+function TitleField({ value, onChange }: { value: string; onChange: (title: string) => void }) {
+  const [typed, setTyped] = useState(value);
+  return (
+    <input id="own-title" className="field selectable" value={typed.trim() === value ? typed : value} placeholder="Por ejemplo: Lo que ya intenté"
+      onChange={(e) => {
+        const text = e.target.value.replaceAll("`", "");
+        setTyped(text);
+        onChange(text);
+      }} />
   );
 }

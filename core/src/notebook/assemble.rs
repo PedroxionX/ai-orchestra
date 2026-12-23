@@ -82,12 +82,15 @@ pub fn preview(body: &str, library: &Library) -> Preview {
     for s in &segments {
         let text = work.expand(s, None);
         let found = std::mem::take(&mut work.errors);
-        let block = if let Segment::Block(b) = s {
-            blocks.push(library.view(b, found));
-            Some(blocks.len() - 1)
-        } else {
-            None
-        };
+        let block = match s {
+            Segment::Text(_) => None,
+            Segment::Block(b) => Some(library.view(b, found)),
+            Segment::Own(o) => Some(BlockView { raw: o.raw.clone(), piece: None, values: Values::new(), written: vec![], errors: found }),
+        }
+        .map(|view| {
+            blocks.push(view);
+            blocks.len() - 1
+        });
         parts.push(Part { block, text });
     }
     let complete = errors.is_empty() && blocks.iter().all(|b| b.errors.is_empty());
@@ -120,7 +123,8 @@ pub struct Part {
 #[ts(export)]
 pub struct BlockView {
     pub raw: String,
-    pub piece: String,
+    /// `None` if it exists only in this prompt.
+    pub piece: Option<String>,
     /// With the initial ones included.
     pub values: Values,
     /// The options written in the block; the rest have their initial value.
@@ -147,7 +151,7 @@ impl Library {
         written.extend(piece.and_then(|p| p.primary.clone()).filter(|_| b.shorthand.is_some()));
         BlockView {
             raw: b.raw.clone(),
-            piece: b.piece.clone(),
+            piece: Some(b.piece.clone()),
             values: piece.map(|p| resolve(b, p, None).0).unwrap_or_default(),
             written,
             errors,
@@ -237,6 +241,7 @@ impl<'a> Work<'a> {
     fn expand(&mut self, segment: &Segment, inside: Option<(&Piece, &Values)>) -> String {
         match (segment, inside) {
             (Segment::Text(t), None) => t.clone(),
+            (Segment::Own(o), _) => o.text.clone(),
             (Segment::Text(t), Some((piece, values))) => render::fill(t, &piece.options, values),
             (Segment::Block(b), _) => self.piece(b, inside.map(|(p, _)| p)).unwrap_or_else(|errors| {
                 self.errors.extend(errors);

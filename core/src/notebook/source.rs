@@ -1,6 +1,6 @@
 //! Reads the notebook's files: a TOML header between `+++`, then Markdown with `pieza` blocks.
 
-use super::{Diagnostic, FORMAT};
+use super::{Diagnostic, FORMAT, is_purpose};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
 use toml::de::{DeTable, DeValue};
 
@@ -27,6 +27,17 @@ pub struct Entry {
 pub enum Segment {
     Text(String),
     Block(Block),
+    Own(Own),
+}
+
+/// A piece that exists only here: it says what it is and carries its own text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Own {
+    pub purpose: String,
+    pub title: Option<String>,
+    pub text: String,
+    /// As it is in the file, without the line break at the end.
+    pub raw: String,
 }
 
 /// Where a piece goes.
@@ -100,7 +111,7 @@ fn check_format(header: &[Entry]) -> Result<(), Diagnostic> {
     }
 }
 
-/// Splits the text at its `pieza` blocks. Everything else stays exactly as written.
+/// Splits the text at its `pieza` and `pieza-propia` blocks. Everything else stays exactly as written.
 /// A block with errors is left out and explained.
 pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) {
     let mut found = vec![];
@@ -119,8 +130,9 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
                     ));
                 } else {
                     push_text(&mut found, &body[at..range.start]);
-                    match block(&info, &body[range.clone()], line(range.start)) {
-                        Ok(b) => found.push(Segment::Block(b)),
+                    let read = if is_own(&info) { own } else { block };
+                    match read(&info, &body[range.clone()], line(range.start)) {
+                        Ok(s) => found.push(s),
                         Err(d) => errors.push(d),
                     }
                     at = range.end;
@@ -145,7 +157,11 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
 }
 
 fn is_block(info: &str) -> bool {
-    info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza"))
+    is_own(info) || info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza"))
+}
+
+fn is_own(info: &str) -> bool {
+    info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza-propia"))
 }
 
 /// Blank lines around the blocks are not part of the text: they come back when joining.
@@ -161,25 +177,62 @@ fn push_text(found: &mut Vec<Segment>, mut text: &str) {
     }
 }
 
-fn block(info: &str, raw: &str, line: u32) -> Result<Block, Diagnostic> {
-    let info = info.trim();
-    let rest = info.split_once(char::is_whitespace).map_or("", |(_, r)| r.trim());
-    let (piece, shorthand) = rest.split_once(char::is_whitespace).map_or((rest, None), |(p, s)| (p, Some(s.trim().to_string())));
+/// What follows `pieza`: a first word and the rest of the line.
+fn words(info: &str) -> (&str, Option<String>) {
+    let rest = info.trim().split_once(char::is_whitespace).map_or("", |(_, r)| r.trim());
+    rest.split_once(char::is_whitespace).map_or((rest, None), |(p, s)| (p, Some(s.trim().to_string())))
+}
+
+/// What is between the first and the last line, if the last one closes the block.
+fn inside(raw: &str) -> Option<&str> {
+    let content = raw.split_once('\n')?.1;
+    let (inner, end) = content.rsplit_once('\n').unwrap_or(("", content));
+    let fence = raw.trim_start().chars().next()?;
+    let end = end.trim();
+    (end.len() >= 3 && end.chars().all(|c| c == fence)).then_some(inner)
+}
+
+fn own(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
+    let (purpose, title) = words(info);
+    if purpose.is_empty() {
+        return Err(Diagnostic::error(
+            line,
+            "Falta decir qué es esta pieza.",
+            "Escríbelo después de `pieza-propia`, por ejemplo: ```pieza-propia contexto",
+        ));
+    }
+    if !is_purpose(purpose) {
+        return Err(Diagnostic::error(
+            line,
+            format!("`{purpose}` no sirve para decir qué es una pieza."),
+            "Usa minúsculas, números y guiones, como `terminado-cuando`.",
+        ));
+    }
+    let raw = raw.trim_end();
+    let Some(text) = inside(raw) else {
+        return Err(Diagnostic::error(
+            line,
+            format!("La pieza propia `{purpose}` no se cierra."),
+            "Agrega un renglón con ``` después de su texto.",
+        ));
+    };
+    Ok(Segment::Own(Own { purpose: purpose.into(), title, text: text.trim_matches('\n').trim_end().into(), raw: raw.into() }))
+}
+
+fn block(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
+    let (piece, shorthand) = words(info);
     if piece.is_empty() {
         return Err(Diagnostic::error(line, "Falta el nombre de la pieza.", "Escríbelo después de `pieza`, por ejemplo: ```pieza mockups"));
     }
     let raw = raw.trim_end();
-    let content = raw.split_once('\n').map_or("", |(_, c)| c);
-    let (values, end) = content.rsplit_once('\n').unwrap_or(("", content));
-    let fence = raw.chars().next().unwrap_or('`');
-    if end.trim().chars().filter(|c| *c == fence).count() < 3 || end.trim().chars().any(|c| c != fence) {
+    let Some(values) = inside(raw) else {
         return Err(Diagnostic::error(
             line,
             format!("La pieza `{piece}` no se cierra."),
             "Agrega un renglón con ``` después de sus opciones.",
         ));
-    }
-    Ok(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line, raw: raw.into() })
+    };
+    Ok(Segment::Block(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line, raw: raw.into() }))
 }
 
 /// Reads TOML. `first_line` is where it starts in the file.

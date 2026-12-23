@@ -2,6 +2,7 @@
 formato = 1
 nombre = "primer-mensaje"
 descripcion = "Qué contestar antes de empezar"
+proposito = "entrega"
 principal = "dudas"
 
 [opciones.dudas]

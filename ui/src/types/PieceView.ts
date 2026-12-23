@@ -8,7 +8,7 @@ export type PieceView = { name: string, origin: Origin,
 /**
  * The project has another with the same name, and that one wins.
  */
-overridden: boolean, description: string, options: Array<OptionSpec>, 
+overridden: boolean, description: string, purpose: string | null, options: Array<OptionSpec>, 
 /**
  * Who would change if it changes.
  */

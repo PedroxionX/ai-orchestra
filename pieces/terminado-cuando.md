@@ -2,6 +2,7 @@
 formato = 1
 nombre = "terminado-cuando"
 descripcion = "Condiciones para dar algo por hecho"
+proposito = "terminado-cuando"
 
 [opciones.condiciones]
 tipo = "lista"

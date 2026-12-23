@@ -2,6 +2,7 @@
 formato = 1
 nombre = "limites"
 descripcion = "Qué no se toca en Mirador"
+proposito = "restricciones"
 
 [opciones.no_tocar]
 etiqueta = "No tocar"

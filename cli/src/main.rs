@@ -177,7 +177,8 @@ fn describe(s: &Stored<Piece>) -> String {
     let options: String =
         p.options.iter().map(|o| format!("  {}: {}\n", o.name, describe_option(o, p.primary.as_ref() == Some(&o.name)))).collect();
     let example: String = p.example_block().lines().map(|l| format!("  {l}\n")).collect();
-    format!("{head}: {}\n{options}{example}", p.description)
+    let purpose = p.purpose.as_ref().map(|p| format!("  Qué es: {p}\n")).unwrap_or_default();
+    format!("{head}: {}\n{purpose}{options}{example}", p.description)
 }
 
 fn describe_option(o: &OptionSpec, primary: bool) -> String {
@@ -211,6 +212,7 @@ fn piece_data(s: &Stored<Piece>) -> Value {
         Err(errors) => json!({ "errores": diagnostics(errors) }),
         Ok(p) => json!({
             "descripcion": p.description,
+            "proposito": p.purpose,
             "principal": p.primary,
             "ejemplo": p.example_block(),
             "opciones": p.options.iter().map(|o| json!({
