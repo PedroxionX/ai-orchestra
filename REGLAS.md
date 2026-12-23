@@ -45,9 +45,10 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 ## Forma de trabajar
 - Respuestas en español, cortas y sin tecnicismos innecesarios.
 - Se hace lo pedido y nada más. Las ideas extra se proponen aparte.
-- Sin subagentes, publicaciones ni subidas sin permiso.
+- Sin subagentes ni publicaciones sin permiso. Publicar es sacar una versión, un instalador o un paquete.
+- Al cerrar cada parte se hace commit y push a `main`, sin preguntar cada vez y solo con las pruebas en verde.
 - Cuidar el gasto de tokens: leer solo lo necesario y hacer pocas rondas de retoques.
 - Lo que quedó a medias o sin probar se dice en la primera línea.
-- Se trabaja por etapas y se espera aprobación entre una y otra.
-- Cada encargo deja commits locales y una fila en la bitácora, con el prompt sanitizado.
+- Se trabaja por etapas y se espera aprobación entre una y otra. Con la aprobación se sigue a la siguiente sin volver a preguntar.
+- Cada encargo deja sus commits y una fila en la bitácora, con el prompt sanitizado.
 - Los commits llevan de autor a PedroxionX, con el correo privado de GitHub.

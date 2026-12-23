@@ -23,7 +23,7 @@ ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML
-pieces/        las siete piezas iniciales
+pieces/        las ocho piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
 docs/
 ```

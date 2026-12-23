@@ -75,7 +75,7 @@ Está terminado cuando:
 fn the_initial_pieces_are_valid_and_their_examples_work() {
     let empty = tempfile::tempdir().unwrap();
     let pieces = Notebooks::open(empty.path().join("nada"), None).pieces();
-    assert_eq!(pieces.len(), 7);
+    assert_eq!(pieces.len(), 8);
     for s in pieces {
         let p = s.content.unwrap();
         assert_eq!(p.warnings, [], "{}", p.name);
@@ -152,7 +152,10 @@ fn errors_say_the_line_the_problem_and_the_fix() {
         assert_eq!(assemble(body, &l).unwrap_err(), expected, "{body}");
     }
     let e = assemble("```pieza mokups 3\n```\n\n```pieza limites\nno_toques = []\n```", &l).unwrap_err();
-    assert!(e.starts_with("Línea 6: No existe la pieza `mokups`. Las que hay son: entrega-por-partes, forma-de-hablar,"), "{e}");
+    assert!(
+        e.starts_with("Línea 6: No existe la pieza `mokups`. Las que hay son: commit-y-push, entrega-por-partes, forma-de-hablar,"),
+        "{e}"
+    );
     assert!(e.contains("\nLínea 10: `limites` no tiene la opción `no_toques`. Tiene: no_tocar, ideas_extra,"), "{e}");
 }
 
@@ -294,11 +297,11 @@ fn the_initial_pieces_can_be_changed_and_deleted() {
     let n = Notebooks::open(d.path().into(), None);
     let read = n.read(Origin::Personal, Kind::Piece, "limites").unwrap();
     n.save(Origin::Personal, Kind::Piece, "limites", &piece("limites", "", "Otros."), Some(&read.hash)).unwrap();
-    assert_eq!(n.pieces().len(), 7);
+    assert_eq!(n.pieces().len(), 8);
     assert_eq!(assemble("```pieza limites\n```", &n.library()).unwrap(), "Otros.\n");
     std::fs::remove_file(d.path().join("piezas/mockups.md")).unwrap();
     n.seed().unwrap();
-    assert_eq!(n.pieces().len(), 6);
+    assert_eq!(n.pieces().len(), 7);
 }
 
 #[test]
