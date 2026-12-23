@@ -1,11 +1,9 @@
-import { Bookmark, Check, ChevronDown, Copy, Download, FileText, History, Network, Plus, TriangleAlert, Zap } from "lucide-react";
+import { Check, ChevronDown, FileText, History, Network, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Markdown } from "@/components/Markdown";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { copy } from "@/lib/hooks";
-import { plural } from "@/lib/look";
 import type { BlockView } from "@/types/BlockView";
 import type { NotebookState } from "@/types/NotebookState";
 import type { Origin } from "@/types/Origin";
@@ -17,6 +15,7 @@ import { ApproveDialog, EditPieceDialog, EmptyState, NewPieceDialog, NewPromptDi
 import { Draft } from "./draft";
 import { PromptEditor } from "./editor";
 import { type Panel, PiecePanel } from "./PiecePanel";
+import { Result } from "./Result";
 
 type Layout = "canvas" | "document";
 type Asking =
@@ -27,8 +26,7 @@ type Asking =
   | { what: "used"; used: UsedPrompt };
 
 const LIST: Panel = { mode: "list" };
-const EMPTY: Preview = { text: null, parts: [], blocks: [], errors: [] };
-const NO_TARGETS = {};
+const EMPTY: Preview = { text: null, plain: null, parts: [], blocks: [], errors: [] };
 const nothing = () => {};
 const stamp = (d = new Date()) => {
   const two = (n: number) => String(n).padStart(2, "0");
@@ -45,6 +43,8 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
   const [layout, setLayout] = useState<Layout>("canvas");
   const [asking, setAsking] = useState<Asking | null>(null);
   const [choosing, setChoosing] = useState(false);
+  /** What was taken from the open prompt, to keep exactly that when it is marked as used. */
+  const [copied, setCopied] = useState<{ from: Draft; text: string } | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   const host = useRef<HTMLDivElement>(null);
@@ -184,7 +184,7 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
 
   // What a piece produces is always in sight while it is being adjusted.
   useEffect(() => {
-    if (lit !== undefined) host.current?.querySelector(".result-part.lit")?.scrollIntoView({ block: "nearest" });
+    if (lit !== undefined) host.current?.querySelector(".result .lit")?.scrollIntoView({ block: "nearest" });
   }, [lit, preview]);
 
   const turn = useRef(0);
@@ -246,14 +246,20 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
     addEventListener("pointercancel", end);
   };
 
+  const take = async (text: string, tagged: boolean) => {
+    if (!(await copy(text))) return onNotice("No pude copiar el texto.");
+    if (draft) setCopied({ from: draft, text });
+    onNotice(tagged ? "Copiado. Pégalo donde quieras." : "Copiado sin etiquetas.");
+  };
   const markUsed = async () => {
-    if (!draft) return;
+    const text = copied?.from === draft ? copied?.text : preview.text;
+    if (!draft || !text) return;
+    const old = text !== preview.text && text !== preview.plain;
     await allowed(draft.origin, async () => {
       try {
-        if (!(await draft.flush())) return onNotice("Primero hay que guardar el prompt.");
-        const file = await core.markUsed(draft.origin, draft.name, stamp());
+        const file = await core.markUsed(draft.origin, draft.name, text, stamp());
         await load();
-        onNotice(`Guardé el texto exacto en usados/${file}. Ya no cambia.`);
+        onNotice(old ? `Guardé en usados/${file} lo que copiaste, sin tus cambios de después.` : `Guardé el texto exacto en usados/${file}. Ya no cambia.`);
       } catch (e) {
         fail(e);
       }
@@ -267,8 +273,6 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
     }
   };
 
-  const problems = preview.errors.length + preview.blocks.reduce((n, b) => n + b.errors.length, 0);
-  const words = preview.parts.reduce((n, p) => n + (p.text.match(/\S+/g)?.length ?? 0), 0);
   const ready = preview.text !== null && !coming;
   const links = useMemo<Link[]>(() => [
     ...(layout === "document" || panel.mode === "list" ? [] : [{ from: "pieces", to: "block", tone: "brand" } as const]),
@@ -319,22 +323,7 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
 
       <div className="notebook-result">
         <section data-wire="result" className="notebook-sheet flex max-h-full flex-col" aria-label="Resultado" hidden={!has}>
-          <header className="flex items-start gap-2 px-4 py-3.5">
-            <div className="min-w-0 flex-1"><h2 className="heading">Lo que recibe el agente</h2><small>{plural(words, "palabra")}, sin etiquetas</small></div>
-            {problems ? <span className="tag error"><TriangleAlert />{plural(problems, "cosa")} por corregir</span> : <span className="tag ok"><Zap />En vivo</span>}
-          </header>
-          <div className="result min-h-0 flex-1 overflow-y-auto px-4 py-2" tabIndex={0} aria-label="Texto final">
-            {preview.errors.map((e, i) => <p key={`e${i}`} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">{e.message} {e.fix}</p>)}
-            {preview.parts.map((p, i) => (
-              <div key={i} className={`result-part ${p.block !== null && p.block === lit ? "lit" : ""}`}><Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact /></div>
-            ))}
-            {!preview.parts.length && !problems && <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>}
-          </div>
-          <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
-            <button type="button" className="btn primary" disabled={!ready} onClick={async () => preview.text && onNotice((await copy(preview.text)) ? "Copiado. Pégalo donde quieras." : "No pude copiar el texto.")}><Copy className="size-4" />Copiar</button>
-            <button type="button" className="btn" disabled={!ready} onClick={() => void exportText()}><Download className="size-4" />Guardar</button>
-            <button type="button" className="btn plain" disabled={!ready} onClick={() => void markUsed()}><Bookmark className="size-4" />Marcar como usado</button>
-          </footer>
+          <Result preview={preview} lit={lit} ready={ready} onCopy={(text, tagged) => void take(text, tagged)} onExport={() => void exportText()} onUsed={() => void markUsed()} />
         </section>
       </div>
 

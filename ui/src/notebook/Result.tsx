@@ -1,0 +1,84 @@
+// What the agent receives: part by part to read it, or the exact text that gets copied.
+import { Bookmark, ChevronDown, Copy, Download, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { Markdown } from "@/components/Markdown";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { plural } from "@/lib/look";
+import type { Part } from "@/types/Part";
+import type { Preview } from "@/types/Preview";
+import { Purpose } from "./purpose";
+
+const NO_TARGETS = {};
+const nothing = () => {};
+
+/** `lit` is the block being adjusted. Nothing can be taken while `ready` is false. */
+export function Result({ preview, lit, ready, onCopy, onExport, onUsed }: {
+  preview: Preview;
+  lit: number | undefined;
+  ready: boolean;
+  onCopy: (text: string, tagged: boolean) => void;
+  onExport: () => void;
+  onUsed: () => void;
+}) {
+  const [exact, setExact] = useState(false);
+  const { parts, errors, text, plain } = preview;
+  const problems = errors.length + preview.blocks.reduce((n, b) => n + b.errors.length, 0);
+  const words = parts.reduce((n, p) => n + (p.text.match(/\S+/g)?.length ?? 0), 0);
+  const light = (p: Part) => (p.block !== null && p.block === lit ? "lit" : "");
+  return (
+    <>
+      <header className="flex flex-wrap items-start gap-2 px-4 py-3.5">
+        <div className="min-w-0 flex-[1_1_150px]">
+          <h2 className="heading">Lo que recibe el agente</h2>
+          {problems ? <span className="tag error"><TriangleAlert />{plural(problems, "cosa")} por corregir</span> : <small>{plural(parts.length, "sección", "secciones")}, {plural(words, "palabra")}</small>}
+        </div>
+        <div className="seg" role="group" aria-label="Cómo verlo">
+          <button type="button" aria-pressed={!exact} onClick={() => setExact(false)}>Secciones</button>
+          <button type="button" aria-pressed={exact} onClick={() => setExact(true)}>Texto exacto</button>
+        </div>
+      </header>
+      <div className="result min-h-0 flex-1 overflow-y-auto px-4 py-2" tabIndex={0} aria-label="Texto final">
+        {errors.map((e, i) => <p key={`e${i}`} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">{e.message} {e.fix}</p>)}
+        {exact ? (
+          // The line break between two parts leaves the blank line that goes there.
+          <div className="exact">{parts.map((p, i) => [i > 0 && "\n", <Exact key={i} part={p} className={light(p)} />])}</div>
+        ) : parts.map((p, i) => (
+          <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p)}`}>
+            <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
+            <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
+          </div>
+        ))}
+        {!parts.length && !problems && <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>}
+      </div>
+      <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <span className="split">
+          <button type="button" className="btn primary" disabled={!ready} onClick={() => text && onCopy(text, true)}><Copy className="size-4" />Copiar</button>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="btn primary" disabled={!ready} aria-label="Otras formas de copiar"><ChevronDown className="size-4" /></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" alignOffset={-92} className="w-[290px]">
+              <CopyItem name="Copiar con secciones" about="El agente distingue qué es cada parte." onSelect={() => text && onCopy(text, true)} />
+              <CopyItem name="Copiar solo el texto" about="Sin etiquetas, para una persona o un chat simple." onSelect={() => plain && onCopy(plain, false)} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+        <button type="button" className="btn" disabled={!ready} onClick={onExport}><Download className="size-4" />Guardar</button>
+        <button type="button" className="btn plain" disabled={!ready} onClick={onUsed}><Bookmark className="size-4" />Marcar como usado</button>
+      </footer>
+    </>
+  );
+}
+
+const CopyItem = ({ name, about, onSelect }: { name: string; about: string; onSelect: () => void }) => (
+  <DropdownMenuItem onSelect={onSelect} className="block"><b className="block font-semibold">{name}</b><small>{about}</small></DropdownMenuItem>
+);
+
+/** Its tag is always its first line and its last one. */
+function Exact({ part: { exact, purpose }, className }: { part: Part; className: string }) {
+  const start = exact.indexOf("\n");
+  const end = exact.lastIndexOf("\n");
+  return (
+    <div data-purpose={purpose ?? ""} className={className}>
+      <b>{exact.slice(0, start)}</b>{exact.slice(start, end + 1)}<b>{exact.slice(end + 1)}</b>
+    </div>
+  );
+}

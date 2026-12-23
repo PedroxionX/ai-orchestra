@@ -7,7 +7,11 @@ export type Preview = {
 /**
  * What gets copied. `None` while something is wrong or there is nothing.
  */
-text: string | null, parts: Array<Part>, blocks: Array<BlockView>, 
+text: string | null, 
+/**
+ * The same without tags.
+ */
+plain: string | null, parts: Array<Part>, blocks: Array<BlockView>, 
 /**
  * What does not belong to any block that could be read.
  */

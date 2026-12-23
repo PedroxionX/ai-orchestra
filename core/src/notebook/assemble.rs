@@ -8,6 +8,9 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
+/// The tag of what the user writes outside any piece.
+const TASK: &str = "tarea";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
     pub title: String,
@@ -22,8 +25,10 @@ pub struct Library {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Assembled {
-    /// Ends with a line break, and never has marks of the format.
+    /// Each part inside a tag that says what it is. Ends with a line break, and never has marks of the format.
     pub text: String,
+    /// The same without tags.
+    pub plain: String,
     /// The pieces it used, also the ones inside others.
     pub pieces: Vec<String>,
 }
@@ -58,18 +63,56 @@ impl Prompt {
 
     pub fn assemble(&self, library: &Library) -> Result<Assembled, Vec<Diagnostic>> {
         let mut work = Work::new(library);
-        let parts: Vec<String> = self.body.iter().map(|s| work.expand(s, None)).collect();
-        let text = join(&parts);
-        if work.errors.is_empty() && text.is_empty() {
+        let parts: Vec<Written> = self.body.iter().map(|s| work.expand(s, None)).collect();
+        let Written { plain, tagged } = Written::join(&parts);
+        if work.errors.is_empty() && plain.is_empty() {
             work.errors.push(Diagnostic::error(1, "El prompt está vacío.", "Escribe algo después del encabezado."));
         }
-        if work.errors.is_empty() { Ok(Assembled { text: text + "\n", pieces: work.used }) } else { Err(work.errors) }
+        if !work.errors.is_empty() {
+            return Err(work.errors);
+        }
+        Ok(Assembled { text: tagged + "\n", plain: plain + "\n", pieces: work.used })
     }
 }
 
-/// Each part is its own paragraph. A piece may produce nothing.
-fn join(parts: &[String]) -> String {
-    parts.iter().filter(|p| !p.is_empty()).map(String::as_str).collect::<Vec<_>>().join("\n\n")
+/// What a part says, alone and with tags. Both are empty if it says nothing.
+#[derive(Debug, Clone, Default)]
+struct Written {
+    plain: String,
+    tagged: String,
+}
+
+impl Written {
+    fn untagged(text: String) -> Written {
+        Written { tagged: text.clone(), plain: text }
+    }
+
+    /// Each part is its own paragraph. A piece may produce nothing.
+    fn join(parts: &[Written]) -> Written {
+        let all = |text: fn(&Written) -> &str| parts.iter().map(text).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
+        Written { plain: all(|w| &w.plain), tagged: all(|w| &w.tagged) }
+    }
+
+    /// Puts it inside a tag. What it says is never touched: if it already has that tag, ours is the one that changes.
+    fn inside(self, tag: &str, attribute: Option<(&str, &str)>) -> Written {
+        if self.plain.is_empty() {
+            return self;
+        }
+        let text = self.plain.to_lowercase();
+        let mut names = std::iter::once(tag.to_string()).chain((2..).map(|n| format!("{tag}-{n}")));
+        let tag = names.find(|t| !has_tag(&text, t)).expect("there is always a free number");
+        let attribute = attribute.map(|(name, value)| format!(" {name}=\"{}\"", escaped(value))).unwrap_or_default();
+        Written { tagged: format!("<{tag}{attribute}>\n{}\n</{tag}>", self.tagged), plain: self.plain }
+    }
+}
+
+fn has_tag(text: &str, tag: &str) -> bool {
+    let whole = |rest: &str| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '-');
+    ["<", "</"].iter().any(|open| text.split(&format!("{open}{tag}")).skip(1).any(whole))
+}
+
+fn escaped(value: &str) -> String {
+    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 /// The result while writing: it shows what can be shown and says what is missing.
@@ -79,9 +122,15 @@ pub fn preview(body: &str, library: &Library) -> Preview {
     let mut work = Work::new(library);
     let mut blocks = vec![];
     let mut parts = vec![];
+    let mut written = vec![];
     for s in &segments {
-        let text = work.expand(s, None);
+        let Written { plain, tagged } = work.expand(s, None);
         let found = std::mem::take(&mut work.errors);
+        let (purpose, name) = match s {
+            Segment::Text(_) => (Some(TASK.into()), None),
+            Segment::Block(b) => (library.piece(&b.piece).and_then(|p| p.purpose.clone()), Some(b.piece.clone())),
+            Segment::Own(o) => (Some(o.purpose.clone()), o.title.clone()),
+        };
         let block = match s {
             Segment::Text(_) => None,
             Segment::Block(b) => Some(library.view(b, found)),
@@ -91,12 +140,14 @@ pub fn preview(body: &str, library: &Library) -> Preview {
             blocks.push(view);
             blocks.len() - 1
         });
-        parts.push(Part { block, text });
+        parts.push(Part { block, purpose, name, text: plain.clone(), exact: tagged.clone() });
+        written.push(Written { plain, tagged });
     }
     let complete = errors.is_empty() && blocks.iter().all(|b| b.errors.is_empty());
-    let text = join(&parts.iter().map(|p| p.text.clone()).collect::<Vec<_>>());
+    let Written { plain, tagged } = Written::join(&written);
     parts.retain(|p| !p.text.is_empty());
-    Preview { text: (complete && !text.is_empty()).then(|| text + "\n"), parts, blocks, errors }
+    let ready = |text: String| (complete && !text.is_empty()).then(|| text + "\n");
+    Preview { text: ready(tagged), plain: ready(plain), parts, blocks, errors }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -104,6 +155,8 @@ pub fn preview(body: &str, library: &Library) -> Preview {
 pub struct Preview {
     /// What gets copied. `None` while something is wrong or there is nothing.
     pub text: Option<String>,
+    /// The same without tags.
+    pub plain: Option<String>,
     pub parts: Vec<Part>,
     pub blocks: Vec<BlockView>,
     /// What does not belong to any block that could be read.
@@ -115,7 +168,13 @@ pub struct Preview {
 pub struct Part {
     /// Which block it comes from. `None` if it is the user's own text.
     pub block: Option<usize>,
+    /// `None` if it is a piece that does not say what it is.
+    pub purpose: Option<String>,
+    /// The piece's name, or the title of one that exists only here.
+    pub name: Option<String>,
     pub text: String,
+    /// With its tags, as it gets copied.
+    pub exact: String,
 }
 
 /// A piece placed in a prompt, ready for its form.
@@ -238,19 +297,20 @@ impl<'a> Work<'a> {
     }
 
     /// `inside` is the piece this belongs to, with its values.
-    fn expand(&mut self, segment: &Segment, inside: Option<(&Piece, &Values)>) -> String {
+    fn expand(&mut self, segment: &Segment, inside: Option<(&Piece, &Values)>) -> Written {
         match (segment, inside) {
-            (Segment::Text(t), None) => t.clone(),
-            (Segment::Own(o), _) => o.text.clone(),
-            (Segment::Text(t), Some((piece, values))) => render::fill(t, &piece.options, values),
+            (Segment::Text(t), None) => Written::untagged(t.clone()).inside(TASK, None),
+            (Segment::Own(o), _) => Written::untagged(o.text.clone()).inside(&o.purpose, o.title.as_deref().map(|t| ("titulo", t))),
+            // It already is inside the tag of its piece.
+            (Segment::Text(t), Some((piece, values))) => Written::untagged(render::fill(t, &piece.options, values)),
             (Segment::Block(b), _) => self.piece(b, inside.map(|(p, _)| p)).unwrap_or_else(|errors| {
                 self.errors.extend(errors);
-                String::new()
+                Written::default()
             }),
         }
     }
 
-    fn piece(&mut self, b: &Block, parent: Option<&Piece>) -> Result<String, Vec<Diagnostic>> {
+    fn piece(&mut self, b: &Block, parent: Option<&Piece>) -> Result<Written, Vec<Diagnostic>> {
         let name = &b.piece;
         if self.path.contains(name) {
             let circle = self.path.iter().skip_while(|p| *p != name).chain([name]).map(String::as_str).collect::<Vec<_>>().join(" → ");
@@ -274,11 +334,15 @@ impl<'a> Work<'a> {
         }
         self.path.push(name.clone());
         let before = self.errors.len();
-        let parts: Vec<String> = piece.body.iter().map(|s| self.expand(s, Some((piece, &values)))).collect();
+        let parts: Vec<Written> = piece.body.iter().map(|s| self.expand(s, Some((piece, &values)))).collect();
         self.path.pop();
         let inner = self.errors.split_off(before).into_iter().map(|e| e.in_piece(name));
         self.errors.extend(inner);
-        Ok(join(&parts))
+        let written = Written::join(&parts);
+        Ok(match &piece.purpose {
+            Some(purpose) => written.inside(purpose, Some(("pieza", name))),
+            None => written.inside("pieza", Some(("nombre", name))),
+        })
     }
 }
 

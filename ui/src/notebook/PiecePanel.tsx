@@ -76,7 +76,7 @@ export function PiecePanel({ pieces, panel, own, search, disabled, onPick, onCha
             <TitleField key={panel.at} value={own.title} onChange={(title) => onOwn({ ...own, title })} />
           </div>
           <PurposePicker key={panel.at} value={own.purpose} onChange={(purpose) => onOwn({ ...own, purpose })} />
-          <p className="text-[13px] text-soft">Solo existe en este prompt.</p>
+          <p className="text-[13px] text-soft">Solo existe en este prompt. El agente la recibe como <code>{`<${own.purpose}>`}</code></p>
         </div>
         <footer className="flex flex-wrap gap-2 border-t border-line p-3">
           <button type="button" className="btn wrap w-full" disabled={!own.text.trim()} onClick={onSave}><Puzzle className="size-4 shrink-0" />Guardar para usarla en otros prompts</button>

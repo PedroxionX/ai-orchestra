@@ -4,4 +4,16 @@ export type Part = {
 /**
  * Which block it comes from. `None` if it is the user's own text.
  */
-block: number | null, text: string, };
+block: number | null, 
+/**
+ * `None` if it is a piece that does not say what it is.
+ */
+purpose: string | null, 
+/**
+ * The piece's name, or the title of one that exists only here.
+ */
+name: string | null, text: string, 
+/**
+ * With its tags, as it gets copied.
+ */
+exact: string, };

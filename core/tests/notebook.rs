@@ -4,8 +4,8 @@ mod common;
 
 use app_core::model::Error;
 use app_core::notebook::{
-    Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, SaveResult, Value, Values, check_piece, name_from,
-    piece_from_text, preview, with_purpose,
+    Assembled, Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, SaveResult, Value, Values, check_piece,
+    name_from, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::Personal;
 use common::write_files;
@@ -31,10 +31,19 @@ fn piece(name: &str, options: &str, body: &str) -> String {
     format!("+++\nformato = 1\nnombre = \"{name}\"\ndescripcion = \"D\"\n{options}+++\n{body}\n")
 }
 
-/// The final text, or the errors one per line.
-fn assemble(body: &str, l: &Library) -> Result<String, String> {
+fn assembled(body: &str, l: &Library) -> Result<Assembled, String> {
     let all = |e: Vec<app_core::notebook::Diagnostic>| e.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
-    Prompt::parse(&format!("{HEAD}{body}")).and_then(|p| p.assemble(l)).map(|a| a.text).map_err(all)
+    Prompt::parse(&format!("{HEAD}{body}")).and_then(|p| p.assemble(l)).map_err(all)
+}
+
+/// The final text without tags, or the errors one per line.
+fn assemble(body: &str, l: &Library) -> Result<String, String> {
+    assembled(body, l).map(|a| a.plain)
+}
+
+/// The final text as it gets copied.
+fn tagged(body: &str, l: &Library) -> String {
+    assembled(body, l).unwrap().text
 }
 
 #[test]
@@ -49,6 +58,38 @@ fn the_approved_example_gives_the_agreed_text() {
     assert_eq!(a.pieces, ["mockups", "limites", "terminado-cuando"]);
     assert_eq!(
         a.text,
+        "\
+<tarea>
+Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qué habitaciones quedan libres esta semana.
+</tarea>
+
+<entrega pieza=\"mockups\">
+Antes de la arquitectura y del código, enséñame 3 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores. Muéstralas en modo claro y oscuro.
+
+Haz como máximo 6 capturas para revisar y no te quedes puliendo sin fin. Al terminar, recomienda una y dime por qué en pocas líneas. Detente y espera mi respuesta.
+</entrega>
+
+<tarea>
+La pantalla actual está en `web/src/Calendario.tsx`. Conserva los atajos de teclado que ya usa recepción.
+</tarea>
+
+<restricciones pieza=\"limites\">
+Haz lo que pido y nada más. Si se te ocurre algo extra, proponlo aparte. No toques `servicios/cobros`.
+
+Cualquier cambio visible se prueba primero con recepción.
+</restricciones>
+
+<terminado-cuando pieza=\"terminado-cuando\">
+Está terminado cuando:
+
+- Lo puedo abrir y usar. Un plan o un mockup no cuentan.
+- Se ve como el mockup aprobado.
+- Recepción encuentra una habitación libre sin ayuda.
+</terminado-cuando>
+"
+    );
+    assert_eq!(
+        a.plain,
         "\
 Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qué habitaciones quedan libres esta semana.
 
@@ -83,6 +124,51 @@ fn the_initial_pieces_are_valid_and_their_examples_work() {
         assert!(!text.contains("{{") && !text.contains("  ") && !text.contains("\n\n\n"), "{text}");
     }
     assert!(!empty.path().join("nada").exists(), "listing must not write");
+}
+
+#[test]
+fn each_part_says_what_it_is() {
+    let l = library(&[
+        &piece("saludo", "", "Hola."),
+        &piece("fuera", "proposito = \"instrucciones\"\n", "Antes.\n\n```pieza dentro\n```\n\nDespués."),
+        &piece("dentro", "proposito = \"restricciones\"\n[opciones.n]\ntipo = \"numero\"\nfrase = \"Son {{n}}.\"\n", "{{n}}"),
+        &piece("vacia", "proposito = \"rol\"\n", "```pieza dentro\n```"),
+    ]);
+    // One that does not say what it is does not pretend to be something else.
+    assert_eq!(tagged("```pieza saludo\n```", &l), "<pieza nombre=\"saludo\">\nHola.\n</pieza>\n");
+    // One inside another keeps its own tag. What says nothing leaves no trace, not even an empty tag.
+    assert_eq!(tagged("```pieza fuera\n```", &l), "<instrucciones pieza=\"fuera\">\nAntes.\n\nDespués.\n</instrucciones>\n");
+    let four = library(&[
+        &piece("fuera", "proposito = \"instrucciones\"\n", "Antes.\n\n```pieza dentro\nn = 4\n```\n\nDespués."),
+        &piece("dentro", "proposito = \"restricciones\"\n[opciones.n]\ntipo = \"numero\"\nfrase = \"Son {{n}}.\"\n", "{{n}}"),
+    ]);
+    assert_eq!(
+        tagged("```pieza fuera\n```", &four),
+        "<instrucciones pieza=\"fuera\">\nAntes.\n\n<restricciones pieza=\"dentro\">\nSon 4.\n</restricciones>\n\nDespués.\n</instrucciones>\n"
+    );
+    assert_eq!(tagged("Uno.\n\n```pieza vacia\n```\n\n```pieza-propia rol\n```", &l), "<tarea>\nUno.\n</tarea>\n");
+    // A title is written so it cannot end the tag early.
+    assert_eq!(
+        tagged("```pieza-propia contexto Dice \"hola\" & <adiós>\nx\n```", &l),
+        "<contexto titulo=\"Dice &quot;hola&quot; &amp; &lt;adiós&gt;\">\nx\n</contexto>\n"
+    );
+}
+
+#[test]
+fn a_text_that_already_has_the_tag_stays_as_written() {
+    let l = library(&[
+        &piece("fuera", "proposito = \"rol\"\n", "```pieza dentro\n```"),
+        &piece("dentro", "proposito = \"contexto\"\n", "Cierra con </rol>."),
+    ]);
+    // Ours is the one that changes, so it is clear where each part ends.
+    assert_eq!(tagged("Usa </tarea> y ya.", &l), "<tarea-2>\nUsa </tarea> y ya.\n</tarea-2>\n");
+    assert_eq!(tagged("<Tarea x=\"1\"> y <tarea-2/>", &l), "<tarea-3>\n<Tarea x=\"1\"> y <tarea-2/>\n</tarea-3>\n");
+    assert_eq!(tagged("La <tareas> y la tarea.", &l), "<tarea>\nLa <tareas> y la tarea.\n</tarea>\n");
+    assert_eq!(tagged("Usa <contexto>.", &l), "<tarea>\nUsa <contexto>.\n</tarea>\n");
+    assert_eq!(
+        tagged("```pieza fuera\n```", &l),
+        "<rol-2 pieza=\"fuera\">\n<contexto pieza=\"dentro\">\nCierra con </rol>.\n</contexto>\n</rol-2>\n"
+    );
 }
 
 #[test]
@@ -311,12 +397,16 @@ fn a_used_prompt_keeps_its_exact_text() {
     let me = Origin::Personal;
     n.save(me, Kind::Piece, "a", &piece("a", "", "Antes."), None).unwrap();
     n.save(me, Kind::Prompt, "x", &format!("{HEAD}```pieza a\n```"), None).unwrap();
-    let file = n.mark_used(me, "x", "2026-12-22-1403").unwrap();
-    assert_eq!(file, "2026-12-22-1403-x.md");
+    // Whatever was copied: with tags or without them, even if the piece changed since.
+    let copied = tagged("```pieza a\n```", &n.library());
     std::fs::write(d.path().join("piezas/a.md"), piece("a", "", "Después.")).unwrap();
-    assert_eq!(n.mark_used(me, "x", "2026-12-22-1403").unwrap(), "2026-12-22-1403-x-2.md");
-    assert_eq!(std::fs::read_to_string(d.path().join("usados").join(file)).unwrap(), "Antes.\n");
-    assert!(n.mark_used(me, "x", "../2026").is_err());
+    let file = n.mark_used(me, "x", &copied, "2026-12-22-1403").unwrap();
+    assert_eq!(file, "2026-12-22-1403-x.md");
+    assert_eq!(n.mark_used(me, "x", "Antes.\n", "2026-12-22-1403").unwrap(), "2026-12-22-1403-x-2.md");
+    assert_eq!(std::fs::read_to_string(d.path().join("usados").join(&file)).unwrap(), "<pieza nombre=\"a\">\nAntes.\n</pieza>\n");
+    assert_eq!(n.read_used(me, "2026-12-22-1403-x-2").unwrap(), "Antes.\n");
+    assert!(n.mark_used(me, "x", "Antes.\n", "../2026").is_err());
+    assert!(n.mark_used(me, "../x", "Antes.\n", "2026-12-22-1403").is_err());
 }
 
 #[cfg(unix)]
@@ -344,10 +434,15 @@ fn the_preview_shows_what_it_can_and_matches_the_final_text() {
     let l = initial();
     let body = "Hola.\n\n```pieza limites\n```\n\nAdiós.\n";
     let p = preview(body, &l);
-    assert_eq!(p.text.unwrap(), assemble(body, &l).unwrap());
+    let a = assembled(body, &l).unwrap();
+    assert_eq!((p.text.unwrap(), p.plain.unwrap()), (a.text.clone(), a.plain));
     assert_eq!(p.parts.iter().map(|p| p.block).collect::<Vec<_>>(), [None, Some(0), None]);
+    // The parts are what the screen shows: together they are the text that gets copied.
+    assert_eq!(p.parts.iter().map(|p| p.exact.as_str()).collect::<Vec<_>>().join("\n\n") + "\n", a.text);
+    let what = |i: usize| (p.parts[i].purpose.as_deref(), p.parts[i].name.as_deref());
+    assert_eq!((what(0), what(1)), ((Some("tarea"), None), (Some("restricciones"), Some("limites"))));
 
-    let Preview { text, parts, blocks, errors } = preview("Hola.\n\n```pieza mockups\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
+    let Preview { text, parts, blocks, errors, .. } = preview("Hola.\n\n```pieza mockups\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
     assert_eq!((text, parts.len(), blocks.len(), errors.len()), (None, 1, 1, 1));
     // What is right is kept, so the form can show it.
     assert_eq!(blocks[0].values["capturas"], Value::Number(4));

@@ -1,6 +1,5 @@
 import { Copy, FolderLock, Puzzle } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Markdown } from "@/components/Markdown";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { core, messageOf } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
@@ -175,7 +174,7 @@ export function UsedDialog({ used, onNotice, onClose }: { used: UsedPrompt; onNo
   const { data, error } = useLoaded(() => core.readUsed(used.origin, used.file), used.file, []);
   return (
     <Frame wide title={used.file} note="Es el texto exacto que usaste. No cambia aunque cambien sus piezas." onClose={onClose}>
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-[9px] border border-line px-4 py-3">{error ? <p className="text-error">{error}</p> : data && <Markdown text={data} targets={{}} onOpen={() => {}} compact />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-[9px] border border-line px-4 py-3">{error ? <p className="text-error">{error}</p> : data && <div className="exact">{data}</div>}</div>
       <div className="flex justify-end pt-4"><button type="button" className="btn primary" disabled={!data} onClick={async () => data && onNotice((await copy(data)) ? "Texto copiado." : "No pude copiar el texto.")}><Copy className="size-4" />Copiar</button></div>
     </Frame>
   );

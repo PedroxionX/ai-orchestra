@@ -267,6 +267,31 @@ Hoy va a 30 fps cuando hay mucha gente en pantalla.
 - Si el texto lleva código entre ```` ``` ````, el bloque se abre y se cierra con una comilla más.
 - Se puede guardar como pieza reutilizable. Al revés, «Cambiar solo en este prompt» copia el texto de una reutilizable y no toca la original.
 
+### El texto que se copia
+
+Cada parte va en una etiqueta que dice qué es, con su Markdown dentro. No hay más datos que esos:
+
+```text
+<tarea>
+La pantalla actual está en `web/src/Calendario.tsx`.
+</tarea>
+
+<restricciones pieza="limites">
+Haz lo que pido y nada más.
+</restricciones>
+
+<contexto titulo="Lo que ya medí">
+Hoy va a 30 fps cuando hay mucha gente en pantalla.
+</contexto>
+```
+
+- Lo que se escribe fuera de las piezas es la `tarea`. Si está en varios lugares, cada uno queda en el suyo.
+- Una pieza que no dice qué es sale como `<pieza nombre="…">`: no se le inventa un propósito.
+- Una pieza dentro de otra lleva su propia etiqueta, dentro de la primera.
+- Lo que no dice nada no deja ni la etiqueta.
+- El texto nunca se cambia. Si ya trae la misma etiqueta, cambia la nuestra: `<tarea-2>`. Solo en un título se escriben `"`, `&`, `<` y `>` como en HTML.
+- «Copiar solo el texto» da lo mismo sin etiquetas.
+
 ## 4. Dónde vive cada cosa
 
 La misma estructura en los dos cuadernos:
@@ -280,7 +305,7 @@ La misma estructura en los dos cuadernos:
 piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
-usados/       texto final exacto, con fecha; no se modifica
+usados/       el texto exacto que se copió, con fecha; no se modifica
 arquitectura.toml   solo en el del proyecto
 ```
 
@@ -299,7 +324,7 @@ arquitectura.toml   solo en el del proyecto
 |---|---|
 | `cuaderno piezas [nombre]` | Lista piezas y opciones, también las personales. |
 | `cuaderno validar archivo.md` | Dice si está bien y, si no, qué corregir. |
-| `cuaderno armar archivo.md` | Muestra el texto final. |
+| `cuaderno armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
 | `cuaderno proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Llega con la parte 5. |
 | `cuaderno mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
 

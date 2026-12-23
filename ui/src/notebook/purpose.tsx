@@ -17,9 +17,10 @@ export const purposeOrder = (p: string | null) => {
   return i < 0 ? 100 : i;
 };
 
-export function Purpose({ of, children }: { of: string; children?: ReactNode }) {
+/** `null` is a piece that does not say what it is. */
+export function Purpose({ of, children }: { of: string | null; children?: ReactNode }) {
   const Icon = purposeIcon(of);
-  return <span className="purpose" data-purpose={of}><Icon aria-hidden />{purposeName(of)}{children}</span>;
+  return <span className="purpose" data-purpose={of ?? ""}><Icon aria-hidden />{of === null ? "Pieza" : purposeName(of)}{children}</span>;
 }
 
 export function PurposePicker({ value, onChange }: { value: string | null; onChange: (p: string) => void }) {

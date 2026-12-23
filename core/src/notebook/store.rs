@@ -245,14 +245,15 @@ impl Notebooks {
         self.text_in(origin, USED, file).ok_or_else(|| Error::Unavailable(file.into()))?
     }
 
-    /// Keeps the exact text a prompt had when it was used. It never changes again.
+    /// Keeps the exact text that was copied. It never changes again.
     /// `when` comes from whoever knows the user's clock: `2026-12-22-1403`.
-    pub fn mark_used(&self, origin: Origin, name: &str, when: &str) -> Result<String, Error> {
+    pub fn mark_used(&self, origin: Origin, name: &str, text: &str, when: &str) -> Result<String, Error> {
         if when.is_empty() || !when.chars().all(|c| c.is_ascii_digit() || c == '-') {
             return Err(Error::BadName(when.into()));
         }
-        let prompt = Prompt::parse(&self.read(origin, Kind::Prompt, name)?.text).map_err(Error::Invalid)?;
-        let text = prompt.assemble(&self.library()).map_err(Error::Invalid)?.text;
+        if !is_name(name) {
+            return Err(Error::BadName(name.into()));
+        }
         let folder = self.writable(origin, USED)?;
         for n in 1.. {
             let file = if n == 1 { format!("{when}-{name}.md") } else { format!("{when}-{name}-{n}.md") };

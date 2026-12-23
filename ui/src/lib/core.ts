@@ -41,7 +41,7 @@ export const core = {
   savePiece: (origin: Origin, name: string, content: string, expected: string | null) => invoke<SaveResult>("save_piece", { origin, name, content, expected }),
   createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => invoke<SaveResult>("create_piece", { origin, name, description, purpose, content }),
   setPurpose: (content: string, purpose: string) => invoke<string | null>("set_purpose", { content, purpose }),
-  markUsed: (origin: Origin, name: string, when: string) => invoke<string>("mark_used", { origin, name, when }),
+  markUsed: (origin: Origin, name: string, content: string, when: string) => invoke<string>("mark_used", { origin, name, content, when }),
   readUsed: (origin: Origin, file: string) => invoke<string>("read_used", { origin, file }),
   exportText: (name: string, content: string) => invoke<boolean>("export_text", { name, content }),
   onProjectChanged: (listener: (view: ProjectView) => void) => listen<ProjectView>("project-changed", (e) => listener(e.payload)),

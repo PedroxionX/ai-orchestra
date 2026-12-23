@@ -18,9 +18,10 @@ No cambia ningún archivo.
 
   cuaderno piezas [nombre]        Las piezas y sus opciones, también las personales
   cuaderno validar archivo.md     Dice si un prompt o una pieza está bien y, si no, qué corregir
-  cuaderno armar archivo.md       El texto final de un prompt
+  cuaderno armar archivo.md       El texto final de un prompt, con cada parte en su etiqueta
   cuaderno mapa [carpeta]         Qué hay en una carpeta y qué instrucciones recibe ahí un agente
 
+  --solo-texto                    Al armar, sin etiquetas
   --json                          La respuesta como datos
   --proyecto carpeta              El proyecto; si no, se busca desde donde estás
 
@@ -51,6 +52,7 @@ impl<E: std::error::Error> From<E> for Failure {
 struct Args {
     order: Vec<String>,
     json: bool,
+    only_text: bool,
     project: Option<PathBuf>,
 }
 
@@ -91,6 +93,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
     while let Some(a) = list.next() {
         match a.as_str() {
             "--json" => args.json = true,
+            "--solo-texto" => args.only_text = true,
             "--proyecto" => args.project = Some(list.next().ok_or("Falta la carpeta después de --proyecto.")?.into()),
             "-h" | "--help" | "--ayuda" => args.order = vec!["ayuda".into()],
             other if other.starts_with("--") => return Err(format!("No conozco {other}.")),
@@ -102,6 +105,9 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
 
 fn run(args: &Args) -> Result<Answer, Failure> {
     let order: Vec<&str> = args.order.iter().map(String::as_str).collect();
+    if args.only_text && order.first() != Some(&"armar") {
+        return Err(Failure::Usage("`--solo-texto` solo sirve con `armar`.".into()));
+    }
     match order[..] {
         [] | ["ayuda"] => Ok(Answer { text: HELP.into(), data: json!({ "ayuda": HELP }), ok: true }),
         ["piezas"] => list_pieces(args, None),
@@ -275,7 +281,10 @@ fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
     }
     let library = notebooks(args)?.library();
     match Prompt::parse(&text).and_then(|p| p.assemble(&library)) {
-        Ok(a) => Ok(Answer { data: json!({ "valido": true, "texto": a.text, "piezas": a.pieces }), text: a.text, ok: true }),
+        Ok(a) => {
+            let text = if args.only_text { a.plain } else { a.text };
+            Ok(Answer { data: json!({ "valido": true, "texto": text, "piezas": a.pieces }), text, ok: true })
+        }
         Err(errors) => {
             // The text goes to the output and the errors do not, so `armar > archivo` never saves them.
             if !args.json {

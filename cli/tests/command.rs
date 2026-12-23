@@ -38,9 +38,13 @@ fn lists_the_pieces_of_both_notebooks() {
 fn assembles_the_same_text_as_the_core() {
     let (out, _, code) = run(&["armar", PROMPT], "");
     assert_eq!(code, 0);
-    assert!(out.starts_with("Rediseña la pantalla") && out.ends_with("sin ayuda.\n"));
-    let (json, _, _) = run(&["armar", PROMPT, "--json"], "");
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&json).unwrap()["texto"], out);
+    assert!(out.starts_with("<tarea>\nRediseña la pantalla") && out.ends_with("sin ayuda.\n</terminado-cuando>\n"), "{out}");
+    let (plain, _, code) = run(&["armar", PROMPT, "--solo-texto"], "");
+    assert_eq!(code, 0);
+    assert!(plain.starts_with("Rediseña la pantalla") && plain.ends_with("sin ayuda.\n") && !plain.contains('<'), "{plain}");
+    for (args, text) in [(&["armar", PROMPT, "--json"][..], out), (&["armar", PROMPT, "--json", "--solo-texto"], plain)] {
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&run(args, "").0).unwrap()["texto"], text);
+    }
 }
 
 #[test]
@@ -69,7 +73,7 @@ fn shows_what_the_explorer_shows() {
 
 #[test]
 fn explains_an_order_it_does_not_understand() {
-    for args in [&["hacer"][..], &["armar"], &["armar", "a", "b"], &["--raro"], &["piezas", "--proyecto"]] {
+    for args in [&["hacer"][..], &["armar"], &["armar", "a", "b"], &["--raro"], &["piezas", "--proyecto"], &["mapa", "--solo-texto"]] {
         let (out, err, code) = run(args, "");
         assert!(out.is_empty() && err.contains("cuaderno ayuda") && code == 2, "{args:?} {err}");
     }

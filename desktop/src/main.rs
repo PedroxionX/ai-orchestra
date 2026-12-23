@@ -253,8 +253,8 @@ fn set_purpose(content: String, purpose: String) -> Option<String> {
 }
 
 #[tauri::command(async)]
-fn mark_used(origin: Origin, name: String, when: String, app: State<AppState>) -> Reply<String> {
-    app.notebooks()?.mark_used(origin, &name, &when).map_err(text)
+fn mark_used(origin: Origin, name: String, content: String, when: String, app: State<AppState>) -> Reply<String> {
+    app.notebooks()?.mark_used(origin, &name, &content, &when).map_err(text)
 }
 
 #[tauri::command(async)]

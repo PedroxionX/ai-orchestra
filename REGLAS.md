@@ -11,6 +11,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
 - Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
+- Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
 ## Pantallas
 Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto). Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
@@ -36,7 +37,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra por completo. La pantalla lo avisa antes de aceptar.
-- Un prompt marcado como «usado» guarda su texto exacto y no cambia.
+- Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia.
 
 ## Idioma
 - El código va en inglés: nombres, comentarios, pruebas, archivos y carpetas de código.
