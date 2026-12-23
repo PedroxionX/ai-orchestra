@@ -9,7 +9,7 @@ import type { PieceView } from "@/types/PieceView";
 import type { UsedPrompt } from "@/types/UsedPrompt";
 import { PurposePicker } from "./purpose";
 
-function Frame({ title, note, wide, onClose, children }: { title: string; note: ReactNode; wide?: boolean; onClose: () => void; children: ReactNode }) {
+export function Frame({ title, note, wide, onClose, children }: { title: string; note: ReactNode; wide?: boolean; onClose: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={`flex max-h-[88vh] flex-col gap-0 rounded-[14px] p-5 ${wide ? "sm:max-w-[760px]" : "sm:max-w-[480px]"}`}>
@@ -42,7 +42,7 @@ const Buttons = ({ label, disabled, onClose }: { label: string; disabled?: boole
 );
 
 /** Runs something that may fail and keeps the dialog open to explain it. */
-function useAttempt() {
+export function useAttempt() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = async (action: () => Promise<void>) => {
@@ -60,13 +60,13 @@ function useAttempt() {
 }
 
 /** Asked once per project, before the first thing written in it. */
-export function ApproveDialog({ root, onApprove, onClose }: { root: string; onApprove: () => Promise<void>; onClose: () => void }) {
+export function ApproveDialog({ folder, onApprove, onClose }: { folder: string; onApprove: () => Promise<void>; onClose: () => void }) {
   const { error, busy, attempt } = useAttempt();
   return (
     <Frame title="Activar el cuaderno del proyecto" note="El proyecto está en solo lectura. Con tu permiso, la aplicación podrá guardar en esta carpeta y en ninguna otra. Se pide una vez." onClose={onClose}>
       <div className="mb-3 flex items-start gap-3 rounded-[9px] bg-surface-2 px-3 py-2.5">
         <FolderLock className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <div className="min-w-0"><code className="selectable [overflow-wrap:anywhere]">{root}/.cuaderno/</code>
+        <div className="min-w-0"><code className="selectable [overflow-wrap:anywhere]">{folder}/</code>
           <ul className="mt-1.5 text-[13px] text-soft"><li><code>prompts/</code> tus prompts</li><li><code>piezas/</code> las piezas de este proyecto</li><li><code>usados/</code> el texto exacto de los que marques como usados</li></ul>
         </div>
       </div>

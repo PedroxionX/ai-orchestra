@@ -7,7 +7,8 @@ use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, SaveResult, Values,
     check_piece, piece_from_text, preview, with_purpose,
 };
-use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, home};
+use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, data_folder, home};
+use app_core::places::{self, Move};
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -54,6 +55,15 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl AppState {
+    /// Looks where it is each time: the user may have moved it, here or from the terminal.
+    fn personal(&self) -> MutexGuard<'_, Personal> {
+        let mut p = lock(&self.personal);
+        if let Some(folder) = Personal::default_folder().filter(|f| f != p.folder()) {
+            *p = Personal::open(folder);
+        }
+        p
+    }
+
     fn project(&self) -> Reply<Arc<Project>> {
         lock(&self.current).as_ref().map(|a| a.project.clone()).ok_or("No hay ningún proyecto abierto.".into())
     }
@@ -65,7 +75,7 @@ fn text(e: Error) -> String {
 
 #[tauri::command]
 fn startup(app: State<AppState>) -> Startup {
-    let p = lock(&app.personal);
+    let p = app.personal();
     Startup {
         recent: p.recent(),
         appearance: p.state.appearance.clone(),
@@ -103,7 +113,7 @@ fn open(path: String, window: AppHandle, app: State<AppState>) -> Reply<OpenedPr
     let view = ProjectView::from(&project);
     *lock(&app.current) = Some(OpenProject { project: Arc::new(project), _watcher: watcher });
 
-    let mut personal = lock(&app.personal);
+    let mut personal = app.personal();
     personal.remember(RecentProject {
         path: view.root.clone(),
         name: view.name.clone(),
@@ -124,26 +134,26 @@ fn read(path: String, app: State<AppState>) -> Reply<FileContent> {
 
 #[tauri::command(async)]
 fn received_instructions(folder: String, app: State<AppState>) -> Reply<Instructions> {
-    let permissions = lock(&app.personal).permissions();
+    let permissions = app.personal().permissions();
     Ok(instructions(&*app.project()?, &folder, &permissions))
 }
 
 #[tauri::command(async)]
 fn outline(folder: String, app: State<AppState>) -> Reply<String> {
-    let permissions = lock(&app.personal).permissions();
+    let permissions = app.personal().permissions();
     Ok(app_core::outline::outline(&*app.project()?, &folder, &permissions))
 }
 
 #[tauri::command]
 fn set_permission(place: OutsidePlace, allowed: bool, app: State<AppState>) -> Reply<()> {
-    let mut p = lock(&app.personal);
+    let mut p = app.personal();
     p.set_permission(place, allowed);
     p.save().map_err(text)
 }
 
 #[tauri::command]
 fn save_appearance(appearance: Appearance, app: State<AppState>) -> Reply<()> {
-    let mut p = lock(&app.personal);
+    let mut p = app.personal();
     p.state.appearance = appearance;
     p.save().map_err(text)
 }
@@ -151,7 +161,7 @@ fn save_appearance(appearance: Appearance, app: State<AppState>) -> Reply<()> {
 #[tauri::command]
 fn save_canvas(canvas: CanvasLayout, app: State<AppState>) -> Reply<()> {
     let project = app.project()?;
-    lock(&app.personal).save_canvas(project.root(), &canvas).map_err(text)
+    app.personal().save_canvas(project.root(), &canvas).map_err(text)
 }
 
 #[derive(Serialize, TS)]
@@ -160,26 +170,53 @@ struct NotebookState {
     view: NotebookView,
     /// Whether the user allowed writing in the project's notebook.
     approved: bool,
+    /// Where the project's notebook is, or would be.
+    folder: String,
 }
 
 impl AppState {
     fn notebooks(&self) -> Reply<Notebooks> {
         let project = self.project()?;
-        Ok(lock(&self.personal).notebooks(project.root()))
+        Ok(self.personal().notebooks(project.root()))
     }
 }
 
 #[tauri::command(async)]
 fn notebook(app: State<AppState>) -> Reply<NotebookState> {
-    let approved = lock(&app.personal).approved(app.project()?.root());
-    Ok(NotebookState { view: NotebookView::from(&app.notebooks()?), approved })
+    let approved = app.personal().approved(app.project()?.root());
+    let notebooks = app.notebooks()?;
+    let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
+    Ok(NotebookState { view: NotebookView::from(&notebooks), approved, folder })
+}
+
+/// The folders that still have their earlier name: the user's and the open project's.
+#[tauri::command(async)]
+fn pending_moves(app: State<AppState>) -> Vec<Move> {
+    let personal = data_folder().and_then(|d| places::pending(Origin::Personal, &d));
+    let project = app.project().ok().and_then(|p| places::pending(Origin::Project, p.root()));
+    personal.into_iter().chain(project).collect()
+}
+
+/// Called with what the user saw and accepted.
+#[tauri::command(async)]
+fn accept_move(seen: Move, app: State<AppState>) -> Reply<()> {
+    // Nothing is saved there meanwhile.
+    let _personal = app.personal();
+    let mine = match seen.whose {
+        Origin::Personal => data_folder(),
+        Origin::Project => app.project().ok().map(|p| p.root().to_path_buf()),
+    };
+    if mine.as_ref() != Some(&seen.base) {
+        return Err("Esa carpeta no es la tuya ni la del proyecto abierto.".into());
+    }
+    places::accept(&seen).map_err(text)
 }
 
 /// Called after the user saw which folder it is and accepted.
 #[tauri::command]
 fn approve_notebook(app: State<AppState>) -> Reply<()> {
     let project = app.project()?;
-    let mut p = lock(&app.personal);
+    let mut p = app.personal();
     p.approve(project.root());
     p.save().map_err(text)
 }
@@ -287,6 +324,8 @@ fn main() {
             save_appearance,
             save_canvas,
             notebook,
+            pending_moves,
+            accept_move,
             approve_notebook,
             read_prompt,
             create_prompt,

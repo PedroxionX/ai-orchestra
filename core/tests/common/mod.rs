@@ -25,3 +25,20 @@ pub fn write_files(root: &Path, files: &[(&str, &str)]) {
 pub fn open(d: &tempfile::TempDir) -> Project {
     Project::open(d.path()).unwrap()
 }
+
+/// Every file inside, with its bytes and date.
+pub fn contents(root: &Path) -> std::collections::BTreeMap<String, (Vec<u8>, std::time::SystemTime)> {
+    let mut all = std::collections::BTreeMap::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for e in std::fs::read_dir(folder).unwrap().flatten() {
+            if e.file_type().unwrap().is_dir() {
+                folders.push(e.path());
+            } else {
+                let path = e.path().strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                all.insert(path, (std::fs::read(e.path()).unwrap(), e.metadata().unwrap().modified().unwrap()));
+            }
+        }
+    }
+    all
+}

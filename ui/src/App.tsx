@@ -1,9 +1,11 @@
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MoveDialog } from "@/components/MoveDialog";
 import { core, messageOf } from "@/lib/core";
 import { useTheme } from "@/lib/hooks";
 import { Project } from "@/lib/project";
 import type { Appearance } from "@/types/Appearance";
+import type { Move } from "@/types/Move";
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Startup } from "@/types/Startup";
 import { Explorer } from "@/views/Explorer";
@@ -16,12 +18,20 @@ export function App() {
   const [opened, setOpened] = useState<OpenedProject | null>(null);
   const [opening, setOpening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Folders with their earlier name, and the ones the user prefers to leave for another day. */
+  const [moves, setMoves] = useState<Move[]>([]);
+  const [later, setLater] = useState<string[]>([]);
   const appearance = startup?.appearance ?? DEFAULT;
   const theme = useTheme(appearance);
   const fail = useCallback((e: unknown) => setNotice(messageOf(e)), []);
 
   const refresh = useCallback(() => core.startup().then(setStartup, fail), [fail]);
   useEffect(() => void refresh(), [refresh]);
+  const root = opened?.view.root;
+  const findMoves = useCallback(() => core.pendingMoves().then(setMoves, fail), [fail]);
+  useEffect(() => void findMoves(), [root, findMoves]);
+  const keyOf = (m: Move) => `${m.base} ${m.blocked ?? ""}`;
+  const move = moves.find((m) => !later.includes(keyOf(m)));
 
   useEffect(() => {
     const listening = core.onProjectChanged((view) => setOpened((o) => o && { ...o, view }));
@@ -73,6 +83,14 @@ export function App() {
           appearance={appearance} onAppearance={setAppearance} onOpen={open} onChoose={choose} onNotice={setNotice} />
       ) : (
         startup && <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
+      )}
+      {move && !opening && (
+        <MoveDialog key={keyOf(move)} move={move} onClose={() => setLater((l) => [...l, keyOf(move)])}
+          onAccept={async () => {
+            await core.acceptMove(move);
+            await Promise.all([findMoves(), refresh()]);
+            setNotice("Listo. Quedó todo en su lugar.");
+          }} />
       )}
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 grid place-items-center">
         {(notice || (opening && project)) && (

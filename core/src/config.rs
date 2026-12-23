@@ -16,7 +16,6 @@ const LANGUAGES: [&str; 5] = [
     include_str!("../../config/lenguajes/csharp.toml"),
     include_str!("../../config/lenguajes/otros.toml"),
 ];
-pub const SETTINGS_FILE: &str = ".cuaderno/ajustes.toml";
 const COLORS: [&str; 8] = ["acento", "azul", "ciruela", "naranja", "verde", "ocre", "rojo", "gris"];
 const SHAPES: [&str; 8] = ["lleno", "hoja", "sello", "globo", "clase", "punteada", "monton", "simple"];
 

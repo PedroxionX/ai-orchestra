@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando. El comando se llama aquí `cuaderno` de forma provisional.
+**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`.
 
 ## 1. Partes del sistema
 
@@ -298,7 +298,7 @@ La misma estructura en los dos cuadernos:
 
 | | Personal | Del proyecto |
 |---|---|---|
-| Carpeta | `~/.local/share/cuaderno/` | `.cuaderno/` |
+| Cuaderno | `~/.local/share/ai-orchestra/` | `.ai-orchestra/cuaderno/` |
 | Se activa | Siempre está | Apruebas la carpeta una vez |
 
 ```text
@@ -306,8 +306,19 @@ piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
 usados/       el texto exacto que se copió, con fecha; no se modifica
-arquitectura.toml   solo en el del proyecto
 ```
+
+La carpeta de un proyecto tiene además, en su raíz, `ajustes.toml` y `arquitectura.toml`. La personal guarda también lo que la aplicación recuerda de ti: `state.toml` y `canvases/`.
+
+### Mudanza desde el nombre anterior
+
+Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica está en `core/src/places.rs`.
+
+- Mientras no aceptes mudarla, la carpeta anterior se usa completa, para leer y para guardar.
+- Primero se muestra de dónde a dónde va cada archivo. En la ventana sale al abrir; en la terminal, con `ai-orchestra mudar`. Sin una persona que conteste, solo se muestra.
+- Se copia aparte, se compara byte por byte y se pone en su lugar. Solo entonces se borra lo anterior, archivo por archivo. Se conservan las fechas y los permisos.
+- Si existen las dos carpetas, se usa la nueva, no se toca nada y se dice qué no está igual. Lo mismo si algo cambió durante la mudanza: ese archivo se queda donde estaba.
+- Los accesos directos los muda la persona.
 
 - **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si borras una, no vuelve.
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
@@ -322,13 +333,14 @@ arquitectura.toml   solo en el del proyecto
 
 | Orden | Qué hace |
 |---|---|
-| `cuaderno piezas [nombre]` | Lista piezas y opciones, también las personales. |
-| `cuaderno validar archivo.md` | Dice si está bien y, si no, qué corregir. |
-| `cuaderno armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
-| `cuaderno proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Llega con la parte 5. |
-| `cuaderno mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
+| `ai-orchestra piezas [nombre]` | Lista piezas y opciones, también las personales. |
+| `ai-orchestra validar archivo.md` | Dice si está bien y, si no, qué corregir. |
+| `ai-orchestra armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
+| `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Todavía no existe. |
+| `ai-orchestra mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
+| `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
 
-Todas aceptan `--json`. Hasta la parte 5, el comando solo lee. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
 
 ### Arquitectura
 La escribe un agente y entra por la bandeja, como todo:
@@ -353,7 +365,7 @@ La aplicación acomoda el diagrama. Si una `fuente` cambia después, avisa que p
 
 ## 5. Dos proyectos muy distintos
 
-Las reglas generales ya reconocen lo común: `CLAUDE.md`, `AGENTS.md`, documentos, pruebas, datos y lenguajes. Cada proyecto solo escribe lo que lo distingue, en `.cuaderno/ajustes.toml`. Sin ese archivo también funciona.
+Las reglas generales ya reconocen lo común: `CLAUDE.md`, `AGENTS.md`, documentos, pruebas, datos y lenguajes. Cada proyecto solo escribe lo que lo distingue, en `.ai-orchestra/ajustes.toml`. Sin ese archivo también funciona.
 
 **Videojuego** (Godot y C#)
 

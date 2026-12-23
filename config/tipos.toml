@@ -1,4 +1,4 @@
-# Reglas generales. Un proyecto puede agregar o cambiar tipos en .cuaderno/ajustes.toml
+# Reglas generales. Un proyecto puede agregar o cambiar tipos en .ai-orchestra/ajustes.toml
 #
 # Si varias reglas coinciden, gana la del proyecto. Entre reglas del mismo nivel,
 # gana la que nombra el archivo exacto y, después, la más larga.
@@ -56,7 +56,7 @@ nombre = "Prompt"
 icono = "message-square-text"
 silueta = "globo"
 color = "naranja"
-archivos = ["**/prompts/**/*.md", "**/prompts/**/*.txt", "**/*.prompt.md", "**/.cuaderno/**/*.md"]
+archivos = ["**/prompts/**/*.md", "**/prompts/**/*.txt", "**/*.prompt.md", "**/.ai-orchestra/cuaderno/**/*.md", "**/.cuaderno/**/*.md"]
 
 [tipos.prueba]
 nombre = "Prueba"

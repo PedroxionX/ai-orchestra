@@ -49,7 +49,8 @@ fn tagged(body: &str, l: &Library) -> String {
 #[test]
 fn the_approved_example_gives_the_agreed_text() {
     let text = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador/.cuaderno/prompts/redisenar-disponibilidad.md"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../examples/central-reservas-mirador/.ai-orchestra/cuaderno/prompts/redisenar-disponibilidad.md"),
     );
     let empty = tempfile::tempdir().unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador");
@@ -339,7 +340,10 @@ fn the_project_wins_and_each_change_shows_who_it_affects() {
     );
     write_files(
         &root,
-        &[(".cuaderno/piezas/a.md", &piece("a", "", "Del proyecto.")), (".cuaderno/prompts/x.md", &format!("{HEAD}```pieza a\n```"))],
+        &[
+            (".ai-orchestra/cuaderno/piezas/a.md", &piece("a", "", "Del proyecto.")),
+            (".ai-orchestra/cuaderno/prompts/x.md", &format!("{HEAD}```pieza a\n```")),
+        ],
     );
     let n = Notebooks::open(me.clone(), Some(&root));
     assert_eq!(assemble("```pieza a\n```", &n.library()).unwrap(), "Del proyecto.\n");
@@ -415,9 +419,12 @@ fn a_project_notebook_cannot_reach_outside() {
     use std::os::unix::fs::symlink;
     let d = tempfile::tempdir().unwrap();
     let root = d.path().join("p");
-    write_files(d.path(), &[("fuera/secreto.md", &piece("secreto", "", "Clave.")), ("p/.cuaderno/piezas/a.md", &piece("a", "", "x"))]);
-    symlink(d.path().join("fuera/secreto.md"), root.join(".cuaderno/piezas/secreto.md")).unwrap();
-    symlink(d.path().join("fuera"), root.join(".cuaderno/prompts")).unwrap();
+    write_files(
+        d.path(),
+        &[("fuera/secreto.md", &piece("secreto", "", "Clave.")), ("p/.ai-orchestra/cuaderno/piezas/a.md", &piece("a", "", "x"))],
+    );
+    symlink(d.path().join("fuera/secreto.md"), root.join(".ai-orchestra/cuaderno/piezas/secreto.md")).unwrap();
+    symlink(d.path().join("fuera"), root.join(".ai-orchestra/cuaderno/prompts")).unwrap();
     let n = Notebooks::open(d.path().join("yo"), Some(&root)).with_approval(true);
     let e = assemble("```pieza secreto\n```", &n.library()).unwrap_err();
     assert!(e.contains("fuera del proyecto") && !e.contains("Clave"), "{e}");
@@ -525,7 +532,7 @@ fn a_project_is_read_only_until_its_notebook_is_approved() {
     me.save().unwrap();
     let me = Personal::open(d.path().join("yo"));
     me.notebooks(&root).create_prompt(Origin::Project, "x").unwrap();
-    assert!(root.join(".cuaderno/prompts/x.md").exists());
+    assert!(root.join(".ai-orchestra/cuaderno/prompts/x.md").exists());
     assert!(!me.approved(d.path()));
 }
 

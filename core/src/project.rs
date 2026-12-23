@@ -1,10 +1,10 @@
 //! An open project: its files, their kinds and how they connect.
 //! Read only. Never leaves its folder nor opens files with secrets.
 
-use crate::config::{Config, SETTINGS_FILE, extension};
+use crate::config::{Config, extension};
 use crate::files;
 use crate::model::*;
-use crate::{claude, issues, links, paths, uml};
+use crate::{claude, issues, links, paths, places, uml};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
@@ -73,7 +73,8 @@ impl Project {
             classes: BTreeMap::new(),
             hidden_files: 0,
         };
-        let settings = base.read(SETTINGS_FILE).ok();
+        let settings_file = places::in_project(&base.root).settings;
+        let settings = base.read(settings_file).ok();
         let (config, error) = Config::with_settings(settings.as_ref().map(|l| l.text.as_str()))?;
         let mut p = Self { config, ..base };
         p.scan();
@@ -86,7 +87,7 @@ impl Project {
                 Issue {
                     kind: IssueKind::InvalidSettings,
                     severity: Severity::Error,
-                    path: SETTINGS_FILE.into(),
+                    path: settings_file.into(),
                     line: e.line,
                     message: format!("Los ajustes del proyecto no se aplicaron: {}.", e.message),
                     fix: "Corrige ese punto. Mientras tanto se usan las reglas generales.".into(),

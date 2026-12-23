@@ -10,6 +10,7 @@ pub mod notebook;
 pub mod outline;
 mod paths;
 pub mod personal;
+pub mod places;
 mod project;
 mod uml;
 mod view;

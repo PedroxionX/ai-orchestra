@@ -34,7 +34,7 @@ const stamp = (d = new Date()) => {
 };
 
 /** `version` changes when the project's files do. */
-export function Notebook({ root, version, active, onNotice }: { root: string; version: unknown; active: boolean; onNotice: (text: string) => void }) {
+export function Notebook({ version, active, onNotice }: { version: unknown; active: boolean; onNotice: (text: string) => void }) {
   const [state, setState] = useState<NotebookState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [body, setBody] = useState("");
@@ -332,7 +332,7 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
         <button type="button" className="nav" aria-pressed={layout === "document"} onClick={() => setLayout("document")}><FileText className="size-4" />Documento</button>
       </nav>
 
-      {asking?.what === "approve" && <ApproveDialog root={root} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
+      {asking?.what === "approve" && <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
       {asking?.what === "prompt" && (
         <NewPromptDialog onClose={() => setAsking(null)} onCreate={(origin, title) => allowed(origin, async () => {
           const name = await core.createPrompt(origin, title);
@@ -356,7 +356,7 @@ export function Notebook({ root, version, active, onNotice }: { root: string; ve
       {asking?.what === "edit" && (
         state?.approved || asking.piece.origin === "personal"
           ? <EditPieceDialog piece={asking.piece} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load().catch(fail); onNotice("Pieza guardada."); }} />
-          : <ApproveDialog root={root} onClose={() => setAsking(null)} onApprove={() => approve(async () => setAsking(asking))} />
+          : <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(async () => setAsking(asking))} />
       )}
       {asking?.what === "used" && <UsedDialog used={asking.used} onNotice={onNotice} onClose={() => setAsking(null)} />}
     </div>

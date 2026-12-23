@@ -5,4 +5,8 @@ export type NotebookState = { view: NotebookView,
 /**
  * Whether the user allowed writing in the project's notebook.
  */
-approved: boolean, };
+approved: boolean, 
+/**
+ * Where the project's notebook is, or would be.
+ */
+folder: string, };

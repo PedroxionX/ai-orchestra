@@ -2,28 +2,28 @@
 
 use app_core::claude::{When, instructions};
 use app_core::model::Severity;
-use app_core::notebook::{
-    Diagnostic, Notebooks, OptionKind, OptionSpec, Origin, PROJECT_FOLDER, Piece, Prompt, Stored, check_piece, list_of,
-};
-use app_core::personal::Personal;
+use app_core::notebook::{Diagnostic, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Stored, check_piece, list_of};
+use app_core::personal::{Personal, data_folder};
+use app_core::places::{self, Move};
 use app_core::{Project, outline};
 use serde_json::{Value, json};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const HELP: &str = "\
 Arma prompts con piezas reutilizables y muestra el contexto de un proyecto.
-No cambia ningún archivo.
+No cambia ningún archivo sin que una persona lo acepte.
 
-  cuaderno piezas [nombre]        Las piezas y sus opciones, también las personales
-  cuaderno validar archivo.md     Dice si un prompt o una pieza está bien y, si no, qué corregir
-  cuaderno armar archivo.md       El texto final de un prompt, con cada parte en su etiqueta
-  cuaderno mapa [carpeta]         Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+  ai-orchestra piezas [nombre]      Las piezas y sus opciones, también las personales
+  ai-orchestra validar archivo.md   Dice si un prompt o una pieza está bien y, si no, qué corregir
+  ai-orchestra armar archivo.md     El texto final de un prompt, con cada parte en su etiqueta
+  ai-orchestra mapa [carpeta]       Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+  ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
 
-  --solo-texto                    Al armar, sin etiquetas
-  --json                          La respuesta como datos
-  --proyecto carpeta              El proyecto; si no, se busca desde donde estás
+  --solo-texto                      Al armar, sin etiquetas
+  --json                            La respuesta como datos
+  --proyecto carpeta                El proyecto; si no, se busca desde donde estás
 
 Con - en lugar del archivo, lo lee de la entrada.
 Termina en 0 si todo está bien, en 1 si hay algo que corregir y en 2 si la orden no se entiende.
@@ -62,6 +62,14 @@ fn main() -> ExitCode {
         Err(message) => return fail(false, Failure::Usage(message)),
     };
     let json = args.json;
+    if !json && !matches!(args.order.first().map(String::as_str), None | Some("ayuda" | "mudar")) {
+        for m in pending_moves(&args).unwrap_or_default() {
+            eprintln!(
+                "{}",
+                m.blocked.unwrap_or_else(|| format!("Uso {} con su nombre anterior. Para mudarla: `ai-orchestra mudar`.", whose(m.whose)))
+            );
+        }
+    }
     match run(&args) {
         Ok(a) => {
             let text = if json { format!("{:#}\n", a.data) } else { a.text };
@@ -77,7 +85,7 @@ fn main() -> ExitCode {
 
 fn fail(json: bool, f: Failure) -> ExitCode {
     let (message, code) = match f {
-        Failure::Usage(m) => (format!("{m} Escribe `cuaderno ayuda` para ver las órdenes."), 2),
+        Failure::Usage(m) => (format!("{m} Escribe `ai-orchestra ayuda` para ver las órdenes."), 2),
         Failure::Other(m) => (m, 1),
     };
     if json {
@@ -116,7 +124,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["armar", file] => assemble(args, file),
         ["mapa"] => map(args, None),
         ["mapa", folder] => map(args, Some(folder)),
-        ["validar" | "armar"] => Err(Failure::Usage(format!("Falta el archivo: `cuaderno {} archivo.md`.", order[0]))),
+        ["mudar"] => relocate(args),
+        ["validar" | "armar"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
+        ["mudar", ..] => Err(Failure::Usage("`mudar` no recibe datos.".into())),
         ["piezas" | "validar" | "armar" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
         [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
     }
@@ -128,8 +138,8 @@ fn project_root(args: &Args, from: &Path) -> Result<Option<PathBuf>, Failure> {
         return p.is_dir().then(|| Some(p.clone())).ok_or_else(|| Failure::Other(format!("No encuentro la carpeta «{}».", p.display())));
     }
     let from = from.canonicalize()?;
-    let with = |mark: &str| from.ancestors().find(|a| a.join(mark).exists()).map(Path::to_path_buf);
-    Ok(with(PROJECT_FOLDER).or_else(|| with(".git")))
+    let with = |found: fn(&Path) -> bool| from.ancestors().find(|a| found(a)).map(Path::to_path_buf);
+    Ok(with(places::is_project).or_else(|| with(|a| a.join(".git").exists())))
 }
 
 fn personal_folder() -> Result<PathBuf, Failure> {
@@ -153,12 +163,75 @@ fn read(file: &str) -> Result<String, Failure> {
     })
 }
 
+fn pending_moves(args: &Args) -> Result<Vec<Move>, Failure> {
+    let personal = data_folder().and_then(|d| places::pending(Origin::Personal, &d));
+    let project = project_root(args, Path::new("."))?.and_then(|r| places::pending(Origin::Project, &r));
+    Ok(personal.into_iter().chain(project).collect())
+}
+
+fn whose(o: Origin) -> &'static str {
+    match o {
+        Origin::Personal => "tu carpeta personal",
+        Origin::Project => "la carpeta de este proyecto",
+    }
+}
+
+/// `None` if there is no person to answer: then nothing is written.
+fn ask(question: &str) -> Result<Option<bool>, Failure> {
+    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+        return Ok(None);
+    }
+    print!("{question} [s/N] ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(Some(matches!(answer.trim().to_lowercase().as_str(), "s" | "si" | "sí")))
+}
+
+/// Shows where each file would go, and moves them only if a person accepts.
+fn relocate(args: &Args) -> Result<Answer, Failure> {
+    let moves = pending_moves(args)?;
+    let data = json!({ "carpetas": moves.iter().map(|m| json!({
+        "carpeta": if m.whose == Origin::Personal { "personal" } else { "proyecto" }, "base": m.base, "impedimento": m.blocked,
+        "archivos": m.files.iter().map(|f| json!({ "de": f.from, "a": f.to })).collect::<Vec<_>>(),
+    })).collect::<Vec<_>>() });
+    let ok = moves.iter().all(|m| m.blocked.is_none());
+    if args.json {
+        return Ok(Answer { text: String::new(), data, ok });
+    }
+    for m in &moves {
+        println!("Es {}, en {}\n", whose(m.whose), m.base.display());
+        for f in &m.files {
+            println!("  {}\n    → {}", f.from, f.to);
+        }
+        if let Some(why) = &m.blocked {
+            println!("\n{why}\n");
+            continue;
+        }
+        println!("\nLos textos no cambian. La carpeta anterior se borra al final, cuando todo quedó igual en la nueva.");
+        println!(
+            "{}\n",
+            match ask("¿Mudo estos archivos?")? {
+                None => "No moví nada. Para hacerlo, una persona ejecuta `ai-orchestra mudar` en una terminal y acepta.".into(),
+                Some(false) => "No moví nada. Todo sigue abriendo como antes.".into(),
+                Some(true) => {
+                    places::accept(m)?;
+                    let left = places::pending(m.whose, &m.base).and_then(|m| m.blocked);
+                    left.unwrap_or_else(|| "Listo. Quedó todo en su lugar.".into())
+                }
+            }
+        );
+    }
+    let text = if moves.is_empty() { "No hay nada que mudar.\n".into() } else { String::new() };
+    Ok(Answer { text, data, ok })
+}
+
 fn list_pieces(args: &Args, name: Option<&str>) -> Result<Answer, Failure> {
     let mut pieces = notebooks(args)?.pieces();
     pieces.retain(|s| !s.overridden && name.is_none_or(|n| s.name == n));
     pieces.sort_by(|a, b| a.name.cmp(&b.name));
     if let (Some(n), true) = (name, pieces.is_empty()) {
-        return Err(Failure::Other(format!("No existe la pieza `{n}`. Usa `cuaderno piezas` para ver las que hay.")));
+        return Err(Failure::Other(format!("No existe la pieza `{n}`. Usa `ai-orchestra piezas` para ver las que hay.")));
     }
     Ok(Answer {
         text: pieces.iter().map(describe).collect::<Vec<_>>().join("\n"),
@@ -277,7 +350,7 @@ fn is_piece(text: &str) -> bool {
 fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
     let text = read(file)?;
     if is_piece(&text) {
-        return Err(Failure::Other("Es una pieza, no un prompt. Para revisarla usa `cuaderno validar`.".into()));
+        return Err(Failure::Other("Es una pieza, no un prompt. Para revisarla usa `ai-orchestra validar`.".into()));
     }
     let library = notebooks(args)?.library();
     match Prompt::parse(&text).and_then(|p| p.assemble(&library)) {

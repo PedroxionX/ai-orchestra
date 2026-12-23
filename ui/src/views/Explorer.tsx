@@ -261,7 +261,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
-      {notebookOpened && <Notebook root={project.view.root} version={project} active={section === "notebook"} onNotice={onNotice} />}
+      {notebookOpened && <Notebook version={project} active={section === "notebook"} onNotice={onNotice} />}
       <TopBar section={section} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={go} />
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>

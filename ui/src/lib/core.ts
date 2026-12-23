@@ -8,6 +8,7 @@ import type { Diagnostic } from "@/types/Diagnostic";
 import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
 import type { Instructions } from "@/types/Instructions";
+import type { Move } from "@/types/Move";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Origin } from "@/types/Origin";
@@ -29,6 +30,8 @@ export const core = {
   saveAppearance: (appearance: Appearance) => invoke<void>("save_appearance", { appearance }),
   saveCanvas: (canvas: CanvasLayout) => invoke<void>("save_canvas", { canvas }),
   notebook: () => invoke<NotebookState>("notebook"),
+  pendingMoves: () => invoke<Move[]>("pending_moves"),
+  acceptMove: (seen: Move) => invoke<void>("accept_move", { seen }),
   approveNotebook: () => invoke<void>("approve_notebook"),
   readPrompt: (origin: Origin, name: string) => invoke<PromptDocument>("read_prompt", { origin, name }),
   createPrompt: (origin: Origin, title: string) => invoke<string>("create_prompt", { origin, title }),

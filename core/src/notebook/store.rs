@@ -5,6 +5,7 @@ use super::piece::Piece;
 use super::{Diagnostic, FORMAT, is_name, name_from, source};
 use crate::files;
 use crate::model::Error;
+use crate::places;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
@@ -12,8 +13,6 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 use ts_rs::TS;
 
-/// The notebook's folder inside a project.
-pub const PROJECT_FOLDER: &str = ".cuaderno";
 const MAX_SIZE: u64 = 1024 * 1024;
 
 /// What a personal notebook starts with. They are written the first time something is saved in it.
@@ -113,14 +112,15 @@ pub struct Usage {
 
 pub struct Notebooks {
     personal: PathBuf,
-    project: Option<PathBuf>,
+    /// The project's root and, from there, its notebook's folder.
+    project: Option<(PathBuf, &'static str)>,
     approved: bool,
 }
 
 impl Notebooks {
     /// The project's is used if its folder exists; nothing is created here.
     pub fn open(personal: PathBuf, project_root: Option<&Path>) -> Self {
-        Self { personal, project: project_root.map(|r| r.join(PROJECT_FOLDER)), approved: false }
+        Self { personal, project: project_root.map(|r| (r.into(), places::in_project(r).notebook)), approved: false }
     }
 
     /// A project is read-only until the user approves its notebook's folder, once.
@@ -275,22 +275,25 @@ impl Notebooks {
         INITIAL_PIECES.iter().try_for_each(|(name, text)| files::replace(&folder.join(format!("{name}.md")), text)).map_err(save_error)
     }
 
-    fn base(&self, origin: Origin) -> Option<&PathBuf> {
+    /// Where a notebook is, even if it does not exist yet.
+    pub fn base(&self, origin: Origin) -> Option<PathBuf> {
         match origin {
-            Origin::Personal => Some(&self.personal),
-            Origin::Project => self.project.as_ref(),
+            Origin::Personal => Some(self.personal.clone()),
+            Origin::Project => self.project.as_ref().map(|(root, folder)| root.join(folder)),
         }
     }
 
     /// Creates the folder if needed, and makes sure that writing there stays there.
     fn writable(&self, origin: Origin, folder: &str) -> Result<PathBuf, Error> {
-        let base = self.base(origin).ok_or_else(|| Error::Unavailable(PROJECT_FOLDER.into()))?;
+        let base = self.base(origin).ok_or_else(|| Error::Unavailable(places::FOLDER.into()))?;
         let path = base.join(folder);
-        if origin == Origin::Project && !self.approved {
-            return Err(Error::NotApproved);
-        }
-        if origin == Origin::Project && [base, &path].iter().any(|p| p.is_symlink()) {
-            return Err(Error::Unavailable(format!("{PROJECT_FOLDER}/{folder}")));
+        if let (Origin::Project, Some((root, notebook))) = (origin, &self.project) {
+            if !self.approved {
+                return Err(Error::NotApproved);
+            }
+            if path.ancestors().take_while(|p| p != root).any(Path::is_symlink) {
+                return Err(Error::Unavailable(format!("{notebook}/{folder}")));
+            }
         }
         fs::create_dir_all(&path).map_err(save_error)?;
         Ok(path)
@@ -345,7 +348,9 @@ impl Notebooks {
         let path = base.join(folder).join(format!("{name}.md"));
         let real = path.canonicalize().ok()?;
         // What a project brings is not trusted: its notebook cannot point outside of it.
-        if origin == Origin::Project && !base.parent()?.canonicalize().is_ok_and(|root| real.starts_with(root.join(PROJECT_FOLDER))) {
+        if let (Origin::Project, Some((root, notebook))) = (origin, &self.project)
+            && !root.canonicalize().is_ok_and(|root| real.starts_with(root.join(notebook)))
+        {
             return Some(Err(Error::Unavailable(format!("{name}.md"))));
         }
         let mut data = vec![];

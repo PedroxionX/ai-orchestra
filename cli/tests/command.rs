@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 fn run(args: &[&str], input: &str) -> (String, String, i32) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/central-reservas-mirador");
     let home = tempfile::tempdir().unwrap();
-    let mut c = Command::new(env!("CARGO_BIN_EXE_cuaderno"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
     c.args(args).current_dir(root).env("XDG_DATA_HOME", home.path()).env("HOME", home.path());
     let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
@@ -17,7 +17,7 @@ fn run(args: &[&str], input: &str) -> (String, String, i32) {
     (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
 }
 
-const PROMPT: &str = ".cuaderno/prompts/redisenar-disponibilidad.md";
+const PROMPT: &str = ".ai-orchestra/cuaderno/prompts/redisenar-disponibilidad.md";
 const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 
 #[test]
@@ -57,7 +57,7 @@ fn says_what_to_fix() {
     assert_eq!(run(&["armar", "-"], &bad), (String::new(), expected.into(), 1));
     let (out, _, code) = run(&["validar", "-", "--json"], &bad);
     assert_eq!((serde_json::from_str::<serde_json::Value>(&out).unwrap()["errores"][0]["linea"].as_u64(), code), (Some(5), 1));
-    assert_eq!(run(&["validar", ".cuaderno/piezas/limites.md"], "").2, 0);
+    assert_eq!(run(&["validar", ".ai-orchestra/cuaderno/piezas/limites.md"], "").2, 0);
 }
 
 #[test]
@@ -75,8 +75,36 @@ fn shows_what_the_explorer_shows() {
 fn explains_an_order_it_does_not_understand() {
     for args in [&["hacer"][..], &["armar"], &["armar", "a", "b"], &["--raro"], &["piezas", "--proyecto"], &["mapa", "--solo-texto"]] {
         let (out, err, code) = run(args, "");
-        assert!(out.is_empty() && err.contains("cuaderno ayuda") && code == 2, "{args:?} {err}");
+        assert!(out.is_empty() && err.contains("ai-orchestra ayuda") && code == 2, "{args:?} {err}");
     }
     assert_eq!(run(&["ayuda"], "").2, 0);
     assert_eq!(run(&["armar", "no-existe.md"], ""), (String::new(), "No encuentro el archivo «no-existe.md».\n".into(), 1));
+}
+
+#[test]
+fn without_a_person_to_answer_it_only_shows_what_it_would_move() {
+    let d = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(d.path().join(path).parent().unwrap()).unwrap();
+        std::fs::write(d.path().join(path), text).unwrap();
+    };
+    write("p/.cuaderno/prompts/x.md", &format!("{HEAD}Hola."));
+    write("data/cuaderno/state.toml", "");
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.args(args).current_dir(d.path().join("p")).env("XDG_DATA_HOME", d.path().join("data")).env("HOME", d.path());
+        let o = c.stdin(Stdio::null()).output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    let (out, err, code) = run(&["mudar"]);
+    assert!(out.contains("  .cuaderno/prompts/x.md\n    → .ai-orchestra/cuaderno/prompts/x.md\n"), "{out}");
+    assert!(out.contains("cuaderno/state.toml") && out.contains("una persona ejecuta `ai-orchestra mudar`"), "{out}");
+    assert_eq!((err.as_str(), code), ("", 0));
+    let data: serde_json::Value = serde_json::from_str(&run(&["mudar", "--json"]).0).unwrap();
+    assert_eq!(data["carpetas"][1]["archivos"][0]["a"], ".ai-orchestra/cuaderno/prompts/x.md");
+    // The earlier folder keeps working, and the text goes alone to the output.
+    let (out, err, code) = run(&["armar", ".cuaderno/prompts/x.md"]);
+    assert_eq!((out.as_str(), code), ("<tarea>\nHola.\n</tarea>\n", 0));
+    assert_eq!(err.matches("`ai-orchestra mudar`").count(), 2, "{err}");
+    assert!(!d.path().join("p/.ai-orchestra").exists() && !d.path().join("data/ai-orchestra").exists());
 }

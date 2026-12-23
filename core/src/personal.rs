@@ -4,6 +4,7 @@ use crate::claude::{OutsidePlace, Permissions};
 use crate::files;
 use crate::model::Error;
 use crate::notebook::Notebooks;
+use crate::places;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -91,15 +92,18 @@ pub struct CanvasLayout {
 }
 
 impl Personal {
-    /// `~/.local/share/cuaderno`, or wherever the system says.
+    /// `~/.local/share/ai-orchestra`, or wherever the system says.
     pub fn default_folder() -> Option<PathBuf> {
-        let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-        Some(data.or_else(|| Some(home()?.join(".local/share")))?.join("cuaderno"))
+        Some(places::personal(&data_folder()?))
     }
 
     pub fn open(folder: PathBuf) -> Self {
         let state = read(&folder.join("state.toml"));
         Self { folder, state }
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     pub fn save(&self) -> Result<(), Error> {
@@ -165,6 +169,12 @@ impl Personal {
 
 pub fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+/// Where the system keeps what programs save for this user.
+pub fn data_folder() -> Option<PathBuf> {
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    data.or_else(|| Some(home()?.join(".local/share")))
 }
 
 /// Starts from scratch if missing or damaged: these are conveniences, and permissions stay off.

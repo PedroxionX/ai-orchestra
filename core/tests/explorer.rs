@@ -218,7 +218,7 @@ fn invalid_settings_do_not_prevent_opening() {
         ("formato = 9", None, "más nuevo"),
         ("formato = 1\nimportantes = [", Some(2), "no se entiende"),
     ] {
-        let d = temp_project(&[(".cuaderno/ajustes.toml", text), ("CLAUDE.md", "")]);
+        let d = temp_project(&[(".ai-orchestra/ajustes.toml", text), ("CLAUDE.md", "")]);
         let p = open(&d);
         let e = &p.issues[0];
         assert_eq!((e.kind, e.line), (IssueKind::InvalidSettings, line), "{}", e.message);

@@ -27,7 +27,7 @@ fn secrets_are_neither_shown_nor_read() {
 
 #[test]
 fn a_project_can_add_secrets_but_not_remove_them() {
-    let d = temp_project(&[(".cuaderno/ajustes.toml", "formato = 1\nsecretos = [\"*.privado\"]"), ("a.privado", ""), (".env", "")]);
+    let d = temp_project(&[(".ai-orchestra/ajustes.toml", "formato = 1\nsecretos = [\"*.privado\"]"), ("a.privado", ""), (".env", "")]);
     let p = open(&d);
     assert_eq!(p.hidden_files, 2);
     assert!(p.issues.is_empty());

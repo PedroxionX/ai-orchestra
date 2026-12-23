@@ -1,0 +1,217 @@
+//! The app's folders: where they are, what they were called before, and how to move them with permission.
+
+use crate::model::Error;
+use crate::notebook::Origin;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use ts_rs::TS;
+
+/// The app's folder inside a project.
+pub const FOLDER: &str = ".ai-orchestra";
+const OLD_FOLDER: &str = ".cuaderno";
+/// The app's folder inside the user's data folder.
+const PERSONAL: &str = "ai-orchestra";
+const OLD_PERSONAL: &str = "cuaderno";
+/// Inside a project, these live together in the notebook's folder.
+const NOTEBOOK: [&str; 4] = ["piezas", "prompts", "propuestas", "usados"];
+
+/// Where a project keeps what the app uses, from the project's root.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    pub notebook: &'static str,
+    pub settings: &'static str,
+}
+
+const NOW: Place = Place { notebook: ".ai-orchestra/cuaderno", settings: ".ai-orchestra/ajustes.toml" };
+const BEFORE: Place = Place { notebook: ".cuaderno", settings: ".cuaderno/ajustes.toml" };
+
+/// The earlier folder keeps working, whole, until the user accepts moving it.
+pub fn in_project(root: &Path) -> Place {
+    if only_old(root, Origin::Project) { BEFORE } else { NOW }
+}
+
+/// `data` is the folder where the system keeps what programs save.
+pub fn personal(data: &Path) -> PathBuf {
+    data.join(if only_old(data, Origin::Personal) { OLD_PERSONAL } else { PERSONAL })
+}
+
+/// Does this folder have one of the app's, with either name?
+pub fn is_project(folder: &Path) -> bool {
+    [FOLDER, OLD_FOLDER].iter().any(|f| folder.join(f).exists())
+}
+
+/// The new name and the earlier one.
+fn names(whose: Origin) -> (&'static str, &'static str) {
+    match whose {
+        Origin::Personal => (PERSONAL, OLD_PERSONAL),
+        Origin::Project => (FOLDER, OLD_FOLDER),
+    }
+}
+
+fn only_old(base: &Path, whose: Origin) -> bool {
+    let (new, old) = names(whose);
+    has_anything(&base.join(old)) && !has_anything(&base.join(new))
+}
+
+fn has_anything(folder: &Path) -> bool {
+    fs::read_dir(folder).is_ok_and(|mut d| d.next().is_some())
+}
+
+/// An earlier folder and where each of its files would go. Nothing moves until the user accepts it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Move {
+    pub whose: Origin,
+    /// The folder where both are: the earlier one and the new one.
+    pub base: PathBuf,
+    pub files: Vec<MovedFile>,
+    /// Why it cannot be done. If both folders exist, `files` has what is not the same in the new one.
+    pub blocked: Option<String>,
+}
+
+/// From `base`. An empty folder ends with `/`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MovedFile {
+    pub from: String,
+    pub to: String,
+}
+
+/// `None` if there is no earlier folder. `base` is the project's root or the user's data folder.
+pub fn pending(whose: Origin, base: &Path) -> Option<Move> {
+    let (new, old) = names(whose);
+    if !has_anything(&base.join(old)) {
+        return None;
+    }
+    let mut m = Move { whose, base: base.into(), files: vec![], blocked: None };
+    match list(base, old) {
+        Ok(files) => m.files = files.into_iter().map(|from| MovedFile { to: destination(whose, &from), from }).collect(),
+        Err(why) => m.blocked = Some(format!("{why} No moví nada: «{old}» sigue funcionando.")),
+    }
+    if has_anything(&base.join(new)) {
+        m.files.retain(|f| !same(base, f));
+        m.blocked = Some(if m.files.is_empty() && m.blocked.is_none() {
+            format!("Existen «{old}» y «{new}». Uso la nueva, que ya tiene todo lo de la anterior. Puedes borrar «{old}».")
+        } else {
+            format!("Existen «{old}» y «{new}». Uso la nueva y no toqué ninguna. Junta tú lo que falte y borra la anterior.")
+        });
+    }
+    Some(m)
+}
+
+fn destination(whose: Origin, from: &str) -> String {
+    let (new, _) = names(whose);
+    let inner = from.split_once('/').map_or("", |(_, r)| r);
+    let in_notebook = whose == Origin::Project && inner.split_once('/').is_some_and(|(first, _)| NOTEBOOK.contains(&first));
+    if in_notebook { format!("{}/{inner}", NOW.notebook) } else { format!("{new}/{inner}") }
+}
+
+/// Every file inside, and the folders that have none. Shortcuts are not followed nor guessed.
+fn list(base: &Path, folder: &str) -> Result<Vec<String>, String> {
+    let shortcut = |path: &str| Err(format!("«{path}» es un acceso directo, y esos los tienes que mudar tú."));
+    if base.join(folder).is_symlink() {
+        return shortcut(folder);
+    }
+    let unreadable = |e: io::Error| format!("No puedo leer «{folder}»: {e}.");
+    let mut entries = fs::read_dir(base.join(folder)).and_then(Iterator::collect::<io::Result<Vec<_>>>).map_err(unreadable)?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    let mut found = vec![];
+    for e in entries {
+        let name = e.file_name().into_string().map_err(|n| format!("No entiendo el nombre «{}».", n.to_string_lossy()))?;
+        let path = format!("{folder}/{name}");
+        let kind = e.file_type().map_err(unreadable)?;
+        if kind.is_dir() {
+            let inside = list(base, &path)?;
+            found.extend(if inside.is_empty() { vec![format!("{path}/")] } else { inside });
+        } else if kind.is_file() {
+            found.push(path);
+        } else {
+            return shortcut(&path);
+        }
+    }
+    Ok(found)
+}
+
+fn same(base: &Path, f: &MovedFile) -> bool {
+    let (from, to) = (base.join(&f.from), base.join(&f.to));
+    if f.from.ends_with('/') { to.is_dir() } else { fs::read(from).is_ok_and(|a| fs::read(to).is_ok_and(|b| a == b)) }
+}
+
+/// Moves what the user saw and accepted. The earlier folder is only deleted, file by file, after checking
+/// that the new one is complete. What changed meanwhile stays there, and `pending` says so.
+pub fn accept(seen: &Move) -> Result<(), Error> {
+    let now = pending(seen.whose, &seen.base);
+    if let Some(why) = now.as_ref().and_then(|m| m.blocked.clone()) {
+        return Err(Error::Move(why));
+    }
+    if now.as_ref() != Some(seen) {
+        return Err(Error::Move("La carpeta cambió mientras la revisabas. No moví nada: vuelve a verla.".into()));
+    }
+    let (new, old) = names(seen.whose);
+    let side = format!("{new}.nueva");
+    let folder = seen.base.join(&side);
+    let failed = |e: io::Error| Error::Move(format!("No pude mudar «{old}»: {e}. Todo sigue donde estaba."));
+    fs::create_dir(&folder).map_err(|e| match e.kind() {
+        io::ErrorKind::AlreadyExists => {
+            Error::Move(format!("Ya existe «{side}», de un intento anterior. Revísala, bórrala y prueba otra vez."))
+        }
+        _ => failed(e),
+    })?;
+    // Until it has its final name it is only a copy.
+    let aside: Vec<MovedFile> = seen.files.iter().map(|f| MovedFile { from: f.from.clone(), to: f.to.replacen(new, &side, 1) }).collect();
+    let copied = copy(&seen.base, old, &side, &aside).and_then(|()| {
+        let complete = aside.iter().all(|f| same(&seen.base, f)) && pending(seen.whose, &seen.base).as_ref() == Some(seen);
+        if !complete {
+            return Err(io::Error::other("cambió mientras la copiaba"));
+        }
+        // Only goes away if it is empty. Some systems do not rename over it.
+        let _ = fs::remove_dir(seen.base.join(new));
+        fs::rename(&folder, seen.base.join(new))
+    });
+    if let Err(e) = copied {
+        let _ = fs::remove_dir_all(&folder);
+        return Err(failed(e));
+    }
+    for f in seen.files.iter().filter(|f| !f.from.ends_with('/') && same(&seen.base, f)) {
+        let _ = fs::remove_file(seen.base.join(&f.from));
+    }
+    remove_empty(&seen.base.join(old));
+    Ok(())
+}
+
+/// With their dates, which say when something was used, and their permissions.
+fn copy(base: &Path, old: &str, side: &str, files: &[MovedFile]) -> io::Result<()> {
+    let mut folders = vec![(base.join(old), base.join(side))];
+    for f in files {
+        let (from, to) = (base.join(&f.from), base.join(&f.to));
+        if f.from.ends_with('/') {
+            fs::create_dir_all(&to)?;
+            folders.push((from, to));
+            continue;
+        }
+        if let (Some(a), Some(b)) = (from.parent(), to.parent()) {
+            fs::create_dir_all(b)?;
+            folders.push((a.into(), b.into()));
+        }
+        let mut source = fs::File::open(&from)?;
+        let about = source.metadata()?;
+        let mut target = fs::File::create_new(&to)?;
+        io::copy(&mut source, &mut target)?;
+        target.set_modified(about.modified()?)?;
+        target.set_permissions(about.permissions())?;
+        target.sync_all()?;
+    }
+    folders.iter().try_for_each(|(from, to)| fs::set_permissions(to, fs::metadata(from)?.permissions()))
+}
+
+/// Never deletes a file.
+fn remove_empty(folder: &Path) {
+    for e in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            remove_empty(&e.path());
+        }
+    }
+    let _ = fs::remove_dir(folder);
+}
