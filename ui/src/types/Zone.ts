@@ -19,4 +19,8 @@ raw: string,
 /**
  * It says exactly what the app found by itself.
  */
-detected: boolean, };
+detected: boolean, 
+/**
+ * An agent proposed it and the user accepted it as it is.
+ */
+from_agent: boolean, };

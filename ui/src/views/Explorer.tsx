@@ -12,6 +12,7 @@ import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
+import { Proposals, useTray } from "@/proposals/Proposals";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
@@ -49,6 +50,10 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
 
   const [section, setSection] = useState<Section>("project");
   const [notebookOpened, setNotebookOpened] = useState(false);
+  const [trayOpened, setTrayOpened] = useState(false);
+  const { tray, reload } = useTray(project, onNotice);
+  /** Another one each time the project or a notebook may have changed. */
+  const version = useMemo(() => ({ project, tray }), [project, tray]);
   const [indexOpened, setIndexOpened] = useState(false);
   const [selected, setSelected] = useState("");
   const [view, setView] = useState<View>("canvas");
@@ -277,8 +282,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
-      {notebookOpened && <Notebook version={project} active={section === "notebook"} onNotice={onNotice} />}
-      <TopBar section={section} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      {notebookOpened && <Notebook version={version} active={section === "notebook"} onNotice={onNotice} />}
+      {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}
+      <TopBar section={section} proposals={tray?.proposals.length ?? 0} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); if (s === "proposals") { setTrayOpened(true); reload(); } }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

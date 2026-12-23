@@ -85,6 +85,7 @@
   .icon-btn:hover { background: var(--surface-3); color: var(--ink); }
   .icon-btn[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); }
   .count { font-size: 12px; font-weight: 650; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; background: var(--surface-3); color: var(--ink); }
+  .count.brand { background: var(--brand-soft); color: var(--brand); }
   .count.error { background: var(--error-soft); color: var(--error); }
   .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--surface-3); color: var(--soft); white-space: nowrap; }
   .tag svg { width: 13px; height: 13px; }
@@ -306,6 +307,56 @@
     .zone form { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { .zone > button > svg { transition: none; } }
+
+  /* ===== Proposals: the current version next to the proposed one ===== */
+  .tray { position: absolute; inset: 0; display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 0 24px; padding: 80px 16px 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+  .tray.empty { display: block; }
+  .tray.empty > .sheet { max-width: 560px; margin: 8vh auto 0; }
+  .tray > .panel { align-self: start; max-height: calc(100% - 16px); display: flex; flex-direction: column; overflow: hidden; }
+  .tray > .panel > header { padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
+  .tray > .panel > header small { display: block; }
+  .tray > .panel > nav { padding: 8px; overflow-y: auto; min-height: 0; }
+  .tray > .panel > nav button { display: block; width: 100%; padding: 11px 12px; border-radius: 10px; text-align: left; }
+  .tray > .panel > nav button:hover { background: var(--surface-2); }
+  .tray > .panel > nav button[aria-current="true"] { background: var(--brand-soft); }
+  .tray > .panel > nav b { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+  .tray > .panel > nav small { display: block; }
+  .tray > .panel > nav .tag { margin-top: 7px; }
+  .tray-page { position: relative; min-height: 0; overflow-y: auto; padding: 2px 2px 92px; margin: -2px -2px 0; }
+  .tray-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 3vw, 48px); align-items: start; }
+  .tray-pair > .sheet { position: relative; overflow: clip; }
+  .tray-pair > .proposed { outline: 2px solid var(--brand); }
+  .tray-pair header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line); min-height: 48px; position: sticky; top: 0; z-index: 1; background: var(--surface); }
+  .tray-pair .where, .tray-pair .why { padding: 10px 18px; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+  .tray-pair .why p { color: var(--soft); white-space: pre-line; }
+  .tray-pair .notice { border-top: 0; border-bottom: 1px solid var(--line); padding-inline: 18px; align-items: flex-start; }
+  .tray-pair .notice > svg { margin-top: 3px; }
+  .tray-pair .notice p { flex-basis: 200px; }
+  .tray-pair .exact { padding: 14px 18px 20px; }
+  .tray-pair textarea.exact { display: block; width: 100%; resize: none; overflow: hidden; background: var(--surface-2); outline: none; }
+  .tray-pair textarea.exact:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); }
+  .tray-pair .exact :is(ins, del) { display: inline; margin: 0; padding: 1px 0; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  /* At the edge of the sheet, at the height of its line. */
+  .tray-pair i { position: absolute; width: 0; height: 1.6em; }
+  .tray-pair .exact del i { right: 0; }
+  .tray-pair .exact ins i { left: 0; }
+  .tray-pair .nothing { margin: 18px; padding: 14px; border: 1.5px dashed var(--line-2); border-radius: 11px; color: var(--soft); }
+  .tray-decide { position: absolute; left: calc(50% + 143px); bottom: 20px; transform: translateX(-50%); z-index: 6; height: 56px; padding: 0 10px; gap: 8px; }
+  .tray-decide > span { padding: 0 8px; color: var(--soft); }
+  @media (max-width: 1100px) {
+    .tray { display: flex; flex-direction: column; gap: 12px; }
+    .tray-page { flex: 1; }
+    /* With only one, the sheets already say everything. */
+    .tray > .panel:not(:has(nav button + button)) { display: none; }
+    .tray > .panel { max-height: none; align-self: auto; flex: none; }
+    .tray > .panel > header { display: none; }
+    .tray > .panel > nav { display: flex; gap: 6px; overflow: auto hidden; }
+    .tray > .panel > nav button { flex: 0 0 250px; padding: 7px 10px; }
+    .tray > .panel > nav :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tray > .panel > nav .who { display: none; }
+    .tray > .panel > nav .tag { margin-top: 4px; }
+    .tray-decide { left: 50%; }
+  }
   .result-part .prose { line-height: 1.58; }
 
   /* ===== Reading ===== */

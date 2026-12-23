@@ -1,0 +1,252 @@
+//! What an agent proposes reaches the person whole, and nothing changes until they accept.
+
+use app_core::Project;
+use app_core::index;
+use app_core::notebook::{Accepted, Kind, NewProposal, Notebooks, Origin, Proposal, Tray};
+use std::fs;
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+
+const LIMITS: &str = "+++\nformato = 1\nnombre = \"tope\"\ndescripcion = \"Un tope\"\n+++\n\nNo pases de tres.\n";
+const PROMPT: &str = "+++\nformato = 1\ntitulo = \"Ordenar\"\n+++\n\nOrdena.\n\n```pieza tope\n```\n";
+const INDEX: &str = "# Dónde trabajar\n\n## Cambiar algo\n- Entra a: codigo/\n";
+const GUIDE: &str = include_str!("../../.ai-orchestra/cuaderno/CUADERNO.md");
+
+struct Case {
+    dir: TempDir,
+}
+
+impl Case {
+    /// `notebook` says whether the project has one.
+    fn new(notebook: bool, files: &[(&str, &str)]) -> Self {
+        let c = Case { dir: tempfile::tempdir().unwrap() };
+        c.write("p/codigo/a.rs", "");
+        if notebook {
+            c.write("p/.ai-orchestra/cuaderno/prompts/ordenar.md", PROMPT);
+            c.write("p/.ai-orchestra/cuaderno/piezas/tope.md", LIMITS);
+        }
+        files.iter().for_each(|(path, text)| c.write(path, text));
+        c
+    }
+
+    fn path(&self, path: &str) -> PathBuf {
+        self.dir.path().join(path)
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        fs::create_dir_all(self.path(path).parent().unwrap()).unwrap();
+        fs::write(self.path(path), text).unwrap();
+    }
+
+    fn read(&self, path: &str) -> String {
+        fs::read_to_string(self.path(path)).unwrap()
+    }
+
+    fn with<T>(&self, action: impl FnOnce(&Tray, &Project) -> T) -> T {
+        let project = Project::open(&self.path("p")).unwrap();
+        let notebooks = Notebooks::open(self.path("mine"), Some(project.root())).with_approval(true);
+        action(&Tray::new(&notebooks, Some(&project)), &project)
+    }
+
+    fn propose(&self, file: &str, target: Option<&str>, text: &str) -> Result<Proposal, String> {
+        let new = NewProposal { file, target, text, author: "Un  agente", reason: "Porque sí." };
+        self.with(|t, _| t.propose(&new).map_err(|e| e.to_string()))
+    }
+
+    fn list(&self) -> Vec<Proposal> {
+        self.with(|t, _| t.list().0)
+    }
+
+    fn accept(&self, p: &Proposal) -> Result<Accepted, String> {
+        self.with(|t, _| t.accept(p.tray, &p.id, &p.seen).map_err(|e| e.to_string()))
+    }
+}
+
+/// Every file under a folder, with its content.
+fn everything(folder: &Path) -> Vec<(PathBuf, String)> {
+    let mut list = vec![];
+    for e in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if e.path().is_dir() { list.extend(everything(&e.path())) } else { list.push((e.path(), fs::read_to_string(e.path()).unwrap())) }
+    }
+    list.sort();
+    list
+}
+
+#[test]
+fn a_change_waits_in_the_tray_until_it_is_accepted() {
+    let c = Case::new(true, &[]);
+    let original = "p/.ai-orchestra/cuaderno/piezas/tope.md";
+    let p = c.propose("/tmp/tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    assert_eq!(c.read(original), LIMITS, "the original stays");
+    assert_eq!((p.tray, p.id.as_str(), p.author.as_str(), p.reason.as_str()), (Origin::Project, "tope", "Un agente", "Porque sí."));
+    assert_eq!((p.action.as_str(), p.path.as_str()), ("Cambia una pieza que usa 1 prompt", ".ai-orchestra/cuaderno/piezas/tope.md"));
+    let marked = |list: &[app_core::Stretch]| list.iter().filter(|s| s.change.is_some()).map(|s| s.text.clone()).collect::<String>();
+    assert_eq!((marked(p.before.as_ref().unwrap()), marked(&p.after), p.changes), ("tres".into(), "cinco".into(), 1));
+    assert_eq!(c.list(), std::slice::from_ref(&p));
+    // Git ignores it, and it is not one more file of the project.
+    assert_eq!(c.read("p/.ai-orchestra/cuaderno/propuestas/.gitignore"), "*\n");
+    c.with(|_, project| assert!(!project.files.keys().any(|f| f.contains("propuestas/tope"))));
+
+    let done = c.accept(&p).unwrap();
+    assert!(done.replaced);
+    assert_eq!(c.read(original), LIMITS.replace("tres", "cinco"));
+    assert_eq!(c.list(), []);
+    assert!(!everything(c.dir.path()).iter().any(|(_, text)| text.contains("de tres")), "the earlier version is gone");
+}
+
+#[test]
+fn rejecting_only_removes_the_proposal() {
+    let c = Case::new(true, &[]);
+    let before = everything(&c.path("p"));
+    let p = c.propose("nuevo.md", None, &PROMPT.replace("Ordenar", "Otro")).unwrap();
+    assert_eq!((p.title.as_str(), p.action.as_str(), p.before.is_none()), ("Otro", "Prompt nuevo", true));
+    c.with(|t, _| t.reject(p.tray, &p.id)).unwrap();
+    fs::remove_file(c.path("p/.ai-orchestra/cuaderno/propuestas/.gitignore")).unwrap();
+    assert_eq!(everything(&c.path("p")), before);
+}
+
+#[test]
+fn what_the_person_changed_meanwhile_is_not_overwritten() {
+    let c = Case::new(true, &[]);
+    let original = "p/.ai-orchestra/cuaderno/piezas/tope.md";
+    let seen = c.propose("tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    let mine = LIMITS.replace("tres", "dos");
+    c.write(original, &mine);
+    // The screen still shows what it was before.
+    assert!(c.accept(&seen).unwrap_err().contains("cambió desde que lo viste"));
+    let p = c.list().remove(0);
+    assert!(p.outdated);
+    assert_eq!(c.accept(&p).unwrap_err(), "Cambiaste «tope» después de esta propuesta. No lo toqué.");
+    assert_eq!(c.read(original), mine);
+    // Correcting it while looking at the current one settles it.
+    c.with(|t, _| t.edit(p.tray, &p.id, &LIMITS.replace("tres", "cuatro"), &p.seen)).unwrap();
+    let p = c.list().remove(0);
+    assert!(!p.outdated && p.created_at == seen.created_at);
+    c.accept(&p).unwrap();
+    assert_eq!(c.read(original), LIMITS.replace("tres", "cuatro"));
+
+    // A new file that someone else created first is not overwritten either.
+    let p = c.propose("nuevo.md", None, PROMPT).unwrap();
+    c.write("p/.ai-orchestra/cuaderno/prompts/nuevo.md", "mío");
+    assert!(c.accept(&p).is_err() && c.accept(&c.list()[0]).is_err());
+    assert_eq!(c.read("p/.ai-orchestra/cuaderno/prompts/nuevo.md"), "mío");
+}
+
+#[test]
+fn a_wrong_proposal_says_what_to_fix_and_leaves_nothing() {
+    let c = Case::new(true, &[]);
+    let before = everything(c.dir.path());
+    let fails = |file: &str, target: Option<&str>, text: &str, says: &str| {
+        let e = c.propose(file, target, text).unwrap_err();
+        assert!(e.contains(says), "{file}: {e}");
+    };
+    fails("tope.md", None, LIMITS, "Es igual a `piezas/tope.md`");
+    fails("x.md", None, &PROMPT.replace("pieza tope", "pieza nada"), "nada");
+    fails("piezas/otra.md", None, LIMITS, "otra");
+    fails("notas.md", None, "Hola", "--para");
+    for path in ["AGENTS.md", "codigo/a.rs", "../fuera.md", "contexto/../../a.md", "contexto/Mal Nombre.md", "ajustes.toml"] {
+        fails("a.md", Some(path), "Hola", "No puedo proponer cambios");
+    }
+    fails("INDICE.md", None, "# Dónde\n\n## Algo\n- Entra a: nada/\n", "Línea 4: `nada/` no existe.");
+    fails("INDICE.md", None, "# Dónde\n\n## Algo\n", "Línea 3: A «Algo» le falta");
+    fails("INDICE.md", None, "# Dónde\n", "ninguna tarea");
+    fails("a.md", Some("contexto/a.md"), " \n", "vacío");
+    assert_eq!(everything(c.dir.path()), before);
+}
+
+#[test]
+fn without_a_notebook_it_goes_to_the_personal_tray() {
+    let c = Case::new(false, &[("p/.ai-orchestra/INDICE.md", INDEX)]);
+    let piece = c.propose("tope.md", None, LIMITS).unwrap();
+    let index = c.propose("INDICE.md", None, &INDEX.replace("Cambiar algo", "Cambiar otra cosa")).unwrap();
+    let context = c.propose("nota.md", Some(".ai-orchestra/contexto/red.md"), "# Red\n").unwrap();
+    assert!([&piece, &index, &context].iter().all(|p| p.tray == Origin::Personal));
+    assert!(!c.path("p/.ai-orchestra/cuaderno").exists());
+    assert_eq!(c.list().len(), 3);
+    // Another project does not see what is not for it, only that something waits.
+    fs::create_dir(c.path("q")).unwrap();
+    let other = Project::open(&c.path("q")).unwrap();
+    let notebooks = Notebooks::open(c.path("mine"), Some(other.root()));
+    let (list, elsewhere) = Tray::new(&notebooks, Some(&other)).list();
+    assert_eq!((list.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), elsewhere), (vec!["tope"], 2));
+
+    let done = c.accept(&index).unwrap();
+    assert_eq!(done.tasks.len(), 1);
+    assert_eq!(c.read("p/.ai-orchestra/INDICE.md"), INDEX.replace("Cambiar algo", "Cambiar otra cosa"));
+    c.with(|_, p| assert_eq!(index::view(p).unwrap().unwrap().zones[0].task, "Cambiar otra cosa"));
+    c.accept(&context).unwrap();
+    assert_eq!(c.read("p/.ai-orchestra/contexto/red.md"), "# Red\n");
+    c.accept(&piece).unwrap();
+    assert_eq!(c.read("mine/piezas/tope.md"), LIMITS);
+    assert!(c.path("mine/piezas/mockups.md").exists(), "the initial ones stay");
+}
+
+#[test]
+fn what_a_project_brings_is_not_trusted() {
+    let about = |file: &str| format!("formato = 1\narchivo = \"{file}\"\nmotivo = \"x\"\n");
+    let tray = "p/.ai-orchestra/cuaderno/propuestas";
+    let c = Case::new(
+        true,
+        &[("p/fuera/propuesta.toml", &about("piezas/mia.md")), ("p/fuera/archivo.md", LIMITS), ("mine/piezas/mia.md", "mía")],
+    );
+    for (id, file) in [("codigo", "codigo/a.rs"), ("sube", "contexto/../../../x.md"), ("vacia", "")] {
+        c.write(&format!("{tray}/{id}/propuesta.toml"), &about(file));
+        c.write(&format!("{tray}/{id}/archivo.md"), "malo");
+    }
+    c.write(&format!("{tray}/personal/propuesta.toml"), &about("piezas/mia.md"));
+    c.write(&format!("{tray}/personal/archivo.md"), &LIMITS.replace("tope", "mia"));
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(c.path("p/fuera"), c.path(&format!("{tray}/enlace"))).unwrap();
+    let list = c.list();
+    assert_eq!(list.len(), 4, "a shortcut is not a proposal");
+    for p in list.iter().filter(|p| p.id != "personal") {
+        assert!(!p.errors.is_empty() && c.accept(p).is_err());
+        c.with(|t, _| t.reject(p.tray, &p.id)).unwrap();
+    }
+    // It can only change the project it is in.
+    let p = c.list().remove(0);
+    assert_eq!(p.path, ".ai-orchestra/cuaderno/piezas/mia.md");
+    c.accept(&p).unwrap();
+    assert_eq!((c.read("mine/piezas/mia.md").as_str(), c.read("p/codigo/a.rs").as_str()), ("mía", ""));
+    for id in ["..", "../../piezas", "", ".", "enlace"] {
+        assert!(c.with(|t, _| t.reject(Origin::Project, id)).is_err(), "{id}");
+    }
+    assert!(c.path("p/fuera/archivo.md").exists());
+}
+
+#[test]
+fn it_needs_permission_to_write_in_the_projects_notebook() {
+    let c = Case::new(true, &[]);
+    let p = c.propose("tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    assert!(!p.needs_approval);
+    let project = Project::open(&c.path("p")).unwrap();
+    let notebooks = Notebooks::open(c.path("mine"), Some(project.root()));
+    let tray = Tray::new(&notebooks, Some(&project));
+    let p = tray.list().0.remove(0);
+    assert!(p.needs_approval && tray.accept(p.tray, &p.id, &p.seen).is_err());
+    assert_eq!(c.read("p/.ai-orchestra/cuaderno/piezas/tope.md"), LIMITS);
+}
+
+/// What is inside a block that starts with four quotes, by what it contains.
+fn example(contains: &str) -> String {
+    let mut blocks = GUIDE.split("\n````");
+    let found = blocks.find(|b| b.starts_with("markdown\n") && b.contains(contains)).unwrap();
+    format!("{}\n", found.strip_prefix("markdown\n").unwrap())
+}
+
+#[test]
+fn following_only_the_guide_makes_a_valid_piece() {
+    let c = Case::new(true, &[]);
+    let piece = example("nombre = \"resumen-corto\"");
+    let p = c.propose("resumen-corto.md", None, &piece).unwrap();
+    assert_eq!((p.action.as_str(), p.errors.len()), ("Pieza nueva", 0));
+    c.accept(&p).unwrap();
+    let used = format!("{}\n```pieza resumen-corto 5\n```\n\n{}", example("titulo = "), example("pieza-propia"));
+    let p = c.propose("pagina.md", None, &used).unwrap();
+    c.accept(&p).unwrap();
+    let notebooks = Notebooks::open(c.path("mine"), Some(&c.path("p")));
+    let prompt = notebooks.read(Origin::Project, Kind::Prompt, "pagina").unwrap().text;
+    let text = app_core::notebook::Prompt::parse(&prompt).unwrap().assemble(&notebooks.library()).unwrap().plain;
+    assert!(text.contains("resume en 5 renglones o menos") && text.contains("Di primero lo que no probaste"), "{text}");
+    assert!(GUIDE.lines().count() < 110, "it stays short");
+}

@@ -2,6 +2,7 @@
 
 mod assemble;
 mod piece;
+mod proposals;
 mod render;
 mod source;
 mod store;
@@ -9,6 +10,7 @@ mod view;
 
 pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, check_piece, preview};
 pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text, with_purpose};
+pub use proposals::{Accepted, NewProposal, Proposal, Tray};
 pub use render::Values;
 pub use store::{Document, Kind, Notebooks, Origin, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
 pub use view::{NotebookView, PieceView, PromptView};
@@ -34,7 +36,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    fn error(line: u32, message: impl Into<String>, fix: impl Into<String>) -> Self {
+    pub(crate) fn error(line: u32, message: impl Into<String>, fix: impl Into<String>) -> Self {
         Self { severity: Severity::Error, piece: None, line: Some(line), message: message.into(), fix: fix.into() }
     }
 
@@ -60,6 +62,12 @@ impl fmt::Display for Diagnostic {
         write!(f, "{}", self.message)?;
         if self.fix.is_empty() { Ok(()) } else { write!(f, " {}", self.fix) }
     }
+}
+
+/// Only pieces have a name or options in their header.
+pub fn is_piece(text: &str) -> bool {
+    let header = text.trim_start_matches('\u{feff}').lines().skip(1).take_while(|l| !l.starts_with("+++"));
+    header.into_iter().any(|l| l.starts_with("[opciones") || l.split('=').next().is_some_and(|k| k.trim() == "nombre"))
 }
 
 /// A name for a file out of a title: «Rediseñar la pantalla» → `redisenar-la-pantalla`.

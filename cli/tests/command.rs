@@ -127,8 +127,48 @@ fn without_a_person_to_answer_it_only_shows_what_it_would_prepare() {
     assert!(out.contains("  | Qué es.\n  |\n+ | Antes de cambiar algo, busca tu tarea en"), "{out}");
     assert!(out.contains("No escribí nada.") && out.contains("Copia este encargo"), "{out}");
     let data: serde_json::Value = serde_json::from_str(&run(&["init", "--json"]).0).unwrap();
-    assert_eq!((&data["archivos"][0]["nuevo"], &data["archivos"][1]["lineas_nuevas"]), (&true.into(), &serde_json::json!([5])));
+    assert_eq!((&data["archivos"][0]["nuevo"], &data["archivos"][1]["lineas_nuevas"]), (&true.into(), &serde_json::json!([5, 7])));
     assert_eq!(run(&["init", "algo"]).2, 2);
     assert_eq!(std::fs::read_to_string(d.path().join("p/AGENTS.md")).unwrap(), "# Hola\n\nQué es.\n");
     assert!(!d.path().join("p/.ai-orchestra").exists() && !d.path().join("data").exists());
+}
+
+#[test]
+fn proposes_without_touching_the_original() {
+    let d = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(d.path().join(path).parent().unwrap()).unwrap();
+        std::fs::write(d.path().join(path), text).unwrap();
+    };
+    let piece = |n: u8| format!("+++\nformato = 1\nnombre = \"tope\"\ndescripcion = \"Un tope\"\n+++\n\nNo pases de {n}.\n");
+    write("p/.ai-orchestra/cuaderno/piezas/tope.md", &piece(3));
+    write("tope.md", &piece(5));
+    write("mala.md", &piece(5).replace("formato = 1\n", ""));
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.args(args).current_dir(d.path().join("p")).env("XDG_DATA_HOME", d.path().join("data")).env("HOME", d.path()).stdin(Stdio::null());
+        let o = c.output().unwrap();
+        (String::from_utf8(o.stdout).unwrap() + &String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    assert_eq!(run(&["propuestas"]), ("No hay propuestas.\n".into(), 0));
+    let (out, code) = run(&["proponer", "../tope.md"]);
+    assert!(code == 2 && out.contains("--motivo"), "{out}");
+    assert_eq!(run(&["validar", "../tope.md", "--motivo", "x"]).1, 2);
+    assert_eq!(run(&["proponer", "../mala.md", "--motivo", "x"]).1, 1);
+    assert!(!d.path().join("p/.ai-orchestra/cuaderno/propuestas").exists() && !d.path().join("data").exists());
+
+    let (out, code) = run(&["proponer", "../tope.md", "--motivo", "Tres es poco", "--autor", "Un agente"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        out,
+        "Está en la bandeja del proyecto: cambia una pieza que nadie usa todavía, «tope».\nNo cambié el original. Una persona lo revisa en AI Orchestra, en Propuestas.\n"
+    );
+    assert_eq!(std::fs::read_to_string(d.path().join("p/.ai-orchestra/cuaderno/piezas/tope.md")).unwrap(), piece(3));
+    let (out, _) = run(&["propuestas"]);
+    assert!(out.contains("  Quién: Un agente\n  Por qué: Tres es poco\n  Estado: espera a que una persona la revise\n"), "{out}");
+    let data: serde_json::Value = serde_json::from_str(&run(&["propuestas", "--json"]).0).unwrap();
+    assert_eq!(
+        (&data["propuestas"][0]["archivo"], &data["propuestas"][0]["cambios"]),
+        (&".ai-orchestra/cuaderno/piezas/tope.md".into(), &1.into())
+    );
 }

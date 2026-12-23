@@ -1,0 +1,528 @@
+//! The tray: what an agent proposes to change, until a person accepts or rejects it.
+//! Proposing never touches the original.
+
+use super::assemble::{Prompt, check_piece};
+use super::piece::Piece;
+use super::store::{Kind, Notebooks, Origin, SaveResult};
+use super::{Diagnostic, FORMAT, is_name, is_piece, name_from};
+use crate::compare::{Stretch, compare};
+use crate::files;
+use crate::index;
+use crate::model::Error;
+use crate::places::{self, INDEX};
+use crate::project::{Project, read_text};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use ts_rs::TS;
+
+const TRAY: &str = "propuestas";
+/// Inside each proposal's folder: what it is about, and the whole file as it would be.
+const ABOUT: &str = "propuesta.toml";
+const FILE: &str = "archivo.md";
+const CONTEXT: &str = ".ai-orchestra/contexto";
+
+/// The only files that can be proposed. The project's code is not among them.
+#[derive(Debug, Clone, PartialEq)]
+enum Target {
+    Piece(String),
+    Prompt(String),
+    Index,
+    Context(String),
+}
+
+impl Target {
+    /// `piezas/mockups.md`, from the app's folder or from the project's.
+    fn parse(path: &str) -> Option<Target> {
+        let path = path.trim().replace('\\', "/");
+        let path = path.trim_start_matches("./");
+        let folders = [".ai-orchestra/cuaderno/", ".ai-orchestra/", ".cuaderno/"];
+        let inner = folders.iter().find_map(|f| path.strip_prefix(f)).unwrap_or(path);
+        if inner == "INDICE.md" {
+            return Some(Target::Index);
+        }
+        let (folder, file) = inner.split_once('/')?;
+        let name = file.strip_suffix(".md").filter(|n| is_name(n))?.to_string();
+        match folder {
+            "piezas" => Some(Target::Piece(name)),
+            "prompts" => Some(Target::Prompt(name)),
+            "contexto" => Some(Target::Context(name)),
+            _ => None,
+        }
+    }
+
+    fn written(&self) -> String {
+        match self {
+            Target::Piece(n) => format!("piezas/{n}.md"),
+            Target::Prompt(n) => format!("prompts/{n}.md"),
+            Target::Index => "INDICE.md".into(),
+            Target::Context(n) => format!("contexto/{n}.md"),
+        }
+    }
+
+    fn in_notebook(&self) -> Option<(Kind, &str)> {
+        match self {
+            Target::Piece(n) => Some((Kind::Piece, n)),
+            Target::Prompt(n) => Some((Kind::Prompt, n)),
+            Target::Index | Target::Context(_) => None,
+        }
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Target::Piece(n) | Target::Prompt(n) | Target::Context(n) => n,
+            Target::Index => "indice",
+        }
+    }
+}
+
+/// What the command receives.
+#[derive(Debug, Clone, Copy)]
+pub struct NewProposal<'a> {
+    /// The file with the proposed version; its name says which one it changes. `-` if it has none.
+    pub file: &'a str,
+    /// Which one it changes, when the name does not say it.
+    pub target: Option<&'a str>,
+    pub text: &'a str,
+    pub author: &'a str,
+    pub reason: &'a str,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct About {
+    #[serde(rename = "formato")]
+    format: i64,
+    #[serde(rename = "archivo")]
+    file: String,
+    /// In the personal tray, the project it is for. Without it, it changes the personal notebook.
+    #[serde(rename = "proyecto", default, skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
+    #[serde(rename = "autor", default)]
+    author: String,
+    #[serde(rename = "motivo", default)]
+    reason: String,
+    /// Milliseconds since 1970.
+    #[serde(rename = "creada", default)]
+    created: u64,
+    /// Fingerprint of the file it wants to change, as it was then. Without it, there was none.
+    #[serde(rename = "huella", default, skip_serializing_if = "Option::is_none")]
+    base: Option<String>,
+}
+
+/// A proposal next to what there is now.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Proposal {
+    pub tray: Origin,
+    pub id: String,
+    pub title: String,
+    /// What it does, in a few words: «Cambia una pieza que usan 4 prompts».
+    pub action: String,
+    /// The file it would write.
+    pub path: String,
+    pub author: String,
+    pub reason: String,
+    /// Milliseconds since 1970.
+    pub created_at: u64,
+    pub errors: Vec<Diagnostic>,
+    /// The file changed after this was proposed.
+    pub outdated: bool,
+    /// The user has not allowed writing in this project's notebook yet.
+    pub needs_approval: bool,
+    /// `None` if the file does not exist yet.
+    pub before: Option<Vec<Stretch>>,
+    pub after: Vec<Stretch>,
+    pub changes: usize,
+    /// The whole proposed text.
+    pub text: String,
+    /// Fingerprint of everything the user is looking at.
+    pub seen: String,
+}
+
+/// What accepting did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Accepted {
+    pub path: String,
+    /// There was an earlier version, which is gone.
+    pub replaced: bool,
+    /// Fingerprints of the index's tasks that were not there before.
+    pub tasks: Vec<String>,
+}
+
+/// Both trays, as seen from a project.
+pub struct Tray<'a> {
+    notebooks: &'a Notebooks,
+    project: Option<&'a Project>,
+}
+
+/// A proposal as it is in its folder.
+struct Found {
+    about: About,
+    target: Target,
+    whose: Origin,
+    text: String,
+}
+
+impl<'a> Tray<'a> {
+    pub fn new(notebooks: &'a Notebooks, project: Option<&'a Project>) -> Self {
+        Self { notebooks, project }
+    }
+
+    /// Checks it and leaves it in the tray. The project's, if it has a notebook; if not, the personal one.
+    pub fn propose(&self, new: &NewProposal) -> Result<Proposal, Error> {
+        let target = guess(new)?;
+        let whose = self.owner(&target)?;
+        self.movable(&target)?;
+        let current = self.current(&target, whose)?;
+        // With the line endings the file already has.
+        let text = new.text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+        let text = if current.as_ref().is_some_and(|c| c.contains("\r\n")) { text.replace('\n', "\r\n") } else { text };
+        let errors = self.check(&target, &text);
+        if !errors.is_empty() {
+            return Err(Error::Invalid(errors));
+        }
+        if current.as_ref() == Some(&text) {
+            return Err(Error::Proposal(format!(
+                "Es igual a `{}`: no hay nada que proponer. Escribe tu versión en otro archivo, sin tocar el original.",
+                target.written()
+            )));
+        }
+        let tray = if whose == Origin::Project && self.has_notebook() { Origin::Project } else { Origin::Personal };
+        let about = About {
+            format: FORMAT,
+            file: target.written(),
+            project: self.project.filter(|_| whose == Origin::Project && tray == Origin::Personal).map(|p| p.root().display().to_string()),
+            author: line(new.author),
+            reason: new.reason.trim().into(),
+            created: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+            base: current.map(|c| files::fingerprint(c.as_bytes())),
+        };
+        let id = self.write(tray, target.name(), &about, &text)?;
+        self.view(tray, &id).ok_or(Error::Unavailable(id))
+    }
+
+    /// The most recent goes first. Also, how many are waiting for another project.
+    pub fn list(&self) -> (Vec<Proposal>, usize) {
+        let mut list = vec![];
+        let mut elsewhere = 0;
+        for tray in [Origin::Project, Origin::Personal] {
+            let Some(folder) = self.folder(tray) else { continue };
+            for e in fs::read_dir(folder).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
+                let Ok(id) = e.file_name().into_string() else { continue };
+                match self.view(tray, &id) {
+                    Some(p) => list.push(p),
+                    None => elsewhere += 1,
+                }
+            }
+        }
+        list.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.id.cmp(&b.id)));
+        (list, elsewhere)
+    }
+
+    /// Writes exactly what the user saw, over the version they saw, and removes the proposal.
+    pub fn accept(&self, tray: Origin, id: &str, seen: &str) -> Result<Accepted, Error> {
+        let (shown, found) = self.same_as_seen(tray, id, seen)?;
+        if !shown.errors.is_empty() {
+            return Err(Error::Invalid(shown.errors));
+        }
+        if shown.outdated {
+            return Err(Error::Proposal(format!("Cambiaste «{}» después de esta propuesta. No lo toqué.", shown.title)));
+        }
+        self.movable(&found.target)?;
+        let current = self.current(&found.target, found.whose)?;
+        let expected = current.as_ref().map(|c| files::fingerprint(c.as_bytes()));
+        let mut tasks = vec![];
+        match (&found.target, found.target.in_notebook()) {
+            (Target::Piece(name), _) => {
+                let saved = self.notebooks.save_piece(found.whose, name, &found.text, expected.as_deref())?;
+                if saved == SaveResult::ChangedOutside {
+                    return Err(Error::ChangedOutside(name.clone()));
+                }
+            }
+            (_, Some((kind, name))) => {
+                self.notebooks.save(found.whose, kind, name, &found.text, expected.as_deref())?;
+            }
+            (target, None) => {
+                let path = self.in_project(target)?;
+                let written = if current.is_some() { files::edit(&path, &found.text) } else { files::create(&path, &found.text) };
+                written.map_err(|e| Error::Proposal(format!("No pude escribir «{}»: {e}. No cambié nada.", shown.path)))?;
+                if *target == Target::Index {
+                    tasks = index::new_tasks(current.as_deref().unwrap_or_default(), &found.text);
+                }
+            }
+        }
+        self.remove(tray, id)?;
+        Ok(Accepted { path: shown.path, replaced: current.is_some(), tasks })
+    }
+
+    /// Only the proposal goes away.
+    pub fn reject(&self, tray: Origin, id: &str) -> Result<(), Error> {
+        self.remove(tray, id)
+    }
+
+    /// The user corrects what was proposed, looking at the current version: from then on it is a change to that one.
+    pub fn edit(&self, tray: Origin, id: &str, text: &str, seen: &str) -> Result<(), Error> {
+        let (_, found) = self.same_as_seen(tray, id, seen)?;
+        let errors = self.check(&found.target, text);
+        if !errors.is_empty() {
+            return Err(Error::Invalid(errors));
+        }
+        let base = self.current(&found.target, found.whose)?.map(|c| files::fingerprint(c.as_bytes()));
+        let folder = self.inside(tray, id)?;
+        files::replace(&folder.join(FILE), text).map_err(save_error)?;
+        files::replace(&folder.join(ABOUT), &about_text(&About { base, ..found.about })?).map_err(save_error)
+    }
+
+    /// The existing one with that name, as the notebook would choose it. A new one goes to the project if it has a notebook.
+    fn owner(&self, target: &Target) -> Result<Origin, Error> {
+        let Some((kind, name)) = target.in_notebook() else {
+            let project = self.project.map(|_| Origin::Project);
+            return project
+                .ok_or_else(|| Error::Proposal("Eso es de un proyecto, y aquí no encuentro ninguno. Usa `--proyecto carpeta`.".into()));
+        };
+        let exists = |o: &Origin| self.notebooks.text(*o, kind, name).is_some();
+        let found = [Origin::Project, Origin::Personal].into_iter().find(exists);
+        Ok(found.unwrap_or(if self.has_notebook() { Origin::Project } else { Origin::Personal }))
+    }
+
+    fn has_notebook(&self) -> bool {
+        self.project.is_some() && self.notebooks.base(Origin::Project).is_some_and(|b| b.is_dir())
+    }
+
+    /// Creating the new folder while the earlier one is in use would leave the project with both.
+    fn movable(&self, target: &Target) -> Result<(), Error> {
+        let waiting = self.project.filter(|_| target.in_notebook().is_none()).and_then(|p| places::must_move_first(p.root()));
+        waiting.map_or(Ok(()), |why| Err(Error::Proposal(why)))
+    }
+
+    fn current(&self, target: &Target, whose: Origin) -> Result<Option<String>, Error> {
+        if let Some((kind, name)) = target.in_notebook() {
+            return self.notebooks.text(whose, kind, name).transpose();
+        }
+        let path = self.in_project(target)?;
+        if path.symlink_metadata().is_err_and(|e| e.kind() == ErrorKind::NotFound) {
+            return Ok(None);
+        }
+        read_text(&path).map(|l| Some(l.text)).ok_or_else(|| Error::NotText(target.written()))
+    }
+
+    fn in_project(&self, target: &Target) -> Result<PathBuf, Error> {
+        let root = self.project.map(Project::root).ok_or_else(|| Error::Unavailable(target.written()))?;
+        let path = match target {
+            Target::Index => root.join(INDEX),
+            other => root.join(CONTEXT).join(format!("{}.md", other.name())),
+        };
+        if files::stays_inside(root, &path) { Ok(path) } else { Err(Error::Unavailable(target.written())) }
+    }
+
+    fn check(&self, target: &Target, text: &str) -> Vec<Diagnostic> {
+        let library = self.notebooks.library();
+        match target {
+            Target::Piece(name) => match Piece::parse(text).and_then(|p| p.named(name)) {
+                Ok(p) => check_piece(&p, &library),
+                Err(errors) => errors,
+            },
+            Target::Prompt(_) => Prompt::parse(text).and_then(|p| p.assemble(&library)).err().unwrap_or_default(),
+            Target::Index => self.project.map(|p| index::check(p, text)).unwrap_or_default(),
+            Target::Context(_) if text.trim().is_empty() => vec![Diagnostic::error(1, "El archivo está vacío.", "")],
+            Target::Context(_) => vec![],
+        }
+    }
+
+    /// `None` if it is for another project.
+    fn view(&self, tray: Origin, id: &str) -> Option<Proposal> {
+        let read = |file: &str| read_text(&self.inside(tray, id).ok()?.join(file)).map(|l| l.text);
+        let about = read(ABOUT).and_then(|t| toml::from_str::<About>(&t).ok());
+        if let (Origin::Personal, Some(p)) = (tray, about.as_ref().and_then(|a| a.project.as_ref()))
+            && self.project.is_none_or(|mine| mine.root() != Path::new(p))
+        {
+            return None;
+        }
+        let text = read(FILE).unwrap_or_default();
+        let found = about.as_ref().and_then(|a| self.found(tray, a.clone(), text.clone()));
+        let (author, reason, created_at) = about.map(|a| (a.author, a.reason, a.created)).unwrap_or_default();
+        let broken = |errors| Proposal {
+            tray,
+            id: id.into(),
+            title: id.into(),
+            action: "No se entiende".into(),
+            path: String::new(),
+            author: author.clone(),
+            reason: reason.clone(),
+            created_at,
+            errors,
+            outdated: false,
+            needs_approval: false,
+            before: None,
+            after: vec![],
+            changes: 0,
+            text: text.clone(),
+            seen: String::new(),
+        };
+        let Some(f) = found else {
+            return Some(broken(vec![Diagnostic::error(
+                1,
+                "A esta propuesta le falta algo o no dice qué cambia.",
+                "Recházala y pide otra.",
+            )]));
+        };
+        let current = match self.current(&f.target, f.whose) {
+            Ok(c) => c,
+            Err(e) => return Some(broken(vec![Diagnostic::error(1, e.to_string(), "")])),
+        };
+        let compared = compare(current.as_deref().unwrap_or_default(), &f.text);
+        let hash = current.as_ref().map(|c| files::fingerprint(c.as_bytes()));
+        let (title, action) = self.describe(&f, current.is_some());
+        Some(Proposal {
+            title,
+            action,
+            path: self.path(&f),
+            errors: self.check(&f.target, &f.text),
+            outdated: hash != f.about.base,
+            needs_approval: f.whose == Origin::Project && f.target.in_notebook().is_some() && !self.notebooks.is_approved(),
+            before: current.is_some().then_some(compared.before),
+            after: compared.after,
+            changes: compared.changes,
+            seen: files::fingerprint(format!("{hash:?} {:?} {}", f.about.base, f.text).as_bytes()),
+            ..broken(vec![])
+        })
+    }
+
+    /// What a project brings can only change that project.
+    fn found(&self, tray: Origin, about: About, text: String) -> Option<Found> {
+        let target = Target::parse(&about.file)?;
+        let whose = if tray == Origin::Project || about.project.is_some() { Origin::Project } else { Origin::Personal };
+        let valid = whose == Origin::Project || target.in_notebook().is_some();
+        valid.then_some(Found { about, target, whose, text })
+    }
+
+    fn describe(&self, f: &Found, exists: bool) -> (String, String) {
+        let name = f.target.name().to_string();
+        let mine = if f.whose == Origin::Personal { "tuyo" } else { "del proyecto" };
+        match &f.target {
+            Target::Piece(_) if !exists => (name, "Pieza nueva".into()),
+            Target::Piece(_) => {
+                let uses = self.notebooks.uses(&name);
+                let prompts = uses.iter().filter(|u| u.kind == Kind::Prompt).count();
+                let used = [(prompts, "prompt"), (uses.len() - prompts, "pieza")];
+                let used: Vec<String> =
+                    used.iter().filter(|(n, _)| *n > 0).map(|(n, noun)| format!("{n} {noun}{}", if *n == 1 { "" } else { "s" })).collect();
+                let verb = if uses.len() == 1 { "usa" } else { "usan" };
+                let who = if used.is_empty() { "que nadie usa todavía".into() } else { format!("que {verb} {}", used.join(" y ")) };
+                (name, format!("Cambia una pieza {who}"))
+            }
+            Target::Prompt(_) => {
+                let title = Prompt::parse(&f.text).map_or(name, |p| p.title);
+                (title, if exists { format!("Cambia un prompt {mine}") } else { "Prompt nuevo".into() })
+            }
+            Target::Index => ("Dónde trabajar".into(), if exists { "Cambia el índice" } else { "Índice nuevo" }.into()),
+            Target::Context(_) => (name, if exists { "Cambia el contexto del proyecto" } else { "Contexto nuevo del proyecto" }.into()),
+        }
+    }
+
+    /// From the project's root, if it is the project's.
+    fn path(&self, f: &Found) -> String {
+        let in_notebook = |(kind, name): (Kind, &str)| Some(self.notebooks.base(f.whose)?.join(kind.folder()).join(format!("{name}.md")));
+        let path = f.target.in_notebook().map_or_else(|| self.in_project(&f.target).ok(), in_notebook).unwrap_or_default();
+        let root = self.project.filter(|_| f.whose == Origin::Project).map(Project::root);
+        root.and_then(|r| path.strip_prefix(r).ok()).unwrap_or(&path).display().to_string().replace('\\', "/")
+    }
+
+    fn same_as_seen(&self, tray: Origin, id: &str, seen: &str) -> Result<(Proposal, Found), Error> {
+        let changed = || Error::Proposal("La propuesta o el archivo cambió desde que lo viste. No toqué nada: revísalo otra vez.".into());
+        let shown = self.view(tray, id).ok_or_else(changed)?;
+        let about = read_text(&self.inside(tray, id)?.join(ABOUT)).and_then(|l| toml::from_str(&l.text).ok()).ok_or_else(changed)?;
+        let found = self.found(tray, about, shown.text.clone()).ok_or_else(changed)?;
+        if shown.seen == seen { Ok((shown, found)) } else { Err(changed()) }
+    }
+
+    fn folder(&self, tray: Origin) -> Option<PathBuf> {
+        let folder = self.notebooks.base(tray)?.join(TRAY);
+        let safe = tray == Origin::Personal || self.project.is_some_and(|p| files::stays_inside(p.root(), &folder));
+        safe.then_some(folder)
+    }
+
+    /// The folder of a proposal, which is never a shortcut to somewhere else.
+    fn inside(&self, tray: Origin, id: &str) -> Result<PathBuf, Error> {
+        let missing = || Error::Unavailable(id.into());
+        let folder = self.folder(tray).ok_or_else(missing)?;
+        let path = folder.join(id);
+        let plain = !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\', ':']);
+        let links = || [&path, &path.join(ABOUT), &path.join(FILE)].iter().any(|p| p.is_symlink());
+        if plain && path.is_dir() && !links() { Ok(path) } else { Err(missing()) }
+    }
+
+    /// Never over another one.
+    fn write(&self, tray: Origin, name: &str, about: &About, text: &str) -> Result<String, Error> {
+        let folder = self.folder(tray).ok_or_else(|| Error::Unavailable(TRAY.into()))?;
+        fs::create_dir_all(&folder).map_err(save_error)?;
+        // Git only sees what the user accepts.
+        match files::create(&folder.join(".gitignore"), "*\n") {
+            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(save_error(e)),
+            _ => {}
+        }
+        for n in 1.. {
+            let id = if n == 1 { name.to_string() } else { format!("{name}-{n}") };
+            match fs::create_dir(folder.join(&id)) {
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+                other => other.map_err(save_error)?,
+            }
+            // What it is about goes last: without it, a proposal is not complete.
+            files::create(&folder.join(&id).join(FILE), text).map_err(save_error)?;
+            files::create(&folder.join(&id).join(ABOUT), &about_text(about)?).map_err(save_error)?;
+            return Ok(id);
+        }
+        unreachable!("there is always a free number")
+    }
+
+    /// Only the files a proposal has. If someone left something else there, it stays.
+    fn remove(&self, tray: Origin, id: &str) -> Result<(), Error> {
+        let folder = self.inside(tray, id)?;
+        for file in [ABOUT, FILE] {
+            match fs::remove_file(folder.join(file)) {
+                Err(e) if e.kind() != ErrorKind::NotFound => return Err(save_error(e)),
+                _ => {}
+            }
+        }
+        fs::remove_dir(&folder).map_err(save_error)
+    }
+}
+
+/// Which file it changes: what was said, or what its name and its text tell.
+fn guess(new: &NewProposal) -> Result<Target, Error> {
+    if let Some(t) = new.target {
+        let only = "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md` o `contexto/nombre.md`";
+        return Target::parse(t).ok_or_else(|| {
+            Error::Proposal(format!("No puedo proponer cambios a «{t}». {only}, con minúsculas sin acento, números y guiones."))
+        });
+    }
+    let path = new.file.replace('\\', "/");
+    let mut parts = path.rsplit('/');
+    let (file, folder) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+    if let Some(t) = Target::parse(file).or_else(|| Target::parse(&format!("{folder}/{file}"))) {
+        return Ok(t);
+    }
+    let name = file.strip_suffix(".md").filter(|n| is_name(n));
+    if is_piece(new.text) {
+        return Ok(Target::Piece(Piece::parse(new.text).map_err(Error::Invalid)?.name));
+    }
+    if new.text.trim_start_matches('\u{feff}').starts_with("+++") {
+        let title = Prompt::parse(new.text).map_err(Error::Invalid)?.title;
+        return Ok(Target::Prompt(name.map_or_else(|| name_from(&title), String::from)));
+    }
+    Err(Error::Proposal("No sé qué archivo quieres cambiar. Dilo con `--para`, por ejemplo `--para contexto/arquitectura.md`.".into()))
+}
+
+fn about_text(about: &About) -> Result<String, Error> {
+    toml::to_string(about).map_err(|e| Error::Notebook(e.to_string()))
+}
+
+fn line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn save_error(e: std::io::Error) -> Error {
+    Error::Proposal(format!("No pude cambiar la bandeja de propuestas: {e}"))
+}

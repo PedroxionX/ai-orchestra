@@ -1,16 +1,9 @@
 import { Check, FolderOpen, Lock, Search, TriangleAlert, Unlink } from "lucide-react";
 import { useState } from "react";
 import { plural, withTilde } from "@/lib/look";
+import { when } from "@/lib/when";
 import type { RecentProject } from "@/types/RecentProject";
 import type { Startup } from "@/types/Startup";
-
-function when(ms: number): string {
-  const date = new Date(ms);
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (days === 0) return `hoy, ${date.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`;
-  if (days === 1) return "ayer";
-  return date.toLocaleDateString("es-MX", { day: "numeric", month: "long", ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-}
 
 function Status({ project }: { project: RecentProject }) {
   if (!project.exists) return <span className="tag error"><Unlink />No se encuentra</span>;

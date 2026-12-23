@@ -11,6 +11,7 @@ use common::{contents, open, temp_project, write_files};
 use std::path::Path;
 
 const INDEX: &str = ".ai-orchestra/INDICE.md";
+const GUIDE: &str = app_core::places::GUIDE;
 
 /// A copy of one of the examples, which are never changed.
 fn copy_of(name: &str) -> tempfile::TempDir {
@@ -102,7 +103,7 @@ fn both_examples_get_an_index_that_leads_to_the_right_folder() {
 fn an_almost_empty_folder_says_what_it_does_not_know() {
     let d = temp_project(&[("notas.txt", "algo")]);
     let p = plan(&open(&d)).unwrap();
-    assert_eq!(paths(&p), [INDEX, "AGENTS.md"]);
+    assert_eq!(paths(&p), [INDEX, "AGENTS.md", GUIDE]);
     for label in ["Tecnologías", "Zonas", "Cómo se prueba", "Guías"] {
         assert!(finding(&p, label).2, "{label}: {:?}", finding(&p, label));
     }
@@ -148,7 +149,7 @@ fn every_fact_says_where_it_comes_from() {
     assert_eq!(value, "pnpm test; pytest, desde api/; make test, desde herramientas/");
     assert_eq!(source, "package.json, api/pyproject.toml, herramientas/Makefile");
     let agents = &file(&p, "AGENTS.md").text;
-    let expected = "# Mi tienda\n\nAntes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).\n\n## Comandos\n\n- Probar: `pnpm test`\n- Probar: `pytest`, desde `api/`\n- Probar: `make test`, desde `herramientas/`\n- Compilar: `pnpm build`\n- Iniciar: `pnpm dev`\n- Revisar: `make lint`, desde `herramientas/`\n\n## Documentos\n\n- [docs/](docs/): 1 documento\n";
+    let expected = "# Mi tienda\n\nAntes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).\n\nPara usar piezas, o proponer cambios a ellas y al índice: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md).\n\n## Comandos\n\n- Probar: `pnpm test`\n- Probar: `pytest`, desde `api/`\n- Probar: `make test`, desde `herramientas/`\n- Compilar: `pnpm build`\n- Iniciar: `pnpm dev`\n- Revisar: `make lint`, desde `herramientas/`\n\n## Documentos\n\n- [docs/](docs/): 1 documento\n";
     assert_eq!(agents, expected);
     let index = &file(&p, INDEX).text;
     assert!(index.contains("- Entra a: src/ui/\n- Prueba: pnpm test\n"), "{index}");
@@ -209,7 +210,7 @@ fn symlinks_are_followed_inside_and_never_outside() {
         let d = temp_project(&[("a/x.rs", ""), (real, "# Hola\n")]);
         symlink(real, d.path().join(link)).unwrap();
         let p = plan(&open(&d)).unwrap();
-        assert_eq!(paths(&p), [INDEX, real]);
+        assert_eq!(paths(&p), [INDEX, real, GUIDE]);
         accept(d.path(), &p.files).unwrap();
         assert!(d.path().join(link).is_symlink());
         assert!(paths(&plan(&open(&d)).unwrap()).is_empty());
@@ -246,7 +247,7 @@ fn if_something_changed_after_it_was_shown_nothing_is_written() {
 
 #[test]
 fn the_link_goes_before_any_other() {
-    let line = "Antes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).";
+    let line = "Antes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).\n\nPara usar piezas, o proponer cambios a ellas y al índice: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md).";
     let place = |text: &str| {
         let d = temp_project(&[("a/x.rs", ""), ("docs/a.md", ""), ("AGENTS.md", text)]);
         let p = plan(&open(&d)).unwrap();

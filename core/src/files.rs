@@ -46,3 +46,16 @@ pub fn edit(path: &Path, text: &str) -> io::Result<()> {
     }
     unreachable!("there is always a free number")
 }
+
+/// Never over an existing file, even if it has just appeared.
+pub fn create(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let written = std::fs::File::create_new(path)?.write_all(text.as_bytes());
+    if written.is_err() {
+        // Half a file is worse than none.
+        let _ = std::fs::remove_file(path);
+    }
+    written
+}

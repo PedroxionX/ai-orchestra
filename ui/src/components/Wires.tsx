@@ -24,7 +24,7 @@ export function Wires({ host, links }: { host: RefObject<HTMLElement | null>; li
           const [x1, x2] = [a.right - base.left, b.left - base.left - 3];
           const middle = (r: DOMRect) => r.top - base.top + r.height / 2;
           // The sheet is taller than the tiles: leave it at the height of whatever it leads to.
-          const inside = (r: DOMRect, y: number) => Math.min(r.bottom - base.top - 24, Math.max(r.top - base.top + 24, y));
+          const inside = (r: DOMRect, y: number) => r.height < 48 ? middle(r) : Math.min(r.bottom - base.top - 24, Math.max(r.top - base.top + 24, y));
           const [y1, y2] = a.height > b.height ? [inside(a, middle(b)), middle(b)] : [middle(a), inside(b, middle(a))];
           const reach = Math.max(14, (x2 - x1) / 2);
           return [{ d: `M${x1} ${y1}C${x1 + reach} ${y1} ${x2 - reach} ${y2} ${x2} ${y2}`, link, x: (x1 + x2) / 2, y: (y1 + y2) / 2 }];

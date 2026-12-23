@@ -32,7 +32,7 @@ export function ProjectIndex({ project, hidden, onNotice }: { project: Project; 
   const changedOutside = draft !== null && (outside || (data !== null && data.hash !== draft.base.hash));
 
   const change = (next: Zone[]) => index && setDraft({ base: index, zones: next });
-  const edit = (n: number, fields: Partial<Zone>) => change(zones.map((z, i) => (i === n ? { ...z, ...fields, detected: false } : z)));
+  const edit = (n: number, fields: Partial<Zone>) => change(zones.map((z, i) => (i === n ? { ...z, ...fields, detected: false, from_agent: false } : z)));
   const add = (zone: Zone) => {
     change([...zones, zone]);
     setOpen(zones.length);
@@ -159,7 +159,7 @@ function ZoneRow({ zone, review, open, onToggle, onEdit, onRemove }: { zone: Zon
 function ZoneForm({ zone, onEdit, onRemove }: { zone: Zone; onEdit: (fields: Partial<Zone>) => void; onRemove: () => void }) {
   // While writing, a comma at the end is not yet another path.
   const [read, setRead] = useState(zone.read.join(", "));
-  const origin = zone.raw === "" ? "Lo acabas de anotar" : zone.detected ? "Detectado por la aplicación" : "Escrito a mano";
+  const origin = zone.raw === "" ? "Lo acabas de anotar" : zone.from_agent ? "Propuesto por un agente, aprobado por ti" : zone.detected ? "Detectado por la aplicación" : "Escrito a mano";
   return (
     <form onSubmit={(e) => e.preventDefault()}>
       <Field label="Para qué tarea" note={origin} full value={zone.task} onChange={(task) => onEdit({ task })} placeholder="Cambiar cómo se cobra" focus={zone.raw === ""} />

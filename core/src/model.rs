@@ -195,6 +195,8 @@ pub enum Error {
     Move(String),
     #[error("{0}")]
     Prepare(String),
+    #[error("{0}")]
+    Proposal(String),
     #[error("No pude guardar en el cuaderno: {0}")]
     Notebook(String),
     #[error("«{0}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.")]

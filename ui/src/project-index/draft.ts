@@ -9,7 +9,7 @@ export interface Draft {
   zones: Zone[];
 }
 
-export const EMPTY: Zone = { task: "", enter: "", read: [], test: "", limit: "", extra: "", raw: "", detected: false };
+export const EMPTY: Zone = { task: "", enter: "", read: [], test: "", limit: "", extra: "", raw: "", detected: false, from_agent: false };
 
 export const splitPaths = (text: string) => text.split(",").map((p) => p.trim()).filter(Boolean);
 

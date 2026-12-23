@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`. También el índice, la preparación de un proyecto y el [instalador para Linux](instalar.md).
+**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`. También el índice, la preparación de un proyecto, el [instalador para Linux](instalar.md) y la bandeja de propuestas.
 
 ## 1. Partes del sistema
 
@@ -327,9 +327,29 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
-- **Propuesta:** trae el archivo propuesto, quién lo hizo, por qué y la huella de lo que quiere cambiar. Si tú lo cambiaste mientras tanto, avisa antes de aceptar.
-- **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial.
-- **Git:** `propuestas/` se ignora por defecto; lo demás se puede versionar.
+- **Git:** `propuestas/` se ignora por defecto, con un `.gitignore` dentro de ella; lo demás se puede versionar.
+
+### Propuestas
+
+`ai-orchestra proponer` valida y deja una carpeta en `propuestas/`, con el archivo completo y `propuesta.toml`. La lógica está en `core/src/notebook/proposals.rs`.
+
+```toml
+formato = 1
+archivo = "piezas/mockups.md"
+autor = "Claude Code"
+motivo = "Seis propuestas son demasiadas."
+creada = 1798000000000
+huella = "…"
+```
+
+- **Qué se puede proponer:** `piezas/`, `prompts/`, `INDICE.md` y `contexto/`. Nada más: ni código, ni `AGENTS.md`.
+- **Qué cambia:** lo dice el nombre del archivo, o `--para`. Si la pieza o el prompt ya existe, cambia ese, con la misma preferencia que el cuaderno: primero el del proyecto.
+- **A qué bandeja va:** a la del proyecto, si lo que cambia es del proyecto y este tiene cuaderno. Si no, a la personal, que anota para qué proyecto es.
+- **Confianza:** una propuesta que ya venía en un proyecto solo puede cambiar ese proyecto. Se revisa otra vez al mostrarla y al aceptarla.
+- **Huella:** es la del archivo cuando se propuso. Si lo cambiaste después, no se puede aceptar. Al corregirla en la pantalla, viendo tu versión actual, pasa a ser un cambio sobre esa.
+- **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial. Solo se escribe lo que estaba en pantalla.
+- **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
+- **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. La de este repositorio es la misma que `init` copia en otros proyectos, y una prueba comprueba sus ejemplos.
 
 ### Comando para agentes
 
@@ -338,7 +358,8 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 | `ai-orchestra piezas [nombre]` | Lista piezas y opciones, también las personales. |
 | `ai-orchestra validar archivo.md` | Dice si está bien y, si no, qué corregir. |
 | `ai-orchestra armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
-| `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Todavía no existe. |
+| `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--autor` y `--para`. |
+| `ai-orchestra propuestas` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Ver abajo. |
 | `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
@@ -352,12 +373,13 @@ Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplica
 | Archivo | Si no existe | Si ya existe |
 |---|---|---|
 | `.ai-orchestra/INDICE.md` | Se crea con las carpetas que importan | Se agregan solo las que falten |
-| `AGENTS.md` | Se crea corto: enlace al índice, órdenes y documentos | Se agrega solo el enlace al índice, antes de cualquier otro |
+| `AGENTS.md` | Se crea corto: enlaces al índice y al cuaderno, órdenes y documentos | Se agregan solo los enlaces que falten, antes de cualquier otro |
+| `.ai-orchestra/cuaderno/CUADERNO.md` | Se crea | No se toca |
 | `CLAUDE.md` | No se crea | Si no importa `AGENTS.md`, se agrega `@AGENTS.md`: con un `CLAUDE.md`, Claude Code no lee el otro |
 
 - **Qué carpetas:** las que tienen guía propia, las que son un módulo (`package.json`, `Cargo.toml`…), las marcadas como importantes y las que tienen archivos de trabajo. Como mucho diez.
 - **No inventa:** una tarea detectada dice «Cambiar algo de…» con el nombre de la carpeta, y una orden para probar solo se anota si sirve para lo que hay ahí. Los límites los pone una persona.
-- **Lo que pide criterio** va en un encargo para copiar. `.ai-orchestra/contexto/` no se crea solo: lo propone el agente si hay algo que otro no descubriría.
+- **Lo que pide criterio** va en un encargo para copiar. `.ai-orchestra/contexto/` no se crea solo: lo propone el agente, con `proponer`, si hay algo que otro no descubriría.
 - **Al aceptar** se vuelve a calcular todo. Si algo cambió desde que se mostró, no se escribe nada.
 
 El índice es Markdown y se puede escribir a mano. Lo que la aplicación no entiende se queda como está:

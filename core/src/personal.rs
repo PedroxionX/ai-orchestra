@@ -2,6 +2,7 @@
 
 use crate::claude::{OutsidePlace, Permissions};
 use crate::files;
+use crate::index::Zone;
 use crate::model::Error;
 use crate::notebook::Notebooks;
 use crate::places;
@@ -11,6 +12,7 @@ use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
 const MAX_RECENT: usize = 12;
+const MAX_TASKS: usize = 500;
 
 pub struct Personal {
     folder: PathBuf,
@@ -24,6 +26,8 @@ pub struct PersonalState {
     pub permissions: GrantedPermissions,
     /// Projects whose notebook the user allowed to be written.
     pub notebooks: Vec<String>,
+    /// Fingerprints of the index's tasks that came from an agent.
+    pub agent_tasks: Vec<String>,
     /// The last one opened goes first.
     pub recent: Vec<RecentProject>,
 }
@@ -150,6 +154,20 @@ impl Personal {
     pub fn approve(&mut self, root: &Path) {
         if !self.approved(root) {
             self.state.notebooks.push(root.display().to_string());
+        }
+    }
+
+    /// Remembers which tasks an agent proposed, the most recent ones.
+    pub fn remember_tasks(&mut self, tasks: Vec<String>) {
+        let list = &mut self.state.agent_tasks;
+        list.extend(tasks);
+        list.drain(..list.len().saturating_sub(MAX_TASKS));
+    }
+
+    /// Says which tasks came from an agent and nobody has changed since.
+    pub fn mark_tasks(&self, zones: &mut [Zone]) {
+        for z in zones {
+            z.from_agent = self.state.agent_tasks.contains(&files::fingerprint(z.raw.as_bytes()));
         }
     }
 

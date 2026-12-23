@@ -1,0 +1,81 @@
+# Cuaderno
+
+Un prompt se arma con texto libre y piezas: partes que se reutilizan y dicen qué son. Aquí está cómo usarlas, cómo diseñar una y cómo proponerla. No escribas directo en `piezas/`, `prompts/`, `INDICE.md` ni `contexto/`: propón, y una persona decide.
+
+## Usar una pieza
+
+`ai-orchestra piezas` muestra las que hay, con sus opciones y un ejemplo para copiar. En el prompt, cada una va en su propio bloque, pegado al margen:
+
+````markdown
++++
+formato = 1
+titulo = "Ordenar la página de inicio"
++++
+
+Ordena la página de inicio.
+
+```pieza limites
+no_tocar = ["el menú"]
+```
+````
+
+`ai-orchestra armar prompt.md` enseña el texto final.
+
+## Cuándo conviene una pieza
+
+- **Reutilizable:** la misma indicación sirve en varios prompts.
+- **Propia de un prompt:** solo sirve ahí. Va dentro del prompt, en un bloque `pieza-propia`, con qué es, un título y su texto:
+
+````markdown
+```pieza-propia contexto Lo que ya medí
+La página tarda 4 segundos en abrir.
+```
+````
+
+- **Texto libre:** el encargo mismo. No lo conviertas en pieza.
+
+## Diseñar una pieza
+
+1. Una sola idea. Si dice dos cosas, son dos piezas.
+2. `proposito` dice qué es: `objetivo`, `contexto`, `instrucciones`, `restricciones`, `rol`, `herramientas`, `entrega` o `terminado-cuando`. Si ninguno queda, inventa otro en minúsculas, con guiones.
+3. Agrega una opción solo si de verdad cambia entre prompts. Lo fijo va en el texto.
+4. `{{opcion}}` pone su valor. Con `frase`, la frase aparece solo si la opción tiene valor.
+5. El nombre va en minúsculas sin acento, con guiones, y es el del archivo.
+
+Ejemplo completo, `resumen-corto.md`:
+
+````markdown
++++
+formato = 1
+nombre = "resumen-corto"
+descripcion = "Cómo quiero el resumen al terminar"
+proposito = "entrega"
+principal = "renglones"
+
+[opciones.renglones]
+etiqueta = "Máximo de renglones"
+tipo = "numero"
+minimo = 3
+maximo = 20
+inicial = 8
+
+[opciones.pendientes]
+etiqueta = "Decir primero lo que falta"
+tipo = "si_no"
+inicial = true
+frase = "Di primero lo que no probaste o quedó a medias."
++++
+
+Al terminar, resume en {{renglones}} renglones o menos qué cambió y cómo lo reviso. {{pendientes}}
+````
+
+Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `si_no`, `una` y `varias` (con `valores`), y `lista`. Con `obligatoria = true` no se puede dejar vacía. La `principal` se puede escribir junto al nombre: `pieza resumen-corto 5`.
+
+## Validar y proponer
+
+1. Escribe la versión completa en un archivo aparte, fuera de `.ai-orchestra/`. Para cambiar algo que ya existe, parte de una copia con el mismo nombre.
+2. `ai-orchestra validar resumen-corto.md` dice qué corregir, con su línea.
+3. `ai-orchestra proponer resumen-corto.md --autor "tu nombre" --motivo "por qué hace falta"` la deja en la bandeja.
+4. Avisa a la persona y espera. La revisa en AI Orchestra, en Propuestas. `ai-orchestra propuestas` dice cuáles siguen ahí.
+
+También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--para contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.

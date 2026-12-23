@@ -44,7 +44,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn folder(self) -> &'static str {
+    pub(super) fn folder(self) -> &'static str {
         match self {
             Kind::Piece => "piezas",
             Kind::Prompt => "prompts",
@@ -127,6 +127,10 @@ impl Notebooks {
     pub fn with_approval(mut self, approved: bool) -> Self {
         self.approved = approved;
         self
+    }
+
+    pub(super) fn is_approved(&self) -> bool {
+        self.approved
     }
 
     pub fn pieces(&self) -> Vec<Stored<Piece>> {
@@ -333,7 +337,7 @@ impl Notebooks {
     }
 
     /// `None` if it does not exist.
-    fn text(&self, origin: Origin, kind: Kind, name: &str) -> Option<Result<String, Error>> {
+    pub(super) fn text(&self, origin: Origin, kind: Kind, name: &str) -> Option<Result<String, Error>> {
         if starts_with_initial(origin, kind, &self.base(origin)?.join(kind.folder())) {
             return INITIAL_PIECES.iter().find(|(n, _)| *n == name).map(|(_, t)| Ok(t.to_string()));
         }

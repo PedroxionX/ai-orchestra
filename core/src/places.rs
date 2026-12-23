@@ -12,6 +12,8 @@ use ts_rs::TS;
 pub const FOLDER: &str = ".ai-orchestra";
 /// Where to work, by task. It is the first thing `AGENTS.md` links to.
 pub const INDEX: &str = ".ai-orchestra/INDICE.md";
+/// How an agent uses and designs pieces.
+pub const GUIDE: &str = ".ai-orchestra/cuaderno/CUADERNO.md";
 const OLD_FOLDER: &str = ".cuaderno";
 /// The app's folder inside the user's data folder.
 const PERSONAL: &str = "ai-orchestra";
@@ -101,6 +103,12 @@ pub fn pending(whose: Origin, base: &Path) -> Option<Move> {
         });
     }
     Some(m)
+}
+
+/// Why nothing can be written yet in the new folder: the project still uses the earlier one.
+pub(crate) fn must_move_first(root: &Path) -> Option<String> {
+    let waiting = !root.join(FOLDER).exists() && pending(Origin::Project, root).is_some();
+    waiting.then(|| "Este proyecto todavía usa la carpeta con el nombre anterior. Primero múdala: la ventana lo ofrece al abrir el proyecto y, en la terminal, `ai-orchestra mudar`.".into())
 }
 
 fn destination(whose: Origin, from: &str) -> String {

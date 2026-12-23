@@ -1,4 +1,4 @@
-import { BookOpen, Boxes, Check, ChevronDown, FolderOpen, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
+import { BookOpen, Boxes, Check, ChevronDown, FolderOpen, Inbox, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
 import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,16 +13,18 @@ import { IssueRow } from "./IssueList";
 
 const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
-export type Section = "project" | "notebook";
+export type Section = "project" | "notebook" | "proposals";
 const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen]] as const;
 
-export function TopBar({ project, home, recent, appearance, narrow, section, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
+export function TopBar({ project, home, recent, appearance, narrow, section, proposals, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
   project: Project;
   home: string;
   recent: RecentProject[];
   appearance: Appearance;
   narrow: boolean;
   section: Section;
+  /** How many wait for an answer. */
+  proposals: number;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onOpen: (path: string) => void;
@@ -73,6 +75,9 @@ export function TopBar({ project, home, recent, appearance, narrow, section, onS
             {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => { setShowIssues(false); onIssue(i); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
           </PopoverContent>
         </Popover>
+        <button type="button" className="nav px-2!" title="Propuestas de agentes" aria-label={`Propuestas: ${proposals}`} aria-current={section === "proposals" ? "page" : undefined} onClick={() => onSection("proposals")}>
+          <Inbox className="size-4" />{proposals > 0 && <span className="count brand">{proposals}</span>}
+        </button>
       </div>
     </header>
   );

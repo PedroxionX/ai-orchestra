@@ -21,6 +21,7 @@ import type { ProjectView } from "@/types/ProjectView";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { SaveResult } from "@/types/SaveResult";
 import type { Startup } from "@/types/Startup";
+import type { TrayState } from "@/types/TrayState";
 import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
 
@@ -42,6 +43,11 @@ export const core = {
   saveIndex: (zones: Zone[], expected: string) => invoke<SaveResult>("save_index", { zones, expected }),
   preparation: () => invoke<Plan>("preparation"),
   acceptPreparation: (seen: PlannedFile[]) => invoke<void>("accept_preparation", { seen }),
+  proposals: () => invoke<TrayState>("proposals"),
+  /** Says whether an earlier version was replaced. */
+  acceptProposal: (tray: Origin, id: string, seen: string) => invoke<boolean>("accept_proposal", { tray, id, seen }),
+  rejectProposal: (tray: Origin, id: string) => invoke<void>("reject_proposal", { tray, id }),
+  editProposal: (tray: Origin, id: string, content: string, seen: string) => invoke<void>("edit_proposal", { tray, id, content, seen }),
   approveNotebook: () => invoke<void>("approve_notebook"),
   readPrompt: (origin: Origin, name: string) => invoke<PromptDocument>("read_prompt", { origin, name }),
   createPrompt: (origin: Origin, title: string) => invoke<string>("create_prompt", { origin, title }),

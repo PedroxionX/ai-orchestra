@@ -4,7 +4,7 @@
 use crate::detect::{Place, Rules};
 use crate::files;
 use crate::model::*;
-use crate::notebook::SaveResult;
+use crate::notebook::{Diagnostic, SaveResult};
 use crate::paths;
 use crate::places::INDEX;
 use crate::project::{Project, read_text};
@@ -31,6 +31,8 @@ pub struct Zone {
     pub raw: String,
     /// It says exactly what the app found by itself.
     pub detected: bool,
+    /// An agent proposed it and the user accepted it as it is.
+    pub from_agent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -231,6 +233,39 @@ pub fn save(p: &Project, zones: &[Zone], expected: &str) -> Result<SaveResult, E
     let text = if current.text.contains("\r\n") { text.replace('\n', "\r\n") } else { text };
     files::edit(&path, &text).map_err(|e| Error::Prepare(format!("No pude guardar el índice: {e}")))?;
     Ok(SaveResult::Saved(files::fingerprint(text.as_bytes())))
+}
+
+/// What is wrong with a whole index someone else wrote.
+pub(crate) fn check(p: &Project, text: &str) -> Vec<Diagnostic> {
+    let index = parse(text);
+    let line = |part: &str| text.lines().position(|l| l.contains(part)).map_or(1, |n| n as u32 + 1);
+    let mut errors = vec![];
+    if index.zones.is_empty() {
+        errors.push(Diagnostic::error(
+            1,
+            "No tiene ninguna tarea.",
+            "Cada una empieza con `## Para qué tarea` y sigue con `- Entra a: carpeta/`.",
+        ));
+    }
+    for z in &index.zones {
+        if z.task.is_empty() || z.enter.is_empty() {
+            let first = z.raw.lines().next().unwrap_or_default();
+            errors.push(Diagnostic::error(
+                line(first),
+                format!("A «{}» le falta decir para qué es o a dónde entra.", z.task),
+                "Agrega `- Entra a: carpeta/`.",
+            ));
+        }
+        errors.extend(z.missing(p).iter().map(|path| Diagnostic::error(line(path), format!("`{path}` no existe."), "Corrige la ruta.")));
+    }
+    errors
+}
+
+/// Fingerprints of the tasks that were not in the earlier version.
+pub(crate) fn new_tasks(before: &str, after: &str) -> Vec<String> {
+    let old = parse(before).zones;
+    let new = parse(after).zones.into_iter().filter(|z| !old.iter().any(|o| o.raw == z.raw));
+    new.map(|z| files::fingerprint(z.raw.as_bytes())).collect()
 }
 
 /// The index must not grow old in silence.

@@ -5,8 +5,8 @@ use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::model::Error;
 use app_core::notebook::{
-    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, SaveResult, Values,
-    check_piece, piece_from_text, preview, with_purpose,
+    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, Proposal, SaveResult, Tray,
+    Values, check_piece, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, data_folder, home};
 use app_core::places::{self, Move};
@@ -217,7 +217,11 @@ fn accept_move(seen: Move, app: State<AppState>) -> Reply<()> {
 /// Where to work, by task. `None` if the project has no index yet.
 #[tauri::command(async)]
 fn project_index(app: State<AppState>) -> Reply<Option<IndexView>> {
-    index::view(&*app.project()?).map_err(text)
+    let mut view = index::view(&*app.project()?).map_err(text)?;
+    if let Some(v) = &mut view {
+        app.personal().mark_tasks(&mut v.zones);
+    }
+    Ok(view)
 }
 
 /// How the tasks would be written, while the user edits them.
@@ -242,6 +246,58 @@ fn preparation(app: State<AppState>) -> Reply<Plan> {
 #[tauri::command(async)]
 fn accept_preparation(seen: Vec<PlannedFile>, app: State<AppState>) -> Reply<()> {
     prepare::accept(app.project()?.root(), &seen).map_err(text)
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+struct TrayState {
+    proposals: Vec<Proposal>,
+    /// How many wait for other projects.
+    elsewhere: usize,
+    /// Where the project's notebook is, or would be.
+    folder: String,
+}
+
+impl AppState {
+    /// With the project as it is now: what is accepted must be what was seen.
+    fn with_tray<T>(&self, action: impl FnOnce(&Tray, &Notebooks) -> Result<T, Error>) -> Reply<T> {
+        let project = Project::open(self.project()?.root()).map_err(text)?;
+        let notebooks = self.notebooks()?;
+        action(&Tray::new(&notebooks, Some(&project)), &notebooks).map_err(text)
+    }
+}
+
+/// What agents have proposed for this project and for the personal notebook.
+#[tauri::command(async)]
+fn proposals(app: State<AppState>) -> Reply<TrayState> {
+    app.with_tray(|tray, notebooks| {
+        let (proposals, elsewhere) = tray.list();
+        let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
+        Ok(TrayState { proposals, elsewhere, folder })
+    })
+}
+
+/// Called with the fingerprint of what the user saw. Says whether an earlier version was replaced.
+#[tauri::command(async)]
+fn accept_proposal(tray: Origin, id: String, seen: String, app: State<AppState>) -> Reply<bool> {
+    let done = app.with_tray(|t, _| t.accept(tray, &id, &seen))?;
+    if !done.tasks.is_empty() {
+        let mut p = app.personal();
+        p.remember_tasks(done.tasks);
+        // The index is already saved: not remembering who wrote it is not a failure.
+        let _ = p.save();
+    }
+    Ok(done.replaced)
+}
+
+#[tauri::command(async)]
+fn reject_proposal(tray: Origin, id: String, app: State<AppState>) -> Reply<()> {
+    app.with_tray(|t, _| t.reject(tray, &id))
+}
+
+#[tauri::command(async)]
+fn edit_proposal(tray: Origin, id: String, content: String, seen: String, app: State<AppState>) -> Reply<()> {
+    app.with_tray(|t, _| t.edit(tray, &id, &content, &seen))
 }
 
 /// Called after the user saw which folder it is and accepted.
@@ -363,6 +419,10 @@ fn main() {
             save_index,
             preparation,
             accept_preparation,
+            proposals,
+            accept_proposal,
+            reject_proposal,
+            edit_proposal,
             approve_notebook,
             read_prompt,
             create_prompt,

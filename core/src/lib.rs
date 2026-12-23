@@ -1,6 +1,7 @@
 //! The core of the explorer and the notebook. It knows nothing about screens and never runs what it reads.
 
 pub mod claude;
+mod compare;
 pub mod config;
 mod detect;
 mod files;
@@ -19,6 +20,7 @@ mod uml;
 mod view;
 mod watch;
 
+pub use compare::Stretch;
 pub use project::{FileContent, FileText, LinkTarget, Project};
 pub use view::ProjectView;
 pub use watch::{ProjectWatcher, watch};

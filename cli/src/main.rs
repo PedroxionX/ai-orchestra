@@ -1,8 +1,11 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
 use app_core::claude::{When, instructions};
-use app_core::model::Severity;
-use app_core::notebook::{Diagnostic, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Stored, check_piece, list_of};
+use app_core::model::{Error, Severity};
+use app_core::notebook::{
+    Diagnostic, NewProposal, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray, check_piece, is_piece,
+    list_of,
+};
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
@@ -19,11 +22,16 @@ No cambia ningún archivo sin que una persona lo acepte.
   ai-orchestra piezas [nombre]      Las piezas y sus opciones, también las personales
   ai-orchestra validar archivo.md   Dice si un prompt o una pieza está bien y, si no, qué corregir
   ai-orchestra armar archivo.md     El texto final de un prompt, con cada parte en su etiqueta
+  ai-orchestra proponer archivo.md --motivo \"…\"
+                                    Deja un cambio en la bandeja, sin tocar el original; una persona decide
+  ai-orchestra propuestas           Lo que hay en la bandeja, quién lo propuso y por qué
   ai-orchestra mapa [carpeta]       Qué hay en una carpeta y qué instrucciones recibe ahí un agente
   ai-orchestra init                 Prepara el proyecto: guía de entrada e índice de dónde trabajar, si aceptas
   ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
 
   --solo-texto                      Al armar, sin etiquetas
+  --autor \"nombre\"                  Al proponer, quién lo hace
+  --para archivo                    Al proponer, qué cambia, si el nombre no lo dice: contexto/arquitectura.md
   --json                            La respuesta como datos
   --proyecto carpeta                El proyecto; si no, se busca desde donde estás
 
@@ -55,6 +63,9 @@ struct Args {
     order: Vec<String>,
     json: bool,
     only_text: bool,
+    author: Option<String>,
+    reason: Option<String>,
+    target: Option<String>,
     project: Option<PathBuf>,
 }
 
@@ -105,6 +116,9 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--json" => args.json = true,
             "--solo-texto" => args.only_text = true,
             "--proyecto" => args.project = Some(list.next().ok_or("Falta la carpeta después de --proyecto.")?.into()),
+            "--autor" => args.author = Some(list.next().ok_or("Falta el nombre después de --autor.")?),
+            "--motivo" => args.reason = Some(list.next().ok_or("Falta el motivo después de --motivo.")?),
+            "--para" => args.target = Some(list.next().ok_or("Falta el archivo después de --para.")?),
             "-h" | "--help" | "--ayuda" => args.order = vec!["ayuda".into()],
             other if other.starts_with("--") => return Err(format!("No conozco {other}.")),
             _ => args.order.push(a),
@@ -118,19 +132,25 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.only_text && order.first() != Some(&"armar") {
         return Err(Failure::Usage("`--solo-texto` solo sirve con `armar`.".into()));
     }
+    let proposing = [&args.author, &args.reason, &args.target].iter().any(|x| x.is_some());
+    if proposing && order.first() != Some(&"proponer") {
+        return Err(Failure::Usage("`--autor`, `--motivo` y `--para` solo sirven con `proponer`.".into()));
+    }
     match order[..] {
         [] | ["ayuda"] => Ok(Answer { text: HELP.into(), data: json!({ "ayuda": HELP }), ok: true }),
         ["piezas"] => list_pieces(args, None),
         ["piezas", name] => list_pieces(args, Some(name)),
         ["validar", file] => validate(args, file),
         ["armar", file] => assemble(args, file),
+        ["proponer", file] => propose(args, file),
+        ["propuestas"] => list_proposals(args),
         ["mapa"] => map(args, None),
         ["mapa", folder] => map(args, Some(folder)),
         ["init"] => prepare_project(args),
         ["mudar"] => relocate(args),
-        ["validar" | "armar"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
-        ["init" | "mudar", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
-        ["piezas" | "validar" | "armar" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
+        ["validar" | "armar" | "proponer"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
+        ["init" | "mudar" | "propuestas", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
+        ["piezas" | "validar" | "armar" | "proponer" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
         [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
     }
 }
@@ -399,12 +419,6 @@ fn validate(args: &Args, file: &str) -> Result<Answer, Failure> {
     })
 }
 
-/// Only pieces have a name or options in their header.
-fn is_piece(text: &str) -> bool {
-    let header = text.trim_start_matches('\u{feff}').lines().skip(1).take_while(|l| !l.starts_with("+++"));
-    header.into_iter().any(|l| l.starts_with("[opciones") || l.split('=').next().is_some_and(|k| k.trim() == "nombre"))
-}
-
 fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
     let text = read(file)?;
     if is_piece(&text) {
@@ -424,6 +438,69 @@ fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
             Ok(Answer { text: String::new(), ..rejected(&errors) })
         }
     }
+}
+
+/// Both trays, from the project where the user is, if there is one.
+fn with_tray<T>(args: &Args, action: impl FnOnce(&Tray) -> Result<T, Failure>) -> Result<T, Failure> {
+    let project = project_root(args, Path::new("."))?.map(|r| Project::open(&r)).transpose()?;
+    let notebooks = Notebooks::open(personal_folder()?, project.as_ref().map(Project::root));
+    action(&Tray::new(&notebooks, project.as_ref()))
+}
+
+/// Never changes the original: a person compares and decides.
+fn propose(args: &Args, file: &str) -> Result<Answer, Failure> {
+    let Some(reason) = args.reason.as_deref().filter(|r| !r.trim().is_empty()) else {
+        return Err(Failure::Usage("Falta decir por qué: `--motivo \"…\"`.".into()));
+    };
+    let text = read(file)?;
+    let author = args.author.as_deref().unwrap_or_default();
+    let new = NewProposal { file, target: args.target.as_deref(), text: &text, author, reason };
+    with_tray(args, |tray| {
+        Ok(match tray.propose(&new) {
+            Ok(p) => {
+                let where_ = if p.tray == Origin::Project { "del proyecto" } else { "personal" };
+                let anonymous =
+                    if p.author.is_empty() { "No dijiste quién eres; la próxima vez agrega `--autor \"tu nombre\"`.\n" } else { "" };
+                let text = format!(
+                    "Está en la bandeja {where_}: {}, «{}».\nNo cambié el original. Una persona lo revisa en AI Orchestra, en Propuestas.\n{anonymous}",
+                    p.action.to_lowercase(),
+                    p.title
+                );
+                Answer { text, data: json!({ "valido": true, "propuesta": proposal_data(&p) }), ok: true }
+            }
+            Err(Error::Invalid(errors)) => rejected(&errors),
+            Err(e) => return Err(e.into()),
+        })
+    })
+}
+
+fn proposal_data(p: &Proposal) -> Value {
+    json!({
+        "nombre": p.id, "bandeja": if p.tray == Origin::Project { "proyecto" } else { "personal" }, "titulo": p.title, "que_hace": p.action,
+        "archivo": p.path, "autor": p.author, "motivo": p.reason, "cambios": p.changes, "errores": diagnostics(&p.errors), "cambio_por_fuera": p.outdated,
+    })
+}
+
+fn list_proposals(args: &Args) -> Result<Answer, Failure> {
+    let (list, elsewhere) = with_tray(args, |tray| Ok(tray.list()))?;
+    let describe = |p: &Proposal| {
+        let state = match (p.errors.first(), p.outdated) {
+            (Some(e), _) => format!("tiene errores. {e}"),
+            (None, true) => "el archivo cambió después de proponerla".into(),
+            (None, false) => "espera a que una persona la revise".into(),
+        };
+        let author = if p.author.is_empty() { "no lo dice" } else { &p.author };
+        format!("{}: {}\n  Archivo: {}\n  Quién: {author}\n  Por qué: {}\n  Estado: {state}\n", p.title, p.action, p.path, p.reason)
+    };
+    let mut text = if list.is_empty() { "No hay propuestas.\n".into() } else { list.iter().map(describe).collect::<Vec<_>>().join("\n") };
+    if elsewhere > 0 {
+        text.push_str(&format!("\nPara otros proyectos: {elsewhere}.\n"));
+    }
+    Ok(Answer {
+        text,
+        data: json!({ "propuestas": list.iter().map(proposal_data).collect::<Vec<_>>(), "de_otros_proyectos": elsewhere }),
+        ok: true,
+    })
 }
 
 fn map(args: &Args, folder: Option<&str>) -> Result<Answer, Failure> {

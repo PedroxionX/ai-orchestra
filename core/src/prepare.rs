@@ -7,17 +7,17 @@ use crate::files;
 use crate::index::{self, HEAD, Index};
 use crate::links;
 use crate::model::*;
-use crate::notebook::Origin;
 use crate::paths;
-use crate::places::{self, INDEX};
+use crate::places::{self, GUIDE, INDEX};
 use crate::project::Project;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::Path;
 use ts_rs::TS;
 
 const AGENTS: &str = "AGENTS.md";
+/// The same one this project uses.
+const GUIDE_TEXT: &str = include_str!("../../.ai-orchestra/cuaderno/CUADERNO.md");
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -80,12 +80,13 @@ pub fn plan(p: &Project) -> Result<Plan, Error> {
     let index = plan_index(p, &rules, &places, &mut plan)?;
     plan_agents(p, &commands, &index, &mut plan);
     plan_claude(p, &mut plan);
+    if p.root().join(GUIDE).symlink_metadata().is_err() {
+        plan.files.push(PlannedFile::new(GUIDE, "Cómo usar, diseñar y proponer piezas", GUIDE_TEXT.into()));
+    }
     plan.findings = findings(p, rules.technologies(p), &commands, &index);
     plan.action = action(&plan.files);
     plan.assignment = assignment(p, &commands, &index);
-    if !p.root().join(places::FOLDER).exists() && places::pending(Origin::Project, p.root()).is_some() {
-        plan.blocked = Some("Este proyecto todavía usa la carpeta con el nombre anterior. Primero múdala: la ventana lo ofrece al abrir el proyecto y, en la terminal, `ai-orchestra mudar`.".into());
-    }
+    plan.blocked = places::must_move_first(p.root());
     Ok(plan)
 }
 
@@ -107,7 +108,7 @@ pub fn accept(root: &Path, seen: &[PlannedFile]) -> Result<(), Error> {
         let path = p.root().join(&f.path);
         let written = match f.current {
             Some(_) => files::edit(&path, &f.text),
-            None => create(&path, &f.text),
+            None => files::create(&path, &f.text),
         };
         if let Err(e) = written {
             let before = if done.is_empty() { "No escribí nada".into() } else { format!("Solo escribí {}", done.join(", ")) };
@@ -126,19 +127,6 @@ fn action(files: &[PlannedFile]) -> String {
         (0, a) => format!("Agregar {}", count(a, "línea")),
         (n, a) => format!("Crear {} y agregar {}", count(n, "archivo"), count(a, "línea")),
     }
-}
-
-/// Never over an existing file, even if it has just appeared.
-fn create(path: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let written = std::fs::File::create_new(path)?.write_all(text.as_bytes());
-    if written.is_err() {
-        // Half a file is worse than none.
-        let _ = std::fs::remove_file(path);
-    }
-    written
 }
 
 /// The file as it is, if adding lines to it is safe. `Err` says why not.
@@ -191,16 +179,20 @@ fn plan_index(p: &Project, rules: &Rules, places: &Places, plan: &mut Plan) -> R
 }
 
 fn plan_agents(p: &Project, commands: &[Command], index: &Index, plan: &mut Plan) {
-    let link = format!("Antes de cambiar algo, busca tu tarea en [{INDEX}]({INDEX}).");
+    let links = [
+        (INDEX, format!("Antes de cambiar algo, busca tu tarea en [{INDEX}]({INDEX}).")),
+        (GUIDE, format!("Para usar piezas, o proponer cambios a ellas y al índice: [{GUIDE}]({GUIDE}).")),
+    ];
+    let missing = |text: &str| links.iter().filter(|(path, _)| !text.contains(path)).map(|(_, l)| l.as_str()).collect::<Vec<_>>();
     match editable(p, AGENTS) {
         Err(why) => plan.notes.push(why),
-        Ok(Some((_, text, _))) if text.contains(INDEX) => {}
+        Ok(Some((_, text, _))) if missing(&text).is_empty() => {}
         Ok(Some((path, text, hash))) => {
-            let (text, added) = insert(&text, &link, after_intro(&text));
+            let (text, added) = insert(&text, &missing(&text), after_intro(&text));
             plan.files.push(PlannedFile::edited(path, "Ya existe: lo demás queda igual", text, added, hash));
         }
         Ok(None) => {
-            let text = new_agents(p, commands, index, &link);
+            let text = new_agents(p, commands, index, &missing("").join("\n\n"));
             plan.files.push(PlannedFile::new(AGENTS, "Lo primero que lee un agente", text));
         }
     }
@@ -262,18 +254,20 @@ fn plan_claude(p: &Project, plan: &mut Plan) {
         Ok(None) => {}
         Ok(Some((path, text, hash))) => {
             let import = if paths::folder(&path).is_empty() { "@AGENTS.md" } else { "@../AGENTS.md" };
-            let (text, added) = insert(&text, import, after_front_matter(&text));
+            let (text, added) = insert(&text, &[import], after_front_matter(&text));
             plan.files.push(PlannedFile::edited(path, "Para que Claude Code también lea AGENTS.md", text, added, hash));
         }
     }
 }
 
-/// Puts a paragraph before the given line, which is counted from 0. Says which line is the new one.
-fn insert(text: &str, paragraph: &str, at: usize) -> (String, Vec<usize>) {
+/// Puts paragraphs before the given line, which is counted from 0. Says which lines are the new ones.
+fn insert(text: &str, paragraphs: &[&str], at: usize) -> (String, Vec<usize>) {
     let mut lines: Vec<&str> = text.lines().collect();
     let at = at.min(lines.len());
     let (before, after) = (at > 0 && !lines[at - 1].trim().is_empty(), lines.get(at).is_some_and(|l| !l.trim().is_empty()));
-    let mut new = vec![paragraph];
+    let paragraphs = paragraphs.join("\n\n");
+    let mut new: Vec<&str> = paragraphs.lines().collect();
+    let added = (0..new.len()).step_by(2).map(|n| at + usize::from(before) + n).collect();
     if before {
         new.insert(0, "");
     }
@@ -281,7 +275,7 @@ fn insert(text: &str, paragraph: &str, at: usize) -> (String, Vec<usize>) {
         new.push("");
     }
     lines.splice(at..at, new);
-    (like(text, &(lines.join("\n") + "\n")), vec![at + usize::from(before)])
+    (like(text, &(lines.join("\n") + "\n")), added)
 }
 
 /// With the line endings the file already had.
@@ -449,15 +443,16 @@ fn assignment(p: &Project, commands: &[Command], index: &Index) -> Option<String
 - Prueba: una orden, o qué revisar
 - Límite: lo que no se debe hacer
 
-4. En `AGENTS.md` agrega el objetivo del proyecto y sus reglas, si faltan. Que siga corto.
-5. Crea un archivo en `.ai-orchestra/contexto/` solo si hay arquitectura, convenciones o decisiones que otro agente no descubriría leyendo el proyecto. Enlázalo desde `AGENTS.md`.
+4. Escribe el índice completo en un archivo `INDICE.md` aparte, fuera de `.ai-orchestra/`, y entrégalo: `ai-orchestra proponer INDICE.md --autor \"tu nombre\" --motivo \"por qué\"`. Yo lo comparo y decido en AI Orchestra.
+5. Si hay arquitectura, convenciones o decisiones que otro agente no descubriría leyendo el proyecto, propónlas igual, con `--para contexto/nombre.md`, y enlázalas desde «Lee antes» en el índice. Primero el contexto: el índice no puede llevar a un archivo que todavía no existe.
+6. Si a `AGENTS.md` le falta el objetivo del proyecto o sus reglas, enséñame las líneas y espera mi sí. Que siga corto.
 
 ## Límites
 
 - No inventes. Lo que no encuentres, dilo y pregúntame.
 - Un límite solo se anota si ya está en una guía del proyecto o si te lo digo yo.
 - No cambies código ni borres lo que ya está escrito.
-- Enséñame cada archivo completo y espera mi sí antes de escribirlo.
+- No escribas directo en `.ai-orchestra/`: usa `proponer`.
 ",
         title(p)
     ))
