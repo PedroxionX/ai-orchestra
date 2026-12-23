@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app_core::claude::{Instructions, OutsidePlace, instructions};
+use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::model::Error;
 use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, SaveResult, Values,
@@ -9,6 +10,7 @@ use app_core::notebook::{
 };
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, data_folder, home};
 use app_core::places::{self, Move};
+use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -212,6 +214,36 @@ fn accept_move(seen: Move, app: State<AppState>) -> Reply<()> {
     places::accept(&seen).map_err(text)
 }
 
+/// Where to work, by task. `None` if the project has no index yet.
+#[tauri::command(async)]
+fn project_index(app: State<AppState>) -> Reply<Option<IndexView>> {
+    index::view(&*app.project()?).map_err(text)
+}
+
+/// How the tasks would be written, while the user edits them.
+#[tauri::command(async)]
+fn review_index(zones: Vec<Zone>, app: State<AppState>) -> Reply<Vec<ZoneReview>> {
+    Ok(index::review(&*app.project()?, &zones))
+}
+
+/// Called after the user saw the whole file and accepted.
+#[tauri::command(async)]
+fn save_index(zones: Vec<Zone>, expected: String, app: State<AppState>) -> Reply<SaveResult> {
+    index::save(&*app.project()?, &zones, &expected).map_err(text)
+}
+
+#[tauri::command(async)]
+fn preparation(app: State<AppState>) -> Reply<Plan> {
+    // As it is now: the last change may not have been noticed yet.
+    prepare::plan(&Project::open(app.project()?.root()).map_err(text)?).map_err(text)
+}
+
+/// Called with the files the user saw and accepted.
+#[tauri::command(async)]
+fn accept_preparation(seen: Vec<PlannedFile>, app: State<AppState>) -> Reply<()> {
+    prepare::accept(app.project()?.root(), &seen).map_err(text)
+}
+
 /// Called after the user saw which folder it is and accepted.
 #[tauri::command]
 fn approve_notebook(app: State<AppState>) -> Reply<()> {
@@ -326,6 +358,11 @@ fn main() {
             notebook,
             pending_moves,
             accept_move,
+            project_index,
+            review_index,
+            save_index,
+            preparation,
+            accept_preparation,
             approve_notebook,
             read_prompt,
             create_prompt,

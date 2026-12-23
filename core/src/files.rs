@@ -1,7 +1,7 @@
 //! Fingerprints and safe writing.
 
 use sha2::{Digest, Sha256};
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 /// Tells whether a file changed since it was read.
@@ -18,4 +18,31 @@ pub fn replace(path: &Path, text: &str) -> io::Result<()> {
     side.push(".new");
     std::fs::write(&side, text)?;
     std::fs::rename(&side, path)
+}
+
+/// Does writing in this path of a project stay inside it? A symlink in between could lead anywhere.
+pub fn stays_inside(root: &Path, path: &Path) -> bool {
+    path.starts_with(root) && !path.ancestors().take_while(|p| *p != root).any(Path::is_symlink)
+}
+
+/// Changes a project's file, which keeps its permissions. The side file never takes the place of another.
+pub fn edit(path: &Path, text: &str) -> io::Result<()> {
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    for n in 0.. {
+        let side = folder.join(format!(".{name}.{n}.new"));
+        let mut file = match std::fs::File::create_new(&side) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            other => other?,
+        };
+        let written = file
+            .write_all(text.as_bytes())
+            .and_then(|()| std::fs::set_permissions(&side, std::fs::metadata(path)?.permissions()))
+            .and_then(|()| std::fs::rename(&side, path));
+        if written.is_err() {
+            let _ = std::fs::remove_file(&side);
+        }
+        return written;
+    }
+    unreachable!("there is always a free number")
 }

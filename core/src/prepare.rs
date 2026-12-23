@@ -1,0 +1,464 @@
+//! Prepares a project for agents: says what it found, what it would write and what needs judgment.
+//! Nothing is written until the user has seen every file and accepted.
+
+use crate::claude;
+use crate::detect::{Command, Does, Fact, MAX_ZONES, Places, Rules};
+use crate::files;
+use crate::index::{self, HEAD, Index};
+use crate::links;
+use crate::model::*;
+use crate::notebook::Origin;
+use crate::paths;
+use crate::places::{self, INDEX};
+use crate::project::Project;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::Path;
+use ts_rs::TS;
+
+const AGENTS: &str = "AGENTS.md";
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Plan {
+    pub findings: Vec<Finding>,
+    /// Empty if the project already has everything.
+    pub files: Vec<PlannedFile>,
+    /// What accepting would do, in a few words.
+    pub action: String,
+    /// What the user should know before accepting.
+    pub notes: Vec<String>,
+    /// For the user's agent: what a program cannot know. `None` if nothing is left.
+    pub assignment: Option<String>,
+    /// Why nothing can be written yet.
+    pub blocked: Option<String>,
+}
+
+/// Something found in the project, and where.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Finding {
+    pub label: String,
+    pub value: String,
+    pub source: String,
+    /// It was looked for and is not there.
+    pub missing: bool,
+}
+
+/// A whole file as it would be.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PlannedFile {
+    pub path: String,
+    pub about: String,
+    pub text: String,
+    /// What happens to it: it is new or it gets some lines.
+    pub change: String,
+    /// Which lines are new, from 0, when the file already exists.
+    pub added: Vec<usize>,
+    /// Fingerprint of the current file. `None` if it does not exist.
+    pub current: Option<String>,
+}
+
+impl PlannedFile {
+    fn new(path: &str, about: &str, text: String) -> Self {
+        Self { path: path.into(), about: about.into(), text, change: "Nuevo".into(), added: vec![], current: None }
+    }
+
+    fn edited(path: String, about: &str, text: String, added: Vec<usize>, hash: String) -> Self {
+        let change = if added.len() == 1 { "Se agrega 1 línea".into() } else { format!("Se agregan {} líneas", added.len()) };
+        Self { path, about: about.into(), text, change, added, current: Some(hash) }
+    }
+}
+
+pub fn plan(p: &Project) -> Result<Plan, Error> {
+    let rules = Rules::load()?;
+    let places = rules.places(p);
+    let commands = rules.commands(p);
+    let mut plan = Plan { findings: vec![], files: vec![], action: String::new(), notes: vec![], assignment: None, blocked: None };
+    let index = plan_index(p, &rules, &places, &mut plan)?;
+    plan_agents(p, &commands, &index, &mut plan);
+    plan_claude(p, &mut plan);
+    plan.findings = findings(p, rules.technologies(p), &commands, &index);
+    plan.action = action(&plan.files);
+    plan.assignment = assignment(p, &commands, &index);
+    if !p.root().join(places::FOLDER).exists() && places::pending(Origin::Project, p.root()).is_some() {
+        plan.blocked = Some("Este proyecto todavía usa la carpeta con el nombre anterior. Primero múdala: la ventana lo ofrece al abrir el proyecto y, en la terminal, `ai-orchestra mudar`.".into());
+    }
+    Ok(plan)
+}
+
+/// Writes exactly what the user saw. If the project changed meanwhile, nothing is touched.
+pub fn accept(root: &Path, seen: &[PlannedFile]) -> Result<(), Error> {
+    let p = Project::open(root)?;
+    let now = plan(&p)?;
+    if let Some(why) = now.blocked {
+        return Err(Error::Prepare(why));
+    }
+    if now.files != seen {
+        return Err(Error::Prepare("El proyecto cambió desde que viste estos archivos. No escribí nada: revísalos otra vez.".into()));
+    }
+    if let Some(f) = seen.iter().find(|f| !files::stays_inside(p.root(), &p.root().join(&f.path))) {
+        return Err(Error::Unavailable(f.path.clone()));
+    }
+    let mut done: Vec<&str> = vec![];
+    for f in seen {
+        let path = p.root().join(&f.path);
+        let written = match f.current {
+            Some(_) => files::edit(&path, &f.text),
+            None => create(&path, &f.text),
+        };
+        if let Err(e) = written {
+            let before = if done.is_empty() { "No escribí nada".into() } else { format!("Solo escribí {}", done.join(", ")) };
+            return Err(Error::Prepare(format!("No pude escribir «{}»: {e}. {before}.", f.path)));
+        }
+        done.push(&f.path);
+    }
+    Ok(())
+}
+
+fn action(files: &[PlannedFile]) -> String {
+    let new = files.iter().filter(|f| f.current.is_none()).count();
+    let added: usize = files.iter().map(|f| f.added.len()).sum();
+    match (new, added) {
+        (n, 0) => format!("Crear {}", count(n, "archivo")),
+        (0, a) => format!("Agregar {}", count(a, "línea")),
+        (n, a) => format!("Crear {} y agregar {}", count(n, "archivo"), count(a, "línea")),
+    }
+}
+
+/// Never over an existing file, even if it has just appeared.
+fn create(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let written = std::fs::File::create_new(path)?.write_all(text.as_bytes());
+    if written.is_err() {
+        // Half a file is worse than none.
+        let _ = std::fs::remove_file(path);
+    }
+    written
+}
+
+/// The file as it is, if adding lines to it is safe. `Err` says why not.
+fn editable(p: &Project, path: &str) -> Result<Option<(String, String, String)>, String> {
+    if p.root().join(path).symlink_metadata().is_err() {
+        return Ok(None);
+    }
+    // Through a symlink, what changes is the file it leads to.
+    let real = p.files.get(path).and_then(|f| f.points_to.clone()).unwrap_or(path.into());
+    let inside = files::stays_inside(p.root(), &p.root().join(&real));
+    match p.read(&real).ok().filter(|l| inside && files::fingerprint(l.text.as_bytes()) == l.hash) {
+        Some(l) => Ok(Some((real, l.text, l.hash))),
+        None => Err(format!("`{path}` ya existe, pero no pude leerlo como texto del proyecto. No lo toco.")),
+    }
+}
+
+fn plan_index(p: &Project, rules: &Rules, places: &Places, plan: &mut Plan) -> Result<Index, Error> {
+    let about = "Dónde trabajar, por tarea";
+    let existing = match editable(p, INDEX) {
+        Ok(e) => e,
+        Err(why) => {
+            plan.notes.push(why);
+            return Ok(Index { head: HEAD.into(), zones: vec![] });
+        }
+    };
+    let Some((path, text, hash)) = existing else {
+        if places.left_out > 0 {
+            let left =
+                if places.left_out == 1 { "1 carpeta no entró".into() } else { format!("{} carpetas no entraron", places.left_out) };
+            plan.notes.push(format!("El índice cabe en una pantalla: {left}. Anota a mano lo que haga falta."));
+        }
+        let index = Index { head: HEAD.into(), zones: rules.zones(p, &places.list) };
+        plan.files.push(PlannedFile::new(INDEX, about, index.written()));
+        return Ok(index);
+    };
+    let mut index = index::parse(&text);
+    plan.notes.extend(p.issues.iter().filter(|i| i.kind == IssueKind::StaleIndex).map(|i| format!("{} {}", i.message, i.fix)));
+    let new = rules.zones(p, &index.unlisted(p, places.list.clone()));
+    if !new.is_empty() {
+        let before = index.written().lines().count();
+        index.zones.extend(new);
+        let written = index.written();
+        // With tasks before, theirs stay above; without them, everything after the head is new.
+        let start = if index.zones.iter().any(|z| !z.raw.is_empty()) { before } else { index.head.trim_end().lines().count() };
+        let added = (start..written.lines().count()).filter(|n| written.lines().nth(*n).is_some_and(|l| !l.is_empty())).collect();
+        let written = like(&text, &written);
+        plan.files.push(PlannedFile::edited(path, about, written, added, hash));
+    }
+    Ok(index)
+}
+
+fn plan_agents(p: &Project, commands: &[Command], index: &Index, plan: &mut Plan) {
+    let link = format!("Antes de cambiar algo, busca tu tarea en [{INDEX}]({INDEX}).");
+    match editable(p, AGENTS) {
+        Err(why) => plan.notes.push(why),
+        Ok(Some((_, text, _))) if text.contains(INDEX) => {}
+        Ok(Some((path, text, hash))) => {
+            let (text, added) = insert(&text, &link, after_intro(&text));
+            plan.files.push(PlannedFile::edited(path, "Ya existe: lo demás queda igual", text, added, hash));
+        }
+        Ok(None) => {
+            let text = new_agents(p, commands, index, &link);
+            plan.files.push(PlannedFile::new(AGENTS, "Lo primero que lee un agente", text));
+        }
+    }
+}
+
+fn new_agents(p: &Project, commands: &[Command], index: &Index, link: &str) -> String {
+    let mut t = format!("# {}\n\n{link}\n", title(p));
+    let names = [(Does::Test, "Probar"), (Does::Build, "Compilar"), (Does::Start, "Iniciar"), (Does::Check, "Revisar")];
+    let written: Vec<String> = usual(commands)
+        .iter()
+        .take(8)
+        .map(|c| {
+            let name = names.iter().find(|(d, _)| *d == c.does).map_or("", |(_, n)| n);
+            let folder = if c.folder.is_empty() { String::new() } else { format!(", desde `{}/`", c.folder) };
+            format!("- {name}: `{}`{folder}\n", c.line)
+        })
+        .collect();
+    if !written.is_empty() {
+        t.push_str(&format!("\n## Comandos\n\n{}", written.concat()));
+    }
+    // Guides that no task leads to would never be found.
+    let listed: Vec<&String> = index.zones.iter().flat_map(|z| &z.read).collect();
+    let mut folders: BTreeMap<&str, usize> = BTreeMap::new();
+    for f in p.files.values().filter(|f| matches!(f.kind.as_str(), "guia" | "decision" | "documento") && f.path.ends_with(".md")) {
+        let Some((top, _)) = f.path.split_once('/') else { continue };
+        let in_a_zone = index.zones.iter().any(|z| z.enter.split(',').any(|e| paths::inside(&f.path, e.trim().trim_end_matches('/'))));
+        if !top.starts_with('.') && !in_a_zone && !listed.contains(&&f.path) {
+            *folders.entry(top).or_default() += 1;
+        }
+    }
+    if !folders.is_empty() {
+        t.push_str("\n## Documentos\n\n");
+        folders.iter().take(5).for_each(|(f, n)| t.push_str(&format!("- [{f}/]({f}/): {}\n", count(*n, "documento"))));
+    }
+    t
+}
+
+/// Claude Code does not read `AGENTS.md` where there is a `CLAUDE.md` that does not import it.
+/// See https://code.claude.com/docs/en/memory#agents-md (read on December 22, 2026).
+fn plan_claude(p: &Project, plan: &mut Plan) {
+    let own: Vec<&ProjectFile> = claude::CLAUDE_FILES.iter().filter_map(|n| p.files.get(*n)).collect();
+    let mut read: Vec<&str> = own.iter().flat_map(|f| [Some(f.path.as_str()), f.points_to.as_deref()]).flatten().collect();
+    let mut next = 0;
+    while let Some(from) = read.get(next).copied() {
+        let imported = p.connections.iter().filter(|c| c.kind == ConnectionKind::Imports && c.from == from).map(|c| c.to.as_str());
+        let new: Vec<&str> = imported.filter(|to| !read.contains(to)).collect();
+        read.extend(new);
+        next += 1;
+    }
+    if own.is_empty() || read.contains(&AGENTS) {
+        return;
+    }
+    // If `AGENTS.md` leads to `CLAUDE.md`, they are the same text.
+    if p.files.get(AGENTS).is_some_and(|f| f.points_to.is_some()) {
+        return;
+    }
+    match editable(p, &own[0].path) {
+        Err(why) => plan.notes.push(why),
+        Ok(None) => {}
+        Ok(Some((path, text, hash))) => {
+            let import = if paths::folder(&path).is_empty() { "@AGENTS.md" } else { "@../AGENTS.md" };
+            let (text, added) = insert(&text, import, after_front_matter(&text));
+            plan.files.push(PlannedFile::edited(path, "Para que Claude Code también lea AGENTS.md", text, added, hash));
+        }
+    }
+}
+
+/// Puts a paragraph before the given line, which is counted from 0. Says which line is the new one.
+fn insert(text: &str, paragraph: &str, at: usize) -> (String, Vec<usize>) {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let at = at.min(lines.len());
+    let (before, after) = (at > 0 && !lines[at - 1].trim().is_empty(), lines.get(at).is_some_and(|l| !l.trim().is_empty()));
+    let mut new = vec![paragraph];
+    if before {
+        new.insert(0, "");
+    }
+    if after {
+        new.push("");
+    }
+    lines.splice(at..at, new);
+    (like(text, &(lines.join("\n") + "\n")), vec![at + usize::from(before)])
+}
+
+/// With the line endings the file already had.
+fn like(original: &str, text: &str) -> String {
+    if original.contains("\r\n") { text.replace('\n', "\r\n") } else { text.into() }
+}
+
+fn after_front_matter(text: &str) -> usize {
+    let mut lines = text.trim_start_matches('\u{feff}').lines();
+    if lines.next().is_none_or(|l| l.trim_end() != "---") {
+        return 0;
+    }
+    lines.position(|l| l.trim_end() == "---").map_or(0, |n| n + 2)
+}
+
+/// The line after the title and what it says about the project, so the index is the first link.
+fn after_intro(text: &str) -> usize {
+    let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    let skip_blank = |mut n: usize| {
+        while lines.get(n).is_some_and(|l| l.trim().is_empty()) {
+            n += 1;
+        }
+        n
+    };
+    let start = skip_blank(after_front_matter(text));
+    let title = lines.get(start).is_some_and(|l| l.starts_with("# "));
+    let intro = if title { skip_blank(start + 1) } else { start };
+    let end = (intro..lines.len()).find(|n| lines[*n].trim().is_empty()).unwrap_or(lines.len());
+    let paragraph = &lines[intro.min(end)..end];
+    let starts_text = paragraph.first().and_then(|l| l.chars().next()).is_some_and(|c| c.is_alphabetic() || "¿¡«\"*_".contains(c));
+    let found = links::analyze(&paragraph.join("\n"));
+    let leads_somewhere = !(found.links.is_empty() && found.paths.is_empty() && found.imports.is_empty());
+    match (starts_text && !paragraph[0].starts_with("* ") && !leads_somewhere, title) {
+        (true, _) => end,
+        (false, true) => start + 1,
+        (false, false) => start,
+    }
+}
+
+/// The project's name as its README gives it; if not, its folder's.
+fn title(p: &Project) -> String {
+    let text = p.read("README.md").map(|l| l.text).unwrap_or_default();
+    let heading = text.lines().find_map(|l| l.strip_prefix("# ")).map(str::trim);
+    // One with images or links is a cover, not a name.
+    let plain = |t: &&str| !t.is_empty() && t.chars().count() <= 80 && !t.contains(['<', '[', '!', '`']);
+    heading.filter(plain).map_or_else(|| p.name(), String::from)
+}
+
+/// Without the ones a folder above already has.
+fn usual(commands: &[Command]) -> Vec<&Command> {
+    let above = |c: &Command| commands.iter().any(|x| x.line == c.line && x.folder != c.folder && paths::inside(&c.folder, &x.folder));
+    commands.iter().filter(|c| !above(c)).collect()
+}
+
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
+}
+
+/// The first few.
+fn some(list: &[String], most: usize) -> String {
+    joined(list, most, ", ")
+}
+
+fn joined(list: &[String], most: usize, between: &str) -> String {
+    let mut distinct: Vec<&str> = vec![];
+    for x in list {
+        if !distinct.contains(&x.as_str()) {
+            distinct.push(x);
+        }
+    }
+    let first = distinct.iter().take(most).copied().collect::<Vec<_>>().join(between);
+    if distinct.len() <= most { first } else { format!("{first} y más") }
+}
+
+fn findings(p: &Project, technologies: Vec<Fact>, commands: &[Command], index: &Index) -> Vec<Finding> {
+    let mut v = vec![];
+    let mut put = |label: &str, value: String, source: String, none: &str| {
+        let missing = value.is_empty();
+        v.push(Finding { label: label.into(), value: if missing { none.into() } else { value }, source, missing });
+    };
+    let values: Vec<String> = technologies.iter().map(|f| f.value.clone()).collect();
+    let sources: Vec<String> = technologies.into_iter().map(|f| f.source).collect();
+    put("Tecnologías", some(&values, 8), some(&sources, 4), "No encontré ninguna conocida");
+
+    let mut guides: Vec<&ProjectFile> = p
+        .files
+        .values()
+        .filter(|f| matches!(f.kind.as_str(), "contexto" | "guia" | "decision") || f.kind == "documento" && f.path.ends_with(".md"))
+        .filter(|f| !paths::inside(&f.path, places::FOLDER))
+        .collect();
+    guides.sort_by_key(|f| (f.path.matches('/').count(), &f.path));
+    // Instruction files by name; the rest, by their folder.
+    let place = |f: &&ProjectFile| match f.path.split_once('/') {
+        Some((top, _)) if claude::guided_folder(&f.path).is_none() => format!("{top}/"),
+        _ => f.path.clone(),
+    };
+    let where_: Vec<String> = guides.iter().map(place).collect();
+    put("Guías", if guides.is_empty() { String::new() } else { guides.len().to_string() }, some(&where_, 4), "No hay ninguna");
+
+    let zones: Vec<String> = index.zones.iter().map(|z| z.enter.clone()).collect();
+    let source = if zones.is_empty() { "el índice queda listo para anotarlas".into() } else { some(&zones, 6) };
+    put("Zonas", if zones.is_empty() { String::new() } else { zones.len().to_string() }, source, "Todavía ninguna");
+
+    let of = |does: fn(Does) -> bool| {
+        let list: Vec<&Command> = usual(commands).into_iter().filter(|c| does(c.does)).collect();
+        let lines: Vec<String> = list.iter().map(|c| c.written()).collect();
+        (joined(&lines, 3, "; "), some(&list.iter().map(|c| c.source.clone()).collect::<Vec<_>>(), 3))
+    };
+    let (tests, source) = of(|d| d == Does::Test);
+    let source = if tests.is_empty() { "lo puede completar tu agente".into() } else { source };
+    put("Cómo se prueba", tests, source, "No lo encontré");
+    let (others, source) = of(|d| d != Does::Test);
+    if !others.is_empty() {
+        put("Otras órdenes", others, source, "");
+    }
+    if !p.issues.is_empty() {
+        let first: Vec<String> = p.issues.iter().map(|i| i.path.clone()).collect();
+        put("Problemas", p.issues.len().to_string(), some(&first, 3), "");
+    }
+    v
+}
+
+/// What needs judgment, ready to paste to an agent. The app never runs it.
+fn assignment(p: &Project, commands: &[Command], index: &Index) -> Option<String> {
+    let mut missing = vec![];
+    for z in &index.zones {
+        let mut what = vec![];
+        if z.task.starts_with("Cambiar algo de ") {
+            what.push("para qué tareas se entra ahí");
+        }
+        if z.test.is_empty() || z.test.starts_with("sus pruebas están en ") {
+            what.push("con qué orden se prueba, o qué revisar");
+        }
+        if !what.is_empty() {
+            missing.push(format!("- `{}`: {}.", z.enter, what.join("; ")));
+        }
+    }
+    if index.zones.is_empty() {
+        missing.push("- Las tareas: todavía no hay ninguna.".into());
+    }
+    if missing.is_empty() {
+        return None;
+    }
+    let known: Vec<String> = usual(commands).iter().take(6).map(|c| format!("`{}` ({})", c.written(), c.source)).collect();
+    let known = if known.is_empty() { "ninguna.".into() } else { format!("{}.", known.join("; ")) };
+    let missing = missing.join("\n");
+    Some(format!(
+        "Completa el índice de trabajo de «{}»: `{INDEX}`. Lo lee un agente antes de tocar algo, para saber a dónde entrar.
+
+## Qué falta
+
+{missing}
+
+Órdenes que encontró la aplicación: {known}
+
+## Cómo hacerlo
+
+1. Lee `AGENTS.md`, el índice y las guías que enlazan. Para ver una carpeta por dentro: `ai-orchestra mapa carpeta`.
+2. Escribe cada tarea como la pediría una persona: «Cambiar cómo se cobra», no «servicios/cobros». Divide o junta las que haga falta. Como mucho {MAX_ZONES}: el índice cabe en una pantalla.
+3. Usa este formato. Solo la tarea y «Entra a» son obligatorias:
+
+## Tarea
+- Entra a: carpeta/ o archivo
+- Lee antes: una-guia.md, otra.md
+- Prueba: una orden, o qué revisar
+- Límite: lo que no se debe hacer
+
+4. En `AGENTS.md` agrega el objetivo del proyecto y sus reglas, si faltan. Que siga corto.
+5. Crea un archivo en `.ai-orchestra/contexto/` solo si hay arquitectura, convenciones o decisiones que otro agente no descubriría leyendo el proyecto. Enlázalo desde `AGENTS.md`.
+
+## Límites
+
+- No inventes. Lo que no encuentres, dilo y pregúntame.
+- Un límite solo se anota si ya está en una guía del proyecto o si te lo digo yo.
+- No cambies código ni borres lo que ya está escrito.
+- Enséñame cada archivo completo y espera mi sí antes de escribirlo.
+",
+        title(p)
+    ))
+}

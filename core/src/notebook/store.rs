@@ -291,7 +291,7 @@ impl Notebooks {
             if !self.approved {
                 return Err(Error::NotApproved);
             }
-            if path.ancestors().take_while(|p| p != root).any(Path::is_symlink) {
+            if !files::stays_inside(root, &path) {
                 return Err(Error::Unavailable(format!("{notebook}/{folder}")));
             }
         }

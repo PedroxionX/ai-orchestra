@@ -1,4 +1,4 @@
-import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, Plus, RotateCcw, ScrollText, Shapes } from "lucide-react";
+import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, Plus, RotateCcw, ScrollText, Shapes, Signpost } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
 import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
@@ -11,16 +11,18 @@ import { isLater, relevant } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
+import { ProjectIndex } from "@/project-index/ProjectIndex";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
+import type { Issue } from "@/types/Issue";
 import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { RecentProject } from "@/types/RecentProject";
 import { FileReading } from "./FileReading";
 import { FolderReading } from "./FolderReading";
 import { FolderTiles } from "./FolderTiles";
 
-type View = "canvas" | "tiles" | "reading";
-const VIEWS: Record<View, [typeof Network, string]> = { canvas: [Network, "Lienzo"], tiles: [Shapes, "Cuadros"], reading: [ScrollText, "Lectura"] };
+type View = "canvas" | "tiles" | "reading" | "index";
+const VIEWS: Record<View, [typeof Network, string]> = { canvas: [Network, "Lienzo"], tiles: [Shapes, "Cuadros"], reading: [ScrollText, "Lectura"], index: [Signpost, "Índice"] };
 
 /** With more connections than this, drawing them all is slow and unreadable: only the selected tile's are shown. */
 const MANY_EDGES = 120;
@@ -47,6 +49,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
 
   const [section, setSection] = useState<Section>("project");
   const [notebookOpened, setNotebookOpened] = useState(false);
+  const [indexOpened, setIndexOpened] = useState(false);
   const [selected, setSelected] = useState("");
   const [view, setView] = useState<View>("canvas");
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
@@ -66,7 +69,8 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
   const steps = useMemo(() => (item.type === "folder" ? relevant(instructions.data?.items ?? []) : []), [item.type, instructions.data]);
 
-  const available: View[] = item.type === "folder" ? ["canvas", "tiles", "reading"] : item.type === "file" ? ["canvas", "reading"] : ["canvas"];
+  // The index belongs to the whole project, whatever is selected.
+  const available: View[] = item.type === "folder" ? ["canvas", "tiles", "reading", "index"] : item.type === "file" ? ["canvas", "reading", "index"] : ["canvas", "index"];
   const shownView = available.includes(view) ? view : "canvas";
 
   // The arrangement is remembered in the user's folder, never in the project.
@@ -95,6 +99,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     const found = project.find(path);
     if (!found) return;
     setSection("project");
+    setView((v) => (v === "index" ? "canvas" : v));
     setSelected(found.id);
     const group = found.type === "file" ? project.groupOf(path) : undefined;
     setOpen((s) => {
@@ -103,6 +108,16 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     });
     canvas.current?.reveal(found.id);
   }, [project]);
+
+  const show = (v: View) => {
+    setView(v);
+    if (v === "index") setIndexOpened(true);
+  };
+  const goToIssue = (issue: Issue) => {
+    if (issue.kind !== "stale_index" && issue.kind !== "unlisted_folder") return go(issue.path);
+    setSection("project");
+    show("index");
+  };
 
   const pick = useCallback((tile: Tile | null) => {
     if (!tile) return setSelected("");
@@ -179,7 +194,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   };
 
   const common = { project, onOpen: go, onNotice };
-  const showPanel = shownView !== "reading";
+  const showPanel = shownView === "canvas" || shownView === "tiles";
   const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
 
   return (
@@ -193,6 +208,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
       {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} />}
+      {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
       {showPanel && (
         <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
@@ -227,7 +243,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
 
       {/* One row that wraps upwards when the window is narrow or there are many kinds. */}
-      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : 16 }}>
+      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : shownView === "index" ? "calc(clamp(320px, 33vw, 470px) + 32px)" : 16 }}>
         {shownView === "canvas" && (
           <div className={`glass flex min-w-0 flex-wrap gap-0 p-1.5 ${legend ? "max-w-[560px]" : ""}`} role="group" aria-label="Filtrar por tipo">
             {kindList.map(([id, kind]) => {
@@ -248,7 +264,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
           <nav className="glass bar" aria-label="Vista">
             {available.map((v) => {
               const [Icon, label] = VIEWS[v];
-              return <button type="button" key={v} className="nav" aria-pressed={v === shownView} onClick={() => setView(v)}><Icon className="size-4" />{label}</button>;
+              return <button type="button" key={v} className="nav" aria-pressed={v === shownView} onClick={() => show(v)}><Icon className="size-4" />{label}</button>;
             })}
           </nav>
         )}
@@ -262,7 +278,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
       {notebookOpened && <Notebook version={project} active={section === "notebook"} onNotice={onNotice} />}
-      <TopBar section={section} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={go} />
+      <TopBar section={section} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

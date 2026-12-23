@@ -11,6 +11,8 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
 - Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
 - Lo de la aplicación vive en `.ai-orchestra/`, dentro del proyecto. Lo guardado con el nombre anterior, `.cuaderno/`, sigue abriendo y se muda solo con permiso.
+- El índice dice dónde trabajar por tarea y cabe en una pantalla. Lo que detecta la aplicación dice de dónde sale; lo que no encontró, lo dice. Un límite solo lo pone una persona o una guía del proyecto.
+- Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
@@ -21,6 +23,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado` y `mockup-piezas-aprobado`
 |---|---|
 | Escoger proyecto | Hilo |
 | Archivo de contexto | Lienzo (Mesa) y Lectura (Hilo) |
+| Índice y preparar el proyecto | Índice |
 | Carpeta e instrucciones | Lienzo (Mesa), Cuadros (Taller) y Lectura (Hilo) |
 | Armar un prompt | Lienzo (Mesa) y Documento (Taller) |
 | Revisar una propuesta | Mesa |

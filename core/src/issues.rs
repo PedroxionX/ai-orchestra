@@ -13,6 +13,7 @@ pub fn find_issues(p: &Project) -> Vec<Issue> {
     unread_guides(p, &mut v);
     folders_without_guide(p, &mut v);
     unmentioned_guides(p, &mut v);
+    crate::index::find_issues(p, &mut v);
     v.sort_by(|a, b| (a.severity, a.kind, &a.path, a.line).cmp(&(b.severity, b.kind, &b.path, b.line)));
     v
 }

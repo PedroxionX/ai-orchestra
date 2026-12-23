@@ -1,0 +1,184 @@
+# Lo que se reconoce de un proyecto sin adivinar. De aquí salen las tecnologías,
+# las órdenes para probar y las carpetas que se anotan en el índice.
+formato = 1
+
+# Carpetas con código de otros: no se miran.
+ajenas = ["node_modules", "vendor", "venv", "site-packages", "Pods"]
+
+# Una carpeta con alguno de estos archivos es una parte del proyecto con vida propia.
+modulos = [
+  "package.json", "Cargo.toml", "build.gradle", "build.gradle.kts", "pom.xml", "pyproject.toml", "go.mod",
+  "composer.json", "Gemfile", "pubspec.yaml", "mix.exs", "*.csproj", "project.godot",
+]
+
+# `contiene` es un texto que el archivo debe tener dentro.
+[[tecnologias]]
+nombre = "Godot"
+archivos = ["project.godot"]
+
+[[tecnologias]]
+nombre = "Unity"
+archivos = ["ProjectVersion.txt"]
+contiene = "m_EditorVersion"
+
+[[tecnologias]]
+nombre = "Unreal"
+archivos = ["*.uproject"]
+
+[[tecnologias]]
+nombre = "Next.js"
+archivos = ["package.json"]
+contiene = '"next"'
+
+[[tecnologias]]
+nombre = "React"
+archivos = ["package.json"]
+contiene = '"react"'
+
+[[tecnologias]]
+nombre = "Vue"
+archivos = ["package.json"]
+contiene = '"vue"'
+
+[[tecnologias]]
+nombre = "Svelte"
+archivos = ["package.json"]
+contiene = '"svelte"'
+
+[[tecnologias]]
+nombre = "Angular"
+archivos = ["package.json"]
+contiene = '"@angular/core"'
+
+[[tecnologias]]
+nombre = "Astro"
+archivos = ["package.json"]
+contiene = '"astro"'
+
+[[tecnologias]]
+nombre = "Electron"
+archivos = ["package.json"]
+contiene = '"electron"'
+
+[[tecnologias]]
+nombre = "Express"
+archivos = ["package.json"]
+contiene = '"express"'
+
+[[tecnologias]]
+nombre = "NestJS"
+archivos = ["package.json"]
+contiene = '"@nestjs/core"'
+
+[[tecnologias]]
+nombre = "Tauri"
+archivos = ["tauri.conf.json"]
+
+[[tecnologias]]
+nombre = "Django"
+archivos = ["manage.py"]
+contiene = "django"
+
+[[tecnologias]]
+nombre = "FastAPI"
+archivos = ["pyproject.toml", "requirements*.txt"]
+contiene = "fastapi"
+
+[[tecnologias]]
+nombre = "Flask"
+archivos = ["pyproject.toml", "requirements*.txt"]
+contiene = "flask"
+
+[[tecnologias]]
+nombre = "Spring Boot"
+archivos = ["build.gradle", "build.gradle.kts", "pom.xml"]
+contiene = "org.springframework.boot"
+
+[[tecnologias]]
+nombre = "Rails"
+archivos = ["Gemfile"]
+contiene = "rails"
+
+[[tecnologias]]
+nombre = "Laravel"
+archivos = ["composer.json"]
+contiene = "laravel/framework"
+
+[[tecnologias]]
+nombre = "Flutter"
+archivos = ["pubspec.yaml"]
+contiene = "flutter"
+
+[[tecnologias]]
+nombre = "Gradle"
+archivos = ["build.gradle", "build.gradle.kts"]
+
+[[tecnologias]]
+nombre = "Maven"
+archivos = ["pom.xml"]
+
+[[tecnologias]]
+nombre = "Docker"
+archivos = ["Dockerfile", "compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+
+# Con qué orden se prueba lo que hay en la carpeta del archivo. Gana la primera que coincida.
+# Las que el proyecto declara en package.json, composer.json o Makefile van antes que estas.
+# Solo cuentan si hay archivos de prueba, salvo con `siempre`: ahí las pruebas van dentro del código.
+# Sirven para las carpetas de adentro que tengan código en esos `lenguajes`, y para ninguna otra.
+[[pruebas]]
+orden = "./gradlew test"
+lenguajes = ["java", "kotlin"]
+archivos = ["gradlew"]
+
+[[pruebas]]
+orden = "gradle test"
+lenguajes = ["java", "kotlin"]
+archivos = ["build.gradle", "build.gradle.kts"]
+
+[[pruebas]]
+orden = "./mvnw test"
+lenguajes = ["java", "kotlin"]
+archivos = ["mvnw"]
+
+[[pruebas]]
+orden = "mvn test"
+lenguajes = ["java", "kotlin"]
+archivos = ["pom.xml"]
+
+[[pruebas]]
+orden = "cargo test"
+lenguajes = ["rust"]
+archivos = ["Cargo.toml"]
+siempre = true
+
+[[pruebas]]
+orden = "go test ./..."
+lenguajes = ["go"]
+archivos = ["go.mod"]
+
+[[pruebas]]
+orden = "pytest"
+lenguajes = ["python"]
+archivos = ["pytest.ini"]
+
+[[pruebas]]
+orden = "pytest"
+lenguajes = ["python"]
+archivos = ["pyproject.toml", "requirements*.txt", "setup.cfg", "tox.ini"]
+contiene = "pytest"
+
+[[pruebas]]
+orden = "dotnet test"
+lenguajes = ["csharp"]
+archivos = ["*.sln", "*.csproj"]
+
+[[pruebas]]
+orden = "bundle exec rspec"
+lenguajes = ["ruby"]
+archivos = [".rspec"]
+
+[[pruebas]]
+orden = "flutter test"
+lenguajes = ["dart"]
+archivos = ["pubspec.yaml"]
+contiene = "flutter"

@@ -27,6 +27,7 @@ archivos = [
   "**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md", "**/GEMINI.md",
   "**/.claude/rules/**/*.md", "**/.claude/skills/**/*.md", "**/.claude/agents/**/*.md", "**/.claude/commands/**/*.md",
   "**/.cursor/rules/**", "**/.cursorrules", "**/.windsurfrules", "**/.clinerules", "**/.github/copilot-instructions.md",
+  "**/.ai-orchestra/INDICE.md",
 ]
 
 [tipos.guia]
@@ -35,7 +36,7 @@ icono = "book-open"
 silueta = "hoja"
 color = "azul"
 avisar_sin_menciones = true
-archivos = ["**/guias/**/*.md", "**/guides/**/*.md", "**/guia-*.md", "**/guide-*.md"]
+archivos = ["**/guias/**/*.md", "**/guides/**/*.md", "**/guia-*.md", "**/guide-*.md", "**/.ai-orchestra/contexto/**/*.md"]
 
 [tipos.decision]
 nombre = "Decisión"

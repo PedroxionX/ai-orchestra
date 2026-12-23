@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`.
+**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`. También el índice, la preparación de un proyecto y el [instalador para Linux](instalar.md).
 
 ## 1. Partes del sistema
 
@@ -23,6 +23,8 @@ ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML
+  tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
+installer/     el instalador para Linux
 pieces/        las ocho piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
 docs/
@@ -338,9 +340,37 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 | `ai-orchestra armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
 | `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja. Todavía no existe. |
 | `ai-orchestra mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
+| `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Ver abajo. |
 | `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
 
 Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+
+### Preparar un proyecto
+
+`ai-orchestra init` y la pantalla «Preparar el proyecto» hacen lo mismo; la lógica está en `core/src/prepare.rs` y `core/src/detect.rs`. Se muestra lo que se encontró, con el archivo del que sale, y cada archivo completo. Nada se escribe hasta que una persona acepta.
+
+| Archivo | Si no existe | Si ya existe |
+|---|---|---|
+| `.ai-orchestra/INDICE.md` | Se crea con las carpetas que importan | Se agregan solo las que falten |
+| `AGENTS.md` | Se crea corto: enlace al índice, órdenes y documentos | Se agrega solo el enlace al índice, antes de cualquier otro |
+| `CLAUDE.md` | No se crea | Si no importa `AGENTS.md`, se agrega `@AGENTS.md`: con un `CLAUDE.md`, Claude Code no lee el otro |
+
+- **Qué carpetas:** las que tienen guía propia, las que son un módulo (`package.json`, `Cargo.toml`…), las marcadas como importantes y las que tienen archivos de trabajo. Como mucho diez.
+- **No inventa:** una tarea detectada dice «Cambiar algo de…» con el nombre de la carpeta, y una orden para probar solo se anota si sirve para lo que hay ahí. Los límites los pone una persona.
+- **Lo que pide criterio** va en un encargo para copiar. `.ai-orchestra/contexto/` no se crea solo: lo propone el agente si hay algo que otro no descubriría.
+- **Al aceptar** se vuelve a calcular todo. Si algo cambió desde que se mostró, no se escribe nada.
+
+El índice es Markdown y se puede escribir a mano. Lo que la aplicación no entiende se queda como está:
+
+```markdown
+## Escribir diálogos
+- Entra a: dialogos/
+- Lee antes: docs/tono.md
+- Prueba: Abrir escenas/faro.tscn y hablar con la farera
+- Límite: No cambies los nombres de las columnas del CSV.
+```
+
+Avisa en «Problemas» si una ruta del índice ya no existe o si una carpeta importante no está. Importante es la que tiene guía, es un módulo, está marcada o pasa de `codigo_sin_guia` archivos.
 
 ### Arquitectura
 La escribe un agente y entra por la bandeja, como todo:

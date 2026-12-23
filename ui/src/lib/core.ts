@@ -7,17 +7,22 @@ import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
+import type { IndexView } from "@/types/IndexView";
 import type { Instructions } from "@/types/Instructions";
 import type { Move } from "@/types/Move";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Origin } from "@/types/Origin";
 import type { OutsidePlace } from "@/types/OutsidePlace";
+import type { Plan } from "@/types/Plan";
+import type { PlannedFile } from "@/types/PlannedFile";
 import type { Preview } from "@/types/Preview";
 import type { ProjectView } from "@/types/ProjectView";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { SaveResult } from "@/types/SaveResult";
 import type { Startup } from "@/types/Startup";
+import type { Zone } from "@/types/Zone";
+import type { ZoneReview } from "@/types/ZoneReview";
 
 export const core = {
   startup: () => invoke<Startup>("startup"),
@@ -32,6 +37,11 @@ export const core = {
   notebook: () => invoke<NotebookState>("notebook"),
   pendingMoves: () => invoke<Move[]>("pending_moves"),
   acceptMove: (seen: Move) => invoke<void>("accept_move", { seen }),
+  index: () => invoke<IndexView | null>("project_index"),
+  reviewIndex: (zones: Zone[]) => invoke<ZoneReview[]>("review_index", { zones }),
+  saveIndex: (zones: Zone[], expected: string) => invoke<SaveResult>("save_index", { zones, expected }),
+  preparation: () => invoke<Plan>("preparation"),
+  acceptPreparation: (seen: PlannedFile[]) => invoke<void>("accept_preparation", { seen }),
   approveNotebook: () => invoke<void>("approve_notebook"),
   readPrompt: (origin: Origin, name: string) => invoke<PromptDocument>("read_prompt", { origin, name }),
   createPrompt: (origin: Origin, title: string) => invoke<string>("create_prompt", { origin, title }),

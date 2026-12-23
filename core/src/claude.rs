@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 const MAX_HOPS: usize = 4;
 /// If any of these exists in the folder or above it, `AGENTS.md` is not read.
-const CLAUDE_FILES: [&str; 3] = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
+pub(crate) const CLAUDE_FILES: [&str; 3] = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 const AGENTS_FILES: [&str; 2] = ["AGENTS.md", ".claude/AGENTS.md"];
 const RULES_DIR: &str = ".claude/rules";
 

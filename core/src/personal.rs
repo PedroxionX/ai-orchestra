@@ -168,7 +168,8 @@ impl Personal {
 }
 
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+    // Windows calls it by another name.
+    ["HOME", "USERPROFILE"].iter().find_map(|v| std::env::var_os(v).map(PathBuf::from).filter(|p| p.is_absolute()))
 }
 
 /// Where the system keeps what programs save for this user.

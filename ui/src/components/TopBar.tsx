@@ -6,6 +6,7 @@ import { withTilde } from "@/lib/look";
 import type { Project } from "@/lib/project";
 import type { Appearance } from "@/types/Appearance";
 import type { Palette } from "@/types/Palette";
+import type { Issue } from "@/types/Issue";
 import type { RecentProject } from "@/types/RecentProject";
 import type { ThemeMode } from "@/types/ThemeMode";
 import { IssueRow } from "./IssueList";
@@ -27,7 +28,7 @@ export function TopBar({ project, home, recent, appearance, narrow, section, onS
   onOpen: (path: string) => void;
   onChoose: () => void;
   onSearch: () => void;
-  onIssue: (path: string) => void;
+  onIssue: (issue: Issue) => void;
 }) {
   const [showIssues, setShowIssues] = useState(false);
   const { name, root, issues } = project.view;
@@ -69,7 +70,7 @@ export function TopBar({ project, home, recent, appearance, narrow, section, onS
             {issues.length ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{issues.length}</span>
           </PopoverTrigger>
           <PopoverContent align="end" className="max-h-[70vh] w-[400px] overflow-y-auto px-4 py-2">
-            {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={(p) => { setShowIssues(false); onIssue(p); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
+            {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => { setShowIssues(false); onIssue(i); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
           </PopoverContent>
         </Popover>
       </div>

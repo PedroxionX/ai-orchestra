@@ -92,6 +92,10 @@ pub enum IssueKind {
     FolderWithoutGuide,
     UnmentionedGuide,
     InvalidSettings,
+    /// The index leads to something that is not there any more.
+    StaleIndex,
+    /// An important folder the index says nothing about.
+    UnlistedFolder,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
@@ -189,6 +193,8 @@ pub enum Error {
     Save(String),
     #[error("{0}")]
     Move(String),
+    #[error("{0}")]
+    Prepare(String),
     #[error("No pude guardar en el cuaderno: {0}")]
     Notebook(String),
     #[error("«{0}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.")]

@@ -5,6 +5,7 @@ use app_core::model::Severity;
 use app_core::notebook::{Diagnostic, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Stored, check_piece, list_of};
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
+use app_core::prepare::{self, PlannedFile};
 use app_core::{Project, outline};
 use serde_json::{Value, json};
 use std::io::{ErrorKind, IsTerminal, Read, Write};
@@ -19,6 +20,7 @@ No cambia ningún archivo sin que una persona lo acepte.
   ai-orchestra validar archivo.md   Dice si un prompt o una pieza está bien y, si no, qué corregir
   ai-orchestra armar archivo.md     El texto final de un prompt, con cada parte en su etiqueta
   ai-orchestra mapa [carpeta]       Qué hay en una carpeta y qué instrucciones recibe ahí un agente
+  ai-orchestra init                 Prepara el proyecto: guía de entrada e índice de dónde trabajar, si aceptas
   ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
 
   --solo-texto                      Al armar, sin etiquetas
@@ -124,9 +126,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["armar", file] => assemble(args, file),
         ["mapa"] => map(args, None),
         ["mapa", folder] => map(args, Some(folder)),
+        ["init"] => prepare_project(args),
         ["mudar"] => relocate(args),
         ["validar" | "armar"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
-        ["mudar", ..] => Err(Failure::Usage("`mudar` no recibe datos.".into())),
+        ["init" | "mudar", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
         ["piezas" | "validar" | "armar" | "mapa", ..] => Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0]))),
         [other, ..] => Err(Failure::Usage(format!("No conozco la orden `{other}`."))),
     }
@@ -224,6 +227,61 @@ fn relocate(args: &Args) -> Result<Answer, Failure> {
     }
     let text = if moves.is_empty() { "No hay nada que mudar.\n".into() } else { String::new() };
     Ok(Answer { text, data, ok })
+}
+
+/// Shows what it found and every file whole, and writes them only if a person accepts.
+fn prepare_project(args: &Args) -> Result<Answer, Failure> {
+    let here = Path::new(".");
+    let root = project_root(args, here)?.map_or_else(|| here.canonicalize(), |r| r.canonicalize())?;
+    let project = Project::open(&root)?;
+    let plan = prepare::plan(&project)?;
+    let data = json!({
+        "proyecto": project.name(),
+        "encontrado": plan.findings.iter().map(|f| json!({ "que": f.label, "valor": f.value, "origen": f.source, "falta": f.missing })).collect::<Vec<_>>(),
+        "archivos": plan.files.iter().map(|f| json!({ "ruta": f.path, "nuevo": f.current.is_none(), "texto": f.text, "lineas_nuevas": f.added.iter().map(|n| n + 1).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+        "avisos": plan.notes, "impedimento": plan.blocked, "encargo": plan.assignment,
+    });
+    if args.json {
+        return Ok(Answer { text: String::new(), data, ok: true });
+    }
+    println!("{}, en {}\n\nLo que encontré", project.name(), root.display());
+    for f in &plan.findings {
+        println!("  {}: {}{}", f.label, f.value, if f.source.is_empty() { String::new() } else { format!(" ({})", f.source) });
+    }
+    if !plan.notes.is_empty() {
+        println!("\nAntes de seguir\n{}", plan.notes.iter().map(|n| format!("  {n}")).collect::<Vec<_>>().join("\n"));
+    }
+    for f in &plan.files {
+        println!("\n{}", whole(f));
+    }
+    let done = match (&plan.blocked, plan.files.is_empty()) {
+        (Some(why), _) => why.clone(),
+        (None, true) => "No hay nada que escribir: el proyecto ya está preparado.".into(),
+        (None, false) => match ask(&format!("¿{}?", plan.action))? {
+            None => "No escribí nada. Para hacerlo, una persona ejecuta `ai-orchestra init` en una terminal y acepta.".into(),
+            Some(false) => "No escribí nada.".into(),
+            Some(true) => {
+                prepare::accept(&root, &plan.files)?;
+                format!("Listo. Escribí {}.", plan.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join(", "))
+            }
+        },
+    };
+    println!("\n{done}");
+    if let (Some(text), None) = (&plan.assignment, &plan.blocked) {
+        println!("\nLo que falta pide criterio. Copia este encargo y pégalo a tu agente:\n\n{text}");
+    }
+    Ok(Answer { text: String::new(), data, ok: plan.blocked.is_none() })
+}
+
+/// The complete file. If it already exists, `+` marks what is new.
+fn whole(f: &PlannedFile) -> String {
+    let mark = |(n, l): (usize, &str)| match (f.current.is_some(), f.added.contains(&n)) {
+        (false, _) => format!("  | {l}"),
+        (true, true) => format!("+ | {l}"),
+        (true, false) => format!("  | {l}"),
+    };
+    let text = f.text.lines().enumerate().map(mark).map(|l| l.trim_end().to_string()).collect::<Vec<_>>().join("\n");
+    format!("{} ({}): {}\n{text}", f.path, f.change.to_lowercase(), f.about)
 }
 
 fn list_pieces(args: &Args, name: Option<&str>) -> Result<Answer, Failure> {

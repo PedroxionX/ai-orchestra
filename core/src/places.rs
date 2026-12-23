@@ -10,6 +10,8 @@ use ts_rs::TS;
 
 /// The app's folder inside a project.
 pub const FOLDER: &str = ".ai-orchestra";
+/// Where to work, by task. It is the first thing `AGENTS.md` links to.
+pub const INDEX: &str = ".ai-orchestra/INDICE.md";
 const OLD_FOLDER: &str = ".cuaderno";
 /// The app's folder inside the user's data folder.
 const PERSONAL: &str = "ai-orchestra";

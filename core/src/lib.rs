@@ -2,7 +2,9 @@
 
 pub mod claude;
 pub mod config;
+mod detect;
 mod files;
+pub mod index;
 mod issues;
 mod links;
 pub mod model;
@@ -11,6 +13,7 @@ pub mod outline;
 mod paths;
 pub mod personal;
 pub mod places;
+pub mod prepare;
 mod project;
 mod uml;
 mod view;

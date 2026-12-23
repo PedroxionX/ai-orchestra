@@ -61,6 +61,8 @@ export const ISSUE_ICONS: Record<IssueKind, LucideIcon> = {
   folder_without_guide: iconNamed("folder"),
   unmentioned_guide: iconNamed("file-question-mark"),
   invalid_settings: iconNamed("settings"),
+  stale_index: iconNamed("signpost"),
+  unlisted_folder: iconNamed("signpost"),
 };
 
 export const ISSUE_TITLES: Record<IssueKind, string> = {
@@ -70,6 +72,8 @@ export const ISSUE_TITLES: Record<IssueKind, string> = {
   folder_without_guide: "Carpeta sin guía",
   unmentioned_guide: "Nadie la menciona",
   invalid_settings: "Ajustes con error",
+  stale_index: "Índice desactualizado",
+  unlisted_folder: "Falta en el índice",
 };
 
 /** Enough of a path to tell apart files with the same name. */

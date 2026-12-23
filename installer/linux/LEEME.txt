@@ -1,0 +1,10 @@
+AI Orchestra para Linux
+
+Instalar o actualizar:   ./instalar.sh
+Quitar:                  ./instalar.sh --quitar
+
+Se instala en tu carpeta de usuario, sin contraseña. No hace falta Node ni Rust.
+La ventana usa WebKitGTK 4.1, que ya traen muchas distribuciones; si falta, el
+instalador te dice cómo agregarlo. El comando de terminal no lo necesita.
+
+Al quitarlo, tus prompts y piezas se quedan.
