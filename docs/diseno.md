@@ -26,6 +26,7 @@ config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura
   tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
+  vitrina.toml       qué mockups se pueden mostrar, y cómo
 installer/     el instalador para Linux
 pieces/        las diez piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
@@ -329,6 +330,7 @@ La misma estructura en los dos cuadernos:
 piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
+vitrina/      dónde está cada mockup entregado y si ya se revisó
 usados/       el texto exacto que se copió, con fecha; no se modifica ni sale de tu computadora
 ```
 
@@ -350,7 +352,7 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
-- **Git:** `propuestas/` y `usados/` se ignoran por defecto, con un `.gitignore` dentro de cada una; lo demás se puede versionar.
+- **Git:** `propuestas/`, `vitrina/` y `usados/` se ignoran por defecto, con un `.gitignore` dentro de cada una; lo demás se puede versionar.
 
 ### Bitácora
 
@@ -386,6 +388,75 @@ huella = "…"
 - **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
 - **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. La de este repositorio es la misma que `init` copia en otros proyectos, y una prueba comprueba sus ejemplos.
 
+### Vitrina: ver mockups
+
+En Propuestas, junto a los textos, se ven los mockups que entregan los agentes. Cada uno se abre tal como lo hizo el agente, con su propio estilo; AI Orchestra solo pone el marco. La lógica está en `core/src/notebook/showcase.rs`.
+
+**La marca.** Una pieza dice que su resultado se ve ahí con una línea en su encabezado:
+
+```toml
+se_ve_en = "vitrina"
+```
+
+Al armar el prompt, esa pieza termina con la indicación de cómo entregar. El texto sale de `config/vitrina.toml` y se ve en el resultado, como todo lo que se copia. Cualquier pieza puede llevar la marca: el código no busca ningún nombre.
+
+**Cómo entrega un agente.** Trabaja en una carpeta del proyecto y, al terminar, avisa con una orden:
+
+```bash
+ai-orchestra mockup mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente" \
+  --option "A. Lista" --option "B. Tablero" --author "Claude Code"
+```
+
+- **Una carpeta** se entrega con lo que tiene dentro y abre por su `index.html`. **Un archivo** se entrega solo. No se puede entregar el proyecto entero.
+- **`--with archivo`** agrega uno que está en otra parte, como una letra que comparten varios. Se nombra uno por uno.
+- **`--run "orden"`** dice cómo verlo por fuera. Es obligatoria si AI Orchestra no sabe mostrar ese tipo de archivo. Se enseña para copiarla; la aplicación no la ejecuta.
+- **Se avisa al momento** si pide algo de internet o un archivo que no se entregó, y cómo arreglarlo.
+- **Entregarlo otra vez** reemplaza lo anterior y vuelve a «Por revisar».
+- `ai-orchestra mockup` sola explica todo esto, y `ai-orchestra mockups` dice cuáles hay y en qué van.
+
+No se copia nada: queda un archivo pequeño que dice dónde está el mockup, `vitrina/<nombre>.toml`, en el cuaderno del proyecto o, si no tiene, en el personal. Es la misma regla que la de las propuestas, y Git tampoco lo ve.
+
+```toml
+formato = 1
+archivo = "mockups/inicio/index.html"
+carpeta = "mockups/inicio"
+titulo = "Pantalla de inicio"
+trata = "Tres formas de acomodar lo pendiente"
+opciones = ["A. Lista", "B. Tablero"]
+estado = "por_revisar"
+```
+
+- **Estados:** `por_revisar`, `revisado` y `quitado`. Quitar uno solo deja de mostrarlo: los archivos del agente no se tocan.
+- **Varios proyectos:** si la carpeta abierta contiene otros proyectos, se ven también los suyos. No se busca fuera de ella.
+
+**Cómo se aísla.** Un mockup es código ajeno. Se abre en un marco sin identidad propia para el navegador, y cada archivo suyo sale con reglas que ese marco no puede quitarse.
+
+| No puede | Porque |
+|---|---|
+| Leer archivos del proyecto | Solo se le da lo que se entregó. Lo demás no existe para él: ni con `../`, ni por un acceso directo, ni si parece un secreto. |
+| Llamar a AI Orchestra | Su origen es distinto al de la pantalla: no ve su página, su llave ni lo que guarda. En la ventana tampoco recibe la puerta por la que se piden las cosas. |
+| Conectarse a internet | La política de cada respuesta solo permite su propia carpeta, y la de la pantalla impide que el marco se vaya a otra página. |
+| Abrir ventanas, avisos o descargas | El marco no tiene ese permiso. |
+
+- **En la ventana** se sirve por una dirección propia, `vitrina:`, y el motor completo queda sin red.
+- **En el navegador** se sirve en `/mockup/<pase>/<mockup>/…`. Un marco no puede mandar la llave, así que lleva un pase que sale de ella, solo sirve para ver mockups y deja de valer al quitarle el permiso al dispositivo.
+- **Dos salidas que la política normal no cubre** son la conexión anticipada, que piden muchas páginas con letras de Google, y WebRTC. En la ventana no salen, por no tener red. En Chrome las cierra `Connection-Allowlist`, desde la versión 152. En Firefox y Safari se quita de la página lo que se puede; una hecha a propósito todavía podría abrir una conexión, sin nada tuyo que contar.
+- **Un ayudante** pequeño va al principio de cada página, `showcase.js`: dice qué se bloqueó o qué faltó, pasa la tecla Esc, evita que la página mueva la pantalla de AI Orchestra y le presta un `localStorage` que se olvida al cerrar. Es comodidad, no seguridad: el aislamiento no depende de él.
+
+**Nunca queda un cuadro vacío.** Si el tipo de archivo no se puede mostrar, si sus archivos ya no están o si la página abre en blanco, se dice qué pasó y se ofrece la orden para verlo por fuera y un recado para pedirle al agente otra versión.
+
+**Cómo se agrega otro tipo.** En `config/vitrina.toml`, sin tocar el visor:
+
+```toml
+[tipos.imagen]
+nombre = "Imagen"
+extensiones = ["png", "jpg", "webp", "svg"]
+pagina = '<!doctype html><img src="{{archivo}}">'
+```
+
+- Sin `pagina`, el archivo se abre tal cual, como una página web. Con ella, se abre esa página y `{{archivo}}` es la dirección del mockup: ahí cabe el código que sepa dibujarlo. Corre igual de aislada.
+- Un proyecto no necesita esperar a que exista su tipo: todo lo que un navegador sepa dibujar, como voxeles o una aplicación exportada a web, se entrega como una carpeta con su `index.html`.
+
 ### Comando para agentes
 
 | Orden | Qué hace |
@@ -395,6 +466,8 @@ huella = "…"
 | `ai-orchestra build archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--plain`, sin etiquetas. |
 | `ai-orchestra propose archivo.md --reason "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--author` y `--target`. |
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
+| `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
+| `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
