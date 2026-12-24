@@ -10,7 +10,7 @@ use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
     SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
 };
-use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, home};
+use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::structure::Structure;
@@ -111,6 +111,16 @@ impl App {
         // Failing to remember it must not prevent opening it.
         let _ = personal.save();
         OpenedProject { view, canvas: personal.canvas(project.root()), watch_error }
+    }
+
+    pub fn has_device(&self, key: &str, user: &str) -> bool {
+        self.personal().state.devices.iter().any(|d| d.key == key && d.user == user)
+    }
+
+    pub fn add_device(&self, d: Device) -> Reply<()> {
+        let mut p = self.personal();
+        p.add_device(d);
+        p.save().map_err(text)
     }
 
     /// Answers with JSON. `project` is the one that is open where it was asked.

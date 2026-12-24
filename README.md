@@ -19,7 +19,7 @@
 
 Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por el proyecto: `CLAUDE.md`, `AGENTS.md`, reglas por carpeta. Es difícil saber cuáles lee, en qué orden y cuáles ignora. AI Orchestra lo muestra, avisa de lo que está roto y te ayuda a escribir mejores encargos.
 
-Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra update`, para buscar y descargar una versión nueva.
+Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra update`, para buscar y descargar una versión nueva. Si quieres entrar desde tu teléfono, lo que ves viaja cifrado entre tus dispositivos con [Tailscale](https://tailscale.com/download).
 
 > [!NOTE]
 > Es una versión temprana. Está probada solo en Linux (Fedora, x86_64) y la aplicación está en español.
@@ -78,6 +78,8 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 | `ai-orchestra propose pieza.md --reason "…"` | Deja un cambio en la bandeja para que una persona decida |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea |
 | `ai-orchestra web` | Lo mismo que la ventana, en el navegador de esta computadora |
+| `ai-orchestra web --devices` | También desde tu teléfono u otra computadora, con Tailscale. Cada dispositivo se acepta una vez en la terminal |
+| `ai-orchestra devices` | Los dispositivos que pueden entrar. `devices remove "nombre"` le quita el permiso a uno |
 | `ai-orchestra update` | Busca una versión nueva y la instala, si aceptas |
 
 Un prompt es un archivo Markdown con bloques de pieza:
@@ -102,7 +104,7 @@ Cómo usar, diseñar y proponer piezas: [guía del cuaderno](.ai-orchestra/cuade
 - Nada se escribe en un proyecto sin que lo apruebes, y antes ves qué cambia.
 - Los archivos con secretos, como `.env` o llaves, no se leen ni se muestran.
 - El contenido de un proyecto se muestra como texto: no se ejecuta su código ni se cargan imágenes remotas.
-- En el navegador, solo responde a esta computadora y a quien tiene la llave del enlace, y solo abre proyectos dentro de la carpeta que indiques.
+- En el navegador, solo responde a quien tiene la llave: esta computadora y los dispositivos que hayas aceptado, y solo abre proyectos dentro de la carpeta que indiques.
 - Las instrucciones de fuera del proyecto, como `~/.claude/CLAUDE.md`, se leen solo si das permiso.
 
 ## Desarrollo

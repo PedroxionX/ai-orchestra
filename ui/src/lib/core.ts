@@ -30,16 +30,21 @@ import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
 import type { DocumentReview } from "@/types/DocumentReview";
 import type { Structure } from "@/types/Structure";
-import { connect } from "./web";
+import { connect, isDevice as cameFromOutside, type Entry } from "./web";
 
 /** `null` in the window. */
 const web = isTauri() ? null : connect();
+const isDevice = !!web && cameFromOutside;
 
 const ask = <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => (web ? web.ask<T>(name, args) : invoke<T>("request", { name, args }));
 
 export const core = {
   startup: () => ask<Startup>("startup"),
   /** Whether something would be lost by closing the window now. */
+  startsInside: !isDevice,
+  /** Another device waits here until a person accepts it. */
+  enter: async (tell: (entry: Entry) => void, signal: AbortSignal) => (web ? web.enter(tell, signal) : true),
+  enterAgain: () => web?.enterAgain(),
   setUnsaved: (unsaved: boolean) => (web ? web.setUnsaved(unsaved) : invoke<void>("set_unsaved", { unsaved })),
   closeWindow: () => invoke<void>("close_window"),
   /** Only the window can show the system's dialog. */

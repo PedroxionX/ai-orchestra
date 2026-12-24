@@ -30,6 +30,8 @@ pub struct PersonalState {
     pub agent_tasks: Vec<String>,
     /// Pieces that came with a later version and the user did not want.
     pub declined_pieces: Vec<String>,
+    /// The ones that may come in through the browser, besides this computer.
+    pub devices: Vec<Device>,
     /// The last one opened goes first.
     pub recent: Vec<RecentProject>,
 }
@@ -61,6 +63,17 @@ pub enum Palette {
     Cobalt,
     Plum,
     Graphite,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: String,
+    /// Whose it is, as Tailscale says.
+    pub user: String,
+    /// Fingerprint of its key. The key itself is only in the device.
+    pub key: String,
+    /// Milliseconds since 1970.
+    pub added_at: u64,
 }
 
 /// Places outside a project the user allowed to be read. Asked once.
@@ -158,6 +171,25 @@ impl Personal {
         self.state.declined_pieces.extend(names);
         self.state.declined_pieces.sort();
         self.state.declined_pieces.dedup();
+    }
+
+    /// With a number after its name if there is another one called the same.
+    pub fn add_device(&mut self, mut d: Device) {
+        let name = d.name.clone();
+        for n in 2.. {
+            if !self.state.devices.iter().any(|x| x.name == d.name) {
+                break;
+            }
+            d.name = format!("{name} {n}");
+        }
+        self.state.devices.push(d);
+    }
+
+    /// Whether there was one with that name.
+    pub fn remove_device(&mut self, name: &str) -> bool {
+        let before = self.state.devices.len();
+        self.state.devices.retain(|d| d.name != name);
+        self.state.devices.len() < before
     }
 
     pub fn approved(&self, root: &Path) -> bool {

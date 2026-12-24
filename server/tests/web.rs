@@ -1,10 +1,12 @@
 //! The server as a browser sees it: real requests, with everything in temporary folders.
 
 use serde_json::{Value, json};
-use server::Server;
+use server::{Ask, Server};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
 use tempfile::TempDir;
 
 struct Site {
@@ -27,6 +29,10 @@ impl Got {
 
 /// `projects/{one,two}` can be opened; `secret` is next to them.
 fn site() -> Site {
+    site_with(None)
+}
+
+fn site_with(ask: Option<Ask>) -> Site {
     let dir = tempfile::tempdir().unwrap();
     for (file, text) in [
         ("projects/one/AGENTS.md", "# Uno\n"),
@@ -38,7 +44,7 @@ fn site() -> Site {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    let server = Server::new(dir.path().join("data"), &dir.path().join("projects"), false, 0).unwrap();
+    let server = Server::new(dir.path().join("data"), &dir.path().join("projects"), false, 0, ask).unwrap();
     let link = server.link();
     let (address, key) = link.split_once("/#key=").unwrap();
     let port = address.strip_prefix("http://127.0.0.1:").expect("only this computer").parse().unwrap();
@@ -74,7 +80,8 @@ fn without_the_key_nothing_is_answered() {
     let almost = format!("authorization: Bearer {}x\r\n", &s.key[1..]);
     for headers in ["", "authorization: Bearer \r\n", "authorization: Bearer x\r\n", &format!("cookie: key={}\r\n", s.key), &almost] {
         for name in ["startup", "open", "changes", "read", "nada"] {
-            let got = s.send(&format!("POST /api/{name}"), headers, &body);
+            let here = format!("host: 127.0.0.1:{}\r\n{headers}", s.port);
+            let got = s.send(&format!("POST /api/{name}"), &here, &body);
             assert_eq!((got.status, got.body), (401, Value::Null), "{name} with {headers:?}");
         }
     }
@@ -121,7 +128,7 @@ fn a_page_finds_out_what_changed() {
     assert_eq!(files(&s.ask(Some(&one), "changes", json!({ "version": "1" }))), 1);
     std::thread::scope(|t| {
         let waiting = t.spawn(|| s.ask(Some(&one), "changes", json!({ "version": opened.version() })));
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        std::thread::sleep(Duration::from_millis(300));
         assert!(!waiting.is_finished(), "nothing changed yet");
         std::fs::write(one.join("new.md"), "Nuevo\n").unwrap();
         let got = waiting.join().unwrap();
@@ -134,6 +141,94 @@ fn localhost_leads_to_the_address_of_the_key() {
     let s = site();
     let got = s.send("GET /", &format!("host: localhost:{}\r\n", s.port), "");
     assert!(got.status == 307 && got.head.contains(&format!("location: http://127.0.0.1:{}/", s.port)), "{}", got.head);
-    let missing = s.send("GET /../Cargo.toml", "host: 127.0.0.1\r\n", "");
+    let missing = s.send("GET /../Cargo.toml", &format!("host: 127.0.0.1:{}\r\n", s.port), "");
     assert_eq!(missing.status, 404);
+}
+
+/// What Tailscale adds to what a device asks.
+const ANA: &str = "host: pc.tail1234.ts.net\r\nx-forwarded-host: pc.tail1234.ts.net\r\ntailscale-user-login: ana@example.com\r\n";
+
+/// Each question arrives at the first end, and is answered in the second.
+fn asked_site() -> (Site, Receiver<(String, u16)>, Sender<bool>) {
+    let (question, questions) = channel();
+    let (answer, answers) = channel();
+    let ends = std::sync::Mutex::new((question, answers));
+    let s = site_with(Some(Box::new(move |v| {
+        let ends = ends.lock().unwrap();
+        ends.0.send((format!("{} {}", v.name, v.user), v.number)).unwrap();
+        ends.1.recv().unwrap_or(false)
+    })));
+    (s, questions, answer)
+}
+
+impl Site {
+    fn ask_as(&self, who: &str, key: &str, name: &str, args: Value) -> Got {
+        self.send(&format!("POST /api/{name}"), &format!("{who}authorization: Bearer {key}\r\n"), &json!({ "args": args }).to_string())
+    }
+
+    /// Until it stops waiting.
+    fn outcome(&self, key: &str) -> Value {
+        for _ in 0..100 {
+            let state = self.ask_as(ANA, key, "enter", json!({})).body["state"].clone();
+            if state != "waiting" {
+                return state;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("it is still waiting");
+    }
+}
+
+#[test]
+fn a_device_comes_in_once_it_is_accepted() {
+    let (s, questions, answer) = asked_site();
+    assert_eq!(s.ask_as(ANA, "", "startup", json!({})).status, 401);
+    assert_eq!(s.ask_as(ANA, &s.key, "startup", json!({})).status, 401, "the key of this computer is only for this computer");
+
+    let first = s.ask_as(ANA, "", "enter", json!({ "name": "iPhone\u{1b}[2J\n" })).body;
+    let key = first["key"].as_str().unwrap();
+    let (who, number) = questions.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!((who.as_str(), &json!(number)), ("iPhone2J ana@example.com", &first["number"]), "nothing that a terminal would obey");
+    assert_eq!(s.ask_as(ANA, key, "startup", json!({})).status, 401, "not yet");
+    assert_eq!(s.ask_as(ANA, key, "enter", json!({})).body, json!({ "state": "waiting", "number": number }));
+    assert_eq!(s.ask_as(ANA, "", "enter", json!({})).body, json!({ "state": "busy" }), "one question at a time");
+    answer.send(true).unwrap();
+    assert_eq!(s.outcome(key), "in");
+    assert_eq!(s.ask_as(ANA, key, "startup", json!({})).status, 200);
+
+    let saved = std::fs::read_to_string(s.dir.path().join("data/ai-orchestra/state.toml")).unwrap();
+    assert!(saved.contains("iPhone") && !saved.contains(key), "the key is only in the device");
+    let other = ANA.replace("ana@", "eva@");
+    assert_eq!(s.ask_as(&other, key, "startup", json!({})).status, 401, "it is of no use with another account");
+    let here = format!("host: 127.0.0.1:{}\r\n", s.port);
+    assert_eq!(s.ask_as(&here, key, "startup", json!({})).status, 401, "nor from this computer");
+}
+
+#[test]
+fn a_device_that_is_not_accepted_stays_out() {
+    let (s, questions, answer) = asked_site();
+    let first = s.ask_as(ANA, "", "enter", json!({ "name": "iPhone" })).body;
+    questions.recv_timeout(Duration::from_secs(5)).unwrap();
+    answer.send(false).unwrap();
+    let key = first["key"].as_str().unwrap();
+    assert_eq!(s.outcome(key), "no");
+    assert_eq!(s.ask_as(ANA, key, "startup", json!({})).status, 401);
+    assert!(questions.try_recv().is_err(), "it does not ask again by itself");
+}
+
+#[test]
+fn nobody_else_gets_an_answer() {
+    let (s, questions, _answer) = asked_site();
+    let funnel = "host: pc.tail1234.ts.net\r\nx-forwarded-host: pc.tail1234.ts.net\r\ntailscale-funnel-request: ?1\r\n";
+    let disguised = "host: evil.example\r\n";
+    let forged = ANA.replacen("pc.tail1234.ts.net", "evil.example", 1);
+    for who in [funnel, disguised, &forged, ""] {
+        for name in ["enter", "startup"] {
+            assert_eq!(s.ask_as(who, &s.key, name, json!({})).status, 403, "{name} from {who:?}");
+        }
+        assert_eq!(s.send("GET /", who, "").status, 403, "{who:?}");
+    }
+    assert!(questions.try_recv().is_err());
+    // Without asking for it, not even one's own devices.
+    assert_eq!(site().ask_as(ANA, "", "enter", json!({})).status, 403);
 }

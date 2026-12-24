@@ -282,8 +282,34 @@ fn the_browser_is_only_opened_for_a_folder_that_exists() {
         (&["web", ".", "more"], "takes a single argument"),
         (&["web", "--port", "x"], "--port needs a number"),
         (&["pieces", "--port", "4180"], "`--port` only works with `web`."),
+        (&["pieces", "--devices"], "`--devices` only works with `web`."),
     ] {
         let (out, err, code) = run(args, "");
         assert!(out.is_empty() && err.contains(says) && code != 0, "{args:?}: {err}");
     }
+}
+
+#[test]
+fn a_device_can_be_taken_out() {
+    let home = tempfile::tempdir().unwrap();
+    let state = home.path().join("ai-orchestra/state.toml");
+    std::fs::create_dir_all(state.parent().unwrap()).unwrap();
+    let device = |name: &str| format!("[[devices]]\nname = \"{name}\"\nuser = \"ana@example.com\"\nkey = \"abc\"\nadded_at = 1\n");
+    std::fs::write(&state, device("iPhone") + &device("iPhone 2")).unwrap();
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"))
+            .args(args)
+            .env("XDG_DATA_HOME", home.path())
+            .env("HOME", home.path())
+            .output()
+            .unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    assert_eq!(run(&["devices"]).0, "iPhone (ana@example.com)\niPhone 2 (ana@example.com)\n");
+    assert!(!run(&["devices", "--json"]).0.contains("abc"), "not even the fingerprint of the key is shown");
+    assert_eq!(run(&["devices", "remove", "iPhone"]), ("`iPhone` can't come in anymore.\n".into(), String::new(), 0));
+    assert_eq!(run(&["devices"]).0, "iPhone 2 (ana@example.com)\n");
+    let (_, err, code) = run(&["devices", "remove", "iPhone"]);
+    assert!(err.contains("There is no device `iPhone`") && code == 1, "{err}");
+    assert_eq!(run(&["devices", "delete"]).2, 2);
 }

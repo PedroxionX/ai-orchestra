@@ -16,7 +16,7 @@ use app_core::prepare::{self, PlannedFile};
 use app_core::structure::Symbol;
 use app_core::{Project, outline};
 use serde_json::{Value, json};
-use server::Server;
+use server::{Server, Visitor};
 use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -36,6 +36,7 @@ Nothing is changed unless a person accepts it.
   ai-orchestra structure file       What a code file declares, with its line and who can use it
   ai-orchestra architecture         The parts of the project and how they talk; if there is no diagram, how to make it
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
+  ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
@@ -46,6 +47,7 @@ Nothing is changed unless a person accepts it.
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
   --port number                     For web: 4180 if not given
+  --devices                         For web: also from your other devices, through Tailscale; you accept each one here, once
   --json                            The answer as data
   --project folder                  The project; otherwise, it's looked for from where you are
   --version                         Which version it is
@@ -104,6 +106,7 @@ struct Args {
     project: Option<PathBuf>,
     language: Option<Language>,
     port: Option<u16>,
+    devices: bool,
 }
 
 fn main() -> ExitCode {
@@ -161,6 +164,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                 let code = list.next().unwrap_or_default();
                 args.language = Some(Language::parse(&code).ok_or("--lang needs a language: es or en.")?);
             }
+            "--devices" => args.devices = true,
             "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
             "-V" | "--version" => args.order = vec!["version".into()],
             "-h" | "--help" => args.order = vec!["help".into()],
@@ -186,6 +190,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.port.is_some() && order.first() != Some(&"web") {
         return Err(Failure::Usage("`--port` only works with `web`.".into()));
     }
+    if args.devices && order.first() != Some(&"web") {
+        return Err(Failure::Usage("`--devices` only works with `web`.".into()));
+    }
     match order[..] {
         ["version"] => {
             let version = env!("CARGO_PKG_VERSION");
@@ -204,6 +211,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["architecture"] => show_architecture(args),
         ["web"] => serve(args, None),
         ["web", folder] => serve(args, Some(folder)),
+        ["devices"] => list_devices(),
+        ["devices", "remove", name] => remove_device(name),
+        ["devices", ..] => Err(Failure::Usage("To take one out: `ai-orchestra devices remove \"name\"`.".into())),
         ["init"] => prepare_project(args),
         ["migrate"] => relocate(args),
         ["update"] => bring_new_version(args),
@@ -233,7 +243,8 @@ fn serve(args: &Args, folder: Option<&str>) -> Result<Answer, Failure> {
     }
     let data = data_folder().ok_or_else(|| Failure::Other("Can't find your personal folder.".into()))?;
     let port = args.port.unwrap_or(PORT);
-    let server = Server::new(data, &within, is_project, port).map_err(|e| match e.kind() {
+    let ask = args.devices.then(|| -> server::Ask { Box::new(accept_device) });
+    let server = Server::new(data, &within, is_project, port, ask).map_err(|e| match e.kind() {
         ErrorKind::AddrInUse => {
             Failure::Other(format!("Port {port} is taken. Close what uses it or pick another one: `ai-orchestra web --port {}`.", port ^ 1))
         }
@@ -244,14 +255,62 @@ fn serve(args: &Args, folder: Option<&str>) -> Result<Answer, Failure> {
         println!("{:#}", json!({ "url": link, "folder": within.to_string() }));
     } else {
         println!(
-            "AI Orchestra is ready. Open this link:\n\n  {link}\n\nOnly this computer can reach it, and it only opens projects in {within}.\n\
-             The link has the key, so don't share it. To close it: Ctrl+C."
+            "AI Orchestra is ready. Open this link:\n\n  {link}\n\nThe link only works on this computer, and it only opens projects in {within}.\n\
+             It has the key, so don't share it. To close it: Ctrl+C."
         );
+    }
+    if args.devices {
+        share(port);
     }
     // From here on, the messages are for the screen.
     language::speak(Language::Spanish);
     server.run()?;
     Ok(Answer { text: String::new(), data: Value::Null, ok: true })
+}
+
+/// Tailscale does it in the foreground: the same Ctrl+C ends both, and then nothing stays shared.
+/// What it says, such as the address or what is missing, goes to the terminal as it is.
+fn share(port: u16) {
+    eprintln!("\nFor your other devices, Tailscale says:\n");
+    std::thread::spawn(move || {
+        let run = std::process::Command::new("tailscale").args(["serve", &port.to_string()]).stdin(std::process::Stdio::null()).status();
+        let why = match run {
+            Err(e) if e.kind() == ErrorKind::NotFound => "Tailscale isn't installed. Get it from https://tailscale.com/download, here and on the other device, and sign in with the same account on both.".into(),
+            Err(e) => format!("Tailscale can't be started: {e}."),
+            Ok(_) => "Tailscale stopped.".into(),
+        };
+        eprintln!("{why}\nOther devices can't come in. This computer still can.");
+    });
+}
+
+/// Only a person at this terminal can say yes.
+fn accept_device(v: &Visitor) -> bool {
+    println!("\n{} wants to come in, with the account {}.\nIt must show this number: {}", v.name, v.user, v.number);
+    let Ok(Some(yes)) = ask("Let it in?") else {
+        eprintln!("There is no person here to accept it, so it stays out.");
+        return false;
+    };
+    println!("{}", if yes { "It can come in from now on. To take it out: `ai-orchestra devices`." } else { "It stays out." });
+    yes
+}
+
+fn list_devices() -> Result<Answer, Failure> {
+    let devices = Personal::open(personal_folder()?).state.devices;
+    let list: String = devices.iter().map(|d| format!("{} ({})\n", d.name, d.user)).collect();
+    Ok(Answer {
+        text: if devices.is_empty() { "No other device can come in.\n".into() } else { list },
+        data: json!({ "devices": devices.iter().map(|d| json!({ "name": d.name, "user": d.user, "added_at": d.added_at })).collect::<Vec<_>>() }),
+        ok: true,
+    })
+}
+
+fn remove_device(name: &str) -> Result<Answer, Failure> {
+    let mut personal = Personal::open(personal_folder()?);
+    if !personal.remove_device(name) {
+        return Err(Failure::Other(format!("There is no device `{name}`. To see them: `ai-orchestra devices`.")));
+    }
+    personal.save()?;
+    Ok(Answer { text: format!("`{name}` can't come in anymore.\n"), data: json!({ "removed": name }), ok: true })
 }
 
 fn unknown(what: &str, name: &str) -> String {

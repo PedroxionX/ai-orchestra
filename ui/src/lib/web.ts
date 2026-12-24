@@ -8,6 +8,15 @@ const KEY = "ai-orchestra-key";
 /** Each tab remembers its own, so reloading the page stays in it. */
 const PROJECT = "ai-orchestra-project";
 
+/** Another device of the same person, which came through Tailscale. */
+export const isDevice = location.hostname !== "127.0.0.1";
+
+/** How the request to come in is going. */
+export type Entry = { state: "in" | "waiting" | "busy" | "no"; number?: number };
+
+const deviceName = () => /iPhone|iPad|Android|Windows|Mac|Linux/.exec(navigator.userAgent)?.[0] ?? "";
+const rest = () => new Promise((done) => setTimeout(done, 2000));
+
 const isInside = (path: string, folder: string) => path === folder || (path.startsWith(folder) && /[\\/]/.test(path.charAt(folder.length)));
 
 const askFirst = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -30,6 +39,9 @@ export function connect() {
     const answer = await fetch(`/api/${name}`, { method: "POST", headers, body: JSON.stringify({ project: root, args }), signal: signal ?? null }).catch(() => {
       throw new Error("AI Orchestra no responde. Revisa que siga abierto en la terminal: `ai-orchestra web`.");
     });
+    if (answer.status === 502) throw new Error("AI Orchestra no está abierto en la computadora. Ábrelo con `ai-orchestra web --devices` y recarga la página.");
+    if (answer.status === 403) throw new Error("Desde aquí no se puede entrar. Revisa que este dispositivo use tu cuenta de Tailscale.");
+    if (answer.status === 401 && isDevice) throw new Error("Este dispositivo ya no tiene permiso. Recarga la página para pedirlo otra vez.");
     if (answer.status === 401) throw new Error("Esta página no tiene la llave. Abre el enlace que da `ai-orchestra web` en la terminal.");
     if (answer.status === 204) return { body: null, version };
     if (!answer.ok && answer.status !== 422) throw new Error(`AI Orchestra no entendió la petición (${answer.status}).`);
@@ -50,13 +62,36 @@ export function connect() {
         version = next.version;
         changed(next.body);
       } catch {
-        await new Promise((done) => setTimeout(done, 2000));
+        await rest();
       }
     }
   };
   document.addEventListener("visibilitychange", () => void follow());
 
   return {
+    /** Ends when it can come in. Until then it tells how it is going. */
+    enter: async (tell: (entry: Entry) => void, signal: AbortSignal) => {
+      let asked = false;
+      while (isDevice && !signal.aborted) {
+        try {
+          const { body } = await send<Entry & { key?: string }>("enter", { name: deviceName() }, signal);
+          if (body?.key) localStorage.setItem(KEY, body.key);
+          if (!body || body.state === "in") return true;
+          tell(body);
+          if (body.state === "no") return false;
+          asked = true;
+        } catch (e) {
+          // A phone loses the connection each time its screen goes off.
+          if (!asked || signal.aborted) throw e;
+        }
+        await rest();
+      }
+      return !isDevice;
+    },
+    enterAgain: () => {
+      localStorage.removeItem(KEY);
+      location.reload();
+    },
     ask: async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
       const { body } = await send<T>(name, args);
       if (name === "startup") {

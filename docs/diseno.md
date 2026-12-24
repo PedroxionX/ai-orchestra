@@ -407,7 +407,7 @@ Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use u
 ### En el navegador
 `ai-orchestra web [carpeta]` da un enlace y responde hasta que se cierra con Ctrl+C. Sin carpeta, usa el proyecto en el que estás. Con `--port` se cambia el puerto, que es el 4180.
 
-- **Solo esta computadora.** Escucha en `127.0.0.1`: otro dispositivo no puede ni conectarse.
+- **Solo esta computadora.** Escucha en `127.0.0.1`: otro dispositivo no puede ni conectarse, salvo con `--devices`.
 - **Con llave.** Cualquier página abierta en el navegador puede intentar hablarle a `localhost`, así que sin la llave no responde nada. Es distinta cada vez y va en el enlace después de `#`, la parte que los navegadores no mandan. No se usa una cookie porque le llegaría a los demás servidores de la computadora.
 - **Solo la carpeta indicada.** No se abre nada fuera de ella, tampoco por un acceso directo.
 - **Cada pestaña dice en qué proyecto está** en cada petición. Así, dos pestañas con proyectos distintos nunca escriben en el equivocado.
@@ -417,7 +417,15 @@ Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use u
 
 La ventana, el navegador y la terminal pueden estar abiertos a la vez: las preferencias se leen de nuevo en cada petición.
 
-**A futuro:** otros dispositivos y pantallas para teléfono. Falta decidir cómo se protege, porque el código saldría de esta computadora.
+**Otros dispositivos**, con `ai-orchestra web --devices`:
+
+- **Entran por Tailscale**, instalado en los dos lados con la misma cuenta. La aplicación sigue escuchando solo en esta computadora: ejecuta `tailscale serve`, que recibe al dispositivo por una conexión cifrada y le pasa lo que pide. Termina con el mismo Ctrl+C.
+- **Cada dispositivo se acepta una vez.** Enseña un número; la terminal pregunta con ese número, su nombre y su cuenta. Solo se responde ahí, y sin respuesta no entra.
+- **Cada uno tiene su llave**, que solo vale con su cuenta de Tailscale. La computadora guarda su huella en `state.toml`, no la llave. `ai-orchestra devices` los enseña y `devices remove` les quita el permiso, también si están dentro.
+- **Lo demás se rechaza:** lo que llega de internet, si alguien activó Funnel, no trae cuenta; y una página que se disfrace no puede tener un nombre que termine en `.ts.net`. Los dispositivos con etiqueta de Tailscale tampoco traen cuenta y no entran.
+- **Lo que se ve por fuera:** para dar el candado de `https`, Tailscale anota el nombre de la computadora y el de la red en un registro público de certificados. No anota nada de los proyectos.
+
+**A futuro:** pantallas para teléfono. Hoy un teléfono ve las de la ventana.
 
 ### Idiomas
 
@@ -433,7 +441,7 @@ Lo que la aplicación **dice** y lo que **escribe** en un proyecto van aparte. L
 
 ### Actualizar
 
-La lógica está en `cli/src/update.rs`. Es lo único que se conecta a internet, y solo al ejecutar la orden.
+La lógica está en `cli/src/update.rs`. Es lo único de la aplicación que se conecta a internet, y solo al ejecutar la orden.
 
 - **Cuál es la última:** la dirección a la que lleva `releases/latest` termina en la versión. Se compara número por número y nunca se baja.
 - **Qué cambia:** sale del historial de `VERSIONADO.md` de la versión nueva, solo lo posterior a la instalada. Si no se puede leer, se da la página.
