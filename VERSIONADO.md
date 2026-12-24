@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.3.0**, del 2026-12-23.
+**Versión actual: 0.4.0**, del 2026-12-24.
 
 ## Cómo se numera
 
@@ -20,6 +20,14 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.4.0 (2026-12-24)
+
+- **Ver mockups:** en Propuestas, la Vitrina abre lo que diseña un agente tal como lo hizo, aislado y sin internet. Se entregan con `ai-orchestra mockup`, y `ai-orchestra mockups` dice cuáles hay.
+- **Seguir las specs de Spec Kit:** si un proyecto lo usa, la sección Specs enseña cada spec, sus documentos, cuánto va, qué falta aclarar y qué sigue, con la razón. Tiene tres vistas. En la terminal, `ai-orchestra specs`.
+- **Preparar el siguiente paso:** la misma sección arma el texto para tu agente, con el comando de Spec Kit y las piezas que escojas. Se copia o se abre en el Cuaderno. En la terminal, `ai-orchestra specs 001 --next`.
+- **Ajustes**, en el menú del proyecto: ahí están ahora el modo y la paleta, y ahí se apagan las specs.
+- **Un prompt puede llevar un comando.** Una versión anterior no abre los prompts que lo llevan.
 
 ### 0.3.0 (2026-12-23)
 
