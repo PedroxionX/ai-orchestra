@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { core, messageOf } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
+import { useUnsaved } from "@/lib/unsaved";
 import { MarkdownBox } from "@/markdown/MarkdownText";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Origin } from "@/types/Origin";
@@ -138,6 +139,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
   const [found, setFound] = useState<Diagnostic[]>([]);
   const { error, busy, attempt } = useAttempt();
   const content = text ?? data?.text ?? "";
+  useUnsaved(text !== null && text !== data?.text ? `La pieza ${piece.name}` : null);
   useEffect(() => {
     if (!content) return;
     let current = true;

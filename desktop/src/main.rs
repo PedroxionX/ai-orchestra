@@ -18,9 +18,10 @@ use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, ProjectWatcher};
 use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 use ts_rs::TS;
 
@@ -30,6 +31,8 @@ type Reply<T> = Result<T, String>;
 struct AppState {
     personal: Mutex<Personal>,
     current: Mutex<Option<OpenProject>>,
+    /// The UI has something that would be lost, so it is asked before closing.
+    unsaved: AtomicBool,
 }
 
 struct OpenProject {
@@ -89,6 +92,17 @@ fn startup(app: State<AppState>) -> Startup {
         home: home().map(|c| c.display().to_string()).unwrap_or_default(),
         version: env!("CARGO_PKG_VERSION").into(),
     }
+}
+
+#[tauri::command]
+fn set_unsaved(unsaved: bool, app: State<AppState>) {
+    app.unsaved.store(unsaved, Ordering::Relaxed);
+}
+
+/// The user was asked and prefers to lose it.
+#[tauri::command]
+fn close_window(window: WebviewWindow) -> Reply<()> {
+    window.destroy().map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -196,6 +210,8 @@ struct NotebookState {
     approved: bool,
     /// Where the project's notebook is, or would be.
     folder: String,
+    /// Pieces that came with a later version than the user's notebook.
+    offered: Vec<OfferedPiece>,
 }
 
 impl AppState {
@@ -210,8 +226,6 @@ fn notebook(app: State<AppState>) -> Reply<NotebookState> {
     let approved = app.personal().approved(app.project()?.root());
     let notebooks = app.notebooks()?;
     let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
-    /// Pieces that came with a later version than the user's notebook.
-    offered: Vec<OfferedPiece>,
     let offered = app.personal().offered(&notebooks);
     Ok(NotebookState { view: NotebookView::from(&notebooks), approved, folder, offered })
 }
@@ -465,9 +479,19 @@ fn main() {
     let folder = Personal::default_folder().expect("no encuentro tu carpeta personal");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState { personal: Mutex::new(Personal::open(folder)), current: Mutex::new(None) })
+        .manage(AppState { personal: Mutex::new(Personal::open(folder)), current: Mutex::new(None), unsaved: AtomicBool::new(false) })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.state::<AppState>().unsaved.load(Ordering::Relaxed)
+                && window.emit("close-asked", ()).is_ok()
+            {
+                api.prevent_close();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             startup,
+            set_unsaved,
+            close_window,
             choose_folder,
             open,
             read,
@@ -480,6 +504,8 @@ fn main() {
             save_appearance,
             save_canvas,
             notebook,
+            add_pieces,
+            decline_pieces,
             pending_moves,
             accept_move,
             project_index,
@@ -504,8 +530,6 @@ fn main() {
             save_piece,
             create_piece,
             set_purpose,
-            add_pieces,
-            decline_pieces,
             mark_used,
             logbook,
             plan_log,

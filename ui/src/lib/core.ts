@@ -33,6 +33,9 @@ import type { Structure } from "@/types/Structure";
 
 export const core = {
   startup: () => invoke<Startup>("startup"),
+  /** Whether something would be lost by closing the window now. */
+  setUnsaved: (unsaved: boolean) => invoke<void>("set_unsaved", { unsaved }),
+  closeWindow: () => invoke<void>("close_window"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   open: (path: string) => invoke<OpenedProject>("open", { path }),
   read: (path: string) => invoke<FileContent>("read", { path }),
@@ -46,11 +49,11 @@ export const core = {
   saveAppearance: (appearance: Appearance) => invoke<void>("save_appearance", { appearance }),
   saveCanvas: (canvas: CanvasLayout) => invoke<void>("save_canvas", { canvas }),
   notebook: () => invoke<NotebookState>("notebook"),
+  addPieces: (names: string[]) => invoke<void>("add_pieces", { names }),
+  declinePieces: (names: string[]) => invoke<void>("decline_pieces", { names }),
   pendingMoves: () => invoke<Move[]>("pending_moves"),
   acceptMove: (seen: Move) => invoke<void>("accept_move", { seen }),
   index: () => invoke<IndexView | null>("project_index"),
-  addPieces: (names: string[]) => invoke<void>("add_pieces", { names }),
-  declinePieces: (names: string[]) => invoke<void>("decline_pieces", { names }),
   reviewIndex: (zones: Zone[]) => invoke<ZoneReview[]>("review_index", { zones }),
   saveIndex: (zones: Zone[], expected: string) => invoke<SaveResult>("save_index", { zones, expected }),
   architecture: () => invoke<ArchitectureView>("project_architecture"),
@@ -80,6 +83,8 @@ export const core = {
   markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => invoke<void>("mark_in_log", { change, seen, content, when }),
   readUsed: (origin: Origin, file: string) => invoke<string>("read_used", { origin, file }),
   exportText: (name: string, content: string) => invoke<boolean>("export_text", { name, content }),
+  /** The person tried to close the window with something unsaved. */
+  onCloseAsked: (listener: () => void) => listen("close-asked", listener),
   onProjectChanged: (listener: (view: ProjectView) => void) => listen<ProjectView>("project-changed", (e) => listener(e.payload)),
 };
 

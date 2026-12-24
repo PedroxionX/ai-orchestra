@@ -458,6 +458,9 @@ fn describe_option(o: &OptionSpec, primary: bool) -> String {
     }
     if let Some(v) = &o.initial {
         notes.push(format!("if left out: {}", v.written()));
+        if !o.required && o.kind != OptionKind::YesNo {
+            notes.push(format!("{} leaves it blank", if matches!(o.kind, OptionKind::Several | OptionKind::List) { "[]" } else { "\"\"" }));
+        }
     }
     if primary {
         notes.push("can go next to the name".into());
@@ -466,9 +469,6 @@ fn describe_option(o: &OptionSpec, primary: bool) -> String {
     let label = if label == o.name.replace('_', " ") { String::new() } else { format!("{}; ", o.label) };
     label + &notes.join("; ")
 }
-        if !o.required && o.kind != OptionKind::YesNo {
-            notes.push(format!("{} leaves it blank", if matches!(o.kind, OptionKind::Several | OptionKind::List) { "[]" } else { "\"\"" }));
-        }
 
 fn piece_data(s: &Stored<Piece>) -> Value {
     let mut data = json!({ "name": s.name, "notebook": if s.origin == Origin::Project { "project" } else { "personal" } });

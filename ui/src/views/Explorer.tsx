@@ -11,6 +11,7 @@ import { core, messageOf } from "@/lib/core";
 import { useLoaded, useWindowWidth } from "@/lib/hooks";
 import { isLater, relevant } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
+import { useUnsaved } from "@/lib/unsaved";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
@@ -62,6 +63,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [outline, setOutline] = useState<Outline>(NOTHING_SEEN);
   const [view, setView] = useState<View>("canvas");
   const edits = useRef(new Map<string, Edit>());
+  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
+  const markUnsaved = useCallback((path: string, on: boolean) => setUnsaved((l) => (l.includes(path) === on ? l : on ? [...l, path] : l.filter((p) => p !== path))), []);
+  useUnsaved(unsaved.length ? unsaved.join(", ") : null);
   /** The document on screen is being corrected: its own bar takes the place of the views. */
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
@@ -220,7 +224,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
-      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits.current} onEditing={setEditing} />}
+      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits.current} onUnsaved={markUnsaved} onEditing={setEditing} />}
       {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
       {showPanel && (

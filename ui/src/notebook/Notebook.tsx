@@ -5,6 +5,8 @@ import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
+import { useUnsaved } from "@/lib/unsaved";
+import { when } from "@/lib/when";
 import type { Target } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
 import type { BlockView } from "@/types/BlockView";
@@ -344,6 +346,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
       fail(e);
     }
   };
+  useUnsaved(draft && draft.status !== "saved" ? `El prompt «${draft.title}»` : null);
   const uses = draft ? (log?.table?.rows.filter((r) => r.prompts.some((p) => same(p, draft))) ?? []) : [];
   const just = marked?.from === draft && marked?.body === body ? marked : null;
   const strip = marking && marking.from === draft && log

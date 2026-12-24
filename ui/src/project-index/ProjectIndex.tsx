@@ -5,6 +5,7 @@ import { Code } from "@/components/IssueList";
 import { core, messageOf } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
+import { useUnsaved } from "@/lib/unsaved";
 import type { Project } from "@/lib/project";
 import type { Unlisted } from "@/types/Unlisted";
 import type { Zone } from "@/types/Zone";
@@ -23,6 +24,7 @@ export function ProjectIndex({ project, hidden, onNotice }: { project: Project; 
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState(false);
 
+  useUnsaved(draft ? "El índice" : null);
   const index = draft?.base ?? data;
   const zones = draft?.zones ?? index?.zones ?? [];
   const checked = useLoaded(async () => ({ zones: draft?.zones, reviews: draft ? await core.reviewIndex(draft.zones) : [] }), "review", [draft, project]).data;

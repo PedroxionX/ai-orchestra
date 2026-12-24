@@ -5,6 +5,7 @@ import { Code } from "@/components/IssueList";
 import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { plural, withTilde } from "@/lib/look";
+import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
@@ -24,14 +25,21 @@ const keyOf = (p: Proposal) => `${p.tray}/${p.id}`;
 export function useTray(version: unknown, onNotice: (text: string) => void) {
   const [tray, setTray] = useState<TrayState | null>(null);
   const turn = useRef(0);
+  const last = useRef<Promise<void>>(undefined);
   const reload = useCallback(async () => {
     const mine = ++turn.current;
-    try {
-      const next = await core.proposals();
-      if (mine === turn.current) setTray(next);
-    } catch (e) {
-      onNotice(messageOf(e));
-    }
+    const reading = (async () => {
+      try {
+        const next = await core.proposals();
+        // If somebody else asked meanwhile, whoever waits for this one wants the last answer.
+        if (mine === turn.current) setTray(next);
+        else await last.current;
+      } catch (e) {
+        onNotice(messageOf(e));
+      }
+    })();
+    last.current = reading;
+    return reading;
   }, [onNotice]);
   useEffect(() => void reload(), [version, reload]);
   useEffect(() => {
@@ -58,6 +66,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
   const p = list.find((x) => keyOf(x) === chosen) ?? list[0];
   const shown = p && keyOf(p);
   const editing = draft !== null && draft.of === shown ? draft : null;
+  const corrected = list.find((x) => keyOf(x) === draft?.of);
+  useUnsaved(draft && corrected && draft.text !== corrected.text ? `Tu corrección de la propuesta «${corrected.title}»` : null);
   const sides = useSides(p?.before ?? null, p?.after ?? null);
   const reading = mode === "read";
   const links = useMemo<Link[]>(
@@ -80,16 +90,19 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
     setChosen(keyOf(x));
     setError(null);
   };
-  /** Whatever happens, what is on screen is what there is. */
-  const attempt = async (action: () => Promise<void>) => {
+  /** Whatever happens, what is on screen is what there is. What was being corrected leaves once the new text is there. */
+  const attempt = async (action: () => Promise<void>, corrected = false) => {
     setBusy(true);
     setError(null);
+    let done = false;
     try {
       await action();
+      done = true;
     } catch (e) {
       setError(messageOf(e));
     } finally {
       await reload();
+      if (done && corrected) setDraft(null);
       setBusy(false);
     }
   };
@@ -104,8 +117,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
   });
   const correct = (x: Proposal, text: string, seen: string) => attempt(async () => {
     await core.editProposal(x.tray, x.id, text, seen);
-    setDraft(null);
-  });
+  }, true);
 
   const frame = { style: hidden ? { visibility: "hidden" as const } : undefined, inert: hidden };
   const elsewhere = tray !== null && tray.elsewhere > 0 && <p className="px-3 py-2 text-[13px] text-soft">{tray.elsewhere === 1 ? "Hay 1 más para otro proyecto. Ábrelo para revisarla." : `Hay ${tray.elsewhere} más para otros proyectos. Ábrelos para revisarlas.`}</p>;

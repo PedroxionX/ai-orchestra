@@ -342,6 +342,7 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - Los accesos directos los muda la persona.
 
 - **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si una versión nueva trae otras, la lista de piezas las ofrece y tú decides: agregarlas nunca toca las tuyas, y con «No, gracias» no se vuelven a ofrecer. Una que ya tenías no se actualiza sola.
+- **Algo sin guardar:** al cerrar la ventana o abrir otro proyecto se pregunta antes, y se dice qué se perdería. Cada pantalla avisa de lo suyo en `ui/src/lib/unsaved.ts`.
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.

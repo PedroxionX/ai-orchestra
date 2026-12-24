@@ -30,12 +30,14 @@ interface Props {
   line: number | null;
   /** What is being corrected in each file. It stays here if the user goes to see something else. */
   edits: Map<string, Edit>;
+  /** Whether what is being corrected in this file is different from what it has. */
+  onUnsaved: (path: string, unsaved: boolean) => void;
   onEditing: (on: boolean) => void;
   onOpen: (id: string) => void;
   onNotice: (text: string) => void;
 }
 
-export function FileReading({ project, file, line, edits, onEditing, onOpen, onNotice }: Props) {
+export function FileReading({ project, file, line, edits, onUnsaved, onEditing, onOpen, onNotice }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [times, setTimes] = useState(0);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project, times]);
@@ -47,6 +49,7 @@ export function FileReading({ project, file, line, edits, onEditing, onOpen, onN
     setEdit(next);
     if (next) edits.set(file.path, next);
     else edits.delete(file.path);
+    onUnsaved(file.path, next !== null && next.text !== data?.text);
   };
   const editing = edit !== null;
   useEffect(() => {

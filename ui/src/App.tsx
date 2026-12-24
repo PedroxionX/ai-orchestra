@@ -1,9 +1,11 @@
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LeaveDialog } from "@/components/LeaveDialog";
 import { MoveDialog } from "@/components/MoveDialog";
 import { core, messageOf } from "@/lib/core";
 import { useTheme } from "@/lib/hooks";
 import { Project } from "@/lib/project";
+import { isUnsaved } from "@/lib/unsaved";
 import type { Appearance } from "@/types/Appearance";
 import type { Move } from "@/types/Move";
 import type { OpenedProject } from "@/types/OpenedProject";
@@ -21,6 +23,8 @@ export function App() {
   /** Folders with their earlier name, and the ones the user prefers to leave for another day. */
   const [moves, setMoves] = useState<Move[]>([]);
   const [later, setLater] = useState<string[]>([]);
+  /** What the person asked for while something was unsaved. */
+  const [leaving, setLeaving] = useState<{ verb: string; go: () => void } | null>(null);
   const appearance = startup?.appearance ?? DEFAULT;
   const theme = useTheme(appearance);
   const fail = useCallback((e: unknown) => setNotice(messageOf(e)), []);
@@ -45,7 +49,13 @@ export function App() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const open = useCallback(async (path: string) => {
+  useEffect(() => {
+    const listening = core.onCloseAsked(() => setLeaving({ verb: "Cerrar", go: () => void core.closeWindow().catch(fail) }));
+    listening.catch(fail);
+    return () => void listening.then((stop) => stop(), () => {});
+  }, [fail]);
+
+  const openNow = useCallback(async (path: string) => {
     setOpening(true);
     setNotice(null);
     try {
@@ -59,6 +69,10 @@ export function App() {
       setOpening(false);
     }
   }, [fail, refresh]);
+  const open = useCallback(async (path: string) => {
+    if (!isUnsaved()) return openNow(path);
+    setLeaving({ verb: "Abrir el otro", go: () => { setLeaving(null); void openNow(path); } });
+  }, [openNow]);
 
   const choose = useCallback(async () => {
     try {
@@ -84,6 +98,7 @@ export function App() {
       ) : (
         startup && <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
       )}
+      {leaving && <LeaveDialog verb={leaving.verb} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
       {move && !opening && (
         <MoveDialog key={keyOf(move)} move={move} onClose={() => setLater((l) => [...l, keyOf(move)])}
           onAccept={async () => {
