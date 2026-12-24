@@ -116,6 +116,16 @@ export function writeOwn({ purpose, title, text }: Own): string {
   return `${fence}pieza-propia ${purpose}${name && ` ${name}`}\n${text && `${text}\n`}${fence}`;
 }
 
+/** The same piece saying something else. How it was fenced stays as it was, if it still works. */
+export function rewriteOwn(raw: string, own: Own): string {
+  const lines = raw.split("\n");
+  const old = readOwn(raw);
+  const fence = /^\s*(`+|~+)/.exec(lines[0] ?? "")?.[1] ?? "";
+  const inside = own.text.split("\n").some((l) => l.trimStart().startsWith(fence));
+  if (!old || inside || old.purpose !== own.purpose || old.title !== own.title) return writeOwn(own);
+  return [lines[0], ...(own.text ? [own.text] : []), lines.at(-1)].join("\n");
+}
+
 /** The piece of its own that starts there. */
 export function ownAt(text: string, at: number): (Own & { to: number }) | null {
   const span = spans(text).find((s) => s.from === at && s.kind === "own");

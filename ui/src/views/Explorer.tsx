@@ -20,7 +20,7 @@ import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
 import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { RecentProject } from "@/types/RecentProject";
-import { FileReading } from "./FileReading";
+import { type Edit, FileReading } from "./FileReading";
 import { FolderReading } from "./FolderReading";
 import { FolderTiles } from "./FolderTiles";
 
@@ -61,6 +61,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [selected, setSelected] = useState("");
   const [outline, setOutline] = useState<Outline>(NOTHING_SEEN);
   const [view, setView] = useState<View>("canvas");
+  const edits = useRef(new Map<string, Edit>());
+  /** The document on screen is being corrected: its own bar takes the place of the views. */
+  const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
   const [moved, setMoved] = useState<CanvasLayout["moved"]>(saved.moved);
   const [uml, setUml] = useState(true);
@@ -146,7 +149,8 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      // While writing, the same keys make a link.
+      if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearching((s) => !s);
       }
@@ -216,7 +220,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
-      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} />}
+      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits.current} onEditing={setEditing} />}
       {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
       {showPanel && (
@@ -270,7 +274,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
             })}
           </div>
         )}
-        {available.length > 1 && (
+        {available.length > 1 && !editing && (
           <nav className="glass bar" aria-label="Vista">
             {available.map((v) => {
               const [Icon, label] = VIEWS[v];

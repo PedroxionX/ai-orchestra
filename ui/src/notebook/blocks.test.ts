@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Change, difference, insertion, insertionPoint, move, ownAt, purposeFrom, readOwn, removal, repeats, spans, writeOwn } from "./blocks.ts";
+import { type Change, difference, insertion, insertionPoint, move, ownAt, purposeFrom, readOwn, removal, repeats, rewriteOwn, spans, writeOwn } from "./blocks.ts";
 
 const A = "```pieza a\nn = 1\n```";
 const text = `Uno\nsigue.\n\n${A}\n\n- x\n- y\n\n${"````"}\n${A}\n${"````"}\n`;
@@ -81,4 +81,16 @@ test("only what changed is replaced", () => {
   assert.deepEqual(difference("a b", "a  b", 2), { from: 1, to: 1, insert: " " });
   assert.deepEqual(difference("a b", "a  b"), { from: 2, to: 2, insert: " " });
   assert.deepEqual(difference("igual", "igual"), { from: 5, to: 5, insert: "" });
+});
+
+test("writing in a piece leaves its fence as it was", () => {
+  const raw = "````pieza-propia contexto  Datos\nuno\n````";
+  const own = readOwn(raw);
+  assert.ok(own);
+  assert.equal(rewriteOwn(raw, own), raw);
+  assert.equal(rewriteOwn(raw, { ...own, text: "dos" }), raw.replace("uno", "dos"));
+  assert.equal(rewriteOwn(raw, { ...own, text: "" }), "````pieza-propia contexto  Datos\n````");
+  // Text that would close it before time needs another one.
+  assert.deepEqual(readOwn(rewriteOwn(raw, { ...own, text: "````\na\n````" }))?.text, "````\na\n````");
+  assert.equal(readOwn(rewriteOwn(raw, { ...own, purpose: "rol" }))?.purpose, "rol");
 });

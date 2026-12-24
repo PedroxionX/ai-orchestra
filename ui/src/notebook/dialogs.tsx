@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { core, messageOf } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
+import { MarkdownBox } from "@/markdown/MarkdownText";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
@@ -114,14 +115,14 @@ export function NewPieceDialog({ from, onCreate, onClose }: { from: { text: stri
   const clean = name.replace(/-+$/, "");
   return (
     <Frame title={from.purpose ? "Guardar para usarla en otros prompts" : "Convertir en pieza"} note={from.purpose ? "En este prompt queda la pieza guardada, y el resultado no cambia." : "Se toman los párrafos completos. En su lugar queda la pieza, y el resultado no cambia."} onClose={onClose}>
-      <form className="min-h-0 overflow-y-auto px-0.5" onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, { name: clean, description, purpose, content })); }}>
+      <form className="-mr-3 min-h-0 overflow-y-auto pr-3 pl-0.5" onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, { name: clean, description, purpose, content })); }}>
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="name">Nombre</label>
         <input id="name" autoFocus className="field selectable mb-3 font-mono" value={name} onChange={(e) => setName(slug(e.target.value))} placeholder="primer-mensaje" />
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="description">Para qué sirve</label>
         <input id="description" className="field selectable mb-3" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Qué contestar antes de empezar" />
         <div className="mb-3"><PurposePicker value={purpose} onChange={setPurpose} /></div>
-        <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="content">Texto</label>
-        <textarea id="content" className="field selectable mb-3 min-h-28" rows={6} value={content} onChange={(e) => setContent(e.target.value)} />
+        <h3 className="mb-1.5 text-[13px] font-semibold">Texto</h3>
+        <div className="mb-3"><MarkdownBox small label="Texto de la pieza" value={content} onChange={setContent} /></div>
         <Place value={origin} onChange={setOrigin} />
         {error}
         <Buttons label={from.purpose ? "Guardar pieza" : "Convertir"} disabled={busy || !clean || !description.trim() || !content.trim()} onClose={onClose} />
@@ -159,7 +160,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); void attempt(save); }}>
         {unread && <p className="text-error">{unread}</p>}
         {data && <div className="mb-3"><PurposePicker value={purpose} onChange={(p) => void core.setPurpose(content, p).then((t) => t && setText(t), () => {})} /></div>}
-        <textarea aria-label="Texto y opciones de la pieza" spellCheck={false} className="field selectable min-h-[34vh] flex-1 font-mono text-[12.5px]! leading-[1.6]!" value={content} onChange={(e) => setText(e.target.value)} />
+        {data && <MarkdownBox label="Texto y opciones de la pieza" value={content} onChange={setText} />}
         <div className="my-3 max-h-28 overflow-y-auto text-[13px]" role="status">
           {found.length === 0 ? <p className="text-ok">Está bien escrita.</p> : found.map((d, i) => <p key={i} className={d.severity === "error" ? "text-error" : "text-warning"}>{d.line !== null && `Línea ${d.line}: `}{d.message} {d.fix}</p>)}
         </div>

@@ -41,7 +41,7 @@ docs/
 | Datos UML | `tree-sitter` | Lee código sin ejecutarlo. |
 | Tipos para TypeScript | `ts-rs` | Estable e igual para escritorio y web. |
 | Lienzo | Propio, en `ui/src/canvas` | `@xyflow/react` no fue fluida en esta computadora: 22 cuadros por segundo con 70 clases, contra 54 a 57 del propio. |
-| Editor de prompts | CodeMirror 6 | Muestra fichas dentro del texto, con deshacer y selección. Lexical aún no llega a su versión 1. |
+| Editor de Markdown | CodeMirror 6 | Muestra fichas y formato dentro del texto, con deshacer y selección, y lo que guarda es el texto exacto. Lexical aún no llega a su versión 1. |
 
 ### Cómo aguanta 5,000 archivos
 - El lienzo nunca dibuja todos. Una carpeta cerrada es **un** cuadro; al abrirla aparecen los suyos.
@@ -107,6 +107,14 @@ Se muestra el comportamiento **de fábrica**. Claude Code permite cambiarlo en s
 - No se siguen accesos directos que salgan de la carpeta permitida.
 - El contenido de un proyecto se muestra como texto: no corre código, HTML ni imágenes remotas.
 - Al guardar se compara la huella. Si el archivo cambió por fuera, no se pisa y se avisa.
+
+### Corregir un `.md` del proyecto
+La lógica está en `core/src/documents.rs`. Primero dice qué cambiaría; guardar es otra orden, que vuelve a revisar todo.
+
+- Solo `.md` y `.markdown` que ya existen dentro del proyecto. No `.mdx`, que lleva código, ni las piezas, prompts, propuestas y usados del cuaderno, que tienen su pantalla.
+- Si es un acceso directo, como `CLAUDE.md` hacia `AGENTS.md`, cambia el archivo al que lleva, y la pantalla dice cuál es.
+- Cada línea conserva su salto, de Windows o de Linux. Un archivo con partes que no son texto no se edita.
+- Lo que se está corrigiendo se conserva al ir a otra pantalla, no al cerrar la aplicación o cambiar de proyecto.
 
 ## 3. Formato del cuaderno
 
@@ -254,6 +262,17 @@ colores. {{modos}}
 - Una pieza puede incluir otra con el mismo bloque. Si se forma un círculo, el error muestra el camino: `a → b → a`.
 
 **Condiciones y ciclos: no hacen falta.** Lo único que los pedía era que una frase desaparezca si su opción está vacía. Lo resuelve `frase`: aparece cuando la opción tiene valor y, si no, no deja rastro.
+
+### Leer y escribir con formato
+
+Un solo editor, en `ui/src/markdown`, para las propuestas, los prompts, las piezas y los `.md` del proyecto. El texto es siempre Markdown: el editor esconde los símbolos al dibujarlo, no los convierte ni los vuelve a escribir.
+
+- **Qué hay en cada archivo:** `format.ts`, qué le hace al texto dar formato, `Enter` o borrar; `look.ts`, qué se esconde y qué se marca; `table.ts`, las tablas; `front.ts`, las opciones de una pieza. Esas reglas no dependen de la pantalla y tienen sus pruebas.
+- **Tablas:** se escriben celda por celda y solo se reescribe el renglón de esa celda.
+- **Nada escondido:** la dirección de un enlace se ve al pasar el cursor. Los comentarios, el HTML y las imágenes se ven como texto. Si las opciones de una pieza tienen algo que no se entiende, se muestran como están escritas.
+- **Al comparar:** lo que cambia lo calcula el núcleo. Si el cambio cae en algo que no se ve, como a dónde lleva un enlace, se muestran sus símbolos.
+- **Dentro de un prompt:** cada pieza propia lleva su editor, pero deshacer es uno solo para todo el prompt. En grande se escribe la misma pieza, no una copia.
+- **No tiene** colores, tipos de letra ni imágenes: Markdown no los guarda.
 
 ### Una pieza propia de un prompt
 

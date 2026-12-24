@@ -2,6 +2,7 @@
 //! Read only. Never leaves its folder nor opens files with secrets.
 
 use crate::config::{Config, SettingsError, extension};
+use crate::documents;
 use crate::files;
 use crate::model::*;
 use crate::structure::Structure;
@@ -50,6 +51,8 @@ pub struct FileContent {
     pub hash: String,
     /// Where each link goes, keyed as written.
     pub link_targets: BTreeMap<String, LinkTarget>,
+    /// May a person correct it from here?
+    pub editable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
@@ -137,9 +140,11 @@ impl Project {
 
     /// Reads a file and resolves its links.
     pub fn content(&self, path: &str) -> Result<FileContent, Error> {
-        let FileText { text, hash } = self.read(path)?;
+        let file = self.read(path)?;
+        let editable = documents::place(self, path).is_some() && documents::faithful(&file);
+        let FileText { text, hash } = file;
         let link_targets = if is_markdown(path) { self.link_targets(path, &links::analyze(&text).links) } else { BTreeMap::new() };
-        Ok(FileContent { text, hash, link_targets })
+        Ok(FileContent { text, hash, link_targets, editable })
     }
 
     /// What a code file declares. It is read when asked: only its classes are kept.

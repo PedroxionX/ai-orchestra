@@ -36,6 +36,12 @@ pub fn in_project(root: &Path) -> Place {
     if only_old(root, Origin::Project) { BEFORE } else { NOW }
 }
 
+/// Is this one of the notebook's own files? Its guide is not: it is a document like any other.
+pub(crate) fn in_notebook(root: &Path, path: &str) -> bool {
+    let rest = path.strip_prefix(in_project(root).notebook).and_then(|r| r.strip_prefix('/'));
+    rest.and_then(|r| r.split_once('/')).is_some_and(|(folder, _)| NOTEBOOK.contains(&folder))
+}
+
 /// `data` is the folder where the system keeps what programs save.
 pub fn personal(data: &Path) -> PathBuf {
     data.join(if only_old(data, Origin::Personal) { OLD_PERSONAL } else { PERSONAL })

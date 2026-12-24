@@ -1,24 +1,23 @@
 // The text of a prompt. Pieces show as chips; everything else is plain Markdown.
 import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
-import { markdown } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, type Extension, Prec, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, placeholder, showTooltip, type Tooltip, WidgetType } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
-import { ChevronRight, GripVertical, type LucideIcon, Plus, Puzzle, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, GripVertical, type LucideIcon, Maximize2, Plus, Puzzle, SlidersHorizontal } from "lucide-react";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { MarkdownEditor, settle, type Target, writing } from "@/markdown/editor";
+import { change, looking } from "@/markdown/look";
 import type { BlockView } from "@/types/BlockView";
 import type { OptionSpec } from "@/types/OptionSpec";
 import type { OptionValue } from "@/types/OptionValue";
-import { difference, insertion, insertionPoint, move, type Own, readOwn, removal, type Span, spans, writeOwn } from "./blocks";
+import { difference, insertion, insertionPoint, move, type Own, readOwn, removal, rewriteOwn, type Span, spans, writeOwn } from "./blocks";
 import { PURPOSE_ICONS, purposeIcon, purposeName, TASK } from "./purpose";
 
 /** The editor draws without React, so its icons are drawn once and kept as text. */
 const drawn = new Map<LucideIcon, string>();
 {
-  const all = [...new Set([...PURPOSE_ICONS, Puzzle, ChevronRight, Plus, GripVertical, SlidersHorizontal])];
+  const all = [...new Set([...PURPOSE_ICONS, Puzzle, ChevronRight, Plus, GripVertical, Maximize2, SlidersHorizontal])];
   const host = document.createElement("div");
   const root = createRoot(host);
   flushSync(() => root.render(all.map((Icon, key) => createElement(Icon, { key, "aria-hidden": true }))));
@@ -31,6 +30,7 @@ const CHEVRON = icon(ChevronRight);
 const PLUS = icon(Plus);
 const GRIP = icon(GripVertical);
 const ADJUST = icon(SlidersHorizontal);
+const GROW = icon(Maximize2);
 
 export interface EditorEvents {
   onChange: (text: string) => void;
@@ -38,6 +38,10 @@ export interface EditorEvents {
   onSelect: (at: number | null) => void;
   onInsert: () => void;
   onConvert: (from: number, to: number) => void;
+  /** The text with the cursor: the prompt's, or the one of a piece. */
+  onTarget: (target: Target) => void;
+  /** To write a piece with the whole screen. */
+  onGrow: (at: number) => void;
   /** What the piece says it is, and its options in order. */
   about: (piece: string) => { purpose: string | null; options: OptionSpec[] } | undefined;
 }
@@ -138,33 +142,47 @@ function purposeLabel(purpose: string) {
   return el;
 }
 
+/** What a piece of this prompt only needs from the editor it is in. */
+interface Home {
+  edit: (el: HTMLElement, own: Own, caret: number, typed: boolean) => void;
+  steps: Pick<Target, "undo" | "redo">;
+  exact: () => boolean;
+  grow: (at: number) => void;
+  join: (editor: MarkdownEditor) => void;
+  enter: (editor: MarkdownEditor) => void;
+  leave: (editor: MarkdownEditor) => void;
+}
+
 /** A piece of this prompt only: its text is written right there. */
 class OwnChip extends WidgetType {
   readonly own: Own;
   readonly selected: boolean;
-  readonly edit: (el: HTMLElement, own: Own, caret: number) => void;
-  constructor(own: Own, selected: boolean, edit: OwnChip["edit"]) {
+  readonly home: Home;
+  constructor(own: Own, selected: boolean, home: Home) {
     super();
     this.own = own;
     this.selected = selected;
-    this.edit = edit;
+    this.home = home;
   }
   override eq(o: OwnChip) {
     return o.selected === this.selected && writeOwn(o.own) === writeOwn(this.own);
   }
   override toDOM(view: EditorView) {
+    const { own, home } = this;
     const el = document.createElement("div");
     el.className = "chip-line";
-    el.innerHTML = `<div class="chip own"><div class="chip-name"><span class="chip-icon"></span><span class="chip-title"><b></b><span class="purpose"></span></span><button type="button" aria-label="Decir qué es, cambiar el título o guardarla" title="Ajustar">${ADJUST}</button></div><div class="grow"><textarea rows="1" placeholder="Escribe lo que el agente debe saber." lang="es" spellcheck="true"></textarea></div></div>`;
-    const area = el.querySelector("textarea") as HTMLTextAreaElement;
-    // Whoever edits now is the last widget painted here, not this one.
-    area.oninput = () => shown.get(el)?.edit(el, { ...(shown.get(el) as OwnChip).own, text: area.value }, area.selectionStart);
-    area.onkeydown = (e) => {
-      if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key)) return;
-      e.preventDefault();
-      (e.shiftKey || e.key.toLowerCase() === "y" ? redo : undo)(view);
-    };
-    (el.querySelector("button") as HTMLButtonElement).onclick = () => view.dispatch({ effects: select.of(shown.get(el)?.selected ? null : view.posAtDOM(el)) });
+    el.innerHTML = `<div class="chip own"><div class="chip-name"><span class="chip-icon"></span><span class="chip-title"><b></b><span class="purpose"></span></span><button type="button" aria-label="Abrir en grande" title="Abrir en grande">${GROW}</button><button type="button" aria-label="Decir qué es, cambiar el título o guardarla" title="Ajustar">${ADJUST}</button></div><div class="own-text"></div></div>`;
+    const editor = new MarkdownEditor(el.querySelector(".own-text") as HTMLElement, {
+      text: own.text, label: own.title || purposeName(own.purpose), placeholder: "Escribe lo que el agente debe saber.", look: { editable: true, exact: home.exact() }, steps: home.steps,
+      // Whoever edits now is the last widget painted here, not this one.
+      onChange: (text, caret, typed) => home.edit(el, { ...(shown.get(el)?.own ?? own), text }, caret, typed),
+      onFocus: home.enter,
+    });
+    editors.set(el, editor);
+    home.join(editor);
+    const [grow, adjust] = el.querySelectorAll("button");
+    if (grow) grow.onclick = () => home.grow(view.posAtDOM(el));
+    if (adjust) adjust.onclick = () => view.dispatch({ effects: select.of(shown.get(el)?.selected ? null : view.posAtDOM(el)) });
     this.paint(el);
     return el;
   }
@@ -173,6 +191,12 @@ class OwnChip extends WidgetType {
     if (!shown.has(el)) return false;
     this.paint(el);
     return true;
+  }
+  override destroy(el: HTMLElement) {
+    const editor = editors.get(el);
+    if (!editor) return;
+    this.home.leave(editor);
+    editor.destroy();
   }
   private paint(el: HTMLElement) {
     const { own, selected } = this;
@@ -185,21 +209,14 @@ class OwnChip extends WidgetType {
     chip.dataset.purpose = own.purpose;
     if (before?.purpose !== own.purpose) (chip.querySelector(".chip-icon") as HTMLElement).innerHTML = icon(purposeIcon(own.purpose));
     (chip.querySelector("b") as HTMLElement).textContent = own.title || purposeName(own.purpose);
-    (chip.querySelector(".purpose") as HTMLElement).textContent = own.title ? purposeName(own.purpose) : "";
-    const area = chip.querySelector("textarea") as HTMLTextAreaElement;
-    area.setAttribute("aria-label", own.title || purposeName(own.purpose));
-    if (area.value !== own.text) {
-      const { from, insert } = difference(area.value, own.text);
-      area.value = own.text;
-      // The cursor stays where the change was, as when undoing.
-      if (document.activeElement === area) area.setSelectionRange(from + insert.length, from + insert.length);
-    }
-    (area.parentElement as HTMLElement).dataset.value = own.text;
+    (chip.querySelector(".chip-title .purpose") as HTMLElement).textContent = own.title ? purposeName(own.purpose) : "";
+    editors.get(el)?.set(own.text);
   }
   override ignoreEvent() {
     return true;
   }
 }
+const editors = new WeakMap<HTMLElement, MarkdownEditor>();
 const shown = new WeakMap<HTMLElement, OwnChip>();
 
 /** Says that what the user writes is the task. */
@@ -271,8 +288,13 @@ class Grip extends GutterMarker {
 }
 const GRIP_MARK = new Grip();
 
-export class PromptEditor {
+export class PromptEditor implements Target {
   readonly view: EditorView;
+  private readonly listeners = new Set<() => void>();
+  /** Those of the pieces on screen. */
+  private readonly inner = new Set<MarkdownEditor>();
+  private writingIn: Target = this;
+  private exactly = false;
   private readonly field: StateField<Chips>;
   private readonly events: EditorEvents;
   private readonly marker = document.createElement("div");
@@ -284,6 +306,7 @@ export class PromptEditor {
     this.marker.hidden = true;
     this.view = new EditorView({ parent, state: this.state(text) });
     this.view.dom.append(this.marker);
+    settle(this.view);
   }
 
   destroy() {
@@ -294,9 +317,31 @@ export class PromptEditor {
     return this.view.state.doc.toString();
   }
 
+  /** The bar acts where the cursor is. */
+  private aimBar(target: Target) {
+    this.writingIn = target;
+    this.events.onTarget(target);
+  }
+
+  undo = () => void undo(this.view);
+  redo = () => void redo(this.view);
+  watch = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  /** With every sign in sight, also inside the pieces. */
+  exact(on: boolean) {
+    if (on === this.exactly) return;
+    this.exactly = on;
+    this.view.dispatch({ effects: change.of({ exact: on }) });
+    for (const e of this.inner) e.show({ exact: on });
+  }
+
   /** Replaces everything and forgets what could be undone. */
   open(text: string) {
     this.view.setState(this.state(text));
+    settle(this.view);
   }
 
   learn(blocks: BlockView[]) {
@@ -330,11 +375,16 @@ export class PromptEditor {
 
   /** Puts an empty piece of this prompt only, ready to write in it. */
   insertOwn(own: Own) {
-    this.put(this.insertionPoint(), writeOwn(own));
-    this.view.dom.querySelector<HTMLTextAreaElement>(".chip.selected textarea")?.focus();
+    this.focusOwn(this.put(this.insertionPoint(), writeOwn(own)));
   }
 
-  private put(at: number, raw: string) {
+  /** Puts the cursor in the text of the piece that starts there. */
+  focusOwn(at: number) {
+    const el = [...this.view.dom.querySelectorAll<HTMLElement>(".chip-line")].find((e) => editors.has(e) && this.view.posAtDOM(e) === at);
+    if (el) editors.get(el)?.view.focus();
+  }
+
+  private put(at: number, raw: string): number {
     const { from, to, insert, start } = insertion(this.text, at, raw);
     this.view.dispatch({
       changes: { from, to, insert },
@@ -343,18 +393,26 @@ export class PromptEditor {
       scrollIntoView: true,
       userEvent: "input",
     });
+    return start;
   }
 
   /** Writes a piece of this prompt only where another block was. */
   setOwn(at: number, own: Own) {
-    this.rewrite(at, writeOwn(own), true);
+    this.rewrite(at, own, true);
   }
 
-  private rewrite(at: number, raw: string, selected: boolean, caret?: number) {
+  /** The text of a piece, as it is being written. `caret` is where writing ended. */
+  writeOwn(at: number, own: Own, caret: number, typed: boolean) {
+    this.rewrite(at, own, false, caret, typed);
+  }
+
+  private rewrite(at: number, own: Own, selected: boolean, caret?: number, typed = true) {
     const span = this.view.state.field(this.field).spans.find((s) => s.from === at);
     if (!span) return;
-    const { from, to, insert } = difference(this.text.slice(span.from, span.to), raw, caret === undefined ? undefined : raw.indexOf("\n") + 1 + caret);
-    this.view.dispatch({ changes: { from: at + from, to: at + to, insert }, effects: selected ? [select.of(at)] : [], userEvent: "input.type.own" });
+    const before = this.text.slice(span.from, span.to);
+    const raw = span.kind === "own" ? rewriteOwn(before, own) : writeOwn(own);
+    const { from, to, insert } = difference(before, raw, caret === undefined ? undefined : raw.indexOf("\n") + 1 + caret);
+    this.view.dispatch({ changes: { from: at + from, to: at + to, insert }, effects: selected ? [select.of(at)] : [], userEvent: typed ? "input.type.own" : "input.own" });
   }
 
   /** Changes the options of a chip. */
@@ -439,7 +497,18 @@ export class PromptEditor {
   }
 
   private chips(): StateField<Chips> {
-    const edit: OwnChip["edit"] = (el, own, caret) => this.rewrite(this.view.posAtDOM(el), writeOwn(own), false, caret);
+    const home: Home = {
+      edit: (el, own, caret, typed) => this.writeOwn(this.view.posAtDOM(el), own, caret, typed),
+      steps: this,
+      exact: () => this.exactly,
+      grow: (at) => this.events.onGrow(at),
+      join: (editor) => this.inner.add(editor),
+      enter: (editor) => this.aimBar(editor),
+      leave: (editor) => {
+        this.inner.delete(editor);
+        if (this.writingIn === editor) this.aimBar(this);
+      },
+    };
     const build = (state: EditorState, base: Omit<Chips, "chips" | "all">): Chips => {
       const text = state.doc.toString();
       const ranges: Range<Decoration>[] = [];
@@ -450,7 +519,7 @@ export class PromptEditor {
         const own = s.kind === "own" && readOwn(raw);
         const block = s.kind === "piece" && base.known.get(raw);
         // Until it can be read, a block shows as it is written, so it can be fixed.
-        const widget = own ? new OwnChip(own, chosen, edit) : block ? new Chip(block, chosen, this.events) : null;
+        const widget = own ? new OwnChip(own, chosen, home) : block ? new Chip(block, chosen, this.events) : null;
         if (!widget) continue;
         if (chosen) selected = s.from;
         ranges.push(Decoration.replace({ widget, block: true }).range(s.from, s.to));
@@ -474,7 +543,7 @@ export class PromptEditor {
           hole = hole && { ...hole, at: tr.changes.mapPos(hole.at) };
         }
         // Moving the cursor or writing leaves the chip, except from inside it.
-        const inOwn = tr.isUserEvent("input.type.own") || ((tr.isUserEvent("undo") || tr.isUserEvent("redo")) && value.spans.some((s) => s.from === value.selected && s.kind === "own"));
+        const inOwn = tr.isUserEvent("input.type.own") || tr.isUserEvent("input.own") || ((tr.isUserEvent("undo") || tr.isUserEvent("redo")) && value.spans.some((s) => s.from === value.selected && s.kind === "own"));
         if (!inOwn && (tr.selection || tr.isUserEvent("input.type"))) selected = null;
         let touched = tr.docChanged || tr.selection !== undefined;
         for (const e of tr.effects) {
@@ -516,10 +585,9 @@ export class PromptEditor {
     };
     const extensions: Extension[] = [
       field,
+      looking({ editable: true, pieces: true, exact: this.exactly }),
       history(),
-      markdown(),
-      syntaxHighlighting(HIGHLIGHT),
-      EditorView.lineWrapping,
+      writing(this.listeners),
       placeholder("Escribe tu encargo. Con / insertas una pieza."),
       EditorView.contentAttributes.of({ "aria-label": "Texto del prompt", spellcheck: "true", lang: "es" }),
       gutter({
@@ -547,6 +615,7 @@ export class PromptEditor {
       ),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((u) => {
+        if (u.focusChanged && u.view.hasFocus) this.aimBar(this);
         if (u.docChanged) events.onChange(u.state.doc.toString());
         const [was, is] = [u.startState.field(field, false)?.selected ?? null, u.state.field(field).selected];
         if (was !== is) events.onSelect(is);
@@ -555,11 +624,3 @@ export class PromptEditor {
     return EditorState.create({ doc: text, extensions });
   }
 }
-
-const HIGHLIGHT = HighlightStyle.define([
-  { tag: tags.heading, fontWeight: "650" },
-  { tag: tags.strong, fontWeight: "600" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.monospace, fontFamily: "var(--font-mono)", fontSize: "0.92em" },
-  { tag: [tags.processingInstruction, tags.url], color: "var(--soft)" },
-]);

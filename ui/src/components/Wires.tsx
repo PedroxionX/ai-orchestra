@@ -35,10 +35,14 @@ export function Wires({ host, links }: { host: RefObject<HTMLElement | null>; li
     const watch = new ResizeObserver(update);
     watch.observe(el);
     for (const child of el.querySelectorAll("[data-wire]")) watch.observe(child);
+    // A long text only draws what is near the screen, so an end may appear later.
+    const drawn = new MutationObserver(update);
+    drawn.observe(el, { childList: true, subtree: true });
     // Whatever is inside something that scrolls moves with it.
     el.addEventListener("scroll", update, { capture: true, passive: true });
     return () => {
       watch.disconnect();
+      drawn.disconnect();
       el.removeEventListener("scroll", update, { capture: true });
     };
   }, [host, links]);

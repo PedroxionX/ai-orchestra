@@ -5,6 +5,7 @@ pub mod claude;
 mod compare;
 pub mod config;
 mod detect;
+pub mod documents;
 mod files;
 pub mod index;
 mod issues;

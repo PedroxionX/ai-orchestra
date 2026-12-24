@@ -1,21 +1,59 @@
-import { useEffect, useMemo, useRef } from "react";
+import { GitCompare, Pencil, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isMarkdown, Markdown } from "@/components/Markdown";
 import { FileTile, FolderTile, MissingTile } from "@/components/Tile";
 import { type Link, Wires } from "@/components/Wires";
 import { core } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { lookOf, plural } from "@/lib/look";
+import type { MarkdownEditor } from "@/markdown/editor";
+import { FormatBar } from "@/markdown/FormatBar";
+import { MarkdownText } from "@/markdown/MarkdownText";
 import type { Project } from "@/lib/project";
 import type { Connection } from "@/types/Connection";
 import type { ProjectFile } from "@/types/ProjectFile";
+import { ReviewChanges } from "./ReviewChanges";
 
 /** More tiles than this on one side would not fit next to the text. */
 const SIDE = 9;
 const IN = { imports: "Lo importa", mentions: "Lo menciona", tests: "Lo prueba", inherits: "Hereda de él", uses: "Lo usa" };
 
-export function FileReading({ project, file, line, onOpen }: { project: Project; file: ProjectFile; line: number | null; onOpen: (id: string) => void }) {
+/** A document being corrected, and the fingerprint of what it was. */
+export interface Edit {
+  text: string;
+  hash: string;
+}
+
+interface Props {
+  project: Project;
+  file: ProjectFile;
+  line: number | null;
+  /** What is being corrected in each file. It stays here if the user goes to see something else. */
+  edits: Map<string, Edit>;
+  onEditing: (on: boolean) => void;
+  onOpen: (id: string) => void;
+  onNotice: (text: string) => void;
+}
+
+export function FileReading({ project, file, line, edits, onEditing, onOpen, onNotice }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
+  const [times, setTimes] = useState(0);
+  const { data, error } = useLoaded(() => core.read(file.path), file.path, [project, times]);
+  const [edit, setEdit] = useState(() => edits.get(file.path) ?? null);
+  const [exact, setExact] = useState(false);
+  const [editor, setEditor] = useState<MarkdownEditor | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const change = (next: Edit | null) => {
+    setEdit(next);
+    if (next) edits.set(file.path, next);
+    else edits.delete(file.path);
+  };
+  const editing = edit !== null;
+  useEffect(() => {
+    onEditing(editing);
+    return () => onEditing(false);
+  }, [editing, onEditing]);
+  const stale = edit !== null && data !== null && data.hash !== edit.hash;
   const loaded = data !== null;
   useEffect(() => {
     if (loaded && line !== null) host.current?.querySelector(".at-line")?.scrollIntoView({ block: "center" });
@@ -47,6 +85,7 @@ export function FileReading({ project, file, line, onOpen }: { project: Project;
   const more = (n: number) => n > SIDE && <small className="block">Y {n - SIDE} más, en el panel del lienzo.</small>;
 
   return (
+    <>
     <div className="absolute inset-0 overflow-y-auto">
       <div ref={host} className="relative mx-auto grid min-h-full max-w-[1360px] grid-cols-[minmax(170px,1fr)_minmax(0,660px)_minmax(180px,1.15fr)] items-start gap-x-[clamp(28px,6vw,100px)] px-[clamp(20px,4vw,56px)] pt-[88px] pb-24">
         <Wires host={host} links={links} />
@@ -63,9 +102,17 @@ export function FileReading({ project, file, line, onOpen }: { project: Project;
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>
             <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>
+            {data?.editable && !edit && <button type="button" className="btn ml-auto" onClick={() => change({ text: data.text, hash: data.hash })}><Pencil className="size-4" />Editar</button>}
           </header>
+          {edit && <FormatBar target={editor} exact={exact} onExact={setExact} />}
+          {stale && (
+            <div className="notice mb-3 rounded-[9px]" role="alert"><TriangleAlert aria-hidden /><p><b>Este archivo cambió por fuera y no lo toqué.</b> Si dejas el tuyo, antes de guardar verás qué cambia.</p>
+              <button type="button" className="btn" onClick={() => change({ text: data.text, hash: data.hash })}>Cargar el de fuera</button>
+              <button type="button" className="btn" onClick={() => change({ ...edit, hash: data.hash })}>Dejar el mío</button>
+            </div>
+          )}
           {error && <p className="text-soft">{error}</p>}
-          {data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>)}
+          {edit ? <MarkdownText value={edit.text} label={file.path} editable autoFocus exact={exact} onChange={(text) => change({ ...edit, text })} onReady={setEditor} /> : data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>)}
         </article>
         <div className="relative space-y-5">
           {outgoing.length > 0 && <h2 className="heading text-soft">Lleva a</h2>}
@@ -74,6 +121,18 @@ export function FileReading({ project, file, line, onOpen }: { project: Project;
         </div>
       </div>
     </div>
+    {edit && (
+      <div className="glass bar read-decide" role="group" aria-label="Decidir">
+        <span>Todavía no se escribe nada en tu proyecto</span>
+        <button type="button" className="btn plain" onClick={() => change(null)}>Cancelar</button>
+        <button type="button" className="btn primary" disabled={stale} onClick={() => setReviewing(true)}><GitCompare className="size-4" />Revisar cambios</button>
+      </div>
+    )}
+    {edit && reviewing && (
+      <ReviewChanges path={file.path} edit={edit} onClose={() => { setReviewing(false); setTimes((n) => n + 1); }}
+        onSaved={(path) => { setReviewing(false); change(null); setTimes((n) => n + 1); onNotice(`Guardé los cambios en ${path}.`); }} />
+    )}
+    </>
   );
 }
 

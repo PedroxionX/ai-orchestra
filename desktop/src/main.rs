@@ -3,6 +3,7 @@
 
 use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
+use app_core::documents::{self, DocumentReview};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
 use app_core::model::Error;
@@ -135,6 +136,17 @@ fn open(path: String, window: AppHandle, app: State<AppState>) -> Reply<OpenedPr
 #[tauri::command(async)]
 fn read(path: String, app: State<AppState>) -> Reply<FileContent> {
     app.project()?.content(&path).map_err(text)
+}
+
+/// What would change in a document of the project. Nothing is written.
+#[tauri::command(async)]
+fn review_document(path: String, content: String, expected: String, app: State<AppState>) -> Reply<DocumentReview> {
+    documents::review(&*app.project()?, &path, &content, &expected).map_err(text)
+}
+
+#[tauri::command(async)]
+fn save_document(path: String, content: String, expected: String, app: State<AppState>) -> Reply<()> {
+    documents::save(&*app.project()?, &path, &content, &expected).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -441,6 +453,8 @@ fn main() {
             choose_folder,
             open,
             read,
+            review_document,
+            save_document,
             structure,
             received_instructions,
             outline,

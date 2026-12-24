@@ -28,6 +28,7 @@ import type { Startup } from "@/types/Startup";
 import type { TrayState } from "@/types/TrayState";
 import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
+import type { DocumentReview } from "@/types/DocumentReview";
 import type { Structure } from "@/types/Structure";
 
 export const core = {
@@ -35,6 +36,9 @@ export const core = {
   chooseFolder: () => invoke<string | null>("choose_folder"),
   open: (path: string) => invoke<OpenedProject>("open", { path }),
   read: (path: string) => invoke<FileContent>("read", { path }),
+  /** What would change in a document of the project. `expected` is the fingerprint of what was being edited. */
+  reviewDocument: (path: string, content: string, expected: string) => invoke<DocumentReview>("review_document", { path, content, expected }),
+  saveDocument: (path: string, content: string, expected: string) => invoke<void>("save_document", { path, content, expected }),
   structure: (path: string) => invoke<Structure>("structure", { path }),
   instructions: (folder: string) => invoke<Instructions>("received_instructions", { folder }),
   outline: (folder: string) => invoke<string>("outline", { folder }),

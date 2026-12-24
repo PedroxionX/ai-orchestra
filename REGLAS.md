@@ -5,6 +5,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 ## Producto
 - La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
 - Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
+- De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
 - No manda nada a internet ni muestra archivos con secretos.
 - Tipos de archivo, piezas y opciones son configuración, no código.
 - Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.
@@ -18,7 +19,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado` y `mockup-estructura-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado` y `mockup-editor-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -32,6 +33,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
+- El Markdown se lee y se escribe con formato, con el mismo editor en todas las pantallas. Lo que se guarda es el texto exacto, y siempre se puede ver. Abrirlo no cambia nada, y lo que no se puede mostrar con formato, como un comentario, se ve tal cual: nada queda escondido.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
 - Al elegir un archivo de código en el lienzo, el panel abre en Estructura: un árbol en el orden del archivo. Elegir algo lleva a su línea. Detalles queda en la otra pestaña.

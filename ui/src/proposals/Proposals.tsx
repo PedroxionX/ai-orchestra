@@ -6,14 +6,18 @@ import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { plural, withTilde } from "@/lib/look";
 import { when } from "@/lib/when";
+import type { MarkdownEditor } from "@/markdown/editor";
+import { FormatBar } from "@/markdown/FormatBar";
+import { MarkdownText, useSides } from "@/markdown/MarkdownText";
 import { ApproveDialog } from "@/notebook/dialogs";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Proposal } from "@/types/Proposal";
-import type { Stretch } from "@/types/Stretch";
 import type { TrayState } from "@/types/TrayState";
 
 /** More threads than these would not help to see anything. */
 const MAX_WIRES = 12;
+type Mode = "compare" | "read" | "exact";
+const MODES: [Mode, string][] = [["compare", "Comparar"], ["read", "Leer"], ["exact", "Texto exacto"]];
 const keyOf = (p: Proposal) => `${p.tray}/${p.id}`;
 
 /** Agents write while the app is open: it looks again when the project changes and when the user comes back. */
@@ -45,6 +49,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
   const [error, setError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<Mode>("compare");
+  const [editor, setEditor] = useState<MarkdownEditor | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const pair = useRef<HTMLDivElement>(null);
 
@@ -52,9 +58,11 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
   const p = list.find((x) => keyOf(x) === chosen) ?? list[0];
   const shown = p && keyOf(p);
   const editing = draft !== null && draft.of === shown ? draft : null;
+  const sides = useSides(p?.before ?? null, p?.after ?? null);
+  const reading = mode === "read";
   const links = useMemo<Link[]>(
-    () => (editing ? [] : Array.from({ length: Math.min(p?.changes ?? 0, MAX_WIRES) }, (_, n) => ({ from: `before-${n}`, to: `after-${n}`, tone: "brand" as const }))),
-    [p?.changes, shown, editing],
+    () => (reading ? [] : Array.from({ length: Math.min(p?.changes ?? 0, MAX_WIRES) }, (_, n) => ({ from: `before-${n}`, to: `after-${n}`, tone: "brand" as const }))),
+    [p?.changes, shown, reading],
   );
   const blocked = p !== undefined && (p.errors.length > 0 || p.outdated);
   const warned = blocked || error !== null || (p?.breaks.length ?? 0) > 0;
@@ -62,11 +70,11 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
   useEffect(() => {
     const el = page.current;
     if (el && warned) el.scrollTop = 0;
-    const first = el?.querySelector("[data-wire]");
-    if (!el || !first || warned) return;
-    const y = first.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    el.scrollTop = y > el.clientHeight - 160 ? el.scrollTop + y - 160 : 0;
-  }, [shown, warned, error]);
+    if (!el || !editor || warned) return;
+    el.scrollTop = 0;
+    const first = sides.after?.marks[0]?.from;
+    if (first !== undefined) editor.reveal(first, el);
+  }, [shown, warned, error, editor, mode]);
 
   const choose = (x: Proposal) => {
     setChosen(keyOf(x));
@@ -130,15 +138,19 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
       </aside>
 
       <div className="tray-page" ref={page}>
-        <div className="tray-pair" key={shown} ref={pair}>
+        <div className="view-row">
+          <code className="selectable">{withTilde(p.path, home)}</code>
+          <div className="seg" role="group" aria-label="Cómo verla">{MODES.map(([m, name]) => <button type="button" key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>{name}</button>)}</div>
+        </div>
+        <div className={`tray-pair${reading ? " one" : ""}`} key={shown} ref={pair}>
           <Wires host={pair} links={links} />
-          <section className="sheet" aria-label="Antes">
+          {!reading && <section className="sheet" aria-label="Antes">
             <header><h2 className="heading flex-1">Antes</h2><small>{p.before ? "Tu versión actual" : "Todavía no existe"}</small></header>
-            <p className="where"><code className="selectable">{withTilde(p.path, home)}</code></p>
-            {p.before ? <Text list={p.before} side="before" /> : <p className="nothing">Aquí no había nada</p>}
-          </section>
+            {sides.before ? <MarkdownText value={sides.before.text} marked={sides.before} side="before" exact={mode === "exact"} label="Texto actual" /> : <p className="nothing">Aquí no había nada</p>}
+          </section>}
           <section className="sheet proposed" aria-label="Después">
             <header><h2 className="heading flex-1">Después</h2>{p.changes > 0 && <span className="tag brand">{plural(p.changes, "cambio")}</span>}<State of={p} /></header>
+            {editing && <FormatBar target={editor} exact={mode === "exact"} />}
             <div className="why"><b>{p.author || "Un agente que no dijo su nombre"}</b><p className="selectable">{p.reason || "No dijo por qué."}</p></div>
             {error && <Warning><span className="whitespace-pre-line"><Code text={error} /></span></Warning>}
             {p.outdated && !editing && <Warning><b>Cambiaste este archivo después de esta propuesta.</b> No lo toqué, y así no se puede aceptar. Con «Editar» la ajustas a lo que hay ahora; si no, recházala y pide otra.</Warning>}
@@ -148,9 +160,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
                 {p.breaks.map((b, n) => <span key={n} className="block">{b.kind === "prompt" ? "El prompt" : "La pieza"} «{b.title}»: <Code text={explain(b.error)} /></span>)}
               </Warning>
             )}
-            {editing
-              ? <textarea className="exact selectable" aria-label="Texto propuesto" spellCheck={false} autoFocus rows={editing.text.split("\n").length + 1} value={editing.text} onChange={(e) => setDraft({ ...editing, text: e.target.value })} />
-              : <Text list={p.after} side="after" />}
+            <MarkdownText value={editing?.text ?? p.text} {...(sides.after ? { marked: sides.after } : {})} side="after" bars={reading} exact={mode === "exact"} label="Texto propuesto" editable={editing !== null} autoFocus
+              onChange={(text) => setDraft((d) => d && { ...d, text })} onReady={setEditor} />
           </section>
         </div>
       </div>
@@ -194,17 +205,3 @@ const explain = (e: Diagnostic) => {
   const place = [e.piece && `pieza ${e.piece}`, e.line && `línea ${e.line}`].filter(Boolean).join(", ");
   return `${place ? `${place.charAt(0).toUpperCase()}${place.slice(1)}: ` : ""}${e.message} ${e.fix}`.trim();
 };
-
-/** The exact text of the file, with what changes marked. The first mark of each change is where its thread ends. */
-function Text({ list, side }: { list: Stretch[]; side: "before" | "after" }) {
-  const Mark = side === "before" ? "del" : "ins";
-  return (
-    <div className="exact" tabIndex={0} aria-label={side === "before" ? "Texto actual" : "Texto propuesto"}>
-      {list.map((s, i) => {
-        if (s.change === null) return <span key={i}>{s.text}</span>;
-        const first = list.findIndex((x) => x.change === s.change) === i;
-        return <Mark key={i}>{first && <i data-wire={`${side}-${s.change}`} />}{s.text}</Mark>;
-      })}
-    </div>
-  );
-}

@@ -8,4 +8,8 @@ export type FileContent = { text: string, hash: string,
 /**
  * Where each link goes, keyed as written.
  */
-link_targets: { [key in string]: LinkTarget }, };
+link_targets: { [key in string]: LinkTarget }, 
+/**
+ * May a person correct it from here?
+ */
+editable: boolean, };

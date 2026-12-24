@@ -6,6 +6,8 @@ import { core, messageOf } from "@/lib/core";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import { when } from "@/lib/when";
+import type { Target } from "@/markdown/editor";
+import { FormatBar } from "@/markdown/FormatBar";
 import type { BlockView } from "@/types/BlockView";
 import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
@@ -15,6 +17,7 @@ import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
 import type { Preview } from "@/types/Preview";
 import type { UsedPrompt } from "@/types/UsedPrompt";
+import { BigPiece } from "./BigPiece";
 import { insertion, ownAt, repeats } from "./blocks";
 import { ApproveDialog, EditPieceDialog, EmptyState, NewPieceDialog, NewPromptDialog, UsedDialog } from "./dialogs";
 import { Draft } from "./draft";
@@ -23,6 +26,7 @@ import { Logbook } from "./Logbook";
 import { same } from "./logbook";
 import { Marked, MarkStrip } from "./MarkStrip";
 import { type Panel, PiecePanel } from "./PiecePanel";
+import { purposeName } from "./purpose";
 import { Result } from "./Result";
 
 type Layout = "canvas" | "document" | "logbook";
@@ -51,6 +55,11 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
   const [layout, setLayout] = useState<Layout>("canvas");
   const [asking, setAsking] = useState<Asking | null>(null);
   const [choosing, setChoosing] = useState(false);
+  /** Where the cursor is: what the bar acts on. */
+  const [target, setTarget] = useState<Target | null>(null);
+  const [exact, setExact] = useState(false);
+  /** The piece that has the whole screen. */
+  const [grown, setGrown] = useState<number | null>(null);
   /** What was taken from the open prompt, to keep exactly that when it is marked as used. */
   const [copied, setCopied] = useState<{ from: Draft; text: string } | null>(null);
   const [log, setLog] = useState<LogbookView | null>(null);
@@ -80,6 +89,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
     setDraft(d);
     setBody(d.body);
     setPanel(LIST);
+    setGrown(null);
     editor.current?.open(d.body);
   }, []);
 
@@ -158,13 +168,18 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
         setPanel(at === null || !block ? LIST : block === "own" ? { mode: "own", at } : { mode: "adjust", at, block });
         ed.hole(null);
       },
+      onTarget: setTarget,
+      onGrow: setGrown,
     });
     editor.current = ed;
+    setTarget(ed);
     return () => {
       ed.destroy();
       editor.current = null;
+      setTarget(null);
     };
   }, [has]);
+  useEffect(() => editor.current?.exact(exact), [exact, has]);
 
   // The result, also with the piece that is about to be inserted.
   const coming = panel.mode === "insert" ? panel : null;
@@ -194,6 +209,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
   const lit = focus ? preview.blocks.map((b, i) => (b.raw === focus.raw ? i : -1)).filter((i) => i >= 0)[focus.nth] : undefined;
   const live = lit === undefined ? undefined : preview.blocks[lit];
   const own = panel.mode === "own" ? ownAt(body, panel.at) : null;
+  const big = grown === null ? null : ownAt(body, grown);
   const made = preview.parts.find((p) => p.block !== null && p.block === lit)?.text;
   /** The piece becomes what it wrote here, to change it without touching the original. */
   const makeLocal = panel.mode === "adjust" && made && !live?.errors.length ? () => {
@@ -367,10 +383,11 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
                   </PopoverContent>
                 </Popover>
               </div>
+              <FormatBar target={target} exact={exact} onExact={setExact} />
             </header>
           )}
           {state && !draft && (state.view.prompts.length ? null : <EmptyState onNew={() => setAsking({ what: "prompt" })} />)}
-          <div ref={holder} hidden={!has} />
+          <div ref={holder} className="prompt-text" hidden={!has} />
         </section>
       </div>
 
@@ -405,6 +422,11 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
         state?.approved || asking.piece.origin === "personal"
           ? <EditPieceDialog piece={asking.piece} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load().catch(fail); onNotice("Pieza guardada."); }} />
           : <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(async () => setAsking(asking))} />
+      )}
+      {big && grown !== null && draft && (
+        <BigPiece title={big.title || purposeName(big.purpose)} of={draft.title} text={big.text} status={<Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} />}
+          onChange={(text, caret, typed) => editor.current?.writeOwn(grown, { purpose: big.purpose, title: big.title, text }, caret, typed)}
+          onClose={() => { setGrown(null); requestAnimationFrame(() => editor.current?.focusOwn(grown)); }} />
       )}
       {asking?.what === "used" && <UsedDialog used={asking.used} onNotice={onNotice} onClose={() => setAsking(null)} />}
     </div>

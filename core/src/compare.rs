@@ -40,6 +40,28 @@ pub(crate) fn compare(before: &str, after: &str) -> Comparison {
     c
 }
 
+/// The new text with the line endings of the earlier one, as editors only write `\n`.
+pub(crate) fn with_endings_of(before: &str, after: &str) -> String {
+    let ending = |l: &str| if l.ends_with("\r\n") { "\r\n" } else { "\n" };
+    let (a, b): (Vec<&str>, Vec<&str>) = (before.split_inclusive('\n').collect(), after.split_inclusive('\n').collect());
+    let windows = a.iter().filter(|l| l.ends_with("\r\n")).count();
+    if windows == 0 {
+        return after.into();
+    }
+    // A line that stays keeps its own; a new one gets the usual one of the file.
+    let usual = if windows * 2 >= a.len() { "\r\n" } else { "\n" };
+    let mut endings = vec![usual; b.len()];
+    for (x, y) in common(&a, &b, |l| l.trim_end_matches(['\r', '\n'])) {
+        if a[x].ends_with('\n') {
+            endings[y] = ending(a[x]);
+        }
+    }
+    b.iter()
+        .zip(endings)
+        .map(|(l, e)| l.strip_suffix('\n').map_or_else(|| l.to_string(), |l| format!("{}{e}", l.trim_end_matches('\r'))))
+        .collect()
+}
+
 /// Inside lines that changed, marks only the words that did; if hardly any stays, all of it.
 fn words(before: &str, after: &str, c: &mut Comparison) {
     let n = Some(c.changes);
@@ -133,6 +155,13 @@ mod tests {
         assert_eq!((marked(&c.before).as_str(), marked(&c.after).as_str(), c.changes), (left, right, changes));
         let whole = |l: &[Stretch]| l.iter().map(|s| s.text.as_str()).collect::<String>();
         assert_eq!((whole(&c.before).as_str(), whole(&c.after).as_str()), (before, after), "no text is lost");
+    }
+
+    #[test]
+    fn line_endings_stay_as_they_were() {
+        assert_eq!(with_endings_of("a\nb\n", "a\nc\n"), "a\nc\n");
+        assert_eq!(with_endings_of("a\r\nb\r\nc", "a\nx\nb\nc"), "a\r\nx\r\nb\r\nc");
+        assert_eq!(with_endings_of("a\r\nb\nc\r\nd\r\n", "a\nb\nc\nd\n"), "a\r\nb\nc\r\nd\r\n");
     }
 
     #[test]
