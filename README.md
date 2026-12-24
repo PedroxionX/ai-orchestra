@@ -40,13 +40,15 @@ Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a m
 
 ## Instalar
 
-En Linux x86_64, descarga el archivo `.tar.gz` de la [última versión](https://github.com/PedroxionX/ai-orchestra/releases) y, en la carpeta donde quedó:
+En Linux x86_64:
 
 ```sh
-tar -xzf ai-orchestra-*.tar.gz
-cd ai-orchestra-*/
+git clone https://github.com/PedroxionX/ai-orchestra.git
+cd ai-orchestra
 ./install.sh
 ```
+
+Descarga la última versión publicada, comprueba que llegó completa y la instala. Si prefieres no clonar el repositorio, descarga el `.tar.gz` de la [última versión](https://github.com/PedroxionX/ai-orchestra/releases), ábrelo y ejecuta el `install.sh` que trae dentro.
 
 Se instala en tu carpeta de usuario, sin contraseña, y no necesita Rust ni Node. Pide glibc 2.34 o más nueva y, para la ventana, WebKitGTK 4.1; si falta, el instalador te dice cómo agregarlo.
 
