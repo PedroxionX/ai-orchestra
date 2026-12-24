@@ -1,5 +1,7 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
+mod update;
+
 use app_core::architecture;
 use app_core::claude::{When, instructions};
 use app_core::model::{Error, Severity};
@@ -16,6 +18,7 @@ use serde_json::{Value, json};
 use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use update::Version;
 
 const HELP: &str = "\
 Arma prompts con piezas reutilizables y muestra el contexto de un proyecto.
@@ -32,6 +35,7 @@ No cambia ningún archivo sin que una persona lo acepte.
   ai-orchestra arquitectura         Las partes del proyecto y cómo se hablan; si no hay diagrama, cómo hacerlo
   ai-orchestra init                 Prepara el proyecto: guía de entrada e índice de dónde trabajar, si aceptas
   ai-orchestra mudar                Pasa las carpetas con el nombre anterior al nuevo, si aceptas
+  ai-orchestra actualizar           Busca en GitHub una versión nueva, dice qué cambia y la instala, si aceptas
 
   --solo-texto                      Al armar, sin etiquetas
   --autor \"nombre\"                  Al proponer, quién lo hace
@@ -80,7 +84,7 @@ fn main() -> ExitCode {
         Err(message) => return fail(false, Failure::Usage(message)),
     };
     let json = args.json;
-    if !json && !matches!(args.order.first().map(String::as_str), None | Some("ayuda" | "version" | "mudar")) {
+    if !json && !matches!(args.order.first().map(String::as_str), None | Some("ayuda" | "version" | "mudar" | "actualizar")) {
         for m in pending_moves(&args).unwrap_or_default() {
             eprintln!(
                 "{}",
@@ -160,9 +164,12 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["arquitectura"] => show_architecture(args),
         ["init"] => prepare_project(args),
         ["mudar"] => relocate(args),
+        ["actualizar"] => bring_new_version(args),
         ["estructura"] => Err(Failure::Usage("Falta el archivo: `ai-orchestra estructura src/main.rs`.".into())),
         ["validar" | "armar" | "proponer"] => Err(Failure::Usage(format!("Falta el archivo: `ai-orchestra {} archivo.md`.", order[0]))),
-        ["init" | "mudar" | "propuestas" | "arquitectura", ..] => Err(Failure::Usage(format!("`{}` no recibe datos.", order[0]))),
+        ["init" | "mudar" | "actualizar" | "propuestas" | "arquitectura", ..] => {
+            Err(Failure::Usage(format!("`{}` no recibe datos.", order[0])))
+        }
         ["piezas" | "validar" | "armar" | "proponer" | "mapa" | "estructura", ..] => {
             Err(Failure::Usage(format!("`{}` recibe un solo dato.", order[0])))
         }
@@ -262,6 +269,42 @@ fn relocate(args: &Args) -> Result<Answer, Failure> {
     }
     let text = if moves.is_empty() { "No hay nada que mudar.\n".into() } else { String::new() };
     Ok(Answer { text, data, ok })
+}
+
+/// Shows what the new version changes, and installs it only if a person accepts.
+fn bring_new_version(args: &Args) -> Result<Answer, Failure> {
+    let this = Version::this();
+    let last = update::latest().map_err(Failure::Other)?;
+    let newer = last > this;
+    let changes = if newer { update::changes(this, last) } else { String::new() };
+    let blocked = newer.then(|| update::blocked(last)).flatten();
+    if args.json {
+        let data = json!({
+            "version": this.to_string(), "ultima": last.to_string(), "hay_nueva": newer, "cambios": changes,
+            "pagina": last.page(), "impedimento": blocked,
+        });
+        return Ok(Answer { text: String::new(), data, ok: true });
+    }
+    let done = if !newer {
+        format!("Tienes la {this}. En GitHub no hay una más nueva.")
+    } else {
+        println!("Tienes la {this} y ya está la {last}.\n");
+        println!("{}\n", if changes.is_empty() { format!("Qué cambia: {}", last.page()) } else { changes });
+        match blocked {
+            Some(why) => why,
+            None => match ask(&format!("¿Descargo la {last} de GitHub y la instalo?"))? {
+                None => "No instalé nada. Para hacerlo, una persona ejecuta `ai-orchestra actualizar` en una terminal y acepta.".into(),
+                Some(false) => format!("No instalé nada. Sigues con la {this}."),
+                Some(true) => {
+                    update::install(last).map_err(Failure::Other)?;
+                    format!(
+                        "\nPasaste de la {this} a la {last}. Tus prompts y piezas no cambiaron. Si la ventana está abierta, ciérrala y vuelve a abrirla."
+                    )
+                }
+            },
+        }
+    };
+    Ok(Answer { text: done + "\n", data: Value::Null, ok: true })
 }
 
 /// Shows what it found and every file whole, and writes them only if a person accepts.

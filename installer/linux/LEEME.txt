@@ -1,6 +1,7 @@
 AI Orchestra para Linux
 
-Instalar o actualizar:   ./instalar.sh
+Instalar:                ./instalar.sh
+Actualizar:              ai-orchestra actualizar
 Quitar:                  ./instalar.sh --quitar
 
 Se instala en tu carpeta de usuario, sin contraseña. No hace falta Node ni Rust.

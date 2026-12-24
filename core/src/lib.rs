@@ -24,6 +24,7 @@ mod view;
 mod watch;
 
 pub use compare::Stretch;
+pub use files::fingerprint;
 pub use project::{FileContent, FileText, LinkTarget, Project};
 pub use view::ProjectView;
 pub use watch::{ProjectWatcher, watch};

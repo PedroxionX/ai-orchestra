@@ -212,3 +212,48 @@ fn shows_the_structure_of_a_file() {
     assert_eq!(run(&["estructura", guide], "").2, 1);
     assert_eq!(run(&["estructura"], "").2, 2);
 }
+
+/// Runs it as if it were installed in `home`, with a `curl` that answers what GitHub would say. It never uses the network.
+fn update(home: &Path, args: &[&str], latest: &str) -> (String, String, i32) {
+    let (bin, fake) = (home.join(".local/bin"), home.join("fake"));
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&fake).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_ai-orchestra"), bin.join("ai-orchestra")).unwrap();
+    let script = format!(
+        "#!/bin/sh\nfor a; do url=$a; done\ncase $url in\n*/releases/latest) {latest} ;;\n*/VERSIONADO.md) printf '## Historial\\n\\n### 99.0.0 (hoy)\\n\\n- Algo nuevo.\\n\\n### 0.0.1 (antes)\\n\\n- Viejo.\\n' ;;\n*) echo \"$url\" >>\"$HOME/downloaded\" ;;\nesac\n"
+    );
+    std::fs::write(fake.join("curl"), script).unwrap();
+    assert!(Command::new("chmod").arg("+x").arg(fake.join("curl")).status().unwrap().success());
+    let path = format!("{}:{}", fake.display(), std::env::var("PATH").unwrap());
+    let o = Command::new(bin.join("ai-orchestra")).args(args).env("HOME", home).env("PATH", path).stdin(Stdio::null()).output().unwrap();
+    assert!(!home.join("downloaded").exists(), "nobody accepted");
+    (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn without_a_person_to_answer_it_only_says_what_would_be_updated() {
+    let home = tempfile::tempdir().unwrap();
+    let this = env!("CARGO_PKG_VERSION");
+    let page = |v: &str| format!("printf https://github.com/PedroxionX/ai-orchestra/releases/tag/v{v}");
+    let (out, err, code) = update(home.path(), &["actualizar"], &page("99.0.0"));
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(
+        out.starts_with(&format!("Tienes la {this} y ya está la 99.0.0.\n\n99.0.0 (hoy)\n\n- Algo nuevo.\n\nNo instalé nada.")),
+        "{out}"
+    );
+    assert!(!out.contains("Viejo"), "{out}");
+
+    let (out, _, _) = update(home.path(), &["actualizar", "--json"], &page("99.0.0"));
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((&data["hay_nueva"], &data["ultima"], &data["impedimento"]), (&true.into(), &"99.0.0".into(), &serde_json::Value::Null));
+
+    // The same one, or an older one: it never goes back.
+    for v in [this, "0.0.1"] {
+        assert_eq!(update(home.path(), &["actualizar"], &page(v)).0, format!("Tienes la {this}. En GitHub no hay una más nueva.\n"));
+    }
+    let (out, err, code) = update(home.path(), &["actualizar"], "exit 6");
+    assert_eq!((out.as_str(), code), ("", 1));
+    assert!(err.contains("No pude conectarme con GitHub"), "{err}");
+    assert!(update(home.path(), &["actualizar"], "printf https://example.com/otra").2 == 1);
+}

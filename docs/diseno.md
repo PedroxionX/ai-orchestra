@@ -25,7 +25,7 @@ config/
   lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura
   tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
 installer/     el instalador para Linux
-pieces/        las nueve piezas iniciales
+pieces/        las diez piezas iniciales
 examples/      dos proyectos pequeños para las pruebas
 docs/
 ```
@@ -395,8 +395,20 @@ huella = "…"
 | `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Ver abajo. |
 | `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
+| `ai-orchestra actualizar` | Busca en GitHub una versión nueva, dice qué cambia y la instala, si una persona acepta. |
 
 Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+
+### Actualizar
+
+La lógica está en `cli/src/update.rs`. Es lo único que se conecta a internet, y solo al ejecutar la orden.
+
+- **Cuál es la última:** la dirección a la que lleva `releases/latest` termina en la versión. Se compara número por número y nunca se baja.
+- **Qué cambia:** sale del historial de `VERSIONADO.md` de la versión nueva, solo lo posterior a la instalada. Si no se puede leer, se da la página.
+- **Qué descarga:** el instalador publicado para ese procesador y `SHA256SUMS.txt`. Si no coinciden, no instala. Eso detecta una descarga dañada; no protege si alguien entrara a la cuenta de GitHub, porque los dos salen de ahí.
+- **Cómo instala:** con el `instalar.sh` que viene dentro, el mismo de siempre. Al final comprueba que quedó la versión nueva.
+- **Qué copia cambia:** solo la que puso el instalador en `~/.local/bin`. Una compilada desde el repositorio se actualiza con `git pull`.
+- **Con qué se conecta:** con el `curl` del sistema, que ya conoce sus certificados y su proxy. Así el programa no lleva bibliotecas de red.
 
 ### Preparar un proyecto
 

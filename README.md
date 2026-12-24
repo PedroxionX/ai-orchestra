@@ -19,7 +19,7 @@
 
 Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por el proyecto: `CLAUDE.md`, `AGENTS.md`, reglas por carpeta. Es difícil saber cuáles lee, en qué orden y cuáles ignora. AI Orchestra lo muestra, avisa de lo que está roto y te ayuda a escribir mejores encargos.
 
-Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**.
+Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra actualizar`, para buscar y descargar una versión nueva.
 
 > [!NOTE]
 > Es una versión temprana. Está probada solo en Linux (Fedora, x86_64) y la aplicación está en español.
@@ -50,6 +50,8 @@ cd ai-orchestra-*/
 
 Se instala en tu carpeta de usuario, sin contraseña, y no necesita Rust ni Node. Pide glibc 2.34 o más nueva y, para la ventana, WebKitGTK 4.1; si falta, el instalador te dice cómo agregarlo.
 
+Para actualizarlo: `ai-orchestra actualizar`. Te dice qué cambia antes de instalar.
+
 Para quitarlo: `./instalar.sh --quitar`. Tus prompts y piezas se quedan.
 
 En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
@@ -75,6 +77,7 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 | `ai-orchestra armar prompt.md` | El texto final de un prompt |
 | `ai-orchestra proponer pieza.md --motivo "…"` | Deja un cambio en la bandeja para que una persona decida |
 | `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea |
+| `ai-orchestra actualizar` | Busca una versión nueva y la instala, si aceptas |
 
 Un prompt es un archivo Markdown con bloques de pieza:
 
