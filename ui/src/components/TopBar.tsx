@@ -1,4 +1,4 @@
-import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, FolderOpen, Inbox, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
+import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, ClipboardCheck, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert, Workflow } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,12 +11,12 @@ import type { RecentProject } from "@/types/RecentProject";
 import type { ThemeMode } from "@/types/ThemeMode";
 import { IssueRow } from "./IssueList";
 
-const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
-const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
-export type Section = "project" | "notebook" | "architecture" | "proposals";
-const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow]] as const;
+export const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
+export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
+export type Section = "project" | "notebook" | "architecture" | "specs" | "proposals";
+const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow], ["specs", "Specs", ClipboardCheck]] as const;
 
-export function TopBar({ project, home, recent, appearance, narrow, section, proposals, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, appearance, narrow, section, proposals, specs, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -25,8 +25,11 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   section: Section;
   /** How many wait for an answer. */
   proposals: number;
+  /** Whether there is something of Spec Kit to see. */
+  specs: boolean;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
+  onSettings: () => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
   onSearch: () => void;
@@ -38,13 +41,13 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   const errors = issues.some((i) => i.severity === "error");
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
-      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
+      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onSettings={onSettings} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
         <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
         {!narrow && <span className="tag"><Lock />Solo lectura</span>}
       </ProjectMenu>
 
       <nav className="glass bar" aria-label="Secciones">
-        {SECTIONS.map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
+        {SECTIONS.filter(([id]) => id !== "specs" || specs).map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
       </nav>
 
       <div className="glass bar justify-self-end">
@@ -65,8 +68,8 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   );
 }
 
-/** The other projects and how the app looks. */
-export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onOpen, onChoose, onUpdate }: {
+/** The other projects and the settings. Without `onSettings`, as on a phone, how the app looks is chosen right here. */
+export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onSettings, onOpen, onChoose, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -74,6 +77,7 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
   className: string;
   children: ReactNode;
   onAppearance: (a: Appearance) => void;
+  onSettings?: () => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
   /** Not in the browser. */
@@ -89,6 +93,7 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
         {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
         <DropdownMenuItem onSelect={onChoose}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
         <DropdownMenuSeparator />
+        {onSettings ? <DropdownMenuItem onSelect={onSettings}><Settings2 />Ajustes</DropdownMenuItem> : <>
         <DropdownMenuLabel>Modo</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={appearance.mode} onValueChange={(mode) => onAppearance({ ...appearance, mode: mode as ThemeMode })}>
           {Object.entries(MODES).map(([id, label]) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
@@ -98,7 +103,8 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
         <DropdownMenuRadioGroup value={appearance.palette} onValueChange={(palette) => onAppearance({ ...appearance, palette: palette as Palette })}>
           {Object.entries(PALETTES).map(([id, [label, color]]) => <DropdownMenuRadioItem key={id} value={id}><span className="size-3 rounded-full" style={{ background: color }} />{label}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
-        {onUpdate && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={onUpdate}><CircleArrowUp />Actualizar AI Orchestra</DropdownMenuItem></>}
+        </>}
+        {onUpdate && <>{!onSettings && <DropdownMenuSeparator />}<DropdownMenuItem onSelect={onUpdate}><CircleArrowUp />Actualizar AI Orchestra</DropdownMenuItem></>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

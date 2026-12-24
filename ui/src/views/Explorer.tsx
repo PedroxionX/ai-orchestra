@@ -6,6 +6,7 @@ import { ArchitectureSection } from "@/architecture/ArchitectureSection";
 import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/components/Inspector";
 import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
+import { SettingsDialog } from "@/components/SettingsDialog";
 import { type Section, TopBar } from "@/components/TopBar";
 import { core, messageOf } from "@/lib/core";
 import { useWindowWidth } from "@/lib/hooks";
@@ -16,6 +17,8 @@ import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
 import { useTray } from "@/proposals/Proposals";
 import { ProposalsSection, useMockups } from "@/proposals/Showcase";
+import { allSpecs, type At } from "@/specs/specs";
+import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
@@ -38,20 +41,26 @@ export interface Props {
   theme: string;
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
+  showSpecs: boolean;
+  onShowSpecs: (show: boolean) => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
   onUpdate?: () => void;
   onNotice: (text: string) => void;
 }
 
-export function Explorer({ project, saved, home, recent, theme, appearance, onAppearance, onOpen, onChoose, onNotice, onUpdate }: Props) {
+export function Explorer({ project, saved, home, recent, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate }: Props) {
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
   const width = useWindowWidth();
   const narrow = width < 1180;
   const panel = narrow ? 304 : 360;
 
-  const [section, setSection] = useState<Section>("project");
+  const [chosen, setSection] = useState<Section>("project");
+  const specs = useSpecs(project, showSpecs, onNotice);
+  const [settings, setSettings] = useState(false);
+  // The specs may be turned off, or deleted, while looking at them.
+  const section = chosen === "specs" && !specs.view ? "project" : chosen;
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
   const [architectureOpened, setArchitectureOpened] = useState(false);
@@ -160,6 +169,11 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     void mockups.reload();
   };
 
+  const goToSpec = (at: At) => {
+    specs.onAt(at);
+    setSection("specs");
+  };
+
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // While writing, the same keys make a link.
@@ -211,6 +225,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   }, [kinds]);
 
   const common = { project, onOpen: go, onNotice };
+  const note = specs.view && item.type !== "group" ? <SpecNote view={specs.view} path={item.id} onGo={goToSpec} /> : null;
   const showPanel = shownView === "canvas" || shownView === "tiles";
   const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
 
@@ -229,10 +244,10 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
 
       {showPanel && (
         <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
-          {item.type === "file" ? <FileInspector {...common} file={item.file} outline={outline} onOutline={(next) => setOutline((o) => ({ ...o, ...next }))}
+          {item.type === "file" ? <FileInspector {...common} extra={note} file={item.file} outline={outline} onOutline={(next) => setOutline((o) => ({ ...o, ...next }))}
               onRead={(line) => { setOutline((o) => ({ ...o, at: line === null ? null : { path: item.id, line } })); setView("reading"); }} />
             : item.type === "group" ? <GroupInspector {...common} group={item.group} />
-            : <FolderInspector {...common} home={home} node={item.node} instructions={instructions} onAllow={allow} />}
+            : <FolderInspector {...common} extra={note} home={home} node={item.node} instructions={instructions} onAllow={allow} />}
         </div>
       )}
 
@@ -297,10 +312,12 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       {notebookOpened && <Notebook version={version} active={section === "notebook"} onOpenFile={go} onNotice={onNotice} />}
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
+      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} onOpenFile={go} onNotice={onNotice} />}
       {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={setCovered} />}
       <div className="contents" inert={covered}>
-      <TopBar section={section} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar section={section} specs={specs.view !== null} onSettings={() => setSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
+      {settings && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} onClose={() => setSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

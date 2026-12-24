@@ -1,10 +1,12 @@
 // The editor inside React. What it says is up to whoever uses it.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Stretch } from "@/types/Stretch";
 import { MarkdownEditor, type Target } from "./editor.ts";
 import { FormatBar } from "./FormatBar";
-import type { Mark } from "./look.ts";
+import type { Mark, Spot } from "./look.ts";
 import { marksOf } from "./marks.ts";
+
+const NONE: readonly Spot[] = [];
 
 interface Props {
   value: string;
@@ -15,6 +17,10 @@ interface Props {
   marked?: { text: string; marks: readonly Mark[] };
   side?: "before" | "after";
   bars?: boolean;
+  /** What to look at. The same list while it is about the same places. */
+  spots?: readonly Spot[];
+  /** Somebody chose a link, with its address as it is written. */
+  onLink?: (href: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
   onChange?: (text: string, caret: number, typed: boolean) => void;
@@ -22,7 +28,7 @@ interface Props {
   onReady?: (editor: MarkdownEditor | null) => void;
 }
 
-export function MarkdownText({ value, label, editable = false, exact = false, marked, side, bars = false, placeholder, autoFocus, onChange, onReady }: Props) {
+export function MarkdownText({ value, label, editable = false, exact = false, marked, side, bars = false, spots = NONE, onLink, placeholder, autoFocus, onChange, onReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<MarkdownEditor | null>(null);
   const latest = useRef({ onChange, onReady });
@@ -30,7 +36,7 @@ export function MarkdownText({ value, label, editable = false, exact = false, ma
   useLayoutEffect(() => {
     if (!host.current) return;
     const ed = new MarkdownEditor(host.current, {
-      text: value, label, look: { editable, exact, bars, side: side ?? null }, ...(placeholder ? { placeholder } : {}),
+      text: value, label, look: { editable, exact, bars, side: side ?? null, spots }, ...(placeholder ? { placeholder } : {}),
       onChange: (...now) => latest.current.onChange?.(...now),
     });
     editor.current = ed;
@@ -44,9 +50,15 @@ export function MarkdownText({ value, label, editable = false, exact = false, ma
   }, [label]);
   useLayoutEffect(() => editor.current?.set(value), [value]);
   useLayoutEffect(() => editor.current?.show({ editable, exact, bars, side: side ?? null }), [editable, exact, bars, side]);
+  useLayoutEffect(() => editor.current?.show({ spots }), [spots]);
   useLayoutEffect(() => { if (editable && autoFocus) editor.current?.view.focus(); }, [editable, autoFocus]);
   useLayoutEffect(() => { if (marked) editor.current?.mark(marked.text, marked.marks); }, [marked]);
-  return <div ref={host} className="md-host" />;
+  const follow = (e: MouseEvent) => {
+    const link = (e.target as HTMLElement).closest<HTMLElement>(".md-link[title]");
+    // Choosing some of its text to copy it is not going there.
+    if (link && getSelection()?.isCollapsed !== false) onLink?.(link.title);
+  };
+  return <div ref={host} className={onLink ? "md-host follows" : "md-host"} onClick={onLink && follow} />;
 }
 
 /** Both versions of a text, the same ones while they say the same. */

@@ -4,7 +4,8 @@ import gfm from "remark-gfm";
 import type { FileContent } from "@/types/FileContent";
 import { nameOf } from "@/lib/project";
 
-const decode = (href: string) => {
+/** As the core writes the addresses of links. */
+export const decode = (href: string) => {
   try {
     return decodeURIComponent(href);
   } catch {

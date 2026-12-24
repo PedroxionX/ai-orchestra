@@ -22,7 +22,7 @@ import { type Screen as At, type Tab, useScreens } from "./screens";
 /** More files than this in one folder are found by their name. */
 const LIMIT = 300;
 
-type Props = Omit<ExplorerProps, "saved" | "theme">;
+type Props = Omit<ExplorerProps, "saved" | "theme" | "showSpecs" | "onShowSpecs">;
 
 export function Phone({ project, home, recent, appearance, onAppearance, onOpen, onChoose, onNotice }: Props) {
   const { screen, show } = useScreens(project.view.root);

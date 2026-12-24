@@ -151,6 +151,12 @@ export class MarkdownEditor implements Target {
     if (view.lineBlockAt(at).top + view.documentTop > box.bottom - 160) this.goTo(at, 160);
   }
 
+  /** The first line is 1. */
+  goToLine(line: number, margin?: number) {
+    const { doc } = this.view.state;
+    this.goTo(doc.line(Math.min(Math.max(line, 1), doc.lines)).from, margin);
+  }
+
   goTo(at: number, margin = 24) {
     this.view.dispatch({ effects: EditorView.scrollIntoView(at, { y: "start", yMargin: margin }) });
   }

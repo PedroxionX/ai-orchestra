@@ -112,13 +112,18 @@ export function App() {
     core.saveAppearance(next).catch(fail);
   };
 
+  const setShowSpecs = (show: boolean) => {
+    setStartup((s) => s && { ...s, show_specs: show });
+    core.saveShowSpecs(show).catch(fail);
+  };
+
   const project = useMemo(() => opened && new Project(opened.view), [opened]);
   const common = { home: startup?.home ?? "", recent: startup?.recent ?? [], appearance, onAppearance: setAppearance, onOpen: open, onChoose: choose, onNotice: setNotice, onUpdate };
 
   return (
     <OnPhone value={phone}>
       {project && opened ? (
-        phone ? <Phone key={project.view.root} {...common} project={project} /> : <Explorer key={project.view.root} {...common} project={project} saved={opened.canvas} theme={theme} />
+        phone ? <Phone key={project.view.root} {...common} project={project} /> : <Explorer key={project.view.root} {...common} project={project} saved={opened.canvas} theme={theme} showSpecs={startup?.show_specs ?? false} onShowSpecs={setShowSpecs} />
       ) : (
         startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} onUpdate={onUpdate} />
           : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>

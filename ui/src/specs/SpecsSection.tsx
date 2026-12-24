@@ -1,0 +1,85 @@
+// What was made with Spec Kit, in three views of the same. Everything comes from its files, and nothing is written.
+import { BookOpen, ClipboardCheck, Layers, Route } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Code } from "@/components/IssueList";
+import { Section } from "@/components/Inspector";
+import { core } from "@/lib/core";
+import { useLatest } from "@/lib/latest";
+import { plural } from "@/lib/look";
+import type { SpecsView } from "@/types/SpecsView";
+import { Board } from "./Board";
+import { List } from "./List";
+import { Tip, type ViewProps } from "./parts";
+import { SideBySide } from "./SideBySide";
+import { allSpecs, type At, goTo, NOWHERE, shelves, specOf, STAGES } from "./specs";
+
+type Look = "board" | "list" | "side";
+const LOOKS: readonly [Look, string, typeof Route][] = [["board", "Recorrido", Route], ["list", "Lista", Layers], ["side", "Lado a lado", BookOpen]];
+
+/** Which view it is and where it was: coming back finds the same. */
+export interface Specs {
+  /** `null` if there is nothing to show. */
+  view: SpecsView | null;
+  at: At;
+  onAt: (at: At) => void;
+  look: Look;
+  onLook: (look: Look) => void;
+  /** The folder of the last spec that was opened. */
+  last: string | null;
+}
+
+/** Turned off, nothing is asked for. */
+export function useSpecs(version: unknown, on: boolean, onNotice: (text: string) => void): Specs {
+  const read = useCallback(async () => (on ? core.specs() : null), [on]);
+  const { value } = useLatest(read, version, onNotice);
+  const [at, setAt] = useState<At>(NOWHERE);
+  const [look, onLook] = useState<Look>("board");
+  const [last, setLast] = useState<string | null>(null);
+  const onAt = useCallback((next: At) => {
+    setAt(next);
+    if (next.spec !== null) setLast(next.spec);
+  }, []);
+  return { view: on && value?.kits.length ? value : null, at, onAt, look, onLook, last };
+}
+
+export function SpecsSection({ specs, view, ...rest }: { specs: Specs } & Omit<ViewProps, "spec" | "at" | "onAt">) {
+  const { at, onAt, look, onLook } = specs;
+  const find = (folder: string | null) => allSpecs(view).find((s) => s.folder === folder) ?? null;
+  const spec = find(at.spec);
+  // It may have been deleted outside the app.
+  const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt };
+  return (
+    <div className="spec-section">
+      {look === "board" ? <Board {...props} /> : look === "list" ? <List {...props} /> : <SideBySide {...props} last={find(specs.last)} />}
+      <nav className="glass bar spec-dock" aria-label="Vistas de las specs">
+        {LOOKS.map(([id, name, Icon]) => <button type="button" key={id} className="nav" aria-pressed={id === look} onClick={() => onLook(id)}><Icon className="size-4" />{name}</button>)}
+      </nav>
+    </div>
+  );
+}
+
+/** What the panel of the project says of a spec, or of a folder that has them. */
+export function SpecNote({ view, path, onGo }: { view: SpecsView; path: string; onGo: (at: At) => void }) {
+  const spec = path ? specOf(view, path) : null;
+  if (spec) {
+    return (
+      <Section title={spec.folder === path ? "Es una spec" : "Es de una spec"}>
+        <p><b>{spec.key} {spec.name}</b></p>
+        <p className="mt-0.5 mb-2 text-soft"><Code text={spec.reason} /></p>
+        <button type="button" className="btn" onClick={() => onGo(spec.folder === path ? goTo(spec) : { spec: spec.folder, doc: path, line: null })}><ClipboardCheck className="size-4" />Abrir la spec</button>
+      </Section>
+    );
+  }
+  const has = (p: string) => p === path || p.startsWith(path ? `${path}/` : "");
+  const kits = view.kits.filter((k) => k.folder === path || k.loose.some(has) || k.specs.some((s) => has(s.folder)) || (k.constitution && has(k.constitution.path)));
+  if (!kits.length) return null;
+  const count = kits.reduce((sum, k) => sum + k.specs.length, 0);
+  const stages = kits.flatMap(shelves).reduce((map, [stage, list]) => map.set(stage, (map.get(stage) ?? 0) + list.length), new Map<keyof typeof STAGES, number>());
+  return (
+    <Section title="Usa Spec Kit">
+      <p className="text-soft">{count ? `${plural(count, "spec")}. ${[...stages].map(([s, n]) => `${STAGES[s]}: ${n}`).join(". ")}.` : "Todavía no tiene specs."}</p>
+      {kits.some((k) => k.constitution?.state === "template") && <Tip>Su constitución sigue sin llenar.</Tip>}
+      <button type="button" className="btn mt-2" onClick={() => onGo(NOWHERE)}><ClipboardCheck className="size-4" />Ver las specs</button>
+    </Section>
+  );
+}

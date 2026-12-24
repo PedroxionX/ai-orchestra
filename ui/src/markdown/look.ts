@@ -16,6 +16,14 @@ export interface Mark {
   change: number;
 }
 
+/** A place to look at, such as what comes next. With `line`, all of its line. */
+export interface Spot {
+  from: number;
+  to: number;
+  css: string;
+  line?: boolean;
+}
+
 export interface Look {
   /** As it is saved, with every sign. */
   exact: boolean;
@@ -30,8 +38,9 @@ export interface Look {
   bars: boolean;
   /** In a prompt, pieces are drawn by someone else. */
   pieces: boolean;
+  spots: readonly Spot[];
 }
-export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false };
+export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false, spots: [] };
 
 export const change = StateEffect.define<Partial<Look>>();
 
@@ -113,7 +122,7 @@ const rule = new Small("rule", (_, el) => { el.className = "md-rule"; });
 const INLINE: Record<string, [css: string, sign: string]> = {
   StrongEmphasis: ["md-strong", "EmphasisMark"], Emphasis: ["md-em", "EmphasisMark"], Strikethrough: ["md-strike", "StrikethroughMark"], InlineCode: ["md-code", "CodeMark"],
 };
-const FRONT_MATTER = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?=\n|$)/;
+export const FRONT_MATTER = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?=\n|$)/;
 
 /** Pure: from the text and how it is being looked at, what to draw. */
 export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidden" | "starts"> {
@@ -137,6 +146,11 @@ export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidde
   const items: { from: number; to: number }[] = [];
 
   const finish = () => {
+    // The text may have changed before its spots did.
+    for (const s of look.spots.filter((s) => s.to <= doc.length)) {
+      if (s.line) ranges.push(Decoration.line({ class: s.css }).range(doc.lineAt(s.from).from));
+      else mark(s.from, s.to, s.css);
+    }
     for (const [i, m] of look.marks.entries()) {
       if (!look.bars) mark(m.from, m.to, look.side === "before" ? "md-del" : "md-ins");
       if (look.side && first(i) && ![...whole, ...items].some((w) => m.from >= w.from && m.from < w.to)) ranges.push(Decoration.widget({ widget: new Anchor(`${look.side}-${m.change}`), side: -1 }).range(m.from));

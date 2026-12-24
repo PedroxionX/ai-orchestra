@@ -18,6 +18,8 @@ interface Common {
   project: Project;
   onOpen: (id: string) => void;
   onNotice: (text: string) => void;
+  /** What another part of the app says about it. */
+  extra?: ReactNode;
 }
 
 function Panel({ title, note, tag, tabs, children, footer }: { title: string; note: string; tag: ReactNode; tabs?: ReactNode; children: ReactNode; footer?: ReactNode }) {
@@ -41,7 +43,7 @@ function Panel({ title, note, tag, tabs, children, footer }: { title: string; no
 
 const Body = ({ children }: { children: ReactNode }) => <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">{children}</div>;
 
-const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
+export const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section>
     <h3 className="heading mb-1 flex items-center gap-2">{title}{count !== undefined && <span className="font-normal text-soft tabular-nums">{count}</span>}</h3>
     {children}
@@ -80,7 +82,7 @@ function Links({ project, list, incoming, onOpen }: { project: Project; list: Co
   });
 }
 
-export function FileInspector({ project, file, outline, onOutline, onOpen, onNotice, onRead }: Common & { file: ProjectFile; outline: Outline; onOutline: (next: Partial<Outline>) => void; onRead: (line: number | null) => void }) {
+export function FileInspector({ project, file, extra, outline, onOutline, onOpen, onNotice, onRead }: Common & { file: ProjectFile; outline: Outline; onOutline: (next: Partial<Outline>) => void; onRead: (line: number | null) => void }) {
   const look = lookOf(project, file);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
   const issues = project.issues.get(file.path) ?? [];
@@ -100,6 +102,7 @@ export function FileInspector({ project, file, outline, onOutline, onOpen, onNot
         <button type="button" className="btn" onClick={async () => onNotice((await copy(file.path)) ? "Ruta copiada." : "No pude copiar la ruta.")}><Copy className="size-4" />Copiar ruta</button>
       </>}>
       {tab === "structure" ? <StructureTree key={file.path} project={project} path={file.path} outline={outline} onOutline={onOutline} onPick={onRead} /> : <Body>
+      {extra}
       {issues.length > 0 && <div>{issues.map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} fix />)}</div>}
       <Section title={`Por qué es «${look.kindName}»`}>
         <p className="text-soft">
@@ -138,13 +141,14 @@ export function Permission({ places, onAllow }: { places: OutsidePlace[]; onAllo
   );
 }
 
-export function FolderInspector({ project, home, node, instructions, onOpen, onAllow }: Common & { home: string; node: FolderNode; instructions: Loaded<Instructions>; onAllow: (place: OutsidePlace) => void }) {
+export function FolderInspector({ project, home, node, extra, instructions, onOpen, onAllow }: Common & { home: string; node: FolderNode; instructions: Loaded<Instructions>; onAllow: (place: OutsidePlace) => void }) {
   const items = relevant(instructions.data?.items ?? []);
   const [near, far] = splitIssues(project, node.path, items);
   return (
     <Panel title={node.path || project.view.name} note={plural(node.total, "archivo") + (node.path || !project.view.hidden_files ? "" : `. ${plural(project.view.hidden_files, "oculto")} por posibles secretos`)}
       tag={<span className="tag"><Terminal />Claude Code</span>}>
       <Body>
+      {extra}
       <Section title="Lo que recibe un agente aquí, en orden">
         {instructions.error && <p className="text-error">{instructions.error}</p>}
         {instructions.data && !items.length && <p className="text-soft">Nada: no hay instrucciones para esta carpeta.</p>}
