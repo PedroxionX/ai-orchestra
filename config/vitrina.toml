@@ -1,0 +1,57 @@
+# Lo que hace falta para ver mockups en Propuestas. Agregar un tipo de archivo es agregar un bloque aquí.
+formato = 1
+
+# Con esto termina el texto de una pieza marcada con `se_ve_en = "vitrina"`.
+entrega = "Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Propuestas. Esa orden sola, sin nada más, explica cómo."
+
+# Un tipo sin `pagina` se abre tal cual. Con ella, se abre esa página, y `{{archivo}}` es la dirección del mockup.
+[tipos.pagina]
+nombre = "Página"
+extensiones = ["html", "htm"]
+
+[tipos.imagen]
+nombre = "Imagen"
+extensiones = ["png", "jpg", "jpeg", "webp", "avif", "gif", "svg"]
+pagina = """
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<style>
+  :root { color-scheme: light dark }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: light-dark(#eceef0, #16181b) }
+  img { max-width: 100%; max-height: 100vh }
+</style>
+<img src="{{archivo}}" alt="">
+"""
+
+# Qué se le dice al navegador que es cada archivo. Lo que no esté aquí se entrega sin decirlo.
+[presentar]
+html = "text/html"
+htm = "text/html"
+css = "text/css"
+js = "text/javascript"
+mjs = "text/javascript"
+json = "application/json"
+map = "application/json"
+webmanifest = "application/manifest+json"
+wasm = "application/wasm"
+txt = "text/plain"
+xml = "application/xml"
+png = "image/png"
+jpg = "image/jpeg"
+jpeg = "image/jpeg"
+webp = "image/webp"
+avif = "image/avif"
+gif = "image/gif"
+svg = "image/svg+xml"
+ico = "image/x-icon"
+woff2 = "font/woff2"
+woff = "font/woff"
+ttf = "font/ttf"
+otf = "font/otf"
+mp3 = "audio/mpeg"
+ogg = "audio/ogg"
+wav = "audio/wav"
+mp4 = "video/mp4"
+webm = "video/webm"
+glb = "model/gltf-binary"
+gltf = "model/gltf+json"

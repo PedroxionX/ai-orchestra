@@ -20,7 +20,7 @@ const OLD_FOLDER: &str = ".cuaderno";
 const PERSONAL: &str = "ai-orchestra";
 const OLD_PERSONAL: &str = "cuaderno";
 /// Inside a project, these live together in the notebook's folder.
-const NOTEBOOK: [&str; 4] = ["piezas", "prompts", "propuestas", "usados"];
+const NOTEBOOK: [&str; 5] = ["piezas", "prompts", "propuestas", "vitrina", "usados"];
 
 /// Where a project keeps what the app uses, from the project's root.
 #[derive(Debug, Clone, Copy, PartialEq)]

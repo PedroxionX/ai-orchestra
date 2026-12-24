@@ -6,6 +6,7 @@ use app_core::documents::{self, DocumentReview};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
 use app_core::model::Error;
+use app_core::notebook::showcase::{self, Mockup, MockupState, Place, Rules};
 use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
     SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
@@ -14,10 +15,11 @@ use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProje
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::structure::Structure;
-use app_core::{FileContent, Project, ProjectView};
+use app_core::{FileContent, Project, ProjectView, fingerprint};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -70,11 +72,17 @@ pub struct App {
     /// Where the system keeps what programs save for this user.
     data: PathBuf,
     personal: Mutex<Personal>,
+    /// The mockups that were on some screen, by the name they have in its address.
+    shown: Mutex<HashMap<String, Place>>,
+    /// So that nobody can guess those names.
+    secret: [u8; 32],
 }
 
 impl App {
     pub fn new(data: PathBuf) -> Self {
-        Self { personal: Mutex::new(Personal::open(places::personal(&data))), data }
+        let mut secret = [0; 32];
+        getrandom::fill(&mut secret).expect("the system gives random numbers");
+        Self { personal: Mutex::new(Personal::open(places::personal(&data))), data, shown: Mutex::default(), secret }
     }
 
     /// Read again each time: the window, the browser and the terminal may be open at once, and none must undo what another saved.
@@ -113,8 +121,35 @@ impl App {
         OpenedProject { view, canvas: personal.canvas(project.root()), watch_error }
     }
 
+    /// A name for its address, the same while the program is open.
+    fn show(&self, place: &Place) -> String {
+        let secret: String = self.secret.iter().map(|b| format!("{b:02x}")).collect();
+        let name = fingerprint(format!("{secret} {}", place.key()).as_bytes());
+        lock(&self.shown).insert(name.clone(), place.clone());
+        name
+    }
+
+    fn shown(&self, name: &str) -> Reply<Place> {
+        lock(&self.shown).get(name).cloned().ok_or("Ese mockup ya no está. Vuelve a abrir Propuestas.".into())
+    }
+
+    /// A file of a mockup, for its frame: this is all that a frame can ask for. `asked` is `<name>/<file>`, and `address`
+    /// what goes before. It comes with the rules that the browser must follow.
+    pub fn mockup_file(&self, address: &str, asked: &str) -> Option<(Rules, Vec<u8>)> {
+        let (name, path) = asked.split_once('/')?;
+        let file = showcase::serve(&self.shown(name).ok()?, path)?;
+        let mut headers = showcase::rules(&format!("{address}{name}/"));
+        headers.push(("content-type", file.media));
+        Some((headers, file.bytes))
+    }
+
     pub fn has_device(&self, key: &str, user: &str) -> bool {
         self.personal().state.devices.iter().any(|d| d.key == key && d.user == user)
+    }
+
+    /// The fingerprints of the keys that somebody's devices have.
+    pub fn device_keys(&self, user: &str) -> Vec<String> {
+        self.personal().state.devices.iter().filter(|d| d.user == user).map(|d| d.key.clone()).collect()
     }
 
     pub fn add_device(&self, d: Device) -> Reply<()> {
@@ -209,6 +244,8 @@ requests! {
         accept_proposal(tray, id, seen),
         reject_proposal(tray, id),
         edit_proposal(tray, id, content, seen),
+        mockups(),
+        set_mockup_state(id, state),
         approve_notebook(),
         read_prompt(origin, name),
         create_prompt(origin, title),
@@ -395,6 +432,21 @@ fn reject_proposal(app: &Context, tray: Origin, id: String) -> Reply<()> {
 
 fn edit_proposal(app: &Context, tray: Origin, id: String, content: String, seen: String) -> Reply<()> {
     app.with_tray(|t, _| t.edit(tray, &id, &content, &seen))
+}
+
+/// The ones of the open project and of any other in its folder. Each one brings the name it has in its address.
+fn mockups(app: &Context) -> Reply<Vec<Mockup>> {
+    let personal = app.personal().folder().to_path_buf();
+    let mut list = showcase::list(&personal, app.project()?);
+    for m in &mut list {
+        m.id = app.app.show(&m.place);
+    }
+    Ok(list)
+}
+
+/// How far its review is. The agent's files are not touched.
+fn set_mockup_state(app: &Context, id: String, state: MockupState) -> Reply<()> {
+    showcase::set_state(&app.app.shown(&id)?, state).map_err(text)
 }
 
 /// Called after the user saw which folder it is and accepted.

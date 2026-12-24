@@ -1,5 +1,5 @@
 // The only door to the core. The requests are the same in the window and in the browser; only how they travel changes.
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
@@ -13,6 +13,8 @@ import type { Instructions } from "@/types/Instructions";
 import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
 import type { LogPlan } from "@/types/LogPlan";
+import type { Mockup } from "@/types/Mockup";
+import type { MockupState } from "@/types/MockupState";
 import type { Move } from "@/types/Move";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
@@ -85,6 +87,10 @@ export const core = {
   acceptProposal: (tray: Origin, id: string, seen: string) => ask<boolean>("accept_proposal", { tray, id, seen }),
   rejectProposal: (tray: Origin, id: string) => ask<void>("reject_proposal", { tray, id }),
   editProposal: (tray: Origin, id: string, content: string, seen: string) => ask<void>("edit_proposal", { tray, id, content, seen }),
+  mockups: () => ask<Mockup[]>("mockups"),
+  setMockupState: (id: string, state: MockupState) => ask<void>("set_mockup_state", { id, state }),
+  /** Where the frame of a mockup starts. Each one has its own address after this. */
+  mockupAddress: async () => (web ? web.mockupAddress() : convertFileSrc("", "vitrina")),
   approveNotebook: () => ask<void>("approve_notebook"),
   readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
   createPrompt: (origin: Origin, title: string) => ask<string>("create_prompt", { origin, title }),

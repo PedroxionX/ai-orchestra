@@ -4,6 +4,7 @@ nombre = "mockups"
 descripcion = "Propuestas visuales antes de programar"
 proposito = "entrega"
 principal = "cantidad"
+se_ve_en = "vitrina"
 
 [opciones.cantidad]
 tipo = "numero"

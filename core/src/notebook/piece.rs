@@ -14,6 +14,8 @@ pub struct Piece {
     pub purpose: Option<String>,
     /// The option that can be written right after the name.
     pub primary: Option<String>,
+    /// What it asks for is seen in the showcase, so its text ends saying how to deliver it.
+    pub showcase: bool,
     pub options: Vec<OptionSpec>,
     #[serde(skip)]
     pub body: Vec<Segment>,
@@ -50,6 +52,9 @@ pub enum OptionKind {
     Several,
     List,
 }
+
+/// The only place where a result can be seen, for now.
+const SHOWCASE: &str = "vitrina";
 
 /// Starts a piece from a text the user already had.
 pub fn piece_from_text(name: &str, description: &str, purpose: &str, text: &str) -> String {
@@ -250,6 +255,7 @@ impl Piece {
         let source = source::parse(text)?;
         let mut errors = vec![];
         let (mut name, mut description, mut purpose, mut primary, mut options) = (None, None, None, None, vec![]);
+        let mut showcase = false;
         for e in &source.header {
             match (e.key.as_str(), &e.value) {
                 ("formato", _) => {}
@@ -266,6 +272,12 @@ impl Piece {
                     say!("El propósito no es válido.", "The purpose isn't valid."),
                     say!("Di qué es con minúsculas, números y guiones, como `contexto` o `terminado-cuando`. Puedes inventarlo.", "Say what it is with lowercase letters, numbers and hyphens, like `contexto` or `terminado-cuando`. You can make one up."),
                 )),
+                ("se_ve_en", Raw::Text(t)) if t == SHOWCASE => showcase = true,
+                ("se_ve_en", _) => errors.push(Diagnostic::error(
+                    e.line,
+                    say!("No sé dónde se ve eso.", "There is no such place to see it."),
+                    say!("Solo puede ser `se_ve_en = \"{SHOWCASE}\"`.", "It can only be `se_ve_en = \"{SHOWCASE}\"`."),
+                )),
                 ("principal", Raw::Text(t)) => primary = Some((t.clone(), e.line)),
                 ("opciones", Raw::Table(list)) => options = list.iter().filter_map(|o| option(o, &mut errors)).collect(),
                 ("descripcion" | "principal", _) => {
@@ -279,7 +291,7 @@ impl Piece {
                 (other, _) => errors.push(Diagnostic::error(
                     e.line,
                     say!("No conozco `{other}` en una pieza.", "Unknown key in a piece: `{other}`."),
-                    say!("Puedes usar: formato, nombre, descripcion, proposito, principal y opciones.", "You can use: formato, nombre, descripcion, proposito, principal and opciones."),
+                    say!("Puedes usar: formato, nombre, descripcion, proposito, principal, se_ve_en y opciones.", "You can use: formato, nombre, descripcion, proposito, principal, se_ve_en and opciones."),
                 )),
             }
         }
@@ -308,7 +320,8 @@ impl Piece {
             ));
         }
         let (Some(name), Some(description), true) = (name, description, errors.is_empty()) else { return Err(errors) };
-        let mut piece = Piece { name, description, purpose, primary: primary.map(|p| p.0), options, body: source.body, warnings: vec![] };
+        let mut piece =
+            Piece { name, description, purpose, primary: primary.map(|p| p.0), showcase, options, body: source.body, warnings: vec![] };
         piece.warnings = piece.look_for_slips();
         Ok(piece)
     }

@@ -492,7 +492,7 @@ fn is_markdown(path: &str) -> bool {
 }
 
 /// Turns `%20` and the like into their character.
-fn percent_decode(d: &str) -> String {
+pub(crate) fn percent_decode(d: &str) -> String {
     let (b, mut output, mut i) = (d.as_bytes(), vec![], 0);
     while i < b.len() {
         let pair = (b[i] == b'%').then(|| d.get(i + 1..i + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());

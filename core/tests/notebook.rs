@@ -68,6 +68,8 @@ Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qu
 Antes de la arquitectura y del código, enséñame 3 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores. Muéstralas en modo claro y oscuro.
 
 Haz como máximo 6 capturas para revisar y no te quedes puliendo sin fin. Al terminar, recomienda una y dime por qué en pocas líneas. Detente y espera mi respuesta.
+
+Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Propuestas. Esa orden sola, sin nada más, explica cómo.
 </entrega>
 
 <tarea>
@@ -97,6 +99,8 @@ Rediseña la pantalla de disponibilidad para que recepción vea de un vistazo qu
 Antes de la arquitectura y del código, enséñame 3 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores. Muéstralas en modo claro y oscuro.
 
 Haz como máximo 6 capturas para revisar y no te quedes puliendo sin fin. Al terminar, recomienda una y dime por qué en pocas líneas. Detente y espera mi respuesta.
+
+Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Propuestas. Esa orden sola, sin nada más, explica cómo.
 
 La pantalla actual está en `web/src/Calendario.tsx`. Conserva los atajos de teclado que ya usa recepción.
 
@@ -179,7 +183,8 @@ fn an_option_without_a_value_leaves_no_trace() {
     assert_eq!(
         text,
         "Antes de la arquitectura y del código, enséñame 2 propuestas que de verdad sean distintas en acomodo y forma de usarse, no solo en colores.\n\n\
-         Al terminar, recomienda una y dime por qué en pocas líneas.\n"
+         Al terminar, recomienda una y dime por qué en pocas líneas.\n\n\
+         Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Propuestas. Esa orden sola, sin nada más, explica cómo.\n"
     );
     let text = assemble("```pieza primer-mensaje\nademas = [\"Tres ideas.\", \"Cómo se instala.\"]\n```", &l).unwrap();
     assert!(text.ends_with("con lo que recomiendas.\n3. Tres ideas.\n4. Cómo se instala.\n"), "{text}");

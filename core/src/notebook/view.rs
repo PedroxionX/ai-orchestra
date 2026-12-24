@@ -21,6 +21,8 @@ pub struct PieceView {
     pub overridden: bool,
     pub description: String,
     pub purpose: Option<String>,
+    /// What it asks for is seen in Propuestas.
+    pub showcase: bool,
     pub options: Vec<OptionSpec>,
     /// Who would change if it changes.
     pub uses: Vec<Usage>,
@@ -43,11 +45,11 @@ impl From<&Notebooks> for NotebookView {
     fn from(n: &Notebooks) -> Self {
         let pieces = n.pieces().into_iter().map(|s| {
             let uses = if s.overridden { vec![] } else { n.uses(&s.name) };
-            let (description, purpose, options, errors) = match s.content {
-                Ok(p) => (p.description, p.purpose, p.options, vec![]),
-                Err(e) => (String::new(), None, vec![], e),
+            let (description, purpose, showcase, options, errors) = match s.content {
+                Ok(p) => (p.description, p.purpose, p.showcase, p.options, vec![]),
+                Err(e) => (String::new(), None, false, vec![], e),
             };
-            PieceView { name: s.name, origin: s.origin, overridden: s.overridden, description, purpose, options, uses, errors }
+            PieceView { name: s.name, origin: s.origin, overridden: s.overridden, description, purpose, showcase, options, uses, errors }
         });
         let library = n.library();
         let prompts = n.prompts().into_iter().map(|s| {

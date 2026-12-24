@@ -102,6 +102,10 @@ export function connect() {
       }
       return body as T;
     },
+    mockupAddress: async () => {
+      const { body } = await send<string>("mockup_address", {});
+      return `${location.origin}${body}`;
+    },
     open: async (path: string): Promise<OpenedProject> => {
       const opened = await send<OpenedProject>("open", { path });
       const project = opened.body as OpenedProject;

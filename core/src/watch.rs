@@ -1,6 +1,7 @@
 //! Reads the project again when its files change.
 
 use crate::model::Error;
+use crate::notebook::showcase;
 use crate::places;
 use crate::project::Project;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -63,9 +64,11 @@ pub fn watch(project: &Project, on_change: impl Fn(Project) + Send + 'static) ->
 
 /// Returns whether it started watching any new folder.
 fn watch_new(os_watcher: &mut RecommendedWatcher, root: &Path, watched: &mut BTreeSet<String>, p: &Project) -> bool {
-    // Git ignores the tray, so it is not among the project's folders.
-    let tray = Some(format!("{}/propuestas", places::in_project(root).notebook)).filter(|t| root.join(t).is_dir());
-    let folders = || p.folders.iter().chain(&tray);
+    // Git ignores the trays, so they are not among the project's folders.
+    let mut trays = showcase::trays(p);
+    trays.push(format!("{}/propuestas", places::in_project(root).notebook));
+    trays.retain(|t| root.join(t).is_dir());
+    let folders = || p.folders.iter().chain(&trays);
     watched.retain(|c| folders().any(|f| f == c));
     let mut any_new = false;
     for c in folders() {

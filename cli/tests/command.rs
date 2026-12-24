@@ -24,7 +24,7 @@ const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 fn lists_the_pieces_of_both_notebooks() {
     let (out, _, code) = run(&["pieces"], "");
     assert_eq!(code, 0);
-    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  What it is: entrega\n  cantidad: a number from 2 to 6; can go next to the name\n"), "{out}");
+    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  What it is: entrega\n  Its result is seen in: Propuestas > Mockups, with `ai-orchestra mockup`\n  cantidad: a number from 2 to 6; can go next to the name\n"), "{out}");
     assert!(out.contains("limites (project): Qué no se toca en Mirador"), "{out}");
     assert!(!out.contains("limites (personal)"));
     let (out, _, _) = run(&["pieces", "mockups", "--json"], "");

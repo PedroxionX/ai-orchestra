@@ -76,6 +76,7 @@ name = "app-requests"
 version = "0.3.0"
 dependencies = [
  "app-core",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "ts-rs",

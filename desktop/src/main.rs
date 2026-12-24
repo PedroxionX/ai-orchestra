@@ -8,6 +8,7 @@ use app_requests::{App, Reply, json, lock, path_of, text};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tauri::http;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -102,10 +103,31 @@ fn reopen(app: AppHandle) {
     app.request_restart();
 }
 
+/// The address of the mockups, which is not the one of the UI. This is all that a frame reaches.
+const MOCKUPS: &str = if cfg!(windows) { "http://vitrina.localhost/" } else { "vitrina://localhost/" };
+
+fn mockup(app: &AppHandle, asked: &str) -> http::Response<Vec<u8>> {
+    let file = app.state::<AppState>().app.mockup_file(MOCKUPS, asked.trim_start_matches('/'));
+    let Some((rules, bytes)) = file else { return http::Response::builder().status(404).body(vec![]).unwrap_or_default() };
+    let response = rules.into_iter().fold(http::Response::builder(), |r, (name, value)| r.header(name, value));
+    response.body(bytes).unwrap_or_default()
+}
+
 fn main() {
+    let mut context = tauri::generate_context!();
+    if !tauri::is_dev() {
+        // The window never needs the network: with nobody at the other side, not even a mockup finds a way out.
+        for window in &mut context.config_mut().app.windows {
+            window.proxy_url = "http://127.0.0.1:9".parse().ok();
+        }
+    }
     let data = data_folder().expect("no encuentro tu carpeta personal");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("vitrina", |cx, request, responder| {
+            let app = cx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || responder.respond(mockup(&app, request.uri().path())));
+        })
         .manage(AppState { app: App::new(data), current: Mutex::new(None), unsaved: AtomicBool::new(false) })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
@@ -125,6 +147,6 @@ fn main() {
             install_update,
             reopen
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("no se pudo abrir la ventana");
 }

@@ -31,8 +31,10 @@ const IDLE: Duration = Duration::from_secs(60);
 const WAIT: Duration = Duration::from_secs(25);
 const MAX_BODY: usize = 32 << 20;
 const VERSION: &str = "x-version";
+/// What goes after it in the page's own policy is where its frames can be: only mockups, and they can't go anywhere else.
 const POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; \
-                      connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+                      connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; frame-src";
+const MOCKUPS: &str = "/mockup/";
 
 /// Asks the person whether a device can come in. It may take as long as they need.
 pub type Ask = Box<dyn Fn(&Visitor) -> bool + Send + Sync>;
@@ -130,7 +132,8 @@ impl Server {
     pub fn run(self) -> std::io::Result<()> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
         runtime.block_on(async {
-            let routes = Router::new().route("/api/{name}", post(api)).fallback(get(file)).with_state(self.web);
+            let routes = Router::new().route("/api/{name}", post(api)).route("/mockup/{*asked}", get(mockup)).fallback(get(file));
+            let routes = routes.with_state(self.web);
             axum::serve(tokio::net::TcpListener::from_std(self.listener)?, routes).await
         })
     }
@@ -141,6 +144,11 @@ fn new_key() -> std::io::Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// A frame can't send a key, so the address of a mockup has this instead. It comes from the key and only works for that.
+fn pass_of(print: &str) -> String {
+    fingerprint(format!("{print} mockups").as_bytes())
 }
 
 /// Where a request comes from.
@@ -180,6 +188,26 @@ impl Web {
             // Takes the same whatever part is wrong.
             Origin::Here => key.len() == self.key.len() && key.bytes().zip(self.key.bytes()).fold(0, |d, (a, b)| d | (a ^ b)) == 0,
             Origin::Device(user) => self.app.has_device(&fingerprint(key.as_bytes()), user),
+        }
+    }
+
+    /// Stops working when the device can no longer come in.
+    fn has_pass(&self, origin: &Origin, pass: &str) -> bool {
+        match origin {
+            Origin::Here => pass == pass_of(&fingerprint(self.key.as_bytes())),
+            Origin::Device(user) => self.app.device_keys(user).iter().any(|print| pass == pass_of(print)),
+        }
+    }
+
+    /// How the browser calls this program. `None` if the name could not be one.
+    fn seen_as(&self, origin: &Origin, headers: &HeaderMap) -> Option<String> {
+        match origin {
+            Origin::Here => Some(self.address()),
+            Origin::Device(_) => {
+                let host = headers.get(header::HOST)?.to_str().ok()?;
+                let valid = host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c));
+                valid.then(|| format!("https://{host}"))
+            }
         }
     }
 
@@ -283,6 +311,10 @@ async fn api(State(web): State<Arc<Web>>, Name(name): Name<String>, request: Req
     if name == "enter" {
         return reply(Ok((json!({ "state": "in" }).to_string(), None)));
     }
+    if name == "mockup_address" {
+        let pass = pass_of(&fingerprint(key.as_bytes()));
+        return reply(Ok((json!(format!("{MOCKUPS}{pass}/")).to_string(), None)));
+    }
     let Ok(body) = to_bytes(request.into_body(), MAX_BODY).await else { return StatusCode::PAYLOAD_TOO_LARGE.into_response() };
     let Ok(asked) = serde_json::from_slice::<Asked>(&body) else { return StatusCode::BAD_REQUEST.into_response() };
     if name == "changes" {
@@ -319,6 +351,27 @@ fn reply(answer: Reply<(String, Option<u64>)>) -> Response {
     r
 }
 
+/// What a frame sees. It isn't an answer for the app: whoever made the mockup is a stranger.
+async fn mockup(State(web): State<Arc<Web>>, headers: HeaderMap, uri: Uri) -> Response {
+    let Some(origin) = web.origin(&headers) else { return StatusCode::FORBIDDEN.into_response() };
+    let asked = uri.path().strip_prefix(MOCKUPS).and_then(|p| p.split_once('/'));
+    let Some((pass, asked)) = asked.filter(|(pass, _)| web.has_pass(&origin, pass)) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Some(address) = web.seen_as(&origin, &headers).map(|a| format!("{a}{MOCKUPS}{pass}/")) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    let asked = asked.to_string();
+    let file = tokio::task::spawn_blocking(move || web.app.mockup_file(&address, &asked)).await.unwrap_or_default();
+    let Some((rules, bytes)) = file else { return StatusCode::NOT_FOUND.into_response() };
+    let mut r = Body::from(bytes).into_response();
+    for (name, value) in rules {
+        let Ok(value) = HeaderValue::from_str(&value) else { return StatusCode::NOT_FOUND.into_response() };
+        r.headers_mut().insert(name, value);
+    }
+    r
+}
+
 /// The UI itself, which has nothing private: anyone can download it from GitHub.
 async fn file(State(web): State<Arc<Web>>, headers: HeaderMap, uri: Uri) -> Response {
     let Some(origin) = web.origin(&headers) else { return StatusCode::FORBIDDEN.into_response() };
@@ -340,10 +393,12 @@ async fn file(State(web): State<Arc<Web>>, headers: HeaderMap, uri: Uri) -> Resp
     };
     // The names of the others change with what they hold.
     let cache = if *name == "/index.html" { "no-cache" } else { "max-age=31536000, immutable" };
+    let Some(address) = web.seen_as(&origin, &headers) else { return StatusCode::FORBIDDEN.into_response() };
+    let policy = format!("{POLICY} {address}{MOCKUPS}");
     let headers = [
         (header::CONTENT_TYPE, kind),
         (header::CACHE_CONTROL, cache),
-        (header::CONTENT_SECURITY_POLICY, POLICY),
+        (header::CONTENT_SECURITY_POLICY, &policy),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "no-referrer"),
     ];

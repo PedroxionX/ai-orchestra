@@ -3,7 +3,7 @@
 use super::piece::{OptionKind, Piece, Value};
 use super::render::{self, Values};
 use super::source::{self, Block, Entry, Raw, Segment};
-use super::{Diagnostic, is_name};
+use super::{Diagnostic, is_name, showcase};
 use crate::language::say;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -303,12 +303,14 @@ struct Work<'a> {
     /// The pieces being expanded, from the outside in.
     path: Vec<String>,
     used: Vec<String>,
+    /// How to deliver is said once.
+    delivery_said: bool,
     errors: Vec<Diagnostic>,
 }
 
 impl<'a> Work<'a> {
     fn new(library: &'a Library) -> Self {
-        Self { library, path: vec![], used: vec![], errors: vec![] }
+        Self { library, path: vec![], used: vec![], delivery_said: false, errors: vec![] }
     }
 
     /// `inside` is the piece this belongs to, with its values.
@@ -357,10 +359,14 @@ impl<'a> Work<'a> {
         }
         self.path.push(name.clone());
         let before = self.errors.len();
-        let parts: Vec<Written> = piece.body.iter().map(|s| self.expand(s, Some((piece, &values)))).collect();
+        let mut parts: Vec<Written> = piece.body.iter().map(|s| self.expand(s, Some((piece, &values)))).collect();
         self.path.pop();
         let inner = self.errors.split_off(before).into_iter().map(|e| e.in_piece(name));
         self.errors.extend(inner);
+        if piece.showcase && !self.delivery_said {
+            self.delivery_said = true;
+            parts.push(Written::untagged(showcase::how_to_deliver().into()));
+        }
         let written = Written::join(&parts);
         Ok(match &piece.purpose {
             Some(purpose) => written.inside(purpose, Some(("pieza", name))),

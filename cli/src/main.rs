@@ -4,6 +4,7 @@ use app_core::architecture;
 use app_core::claude::{When, instructions};
 use app_core::language::{self, Language};
 use app_core::model::{Error, Severity, Visibility};
+use app_core::notebook::showcase::{self, Mockup, MockupProblem, MockupState, NewMockup};
 use app_core::notebook::{
     Broken, Diagnostic, Kind, NewProposal, Notebooks, OfferedPiece, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray,
     check_piece, is_piece, list_of,
@@ -29,6 +30,9 @@ Nothing is changed unless a person accepts it.
   ai-orchestra propose file.md --reason \"…\"
                                     Leaves a change in the tray without touching the original; a person decides
   ai-orchestra proposals            What is in the tray, who proposed it and why
+  ai-orchestra mockup path --title \"…\"
+                                    Shows a person what you designed, in Propuestas. Alone, it says how to prepare it
+  ai-orchestra mockups              The mockups there are, where they are and which ones a person hasn't reviewed
   ai-orchestra map [folder]         What a folder holds and which instructions an agent gets there
   ai-orchestra structure file       What a code file declares, with its line and who can use it
   ai-orchestra architecture         The parts of the project and how they talk; if there is no diagram, how to make it
@@ -39,9 +43,10 @@ Nothing is changed unless a person accepts it.
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
 
   --plain                           For build: without tags
-  --author \"name\"                 For propose: who does it
+  --author \"name\"                 For propose and mockup: who does it
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
+  --about, --option, --with, --run  For mockup: run it alone to see what they are for
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
   --port number                     For web: 4180 if not given
   --devices                         For web: also from your other devices, through Tailscale; you accept each one here, once
@@ -52,6 +57,34 @@ Nothing is changed unless a person accepts it.
 
 With - instead of a file, it's read from the input.
 Exits with 0 if everything is right, 1 if there is something to fix and 2 if the command isn't understood.
+";
+
+const HOW_TO_MOCKUP: &str = "\
+Shows a person what you designed. They see it in AI Orchestra, in Propuestas > Mockups, just as you made it.
+
+  ai-orchestra mockup drafts/home --title \"Home screen\" --about \"Three ways to arrange what is pending\"
+
+Prepare it
+  1. Put it in a folder of the project, with an index.html that opens it. Anything a browser can draw works:
+     a page, a canvas, 3D, or an app exported to the web.
+  2. Give it the style of the app you are designing, not one of its own.
+  3. Everything it uses goes in that folder, with addresses that start there, such as ./style.css. It has no internet:
+     nothing from Google Fonts or a CDN.
+  4. Several proposals go in the same page, with buttons to change from one to another. Name them with --option.
+  5. It opens as wide as the window, and its thumbnail is 1440 pixels wide.
+  6. It can't open other windows, downloads or alerts, and what it saves is forgotten when it closes.
+
+Deliver it
+  path              The folder. If it's a single file, only that file: what is next to it isn't delivered
+  --title \"…\"       What it is, in a few words. Otherwise, the title of the page
+  --about \"…\"       One sentence: what is different or what to look at
+  --option \"…\"      The name of each proposal inside. Once for each one
+  --with file       A file from another folder of the project that it also uses. Once for each one
+  --run \"…\"         What a person runs to see it outside. Needed if it isn't a page or an image
+  --author \"…\"      Who you are
+
+The files stay where they are and nothing is copied, so don't delete them. If something is going to be missing, it says
+what to do. To deliver a new version, run the same again: it goes back to the ones to review.
 ";
 
 /// What each command was called before, for whoever follows an old guide.
@@ -104,6 +137,11 @@ struct Args {
     language: Option<Language>,
     port: Option<u16>,
     devices: bool,
+    title: Option<String>,
+    about: Option<String>,
+    options: Vec<String>,
+    with: Vec<PathBuf>,
+    run: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -161,6 +199,11 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                 let code = list.next().unwrap_or_default();
                 args.language = Some(Language::parse(&code).ok_or("--lang needs a language: es or en.")?);
             }
+            "--title" => args.title = Some(list.next().ok_or("--title needs a text.")?),
+            "--about" => args.about = Some(list.next().ok_or("--about needs a text.")?),
+            "--option" => args.options.push(list.next().ok_or("--option needs a name.")?),
+            "--with" => args.with.push(list.next().ok_or("--with needs a file.")?.into()),
+            "--run" => args.run = Some(list.next().ok_or("--run needs a command.")?),
             "--devices" => args.devices = true,
             "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
             "-V" | "--version" => args.order = vec!["version".into()],
@@ -177,9 +220,15 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.only_text && order.first() != Some(&"build") {
         return Err(Failure::Usage("`--plain` only works with `build`.".into()));
     }
-    let proposing = [&args.author, &args.reason, &args.target].iter().any(|x| x.is_some());
-    if proposing && order.first() != Some(&"propose") {
-        return Err(Failure::Usage("`--author`, `--reason` and `--target` only work with `propose`.".into()));
+    if (args.reason.is_some() || args.target.is_some()) && order.first() != Some(&"propose") {
+        return Err(Failure::Usage("`--reason` and `--target` only work with `propose`.".into()));
+    }
+    if args.author.is_some() && !matches!(order.first(), Some(&("propose" | "mockup"))) {
+        return Err(Failure::Usage("`--author` only works with `propose` and `mockup`.".into()));
+    }
+    let designing = [&args.title, &args.about, &args.run].iter().any(|x| x.is_some()) || !args.options.is_empty() || !args.with.is_empty();
+    if designing && order.first() != Some(&"mockup") {
+        return Err(Failure::Usage("`--title`, `--about`, `--option`, `--with` and `--run` only work with `mockup`.".into()));
     }
     if args.language.is_some() && order.first() != Some(&"init") {
         return Err(Failure::Usage("`--lang` only works with `init`.".into()));
@@ -202,6 +251,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["build", file] => assemble(args, file),
         ["propose", file] => propose(args, file),
         ["proposals"] => list_proposals(args),
+        ["mockup"] => Ok(Answer { text: HOW_TO_MOCKUP.into(), data: json!({ "help": HOW_TO_MOCKUP }), ok: true }),
+        ["mockup", path] => deliver_mockup(args, path),
+        ["mockups"] => list_mockups(args),
         ["map"] => map(args, None),
         ["map", folder] => map(args, Some(folder)),
         ["structure", file] => show_structure(args, file),
@@ -216,10 +268,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["update"] => bring_new_version(args),
         ["structure"] => Err(Failure::Usage("It needs a file: `ai-orchestra structure src/main.rs`.".into())),
         ["validate" | "build" | "propose"] => Err(Failure::Usage(format!("It needs a file: `ai-orchestra {} file.md`.", order[0]))),
-        ["init" | "migrate" | "update" | "proposals" | "architecture", ..] => {
+        ["init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
-        ["pieces" | "validate" | "build" | "propose" | "map" | "structure" | "web", ..] => {
+        ["pieces" | "validate" | "build" | "propose" | "mockup" | "map" | "structure" | "web", ..] => {
             Err(Failure::Usage(format!("`{}` takes a single argument.", order[0])))
         }
         [other, ..] => Err(Failure::Usage(unknown("command", other))),
@@ -535,7 +587,8 @@ fn describe(s: &Stored<Piece>) -> String {
         p.options.iter().map(|o| format!("  {}: {}\n", o.name, describe_option(o, p.primary.as_ref() == Some(&o.name)))).collect();
     let example: String = p.example_block().lines().map(|l| format!("  {l}\n")).collect();
     let purpose = p.purpose.as_ref().map(|p| format!("  What it is: {p}\n")).unwrap_or_default();
-    format!("{head}: {}\n{purpose}{options}{example}", p.description)
+    let seen = if p.showcase { "  Its result is seen in: Propuestas > Mockups, with `ai-orchestra mockup`\n" } else { "" };
+    format!("{head}: {}\n{purpose}{seen}{options}{example}", p.description)
 }
 
 fn describe_option(o: &OptionSpec, primary: bool) -> String {
@@ -574,6 +627,7 @@ fn piece_data(s: &Stored<Piece>) -> Value {
             "description": p.description,
             "purpose": p.purpose,
             "primary": p.primary,
+            "seen_as_mockup": p.showcase,
             "example": p.example_block(),
             "options": p.options.iter().map(|o| json!({
                 "name": o.name, "label": o.label, "type": o.kind.written(), "required": o.required,
@@ -715,6 +769,91 @@ fn list_proposals(args: &Args) -> Result<Answer, Failure> {
     Ok(Answer {
         text,
         data: json!({ "proposals": list.iter().map(proposal_data).collect::<Vec<_>>(), "for_other_projects": elsewhere }),
+        ok: true,
+    })
+}
+
+/// Notes down where it is. The files are not touched, and a person looks at it in the app.
+fn deliver_mockup(args: &Args, path: &str) -> Result<Answer, Failure> {
+    let path = Path::new(path);
+    let near = if path.is_dir() { path } else { path.parent().filter(|p| p.is_dir()).unwrap_or(Path::new(".")) };
+    let Some(root) = project_root(args, near)? else {
+        return Err(Failure::Other("A mockup belongs to a project, and there is none here. Use `--project folder`.".into()));
+    };
+    let project = Project::open(&root)?;
+    let notebooks = Notebooks::open(personal_folder()?, Some(project.root()));
+    let text = |t: &Option<String>| t.clone().unwrap_or_default();
+    let new = NewMockup {
+        path,
+        title: &text(&args.title),
+        about: &text(&args.about),
+        options: &args.options,
+        with: &args.with,
+        run: args.run.as_deref(),
+        author: &text(&args.author),
+    };
+    let done = showcase::deliver(&notebooks, &project, &new)?;
+    let m = &done.mockup;
+    let mut text = format!(
+        "{}: \"{}\", in `{}`.\nA person sees it in AI Orchestra, in Propuestas > Mockups. Don't delete its files: nothing was copied.\n",
+        if done.again { "Delivered again" } else { "Delivered" },
+        m.title,
+        m.file
+    );
+    if let (Some(run), true) = (&m.run, m.page.is_none()) {
+        text.push_str(&format!("It can't be shown there, so it says how to see it outside: `{run}`.\n"));
+    }
+    if !done.notes.is_empty() {
+        text.push_str(&format!("\nThis may not look right there. Fix it and deliver it again:\n{}", list_lines(&done.notes)));
+    }
+    Ok(Answer { text, data: json!({ "mockup": mockup_data(m), "again": done.again, "to_fix": done.notes }), ok: true })
+}
+
+fn list_lines(list: &[String]) -> String {
+    list.iter().map(|l| format!("  {l}\n")).collect()
+}
+
+fn mockup_data(m: &Mockup) -> Value {
+    json!({
+        "name": m.id, "title": m.title, "about": m.about, "options": m.options, "project": m.project, "file": m.file, "author": m.author,
+        "reviewed": m.state == MockupState::Reviewed, "can_be_shown": m.page.is_some(), "missing": m.problem == Some(MockupProblem::Missing),
+        "run": m.run,
+    })
+}
+
+fn list_mockups(args: &Args) -> Result<Answer, Failure> {
+    let here = Path::new(".");
+    let root = project_root(args, here)?.map_or_else(|| here.canonicalize(), |r| r.canonicalize())?;
+    let project = Project::open(&root)?;
+    let list = showcase::list(&personal_folder()?, &project);
+    let several = list.iter().any(|m| m.project != project.name());
+    let describe = |m: &Mockup| {
+        let state = if m.state == MockupState::Reviewed { "reviewed" } else { "waiting for a person to review it" };
+        let mut text = format!("{}: {state}\n  File: {}\n", m.title, m.file);
+        let mut add = |name: &str, value: &str| {
+            if !value.is_empty() {
+                text.push_str(&format!("  {name}: {value}\n"));
+            }
+        };
+        add("Project", if several { &m.project } else { "" });
+        add("About", &m.about);
+        add("Options", &m.options.join("; "));
+        add("Who", &m.author);
+        add("To see it outside", m.run.as_deref().unwrap_or_default());
+        add(
+            "Problem",
+            match m.problem {
+                Some(MockupProblem::Missing) => "its file is no longer there",
+                Some(MockupProblem::UnknownKind) => "AI Orchestra can't show this kind of file",
+                None => "",
+            },
+        );
+        text
+    };
+    let text = list.iter().map(describe).collect::<Vec<_>>().join("\n");
+    Ok(Answer {
+        text: if list.is_empty() { "There are no mockups. To deliver one: `ai-orchestra mockup`.\n".into() } else { text },
+        data: json!({ "mockups": list.iter().map(mockup_data).collect::<Vec<_>>() }),
         ok: true,
     })
 }

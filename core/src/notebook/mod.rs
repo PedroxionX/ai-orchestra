@@ -4,6 +4,7 @@ mod assemble;
 mod piece;
 mod proposals;
 mod render;
+pub mod showcase;
 mod source;
 mod store;
 mod view;
