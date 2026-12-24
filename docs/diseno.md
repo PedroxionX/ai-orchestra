@@ -341,7 +341,7 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - Si existen las dos carpetas, se usa la nueva, no se toca nada y se dice qué no está igual. Lo mismo si algo cambió durante la mudanza: ese archivo se queda donde estaba.
 - Los accesos directos los muda la persona.
 
-- **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si borras una, no vuelve.
+- **Piezas iniciales:** el cuaderno personal las trae desde el principio y se guardan como archivos la primera vez que cambias algo. Si una versión nueva trae otras, la lista de piezas las ofrece y tú decides: agregarlas nunca toca las tuyas, y con «No, gracias» no se vuelven a ofrecer. Una que ya tenías no se actualiza sola.
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.

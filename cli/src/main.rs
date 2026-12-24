@@ -7,8 +7,8 @@ use app_core::claude::{When, instructions};
 use app_core::language::{self, Language};
 use app_core::model::{Error, Severity, Visibility};
 use app_core::notebook::{
-    Broken, Diagnostic, Kind, NewProposal, Notebooks, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray, check_piece,
-    is_piece, list_of,
+    Broken, Diagnostic, Kind, NewProposal, Notebooks, OfferedPiece, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray,
+    check_piece, is_piece, list_of,
 };
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
@@ -401,17 +401,25 @@ fn whole(f: &PlannedFile) -> String {
 }
 
 fn list_pieces(args: &Args, name: Option<&str>) -> Result<Answer, Failure> {
-    let mut pieces = notebooks(args)?.pieces();
+    let notebooks = notebooks(args)?;
+    let mut pieces = notebooks.pieces();
+    let offered = if name.is_none() { Personal::open(personal_folder()?).offered(&notebooks) } else { vec![] };
     pieces.retain(|s| !s.overridden && name.is_none_or(|n| s.name == n));
     pieces.sort_by(|a, b| a.name.cmp(&b.name));
     if let (Some(n), true) = (name, pieces.is_empty()) {
         return Err(Failure::Other(format!("There is no piece `{n}`. Use `ai-orchestra pieces` to see the ones there are.")));
     }
     Ok(Answer {
-        text: pieces.iter().map(describe).collect::<Vec<_>>().join("\n"),
-        data: json!({ "pieces": pieces.iter().map(piece_data).collect::<Vec<_>>() }),
+        text: pieces.iter().map(describe).chain(offer(&offered)).collect::<Vec<_>>().join("\n"),
+        data: json!({ "pieces": pieces.iter().map(piece_data).collect::<Vec<_>>(), "offered": offered }),
         ok: pieces.iter().all(|s| s.content.is_ok()),
     })
+}
+
+fn offer(pieces: &[OfferedPiece]) -> Option<String> {
+    let list: String = pieces.iter().map(|p| format!("  {}: {}\n", p.name, p.description)).collect();
+    (!pieces.is_empty())
+        .then(|| format!("New in this version, and not in your notebook yet. A person can add them in AI Orchestra, in Cuaderno:\n{list}"))
 }
 
 fn place(o: Origin) -> &'static str {

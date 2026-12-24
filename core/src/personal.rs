@@ -4,7 +4,7 @@ use crate::claude::{OutsidePlace, Permissions};
 use crate::files;
 use crate::index::Zone;
 use crate::model::Error;
-use crate::notebook::Notebooks;
+use crate::notebook::{Notebooks, OfferedPiece};
 use crate::places;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -28,6 +28,8 @@ pub struct PersonalState {
     pub notebooks: Vec<String>,
     /// Fingerprints of the index's tasks that came from an agent.
     pub agent_tasks: Vec<String>,
+    /// Pieces that came with a later version and the user did not want.
+    pub declined_pieces: Vec<String>,
     /// The last one opened goes first.
     pub recent: Vec<RecentProject>,
 }
@@ -145,6 +147,17 @@ impl Personal {
 
     pub fn notebooks(&self, root: &Path) -> Notebooks {
         Notebooks::open(self.folder.clone(), Some(root)).with_approval(self.approved(root))
+    }
+
+    /// The pieces to offer: the ones missing in the notebook that the user has not declined.
+    pub fn offered(&self, notebooks: &Notebooks) -> Vec<OfferedPiece> {
+        notebooks.missing_pieces().into_iter().filter(|p| !self.state.declined_pieces.contains(&p.name)).collect()
+    }
+
+    pub fn decline(&mut self, names: Vec<String>) {
+        self.state.declined_pieces.extend(names);
+        self.state.declined_pieces.sort();
+        self.state.declined_pieces.dedup();
     }
 
     pub fn approved(&self, root: &Path) -> bool {

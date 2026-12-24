@@ -16,6 +16,14 @@ use ts_rs::TS;
 const MAX_SIZE: u64 = 1024 * 1024;
 
 /// What a personal notebook starts with. They are written the first time something is saved in it.
+/// A piece that comes with the application and is not in the user's notebook yet.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct OfferedPiece {
+    pub name: String,
+    pub description: String,
+}
+
 const INITIAL_PIECES: [(&str, &str); 10] = [
     ("mockups", include_str!("../../../pieces/mockups.md")),
     ("limites", include_str!("../../../pieces/limites.md")),
@@ -300,6 +308,24 @@ impl Notebooks {
     }
 
     /// Where a notebook is, even if it does not exist yet.
+    /// The initial pieces that the user's notebook doesn't have, because it was saved before they existed or because they were deleted.
+    pub fn missing_pieces(&self) -> Vec<OfferedPiece> {
+        let own = self.names(Origin::Personal, Kind::Piece);
+        let missing = INITIAL_PIECES.iter().filter(|(name, _)| !own.iter().any(|n| n == name));
+        missing
+            .filter_map(|(name, text)| Some(OfferedPiece { name: name.to_string(), description: Piece::parse(text).ok()?.description }))
+            .collect()
+    }
+
+    /// Adds some of them. The ones that the user has are never touched.
+    pub fn add_missing(&self, names: &[String]) -> Result<(), Error> {
+        let missing = self.missing_pieces();
+        for (name, text) in INITIAL_PIECES.iter().filter(|(n, _)| names.iter().any(|x| x == n) && missing.iter().any(|m| m.name == *n)) {
+            self.save(Origin::Personal, Kind::Piece, name, text, None)?;
+        }
+        Ok(())
+    }
+
     pub fn base(&self, origin: Origin) -> Option<PathBuf> {
         match origin {
             Origin::Personal => Some(self.personal.clone()),

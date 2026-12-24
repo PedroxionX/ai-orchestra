@@ -1,7 +1,8 @@
-import { ChevronLeft, Folder, Pencil, PencilLine, Puzzle, Search, TriangleAlert, User } from "lucide-react";
+import { ChevronLeft, Folder, Pencil, PencilLine, Plus, Puzzle, Search, TriangleAlert, User } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { plural } from "@/lib/look";
 import type { BlockView } from "@/types/BlockView";
+import type { OfferedPiece } from "@/types/OfferedPiece";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
 import type { Own } from "./blocks";
@@ -23,8 +24,11 @@ export function OriginTag({ origin }: { origin: Origin }) {
   return origin === "project" ? <span className="tag"><Folder />Del proyecto</span> : <span className="tag"><User />Personal</span>;
 }
 
-export function PiecePanel({ pieces, panel, own, search, disabled, onPick, onChange, onInsert, onCancel, onRemove, onDone, onEdit, onOwn, onNewOwn, onLocal, onSave, onDrag }: {
+export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPick, onChange, onInsert, onCancel, onRemove, onDone, onEdit, onOwn, onNewOwn, onLocal, onSave, onDrag, onOffered }: {
   pieces: PieceView[];
+  /** Pieces that came with a later version than the notebook. */
+  offered: OfferedPiece[];
+  onOffered: (add: boolean) => void;
   panel: Panel;
   /** The one being adjusted, if it exists only in this prompt. */
   own: Own | null;
@@ -142,6 +146,17 @@ export function PiecePanel({ pieces, panel, own, search, disabled, onPick, onCha
           <button type="button" className="new-own" disabled={disabled} onClick={onNewOwn}>
             <PencilLine className="mt-0.5 size-4 shrink-0" /><span><b>Escribir una pieza aquí</b><small className="block">Tú dices qué es y qué dice. Sin campos.</small></span>
           </button>
+        )}
+        {panel.mode === "list" && !query && offered.length > 0 && (
+          <section className="border-b border-line bg-brand-soft px-4 py-3" aria-label="Piezas nuevas">
+            <b>{offered.length === 1 ? "Hay una pieza nueva" : `Hay ${offered.length} piezas nuevas`}</b>
+            <ul className="mt-1 space-y-0.5 text-[13px]">{offered.map((p) => <li key={p.name}><b className="font-[550]">{p.name}:</b> {p.description}</li>)}</ul>
+            <small className="mt-1.5 block">Vienen con la aplicación y no están en tu cuaderno. Las tuyas no cambian.</small>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button type="button" className="btn primary" onClick={() => onOffered(true)}><Plus className="size-4" />{offered.length === 1 ? "Agregarla" : "Agregarlas"}</button>
+              <button type="button" className="btn plain" onClick={() => onOffered(false)}>No, gracias</button>
+            </div>
+          </section>
         )}
         <ul className="p-2" aria-label="Piezas">
           {(panel.mode === "insert" && !query ? found.filter((p) => p === chosen) : found).map((p, i, list) => (

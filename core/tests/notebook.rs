@@ -638,3 +638,26 @@ fn no_piece_forces_a_choice() {
         "Háblame en español. Contesta en una tabla. Evita los tecnicismos innecesarios.\n"
     );
 }
+
+#[test]
+fn a_notebook_saved_before_is_offered_the_pieces_that_came_later() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    assert!(n.missing_pieces().is_empty(), "nothing saved yet: it already sees every piece");
+    let mine = "+++\nformato = 1\nnombre = \"limites\"\ndescripcion = \"Los míos\"\n+++\n\nNada más.\n";
+    write_files(d.path(), &[("piezas/limites.md", mine), ("piezas/otra.md", mine)]);
+    let missing: Vec<String> = n.missing_pieces().into_iter().map(|p| p.name).collect();
+    assert_eq!((missing.len(), missing.contains(&"limites".into())), (9, false));
+
+    let mut personal = Personal::open(d.path().into());
+    personal.decline(vec!["mockups".into(), "versionado".into()]);
+    personal.save().unwrap();
+    let offered = Personal::open(d.path().into()).offered(&n);
+    assert!(offered.len() == 7 && offered.iter().all(|p| !p.description.is_empty() && p.name != "mockups"));
+
+    n.add_missing(&["mejorar-prompts".into(), "limites".into(), "../x".into()]).unwrap();
+    assert_eq!(n.missing_pieces().len(), 8);
+    let read = |name: &str| std::fs::read_to_string(d.path().join("piezas").join(name)).unwrap();
+    assert_eq!((read("limites.md").as_str(), read("mejorar-prompts.md").starts_with("+++")), (mine, true));
+    assert!(!d.path().join("x.md").exists());
+}

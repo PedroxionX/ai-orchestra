@@ -12,7 +12,7 @@ pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, check_p
 pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text, with_purpose};
 pub use proposals::{Accepted, Broken, NewProposal, Proposal, Tray};
 pub use render::Values;
-pub use store::{Document, Kind, Notebooks, Origin, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
+pub use store::{Document, Kind, Notebooks, OfferedPiece, Origin, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
 pub use view::{NotebookView, PieceView, PromptView};
 
 use crate::language::say;

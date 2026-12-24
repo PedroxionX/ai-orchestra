@@ -5,7 +5,6 @@ import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
-import { when } from "@/lib/when";
 import type { Target } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
 import type { BlockView } from "@/types/BlockView";
@@ -335,6 +334,16 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
   };
 
   const ready = preview.text !== null && !coming;
+  const answerOffer = async (add: boolean) => {
+    const names = state?.offered.map((p) => p.name) ?? [];
+    try {
+      await (add ? core.addPieces(names) : core.declinePieces(names));
+      await load();
+      if (add) onNotice(names.length === 1 ? "Agregué la pieza a tu cuaderno." : `Agregué ${names.length} piezas a tu cuaderno.`);
+    } catch (e) {
+      fail(e);
+    }
+  };
   const uses = draft ? (log?.table?.rows.filter((r) => r.prompts.some((p) => same(p, draft))) ?? []) : [];
   const just = marked?.from === draft && marked?.body === body ? marked : null;
   const strip = marking && marking.from === draft && log
@@ -358,7 +367,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
       <Wires host={host} links={links} />
       <div className="notebook-side">
         <aside data-wire="pieces" className="panel relative flex max-h-full min-h-0 flex-col overflow-hidden" aria-label="Piezas">
-          <PiecePanel pieces={state?.view.pieces ?? []} own={own} panel={panel.mode === "list" || panel.mode === "own" ? panel : { ...panel, block: { ...panel.block, errors: live?.errors ?? panel.block.errors } }} search={search} disabled={!has}
+          <PiecePanel pieces={state?.view.pieces ?? []} offered={state?.offered ?? []} onOffered={(add) => void answerOffer(add)} own={own} panel={panel.mode === "list" || panel.mode === "own" ? panel : { ...panel, block: { ...panel.block, errors: live?.errors ?? panel.block.errors } }} search={search} disabled={!has}
             onPick={(name) => void startInsert(name)} onChange={(v) => void change(v)} onCancel={cancel} onDone={cancel} onDrag={dragged}
             onInsert={() => coming && editor.current?.insert(coming.at, coming.block)}
             onRemove={() => (panel.mode === "adjust" || panel.mode === "own") && editor.current?.remove(panel.at)}

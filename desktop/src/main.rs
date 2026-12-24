@@ -8,8 +8,8 @@ use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
 use app_core::model::Error;
 use app_core::notebook::{
-    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, Origin, Piece, Preview, PromptDocument, Proposal, SaveResult, Tray,
-    Values, check_piece, piece_from_text, preview, with_purpose,
+    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
+    SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, data_folder, home};
 use app_core::places::{self, Move};
@@ -210,7 +210,23 @@ fn notebook(app: State<AppState>) -> Reply<NotebookState> {
     let approved = app.personal().approved(app.project()?.root());
     let notebooks = app.notebooks()?;
     let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
-    Ok(NotebookState { view: NotebookView::from(&notebooks), approved, folder })
+    /// Pieces that came with a later version than the user's notebook.
+    offered: Vec<OfferedPiece>,
+    let offered = app.personal().offered(&notebooks);
+    Ok(NotebookState { view: NotebookView::from(&notebooks), approved, folder, offered })
+}
+
+#[tauri::command(async)]
+fn add_pieces(names: Vec<String>, app: State<AppState>) -> Reply<()> {
+    app.notebooks()?.add_missing(&names).map_err(text)
+}
+
+/// They are not offered again.
+#[tauri::command(async)]
+fn decline_pieces(names: Vec<String>, app: State<AppState>) -> Reply<()> {
+    let mut personal = app.personal();
+    personal.decline(names);
+    personal.save().map_err(text)
 }
 
 /// The folders that still have their earlier name: the user's and the open project's.
@@ -488,6 +504,8 @@ fn main() {
             save_piece,
             create_piece,
             set_purpose,
+            add_pieces,
+            decline_pieces,
             mark_used,
             logbook,
             plan_log,
