@@ -3,6 +3,7 @@
 
 use crate::detect::{Place, Rules};
 use crate::files;
+use crate::language::{Language, say};
 use crate::model::*;
 use crate::notebook::{Diagnostic, SaveResult};
 use crate::paths;
@@ -11,9 +12,25 @@ use crate::project::{Project, read_text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub(crate) const HEAD: &str =
-    "# Dónde trabajar\n\nBusca tu tarea y empieza por ahí. Para ver una carpeta por dentro: ai-orchestra mapa carpeta";
-const NO_ZONES: &str = "Todavía no hay tareas anotadas.";
+/// What the file says instead of tasks while there are none, in each language.
+const NO_ZONES: [&str; 2] = ["Todavía no hay tareas anotadas.", "No tasks yet."];
+
+pub(crate) fn head(l: Language) -> String {
+    let text = l.of(
+        "# Dónde trabajar\n\nBusca tu tarea y empieza por ahí. Para ver una carpeta por dentro: ai-orchestra map carpeta",
+        "# Where to work\n\nFind your task and start there. To see what a folder holds: ai-orchestra map folder",
+    );
+    text.into()
+}
+
+fn no_zones(l: Language) -> &'static str {
+    l.of(NO_ZONES[0], NO_ZONES[1])
+}
+
+/// How the lines of a task start: where to go, what to read, how to test and the limit.
+fn labels(l: Language) -> [&'static str; 4] {
+    l.of(["Entra a", "Lee antes", "Prueba", "Límite"], ["Go to", "Read first", "Test", "Limit"])
+}
 
 /// A task and where to go for it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -77,13 +94,14 @@ pub struct IndexView {
 }
 
 impl Zone {
-    pub(crate) fn written(&self) -> String {
+    pub(crate) fn written(&self, l: Language) -> String {
         if !self.raw.is_empty() && self.same(&section(&self.raw)) {
             return self.raw.clone();
         }
         let read = self.read.iter().map(|r| line(r)).filter(|r| !r.is_empty()).collect::<Vec<_>>().join(", ");
-        let mut t = format!("## {}\n- Entra a: {}", line(&self.task), line(&self.enter));
-        for (label, value) in [("Lee antes", read), ("Prueba", line(&self.test)), ("Límite", line(&self.limit))] {
+        let [enter, before, test, limit] = labels(l);
+        let mut t = format!("## {}\n- {enter}: {}", line(&self.task), line(&self.enter));
+        for (label, value) in [(before, read), (test, line(&self.test)), (limit, line(&self.limit))] {
             if !value.is_empty() {
                 t.push_str(&format!("\n- {label}: {value}"));
             }
@@ -134,7 +152,7 @@ pub(crate) fn parse(text: &str) -> Index {
         sections.last_mut().expect("there is always one").push(l);
     }
     let mut texts = sections.into_iter().map(|s| s.join("\n").trim_end().to_string());
-    let head = texts.next().unwrap_or_default().replace(NO_ZONES, "").trim_end().to_string();
+    let head = NO_ZONES.iter().fold(texts.next().unwrap_or_default(), |t, none| t.replace(none, "")).trim_end().to_string();
     Index { head, zones: texts.map(|t| Zone { raw: t.clone(), ..section(&t) }).collect() }
 }
 
@@ -149,10 +167,12 @@ fn section(text: &str) -> Zone {
         let item = l.strip_prefix("- ").or(l.strip_prefix("* ")).filter(|_| extra.is_empty());
         let field = item.and_then(|x| x.split_once(':')).map(|(k, v)| (k.trim().trim_matches('*').to_lowercase(), line(v)));
         match field.as_ref().map(|(k, v)| (k.as_str(), v)) {
-            Some(("entra a", v)) => z.enter = v.clone(),
-            Some(("lee antes" | "lee", v)) => z.read = v.split(',').map(|r| clean(r).to_string()).filter(|r| !r.is_empty()).collect(),
-            Some(("prueba", v)) => z.test = v.clone(),
-            Some(("límite" | "limite", v)) => z.limit = v.clone(),
+            Some(("entra a" | "go to", v)) => z.enter = v.clone(),
+            Some(("lee antes" | "lee" | "read first" | "read", v)) => {
+                z.read = v.split(',').map(|r| clean(r).to_string()).filter(|r| !r.is_empty()).collect()
+            }
+            Some(("prueba" | "test", v)) => z.test = v.clone(),
+            Some(("límite" | "limite" | "limit", v)) => z.limit = v.clone(),
             _ if l.trim().is_empty() && extra.is_empty() => {}
             _ => extra.push(l),
         }
@@ -162,10 +182,10 @@ fn section(text: &str) -> Zone {
 }
 
 impl Index {
-    pub fn written(&self) -> String {
+    pub fn written(&self, l: Language) -> String {
         let head = self.head.clone();
-        let zones = self.zones.iter().map(Zone::written);
-        let none = self.zones.is_empty().then(|| NO_ZONES.to_string());
+        let zones = self.zones.iter().map(|z| z.written(l));
+        let none = self.zones.is_empty().then(|| no_zones(l).to_string());
         [head].into_iter().filter(|h| !h.is_empty()).chain(zones).chain(none).collect::<Vec<_>>().join("\n\n") + "\n"
     }
 
@@ -196,17 +216,17 @@ pub fn view(p: &Project) -> Result<Option<IndexView>, Error> {
     let Some((mut index, hash)) = read(p) else { return Ok(None) };
     let rules = Rules::load()?;
     let places = rules.places(p).list;
-    let found = rules.zones(p, &places);
+    let found = rules.zones(p, &places, p.language());
     for z in &mut index.zones {
         z.detected = z.extra.is_empty() && found.iter().any(|f| f.same(z));
     }
     let new = index.unlisted(p, places);
-    let zones = rules.zones(p, &new);
+    let zones = rules.zones(p, &new, p.language());
     let linked = |c: &&Connection| c.to == INDEX && crate::claude::guided_folder(&c.from).is_some_and(|f| f.is_empty());
     Ok(Some(IndexView {
         path: INDEX.into(),
         head: index.head.clone(),
-        when_empty: NO_ZONES.into(),
+        when_empty: no_zones(p.language()).into(),
         reviews: review(p, &index.zones),
         zones: index.zones,
         unlisted: new.into_iter().zip(zones).map(|(x, zone)| Unlisted { folder: x.folder, files: x.files, zone }).collect(),
@@ -216,35 +236,42 @@ pub fn view(p: &Project) -> Result<Option<IndexView>, Error> {
 }
 
 pub fn review(p: &Project, zones: &[Zone]) -> Vec<ZoneReview> {
-    zones.iter().map(|z| ZoneReview { text: z.written(), missing: z.missing(p) }).collect()
+    zones.iter().map(|z| ZoneReview { text: z.written(p.language()), missing: z.missing(p) }).collect()
 }
 
 /// Saves the tasks the user saw and accepted over the version they were read from.
 pub fn save(p: &Project, zones: &[Zone], expected: &str) -> Result<SaveResult, Error> {
-    if zones.iter().any(|z| z.written() != z.raw && (z.task.trim().is_empty() || z.enter.trim().is_empty())) {
-        return Err(Error::Prepare("A una tarea le falta decir para qué es o a dónde entra.".into()));
+    if zones.iter().any(|z| z.written(p.language()) != z.raw && (z.task.trim().is_empty() || z.enter.trim().is_empty())) {
+        return Err(Error::Prepare(say!(
+            "A una tarea le falta decir para qué es o a dónde entra.",
+            "A task is missing what it's for or where it goes."
+        )));
     }
     let path = p.root().join(INDEX);
     if !files::stays_inside(p.root(), &path) {
         return Err(Error::Unavailable(INDEX.into()));
     }
     let Some(current) = read_text(&path).filter(|l| l.hash == expected) else { return Ok(SaveResult::ChangedOutside) };
-    let text = Index { head: parse(&current.text).head, zones: zones.to_vec() }.written();
+    let text = Index { head: parse(&current.text).head, zones: zones.to_vec() }.written(p.language());
     let text = if current.text.contains("\r\n") { text.replace('\n', "\r\n") } else { text };
-    files::edit(&path, &text).map_err(|e| Error::Prepare(format!("No pude guardar el índice: {e}")))?;
+    files::edit(&path, &text).map_err(|e| Error::Prepare(say!("No pude guardar el índice: {e}", "Couldn't save the index: {e}")))?;
     Ok(SaveResult::Saved(files::fingerprint(text.as_bytes())))
 }
 
 /// What is wrong with a whole index someone else wrote.
 pub(crate) fn check(p: &Project, text: &str) -> Vec<Diagnostic> {
     let index = parse(text);
+    let [enter, ..] = labels(p.language());
     let line = |part: &str| text.lines().position(|l| l.contains(part)).map_or(1, |n| n as u32 + 1);
     let mut errors = vec![];
     if index.zones.is_empty() {
         errors.push(Diagnostic::error(
             1,
-            "No tiene ninguna tarea.",
-            "Cada una empieza con `## Para qué tarea` y sigue con `- Entra a: carpeta/`.",
+            say!("No tiene ninguna tarea.", "It has no tasks."),
+            say!(
+                "Cada una empieza con `## Para qué tarea` y sigue con `- {enter}: carpeta/`.",
+                "Each one starts with `## What the task is` and goes on with `- {enter}: folder/`."
+            ),
         ));
     }
     for z in &index.zones {
@@ -252,11 +279,13 @@ pub(crate) fn check(p: &Project, text: &str) -> Vec<Diagnostic> {
             let first = z.raw.lines().next().unwrap_or_default();
             errors.push(Diagnostic::error(
                 line(first),
-                format!("A «{}» le falta decir para qué es o a dónde entra.", z.task),
-                "Agrega `- Entra a: carpeta/`.",
+                say!("A «{}» le falta decir para qué es o a dónde entra.", "\"{}\" is missing what it's for or where it goes.", z.task),
+                say!("Agrega `- {enter}: carpeta/`.", "Add `- {enter}: folder/`."),
             ));
         }
-        errors.extend(z.missing(p).iter().map(|path| Diagnostic::error(line(path), format!("`{path}` no existe."), "Corrige la ruta.")));
+        errors.extend(z.missing(p).iter().map(|path| {
+            Diagnostic::error(line(path), say!("`{path}` no existe.", "`{path}` doesn't exist."), say!("Corrige la ruta.", "Fix the path."))
+        }));
     }
     errors
 }
@@ -278,19 +307,20 @@ pub(crate) fn find_issues(p: &Project, v: &mut Vec<Issue>) {
             severity: Severity::Warning,
             path: INDEX.into(),
             line: text.lines().position(|l| l.contains(&path)).map(|n| n + 1),
-            message: format!("El índice lleva a `{path}`, que ya no existe."),
-            fix: "Corrige o quita esa tarea en Índice.".into(),
+            message: say!("El índice lleva a `{path}`, que ya no existe.", "The index leads to `{path}`, which no longer exists."),
+            fix: say!("Corrige o quita esa tarea en Índice.", "Fix or remove that task in the index."),
         });
     }
     for x in index.unlisted(p, rules.places(p).list).into_iter().filter(|_| !index.zones.is_empty()) {
         v.push(Issue {
             kind: IssueKind::UnlistedFolder,
             severity: Severity::Warning,
-            message: format!(
+            message: say!(
                 "Tiene {} y no está en el índice.",
-                if x.files == 1 { "1 archivo".into() } else { format!("{} archivos", x.files) }
+                "It has {} and isn't in the index.",
+                if x.files == 1 { say!("1 archivo", "1 file") } else { say!("{} archivos", "{} files", x.files) }
             ),
-            fix: "Anótala en Índice, o con `ai-orchestra init`.".into(),
+            fix: say!("Anótala en Índice, o con `ai-orchestra init`.", "Add it to the index, or use `ai-orchestra init`."),
             path: x.folder,
             line: None,
         });

@@ -2,6 +2,7 @@
 //! What to look for in each language is in `config/lenguajes`.
 
 use crate::config::{Config, LanguageConfig};
+use crate::language::{say, spoken};
 use crate::model::{Class, ClassKind, Error, Member, Visibility};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -76,24 +77,25 @@ impl SymbolKind {
     }
 
     pub fn word(self) -> &'static str {
-        match self {
-            Self::Enum => "enumeración",
-            Self::Record => "registro",
-            Self::Interface => "interfaz",
-            Self::Struct => "estructura",
-            Self::Class => "clase",
-            Self::Implementation => "implementación",
-            Self::Module => "módulo",
-            Self::Type => "tipo",
-            Self::Variant => "opción",
-            Self::Function => "función",
-            Self::Method => "método",
-            Self::Constructor => "constructor",
-            Self::Constant => "constante",
-            Self::Variable => "variable",
-            Self::Field => "campo",
-            Self::Signal => "señal",
-        }
+        let (spanish, english) = match self {
+            Self::Enum => ("enumeración", "enum"),
+            Self::Record => ("registro", "record"),
+            Self::Interface => ("interfaz", "interface"),
+            Self::Struct => ("estructura", "struct"),
+            Self::Class => ("clase", "class"),
+            Self::Implementation => ("implementación", "implementation"),
+            Self::Module => ("módulo", "module"),
+            Self::Type => ("tipo", "type"),
+            Self::Variant => ("opción", "variant"),
+            Self::Function => ("función", "function"),
+            Self::Method => ("método", "method"),
+            Self::Constructor => ("constructor", "constructor"),
+            Self::Constant => ("constante", "constant"),
+            Self::Variable => ("variable", "variable"),
+            Self::Field => ("campo", "field"),
+            Self::Signal => ("señal", "signal"),
+        };
+        spoken().of(spanish, english)
     }
 }
 
@@ -197,9 +199,9 @@ impl Reader {
     /// Only the wanted languages, each one on its own thread.
     pub fn new(c: &Config, wanted: impl Fn(&str) -> bool) -> Result<Self, Error> {
         let prepare = |l: &LanguageConfig, g: &str| -> Result<(Language, Arc<Query>, LanguageConfig), String> {
-            let language = grammar(g).ok_or_else(|| format!("no existe la gramática «{g}»"))?;
+            let language = grammar(g).ok_or_else(|| say!("no existe la gramática «{g}»", "there is no grammar `{g}`"))?;
             let from_other = l.query_from.as_ref().and_then(|o| c.languages.get(o)).and_then(|o| o.query.as_ref());
-            let text = l.query.as_ref().or(from_other).ok_or("falta `consulta`")?;
+            let text = l.query.as_ref().or(from_other).ok_or(say!("falta `consulta`", "`consulta` is missing"))?;
             let query = prepared(g, &language, text)?;
             Ok((language, query, l.clone()))
         };
@@ -214,8 +216,8 @@ impl Reader {
                 .collect();
             let mut languages = BTreeMap::new();
             for (id, task) in tasks {
-                let ready = task.join().unwrap_or_else(|_| Err("no se pudo preparar".into()));
-                languages.insert(id.clone(), ready.map_err(|m| Error::Config(format!("lenguaje «{id}»: {m}")))?);
+                let ready = task.join().unwrap_or_else(|_| Err(say!("no se pudo preparar", "it couldn't be prepared")));
+                languages.insert(id.clone(), ready.map_err(|m| Error::Config(say!("lenguaje «{id}»: {m}", "language `{id}`: {m}")))?);
             }
             Ok(Self { languages })
         })

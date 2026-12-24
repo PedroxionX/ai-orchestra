@@ -6,14 +6,14 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
 - Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
 - De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
-- No manda nada a internet ni muestra archivos con secretos. Solo `ai-orchestra actualizar` se conecta, únicamente a GitHub y cuando una persona lo ejecuta, para buscar y descargar una versión nueva. Nunca busca por su cuenta.
+- No manda nada a internet ni muestra archivos con secretos. Solo `ai-orchestra update` se conecta, únicamente a GitHub y cuando una persona lo ejecuta, para buscar y descargar una versión nueva. Nunca busca por su cuenta.
 - Tipos de archivo, piezas y opciones son configuración, no código.
 - Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.
 - Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
 - Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
 - Lo de la aplicación vive en `.ai-orchestra/`, dentro del proyecto. Lo guardado con el nombre anterior, `.cuaderno/`, sigue abriendo y se muda solo con permiso.
 - El índice dice dónde trabajar por tarea y cabe en una pantalla. Lo que detecta la aplicación dice de dónde sale; lo que no encontró, lo dice. Un límite solo lo pone una persona o una guía del proyecto.
-- Un agente propone cambios a piezas, prompts, índice y contexto con `ai-orchestra proponer`; una persona los compara y decide. La guía para hacerlo es `.ai-orchestra/cuaderno/CUADERNO.md`, y se cambia ahí: `init` copia ese archivo.
+- Un agente propone cambios a piezas, prompts, índice y contexto con `ai-orchestra propose`; una persona los compara y decide. La guía para hacerlo es `.ai-orchestra/cuaderno/CUADERNO.md`, y se cambia ahí: `init` copia ese archivo.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
@@ -50,7 +50,9 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 
 ## Idioma
 - El código va en inglés: nombres, comentarios, pruebas, archivos y carpetas de código.
-- En español: los textos de la aplicación, los documentos y los archivos de configuración que escriben las personas, como `ajustes.toml`.
+- En inglés también el comando de terminal y el instalador: órdenes, opciones, mensajes y datos de `--json`.
+- En español: los textos de la ventana, los documentos y los archivos de configuración que escriben las personas, como `ajustes.toml`.
+- Los `.md` que la aplicación escribe en un proyecto van en español, o en inglés si su `ajustes.toml` dice `idioma = "en"`. Cambiarlo no traduce ni toca lo que ya está escrito. Los nombres de archivos y de opciones no cambian con el idioma.
 
 ## Forma de trabajar
 - Respuestas en español, cortas y sin tecnicismos innecesarios.

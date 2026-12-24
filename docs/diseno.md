@@ -336,7 +336,7 @@ La carpeta de un proyecto tiene además, en su raíz, `ajustes.toml` y `arquitec
 Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica está en `core/src/places.rs`.
 
 - Mientras no aceptes mudarla, la carpeta anterior se usa completa, para leer y para guardar.
-- Primero se muestra de dónde a dónde va cada archivo. En la ventana sale al abrir; en la terminal, con `ai-orchestra mudar`. Sin una persona que conteste, solo se muestra.
+- Primero se muestra de dónde a dónde va cada archivo. En la ventana sale al abrir; en la terminal, con `ai-orchestra migrate`. Sin una persona que conteste, solo se muestra.
 - Se copia aparte, se compara byte por byte y se pone en su lugar. Solo entonces se borra lo anterior, archivo por archivo. Se conservan las fechas y los permisos.
 - Si existen las dos carpetas, se usa la nueva, no se toca nada y se dice qué no está igual. Lo mismo si algo cambió durante la mudanza: ese archivo se queda donde estaba.
 - Los accesos directos los muda la persona.
@@ -361,7 +361,7 @@ La vista Bitácora del cuaderno es el `BITACORA.md` de la raíz del proyecto, no
 
 ### Propuestas
 
-`ai-orchestra proponer` valida y deja una carpeta en `propuestas/`, con el archivo completo y `propuesta.toml`. La lógica está en `core/src/notebook/proposals.rs`.
+`ai-orchestra propose` valida y deja una carpeta en `propuestas/`, con el archivo completo y `propuesta.toml`. La lógica está en `core/src/notebook/proposals.rs`.
 
 ```toml
 formato = 1
@@ -373,7 +373,7 @@ huella = "…"
 ```
 
 - **Qué se puede proponer:** `piezas/`, `prompts/`, `INDICE.md` y `contexto/`. Nada más: ni código, ni `AGENTS.md`.
-- **Qué cambia:** lo dice el nombre del archivo, o `--para`. Si la pieza o el prompt ya existe, cambia ese, con la misma preferencia que el cuaderno: primero el del proyecto.
+- **Qué cambia:** lo dice el nombre del archivo, o `--target`. Si la pieza o el prompt ya existe, cambia ese, con la misma preferencia que el cuaderno: primero el del proyecto.
 - **A qué bandeja va:** a la del proyecto, si lo que cambia es del proyecto y este tiene cuaderno. Si no, a la personal, que anota para qué proyecto es.
 - **Confianza:** una propuesta que ya venía en un proyecto solo puede cambiar ese proyecto. Se revisa otra vez al mostrarla y al aceptarla.
 - **Huella:** es la del archivo cuando se propuso. Si lo cambiaste después, no se puede aceptar. Al corregirla en la pantalla, viendo tu versión actual, pasa a ser un cambio sobre esa.
@@ -386,18 +386,29 @@ huella = "…"
 
 | Orden | Qué hace |
 |---|---|
-| `ai-orchestra piezas [nombre]` | Lista piezas y opciones, también las personales. |
-| `ai-orchestra validar archivo.md` | Dice si está bien y, si no, qué corregir. |
-| `ai-orchestra armar archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--solo-texto`, sin etiquetas. |
-| `ai-orchestra proponer archivo.md --motivo "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--autor` y `--para`. |
-| `ai-orchestra propuestas` | Lo que hay en la bandeja, quién lo propuso y por qué. |
-| `ai-orchestra mapa [carpeta]` | Lo que se ve en el explorador, en texto. |
-| `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
-| `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Ver abajo. |
-| `ai-orchestra mudar` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
-| `ai-orchestra actualizar` | Busca en GitHub una versión nueva, dice qué cambia y la instala, si una persona acepta. |
+| `ai-orchestra pieces [nombre]` | Lista piezas y opciones, también las personales. |
+| `ai-orchestra validate archivo.md` | Dice si está bien y, si no, qué corregir. |
+| `ai-orchestra build archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--plain`, sin etiquetas. |
+| `ai-orchestra propose archivo.md --reason "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--author` y `--target`. |
+| `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
+| `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
+| `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
+| `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Con `--lang en`, sus documentos van en inglés. Ver abajo. |
+| `ai-orchestra migrate` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
+| `ai-orchestra update` | Busca en GitHub una versión nueva, dice qué cambia y la instala, si una persona acepta. |
 
-Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use un nombre anterior, como `proponer`, le dice el nuevo. Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+
+### Idiomas
+
+Lo que la aplicación **dice** y lo que **escribe** en un proyecto van aparte. La lógica está en `core/src/language.rs`.
+
+- **Lo que dice:** cada programa escoge su idioma al iniciar. La ventana usa español; el comando, inglés. Cada mensaje del núcleo tiene en el código sus dos textos, uno junto al otro.
+- **Lo que escribe:** depende de `idioma` en el `ajustes.toml` del proyecto, `es` o `en`; si no está, español. Vale para `AGENTS.md`, el índice, `CUADERNO.md`, una bitácora nueva y los encargos para copiar.
+- **Cómo se escoge:** `ai-orchestra init --lang en`, que muestra el ajuste con los demás archivos antes de escribirlo, o a mano.
+- **Al leer** entiende los dos: un índice o una bitácora en el otro idioma siguen funcionando.
+- **No cambia con el idioma:** nombres de carpetas y archivos, opciones de piezas y ajustes, ni las etiquetas de lo que se copia. Son parte del formato.
+- **Falta:** las piezas iniciales en inglés y escoger el idioma desde la ventana.
 
 ### Actualizar
 
@@ -406,7 +417,7 @@ La lógica está en `cli/src/update.rs`. Es lo único que se conecta a internet,
 - **Cuál es la última:** la dirección a la que lleva `releases/latest` termina en la versión. Se compara número por número y nunca se baja.
 - **Qué cambia:** sale del historial de `VERSIONADO.md` de la versión nueva, solo lo posterior a la instalada. Si no se puede leer, se da la página.
 - **Qué descarga:** el instalador publicado para ese procesador y `SHA256SUMS.txt`. Si no coinciden, no instala. Eso detecta una descarga dañada; no protege si alguien entrara a la cuenta de GitHub, porque los dos salen de ahí.
-- **Cómo instala:** con el `instalar.sh` que viene dentro, el mismo de siempre. Al final comprueba que quedó la versión nueva.
+- **Cómo instala:** con el `install.sh` que viene dentro, el mismo de siempre. Al final comprueba que quedó la versión nueva.
 - **Qué copia cambia:** solo la que puso el instalador en `~/.local/bin`. Una compilada desde el repositorio se actualiza con `git pull`.
 - **Con qué se conecta:** con el `curl` del sistema, que ya conoce sus certificados y su proxy. Así el programa no lleva bibliotecas de red.
 
@@ -423,7 +434,7 @@ La lógica está en `cli/src/update.rs`. Es lo único que se conecta a internet,
 
 - **Qué carpetas:** las que tienen guía propia, las que son un módulo (`package.json`, `Cargo.toml`…), las marcadas como importantes y las que tienen archivos de trabajo. Como mucho diez.
 - **No inventa:** una tarea detectada dice «Cambiar algo de…» con el nombre de la carpeta, y una orden para probar solo se anota si sirve para lo que hay ahí. Los límites los pone una persona.
-- **Lo que pide criterio** va en un encargo para copiar. `.ai-orchestra/contexto/` no se crea solo: lo propone el agente, con `proponer`, si hay algo que otro no descubriría.
+- **Lo que pide criterio** va en un encargo para copiar. `.ai-orchestra/contexto/` no se crea solo: lo propone el agente, con `propose`, si hay algo que otro no descubriría.
 - **Al aceptar** se vuelve a calcular todo. Si algo cambió desde que se mostró, no se escribe nada.
 
 El índice es Markdown y se puede escribir a mano. Lo que la aplicación no entiende se queda como está:
@@ -473,10 +484,10 @@ fecha = 2026-12-22T18:00:00Z
 ```
 
 - `tipo` de una parte: `propio`, que es lo normal, `datos`, `externo` o `usuario`. `icono` es opcional, de lucide.dev.
-- Para que el agente no invente: una parte propia necesita `fuente`, la fuente tiene que existir y no ser secreta, y la versión tiene que estar escrita en ella. Si algo falla, `proponer` dice qué corregir y no deja nada en la bandeja.
+- Para que el agente no invente: una parte propia necesita `fuente`, la fuente tiene que existir y no ser secreta, y la versión tiene que estar escrita en ella. Si algo falla, `propose` dice qué corregir y no deja nada en la bandeja.
 - La aplicación acomoda el diagrama: cada capa es una franja, y dentro pone cerca lo que se habla.
 - Si una `fuente` cambia o desaparece después, avisa que puede estar desactualizado. Proponer el mismo diagrama otra vez, ya revisado, quita el aviso.
-- `ai-orchestra arquitectura` lo muestra como texto. Si no hay, da el encargo para hacerlo, el mismo que se copia desde la ventana.
+- `ai-orchestra architecture` lo muestra como texto. Si no hay, da el encargo para hacerlo, el mismo que se copia desde la ventana.
 
 ## 5. Dos proyectos muy distintos
 
@@ -521,7 +532,7 @@ archivos = ["**/db/migration/*.sql"]
 Gana la regla más específica del proyecto y después las generales. Al tocar un archivo se ve cuál ganó.
 
 ### Datos UML y estructura
-El cuadro de un archivo muestra su primera clase. La **estructura** es todo lo que declara, como árbol: se ve en el panel del lienzo y con `ai-orchestra estructura archivo`.
+El cuadro de un archivo muestra su primera clase. La **estructura** es todo lo que declara, como árbol: se ve en el panel del lienzo y con `ai-orchestra structure archivo`.
 
 Leer clases exige una gramática por lenguaje, y esas sí van dentro de la aplicación. **Qué** se lee de cada una es configuración, en `config/lenguajes/`.
 

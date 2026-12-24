@@ -4,7 +4,7 @@ Un prompt se arma con texto libre y piezas: partes que se reutilizan y dicen qu�
 
 ## Usar una pieza
 
-`ai-orchestra piezas` muestra las que hay, con sus opciones y un ejemplo para copiar. En el prompt, cada una va en su propio bloque, pegado al margen:
+`ai-orchestra pieces` muestra las que hay, con sus opciones y un ejemplo para copiar. En el prompt, cada una va en su propio bloque, pegado al margen:
 
 ````markdown
 +++
@@ -19,7 +19,7 @@ no_tocar = ["el menú"]
 ```
 ````
 
-`ai-orchestra armar prompt.md` enseña el texto final.
+`ai-orchestra build prompt.md` enseña el texto final.
 
 ## Cuándo conviene una pieza
 
@@ -74,15 +74,15 @@ Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `s
 ## Validar y proponer
 
 1. Escribe la versión completa en un archivo aparte, fuera de `.ai-orchestra/`. Para cambiar algo que ya existe, parte de una copia con el mismo nombre.
-2. `ai-orchestra validar resumen-corto.md` dice qué corregir, con su línea.
-3. `ai-orchestra proponer resumen-corto.md --autor "tu nombre" --motivo "por qué hace falta"` la deja en la bandeja.
-4. Avisa a la persona y espera. La revisa en AI Orchestra, en Propuestas. `ai-orchestra propuestas` dice cuáles siguen ahí.
+2. `ai-orchestra validate resumen-corto.md` dice qué corregir, con su línea.
+3. `ai-orchestra propose resumen-corto.md --author "tu nombre" --reason "por qué hace falta"` la deja en la bandeja.
+4. Avisa a la persona y espera. La revisa en AI Orchestra, en Propuestas. `ai-orchestra proposals` dice cuáles siguen ahí.
 
-También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--para contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.
+También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--target contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.
 
 ## Diagrama de arquitectura
 
-`ai-orchestra arquitectura` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.
+`ai-orchestra architecture` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.
 
 ## Bitácora
 

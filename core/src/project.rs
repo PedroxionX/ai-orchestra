@@ -4,6 +4,7 @@
 use crate::config::{Config, SettingsError, extension};
 use crate::documents;
 use crate::files;
+use crate::language::{Language, say};
 use crate::model::*;
 use crate::structure::Structure;
 use crate::{claude, issues, links, paths, places, structure};
@@ -82,8 +83,15 @@ impl Project {
                     severity: Severity::Error,
                     path: places::in_project(&p.root).settings.into(),
                     line: e.line,
-                    message: format!("Los ajustes del proyecto no se aplicaron: {}.", e.message),
-                    fix: "Corrige ese punto. Mientras tanto se usan las reglas generales.".into(),
+                    message: say!(
+                        "Los ajustes del proyecto no se aplicaron: {}.",
+                        "The project's settings weren't applied: {}.",
+                        e.message
+                    ),
+                    fix: say!(
+                        "Corrige ese punto. Mientras tanto se usan las reglas generales.",
+                        "Fix that point. Meanwhile, the general rules are used."
+                    ),
                 },
             );
         }
@@ -120,6 +128,11 @@ impl Project {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// The one of what the app writes here. Files that already exist stay as they are.
+    pub fn language(&self) -> Language {
+        self.config.language
     }
 
     pub fn name(&self) -> String {

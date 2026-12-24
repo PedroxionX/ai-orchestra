@@ -3,6 +3,7 @@
 
 use crate::claude;
 use crate::index::Zone;
+use crate::language::{Language, write_in};
 use crate::model::{ConnectionKind, Error, ProjectFile};
 use crate::paths;
 use crate::project::Project;
@@ -82,8 +83,8 @@ pub(crate) struct Command {
 }
 
 impl Command {
-    pub fn written(&self) -> String {
-        if self.folder.is_empty() { self.line.clone() } else { format!("{}, desde {}/", self.line, self.folder) }
+    pub fn written(&self, l: Language) -> String {
+        if self.folder.is_empty() { self.line.clone() } else { write_in!(l, "{}, desde {}/", "{}, from {}/", self.line, self.folder) }
     }
 }
 
@@ -136,7 +137,7 @@ impl Rules {
         })
     }
 
-    pub fn technologies(&self, p: &Project) -> Vec<Fact> {
+    pub fn technologies(&self, p: &Project, l: Language) -> Vec<Fact> {
         let mut list: Vec<Fact> = vec![];
         for clue in &self.technologies {
             if let Some(source) = self.found(p, clue).next() {
@@ -158,8 +159,8 @@ impl Rules {
         list.extend(languages.into_iter().take(4).map(|(id, (count, folder))| Fact {
             value: p.config.languages[id].name.clone(),
             source: match (folder, count) {
-                ("", 1) => "1 archivo".into(),
-                ("", n) => format!("{n} archivos"),
+                ("", 1) => write_in!(l, "1 archivo", "1 file"),
+                ("", n) => write_in!(l, "{n} archivos", "{n} files"),
                 (f, _) => format!("{f}/"),
             },
         }));
@@ -263,7 +264,7 @@ impl Rules {
     }
 
     /// The task for each place, with what the project says about it.
-    pub fn zones(&self, p: &Project, places: &[Place]) -> Vec<Zone> {
+    pub fn zones(&self, p: &Project, places: &[Place], l: Language) -> Vec<Zone> {
         let commands = self.commands(p);
         let same_name = |x: &Place| places.iter().filter(|y| paths::name(&y.folder) == paths::name(&x.folder)).count() > 1;
         let zone = |x: &Place| {
@@ -273,10 +274,10 @@ impl Rules {
                 _ => paths::name(&x.folder).into(),
             };
             Zone {
-                task: format!("Cambiar algo de {name}"),
+                task: format!("{}{name}", unnamed_task(l)),
                 enter: if x.folder.is_empty() { self.root_code(p) } else { format!("{}/", x.folder) },
                 read: if x.folder.is_empty() { vec![] } else { to_read(p, &x.folder) },
-                test: how_to_test(p, &commands, &x.folder),
+                test: how_to_test(p, &commands, &x.folder, l),
                 detected: true,
                 ..Zone::default()
             }
@@ -376,11 +377,20 @@ fn to_read(p: &Project, folder: &str) -> Vec<String> {
     list
 }
 
+/// How a task starts when only its folder is known.
+pub(crate) fn unnamed_task(l: Language) -> &'static str {
+    l.of("Cambiar algo de ", "Change something in ")
+}
+
+pub(crate) fn tests_are_in(l: Language) -> &'static str {
+    l.of("sus pruebas están en ", "its tests are in ")
+}
+
 /// The command that runs in the folder or, if there is none, where its tests are. Empty if nothing says it.
-fn how_to_test(p: &Project, commands: &[Command], folder: &str) -> String {
+fn how_to_test(p: &Project, commands: &[Command], folder: &str, l: Language) -> String {
     let tests = || commands.iter().filter(|c| c.does == Does::Test);
     let mut inside: Vec<String> =
-        tests().filter(|c| c.folder == folder || paths::inside(&c.folder, folder)).map(Command::written).collect();
+        tests().filter(|c| c.folder == folder || paths::inside(&c.folder, folder)).map(|c| c.written(l)).collect();
     inside.truncate(2);
     if !inside.is_empty() {
         return inside.join("; ");
@@ -390,10 +400,10 @@ fn how_to_test(p: &Project, commands: &[Command], folder: &str) -> String {
     let covers = |c: &&Command| c.languages.is_empty() || c.languages.iter().any(has);
     let above = paths::ancestry(folder).into_iter().rev().find_map(|a| tests().filter(covers).find(|c| c.folder == a));
     match (above, &tests_in(p, folder)[..]) {
-        (Some(c), _) => c.written(),
+        (Some(c), _) => c.written(l),
         (None, []) => String::new(),
-        (None, [one]) => format!("sus pruebas están en {one}"),
-        (None, [first, ..]) => format!("sus pruebas están en {}/", paths::folder(first)),
+        (None, [one]) => format!("{}{one}", tests_are_in(l)),
+        (None, [first, ..]) => format!("{}{}/", tests_are_in(l), paths::folder(first)),
     }
 }
 

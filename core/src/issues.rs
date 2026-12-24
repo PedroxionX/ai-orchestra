@@ -1,6 +1,7 @@
 //! What is wrong with a project's guides, and how to fix it.
 
 use crate::claude;
+use crate::language::say;
 use crate::model::*;
 use crate::paths;
 use crate::project::Project;
@@ -26,10 +27,13 @@ fn broken_links(p: &Project, v: &mut Vec<Issue>) {
             severity: Severity::Error,
             path: c.from.clone(),
             line: c.line,
-            message: format!("Apunta a `{}`, que no existe.", c.to),
+            message: say!("Apunta a `{}`, que no existe.", "It points to `{}`, which doesn't exist.", c.to),
             fix: match similar {
-                Some(r) => format!("Hay un archivo con ese nombre en `{r}`. Corrige la ruta."),
-                None => "Corrige la ruta, crea el archivo o quita el enlace.".into(),
+                Some(r) => say!(
+                    "Hay un archivo con ese nombre en `{r}`. Corrige la ruta.",
+                    "There is a file with that name in `{r}`. Fix the path."
+                ),
+                None => say!("Corrige la ruta, crea el archivo o quita el enlace.", "Fix the path, create the file or remove the link."),
             },
         });
     }
@@ -54,8 +58,8 @@ fn import_cycles(p: &Project, v: &mut Vec<Issue>) {
                     severity: Severity::Error,
                     path: closing.from.clone(),
                     line: closing.line,
-                    message: format!("Se importa en círculo: {}.", steps.join(" → ")),
-                    fix: "Quita una de esas importaciones.".into(),
+                    message: say!("Se importa en círculo: {}.", "It's imported in a circle: {}.", steps.join(" → ")),
+                    fix: say!("Quita una de esas importaciones.", "Remove one of those imports."),
                 });
             }
         });
@@ -84,8 +88,11 @@ fn unread_guides(p: &Project, v: &mut Vec<Issue>) {
         v.push(Issue {
             kind: IssueKind::UnreadGuide,
             severity: Severity::Warning,
-            message: format!("Claude Code no lo lee, porque existe `{cause}`."),
-            fix: "Impórtalo con `@AGENTS.md` desde un `CLAUDE.md` en la misma carpeta.".into(),
+            message: say!("Claude Code no lo lee, porque existe `{cause}`.", "Claude Code doesn't read it, because `{cause}` exists."),
+            fix: say!(
+                "Impórtalo con `@AGENTS.md` desde un `CLAUDE.md` en la misma carpeta.",
+                "Import it with `@AGENTS.md` from a `CLAUDE.md` in the same folder."
+            ),
             path,
             line: None,
         });
@@ -107,8 +114,14 @@ fn unmentioned_guides(p: &Project, v: &mut Vec<Issue>) {
                 severity: Severity::Warning,
                 path: a.path.clone(),
                 line: None,
-                message: "Ningún archivo lleva a esta guía, así que un agente no sabrá que existe.".into(),
-                fix: "Enlázala desde un archivo de contexto, o bórrala si ya no sirve.".into(),
+                message: say!(
+                    "Ningún archivo lleva a esta guía, así que un agente no sabrá que existe.",
+                    "No file leads to this guide, so an agent won't know it exists."
+                ),
+                fix: say!(
+                    "Enlázala desde un archivo de contexto, o bórrala si ya no sirve.",
+                    "Link it from a context file, or delete it if it's no longer useful."
+                ),
             });
         }
     }
@@ -130,12 +143,18 @@ fn folders_without_guide(p: &Project, v: &mut Vec<Issue>) {
         path: path.into(),
         line: None,
         message,
-        fix: format!("Agrega un `{file}` corto con lo que un agente debe saber de esta carpeta."),
+        fix: say!(
+            "Agrega un `{file}` corto con lo que un agente debe saber de esta carpeta.",
+            "Add a short `{file}` with what an agent should know about this folder."
+        ),
     };
     let mut flagged = BTreeSet::new();
     for c in p.folders.iter().filter(|c| !c.is_empty() && p.config.is_important(c) && !guided.contains(*c)) {
         flagged.insert(c.clone());
-        v.push(notice(c, "Está marcada como importante y no tiene guía propia.".into()));
+        v.push(notice(
+            c,
+            say!("Está marcada como importante y no tiene guía propia.", "It's marked as important and has no guide of its own."),
+        ));
     }
     // Goes down from the root and stops at the first large folder without a guide.
     let mut pending = vec![String::new()];
@@ -150,7 +169,10 @@ fn folders_without_guide(p: &Project, v: &mut Vec<Issue>) {
                 pending.push(c.to_string());
             } else if code[*c] > p.config.unguided_code_limit && children.len() > 1 {
                 // If it is the only one with code, its parent folder's guide is enough.
-                v.push(notice(c, format!("Tiene {} archivos de código y ninguna guía propia.", code[*c])));
+                v.push(notice(
+                    c,
+                    say!("Tiene {} archivos de código y ninguna guía propia.", "It has {} code files and no guide of its own.", code[*c]),
+                ));
             }
         }
     }

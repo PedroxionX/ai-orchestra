@@ -11,17 +11,17 @@ Con el archivo `ai-orchestra-<versión>-linux-<procesador>.tar.gz` descargado. N
 ```sh
 tar -xzf ai-orchestra-*.tar.gz
 cd ai-orchestra-*/
-./instalar.sh
+./install.sh
 ```
 
 | Qué | Dónde |
 |---|---|
 | Comando `ai-orchestra` | `~/.local/bin/` |
-| Ventana, `ai-orchestra-ventana` | `~/.local/bin/` y el menú de aplicaciones |
+| Ventana, `ai-orchestra-window` | `~/.local/bin/` y el menú de aplicaciones |
 | Tus prompts, piezas y preferencias | `~/.local/share/ai-orchestra/`, cuando guardas algo |
 
-- **Actualizar:** `ai-orchestra actualizar`. Dice qué cambia, pregunta, comprueba que la descarga llegó completa e instala. Usa `curl`. Con una versión que todavía no tiene esa orden, se ejecuta `./instalar.sh` de la nueva.
-- **Quitar:** `./instalar.sh --quitar`. Tus prompts y piezas se quedan.
+- **Actualizar:** `ai-orchestra update`. Dice qué cambia, pregunta, comprueba que la descarga llegó completa e instala. Usa `curl`. Con una versión que todavía no tiene esa orden, se ejecuta el instalador de la nueva.
+- **Quitar:** `./install.sh --uninstall`. Tus prompts y piezas se quedan.
 - **Requisitos:** glibc 2.34 o más nueva (Ubuntu 22.04, Debian 12, Fedora 35 en adelante). La ventana usa además WebKitGTK 4.1; si falta, el instalador dice cómo agregarlo. El comando funciona sin él.
 - El instalador sirve para el mismo tipo de procesador en el que se armó. El publicado es para x86_64.
 

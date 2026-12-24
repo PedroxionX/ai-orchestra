@@ -2,6 +2,7 @@
 
 use super::source::{self, Entry, Raw, Segment};
 use super::{Diagnostic, is_name, is_purpose, render};
+use crate::language::say;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -147,22 +148,27 @@ impl OptionSpec {
         let texts =
             |list: &[Raw]| list.iter().map(|r| if let Raw::Text(t) = r { Some(t.clone()) } else { None }).collect::<Option<Vec<_>>>();
         let known = |t: &String| self.values.contains(t);
-        let choices = || format!("Escoge entre {}.", list_of(&self.values));
+        let choices = || say!("Escoge entre {}.", "Choose from {}.", list_of(&self.values));
         let value = match (self.kind, raw) {
             (OptionKind::Text | OptionKind::LongText, Raw::Text(t)) => Value::Text(t.trim().into()),
             (OptionKind::YesNo, Raw::YesNo(b)) => Value::YesNo(*b),
             (OptionKind::Number, Raw::Number(n)) => {
                 if self.min.is_some_and(|m| *n < m) || self.max.is_some_and(|m| *n > m) {
-                    return Err((format!("`{name}` no puede ser {n}."), format!("Usa un número {}.", self.range())));
+                    return Err((
+                        say!("`{name}` no puede ser {n}.", "`{name}` can't be {n}."),
+                        say!("Usa un número {}.", "Use a number {}.", self.range()),
+                    ));
                 }
                 Value::Number(*n)
             }
             (OptionKind::One, Raw::Text(t)) if known(t) => Value::Text(t.clone()),
-            (OptionKind::One, Raw::Text(t)) => return Err((format!("`{name}` no acepta \"{t}\"."), choices())),
+            (OptionKind::One, Raw::Text(t)) => {
+                return Err((say!("`{name}` no acepta \"{t}\".", "`{name}` doesn't accept \"{t}\"."), choices()));
+            }
             (OptionKind::Several, Raw::List(l)) if texts(l).is_some() => {
                 let list = texts(l).unwrap_or_default();
                 if let Some(t) = list.iter().find(|t| !known(t)) {
-                    return Err((format!("`{name}` no acepta \"{t}\"."), choices()));
+                    return Err((say!("`{name}` no acepta \"{t}\".", "`{name}` doesn't accept \"{t}\"."), choices()));
                 }
                 // In the order the piece declares, and without repeating.
                 Value::List(self.values.iter().filter(|v| list.contains(v)).cloned().collect())
@@ -172,8 +178,8 @@ impl OptionSpec {
             }
             _ => {
                 return Err((
-                    format!("`{name}` debe ser {}.", self.expected()),
-                    format!("Escribe, por ejemplo, `{name} = {}`.", self.sample().written()),
+                    say!("`{name}` debe ser {}.", "`{name}` must be {}.", self.expected()),
+                    say!("Escribe, por ejemplo, `{name} = {}`.", "Write, for example, `{name} = {}`.", self.sample().written()),
                 ));
             }
         };
@@ -212,20 +218,22 @@ impl OptionSpec {
 
     fn expected(&self) -> String {
         match self.kind {
-            OptionKind::Text | OptionKind::LongText => "un texto entre comillas".into(),
-            OptionKind::Number => format!("un número entero {}", self.range()).trim_end().into(),
-            OptionKind::YesNo => "`true` o `false`, sin comillas".into(),
-            OptionKind::One => format!("uno de estos valores: {}", list_of(&self.values)),
-            OptionKind::Several => format!("una lista con algunos de estos valores: {}", list_of(&self.values)),
-            OptionKind::List => "una lista de textos entre corchetes".into(),
+            OptionKind::Text | OptionKind::LongText => say!("un texto entre comillas", "a text in quotes"),
+            OptionKind::Number => say!("un número entero {}", "a whole number {}", self.range()).trim_end().into(),
+            OptionKind::YesNo => say!("`true` o `false`, sin comillas", "`true` or `false`, without quotes"),
+            OptionKind::One => say!("uno de estos valores: {}", "one of these values: {}", list_of(&self.values)),
+            OptionKind::Several => {
+                say!("una lista con algunos de estos valores: {}", "a list with some of these values: {}", list_of(&self.values))
+            }
+            OptionKind::List => say!("una lista de textos entre corchetes", "a list of texts in brackets"),
         }
     }
 
     pub fn range(&self) -> String {
         match (self.min, self.max) {
-            (Some(a), Some(b)) => format!("de {a} a {b}"),
-            (Some(a), None) => format!("de {a} en adelante"),
-            (None, Some(b)) => format!("hasta {b}"),
+            (Some(a), Some(b)) => say!("de {a} a {b}", "from {a} to {b}"),
+            (Some(a), None) => say!("de {a} en adelante", "from {a} up"),
+            (None, Some(b)) => say!("hasta {b}", "up to {b}"),
             (None, None) => String::new(),
         }
     }
@@ -246,48 +254,55 @@ impl Piece {
                 ("nombre", Raw::Text(t)) if is_name(t) => name = Some(t.clone()),
                 ("nombre", _) => errors.push(Diagnostic::error(
                     e.line,
-                    "El nombre no es válido.",
-                    "Usa minúsculas sin acento, números y guiones, como `primer-mensaje`.",
+                    say!("El nombre no es válido.", "The name isn't valid."),
+                    say!("Usa minúsculas sin acento, números y guiones, como `primer-mensaje`.", "Use lowercase letters without accents, numbers and hyphens, like `primer-mensaje`."),
                 )),
                 ("descripcion", Raw::Text(t)) if !t.trim().is_empty() => description = Some(t.trim().to_string()),
                 ("proposito", Raw::Text(t)) if is_purpose(t) => purpose = Some(t.clone()),
                 ("proposito", _) => errors.push(Diagnostic::error(
                     e.line,
-                    "El propósito no es válido.",
-                    "Di qué es con minúsculas, números y guiones, como `contexto` o `terminado-cuando`. Puedes inventarlo.",
+                    say!("El propósito no es válido.", "The purpose isn't valid."),
+                    say!("Di qué es con minúsculas, números y guiones, como `contexto` o `terminado-cuando`. Puedes inventarlo.", "Say what it is with lowercase letters, numbers and hyphens, like `contexto` or `terminado-cuando`. You can make one up."),
                 )),
                 ("principal", Raw::Text(t)) => primary = Some((t.clone(), e.line)),
                 ("opciones", Raw::Table(list)) => options = list.iter().filter_map(|o| option(o, &mut errors)).collect(),
                 ("descripcion" | "principal", _) => {
-                    errors.push(Diagnostic::error(e.line, format!("`{}` debe ser un texto entre comillas.", e.key), ""))
+                    errors.push(Diagnostic::error(e.line, say!("`{}` debe ser un texto entre comillas.", "`{}` must be a text in quotes.", e.key), ""))
                 }
                 ("opciones", _) => errors.push(Diagnostic::error(
                     e.line,
-                    "Las opciones no están bien escritas.",
-                    "Cada una va en su bloque, por ejemplo `[opciones.cantidad]`.",
+                    say!("Las opciones no están bien escritas.", "The options aren't written correctly."),
+                    say!("Cada una va en su bloque, por ejemplo `[opciones.cantidad]`.", "Each one goes in its own block, for example `[opciones.cantidad]`."),
                 )),
                 (other, _) => errors.push(Diagnostic::error(
                     e.line,
-                    format!("No conozco `{other}` en una pieza."),
-                    "Puedes usar: formato, nombre, descripcion, proposito, principal y opciones.",
+                    say!("No conozco `{other}` en una pieza.", "Unknown key in a piece: `{other}`."),
+                    say!("Puedes usar: formato, nombre, descripcion, proposito, principal y opciones.", "You can use: formato, nombre, descripcion, proposito, principal and opciones."),
                 )),
             }
         }
         if name.is_none() && errors.is_empty() {
-            errors.push(Diagnostic::error(1, "Falta el nombre de la pieza.", "Agrega, por ejemplo, `nombre = \"mockups\"`."));
+            errors.push(Diagnostic::error(
+                1,
+                say!("Falta el nombre de la pieza.", "The piece has no name."),
+                say!("Agrega, por ejemplo, `nombre = \"mockups\"`.", "Add, for example, `nombre = \"mockups\"`."),
+            ));
         }
         if description.is_none() && errors.is_empty() {
             errors.push(Diagnostic::error(
                 1,
-                "Falta la descripción.",
-                "Agrega `descripcion = \"…\"` con una frase que diga para qué sirve.",
+                say!("Falta la descripción.", "The description is missing."),
+                say!(
+                    "Agrega `descripcion = \"…\"` con una frase que diga para qué sirve.",
+                    "Add `descripcion = \"…\"` with a sentence that says what it's for."
+                ),
             ));
         }
         if let Some((p, line)) = primary.as_ref().filter(|(p, _)| errors.is_empty() && !options.iter().any(|o: &OptionSpec| o.name == *p)) {
             errors.push(Diagnostic::error(
                 *line,
-                format!("La opción principal `{p}` no existe."),
-                "Escribe el nombre de una de sus opciones.",
+                say!("La opción principal `{p}` no existe.", "The main option `{p}` doesn't exist."),
+                say!("Escribe el nombre de una de sus opciones.", "Write the name of one of its options."),
             ));
         }
         let (Some(name), Some(description), true) = (name, description, errors.is_empty()) else { return Err(errors) };
@@ -311,14 +326,17 @@ impl Piece {
         }
         let unknown = used.iter().filter(|u| self.option(u).is_none()).map(|u| {
             Diagnostic::warning(
-                format!("`{{{{{u}}}}}` no es una opción de esta pieza, así que se queda como texto."),
-                "Revisa el nombre o declara la opción.",
+                say!(
+                    "`{{{{{u}}}}}` no es una opción de esta pieza, así que se queda como texto.",
+                    "`{{{{{u}}}}}` isn't an option of this piece, so it stays as text."
+                ),
+                say!("Revisa el nombre o declara la opción.", "Check the name or declare the option."),
             )
         });
         let unused = self.options.iter().filter(|o| !used.contains(&o.name)).map(|o| {
             Diagnostic::warning(
-                format!("La opción `{}` no aparece en el texto.", o.name),
-                format!("Escribe `{{{{{}}}}}` donde deba ir.", o.name),
+                say!("La opción `{}` no aparece en el texto.", "The text doesn't use the option `{}`.", o.name),
+                say!("Escribe `{{{{{}}}}}` donde deba ir.", "Write `{{{{{}}}}}` where it goes.", o.name),
             )
         });
         unknown.chain(unused).collect()
@@ -343,16 +361,22 @@ fn option(e: &Entry, errors: &mut Vec<Diagnostic>) -> Option<OptionSpec> {
     let Raw::Table(fields) = &e.value else {
         fail(
             e.line,
-            format!("La opción `{name}` no está bien escrita."),
-            format!("Ponla en su bloque: `[opciones.{name}]` y abajo `tipo = \"texto\"`."),
+            say!("La opción `{name}` no está bien escrita.", "The option `{name}` isn't written correctly."),
+            say!(
+                "Ponla en su bloque: `[opciones.{name}]` y abajo `tipo = \"texto\"`.",
+                "Put it in its own block: `[opciones.{name}]` and, below, `tipo = \"texto\"`."
+            ),
         );
         return None;
     };
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
         fail(
             e.line,
-            format!("El nombre de la opción `{name}` no es válido."),
-            "Usa minúsculas sin acento, números y guion bajo, como `no_tocar`.".into(),
+            say!("El nombre de la opción `{name}` no es válido.", "The option name `{name}` isn't valid."),
+            say!(
+                "Usa minúsculas sin acento, números y guion bajo, como `no_tocar`.",
+                "Use lowercase letters without accents, numbers and underscores, like `no_tocar`."
+            ),
         );
     }
     let kinds = KINDS.map(|(n, _)| n).join(", ");
@@ -374,7 +398,11 @@ fn option(e: &Entry, errors: &mut Vec<Diagnostic>) -> Option<OptionSpec> {
         match (f.key.as_str(), &f.value) {
             ("tipo", Raw::Text(t)) => match KINDS.iter().find(|(n, _)| n == t) {
                 Some((_, k)) => kind = Some(*k),
-                None => fail(f.line, format!("El tipo `{t}` no existe."), format!("Usa uno de estos: {kinds}.")),
+                None => fail(
+                    f.line,
+                    say!("El tipo `{t}` no existe.", "There is no type `{t}`."),
+                    say!("Usa uno de estos: {kinds}.", "Use one of these: {kinds}."),
+                ),
             },
             ("etiqueta", Raw::Text(t)) => o.label = t.clone(),
             ("obligatoria", Raw::YesNo(b)) => o.required = *b,
@@ -388,25 +416,39 @@ fn option(e: &Entry, errors: &mut Vec<Diagnostic>) -> Option<OptionSpec> {
                 if let Some(other) = render::placeholders(t).iter().find(|p| *p != name) {
                     fail(
                         f.line,
-                        format!("La frase de `{name}` usa `{{{{{other}}}}}`."),
-                        format!("Una frase solo puede usar su propia opción: `{{{{{name}}}}}`."),
+                        say!("La frase de `{name}` usa `{{{{{other}}}}}`.", "The `frase` of `{name}` uses `{{{{{other}}}}}`."),
+                        say!(
+                            "Una frase solo puede usar su propia opción: `{{{{{name}}}}}`.",
+                            "A `frase` can only use its own option: `{{{{{name}}}}}`."
+                        ),
                     );
                 }
                 o.phrase = Some(t.trim().to_string());
             }
             ("ejemplo", Raw::Text(t)) => o.example = Some(t.clone()),
             ("tipo" | "etiqueta" | "frase" | "ejemplo", _) => {
-                fail(f.line, format!("`{}` debe ser un texto entre comillas.", f.key), String::new())
+                fail(f.line, say!("`{}` debe ser un texto entre comillas.", "`{}` must be a text in quotes.", f.key), String::new())
             }
-            ("obligatoria", _) => fail(f.line, "`obligatoria` debe ser `true` o `false`, sin comillas.".into(), String::new()),
-            ("minimo" | "maximo", _) => fail(f.line, format!("`{}` debe ser un número entero.", f.key), String::new()),
-            ("valores", _) => {
-                fail(f.line, "`valores` debe ser una lista de textos.".into(), "Por ejemplo: `valores = [\"claro\", \"oscuro\"]`.".into())
+            ("obligatoria", _) => fail(
+                f.line,
+                say!("`obligatoria` debe ser `true` o `false`, sin comillas.", "`obligatoria` must be `true` or `false`, without quotes."),
+                String::new(),
+            ),
+            ("minimo" | "maximo", _) => {
+                fail(f.line, say!("`{}` debe ser un número entero.", "`{}` must be a whole number.", f.key), String::new())
             }
+            ("valores", _) => fail(
+                f.line,
+                say!("`valores` debe ser una lista de textos.", "`valores` must be a list of texts."),
+                say!("Por ejemplo: `valores = [\"claro\", \"oscuro\"]`.", "For example: `valores = [\"claro\", \"oscuro\"]`."),
+            ),
             (other, _) => fail(
                 f.line,
-                format!("No conozco `{other}` en una opción."),
-                "Puedes usar: tipo, etiqueta, obligatoria, inicial, minimo, maximo, valores, frase y ejemplo.".into(),
+                say!("No conozco `{other}` en una opción.", "Unknown key in an option: `{other}`."),
+                say!(
+                    "Puedes usar: tipo, etiqueta, obligatoria, inicial, minimo, maximo, valores, frase y ejemplo.",
+                    "You can use: tipo, etiqueta, obligatoria, inicial, minimo, maximo, valores, frase and ejemplo."
+                ),
             ),
         }
     }
@@ -415,36 +457,47 @@ fn option(e: &Entry, errors: &mut Vec<Diagnostic>) -> Option<OptionSpec> {
         None if errors.len() == before => {
             errors.push(Diagnostic::error(
                 e.line,
-                format!("A la opción `{name}` le falta su tipo."),
-                format!("Agrega `tipo` con uno de estos: {kinds}."),
+                say!("A la opción `{name}` le falta su tipo.", "The option `{name}` has no type."),
+                say!("Agrega `tipo` con uno de estos: {kinds}.", "Add `tipo` with one of these: {kinds}."),
             ));
         }
         None => {}
     }
-    let mut fail = |line: u32, message: String, fix: &str| errors.push(Diagnostic::error(line, message, fix));
+    let mut fail = |line: u32, message: String, fix: String| errors.push(Diagnostic::error(line, message, fix));
     if matches!(o.kind, OptionKind::One | OptionKind::Several) && o.values.is_empty() {
         fail(
             e.line,
-            format!("La opción `{name}` no dice qué se puede escoger."),
-            "Agrega, por ejemplo, `valores = [\"claro\", \"oscuro\"]`.",
+            say!("La opción `{name}` no dice qué se puede escoger.", "The option `{name}` doesn't say what can be chosen."),
+            say!("Agrega, por ejemplo, `valores = [\"claro\", \"oscuro\"]`.", "Add, for example, `valores = [\"claro\", \"oscuro\"]`."),
         );
     }
     if o.kind == OptionKind::YesNo && o.phrase.is_none() {
         fail(
             e.line,
-            format!("La opción `{name}` es de sí o no, y no dice qué escribir."),
-            "Agrega `frase` con el texto que aparece cuando es sí.",
+            say!(
+                "La opción `{name}` es de sí o no, y no dice qué escribir.",
+                "The option `{name}` is yes or no, and doesn't say what to write."
+            ),
+            say!("Agrega `frase` con el texto que aparece cuando es sí.", "Add `frase` with the text that appears when it's yes."),
         );
     }
     if matches!((o.min, o.max), (Some(a), Some(b)) if a > b) {
-        fail(e.line, format!("En `{name}`, el mínimo es mayor que el máximo."), "Cambia uno de los dos.");
+        fail(
+            e.line,
+            say!("En `{name}`, el mínimo es mayor que el máximo.", "In `{name}`, the minimum is greater than the maximum."),
+            say!("Cambia uno de los dos.", "Change one of them."),
+        );
     }
     if errors.len() == before
         && let Some((raw, line)) = initial
     {
         match o.check(raw) {
             Ok(v) => o.initial = Some(v),
-            Err((message, fix)) => errors.push(Diagnostic::error(line, format!("El valor inicial no sirve: {message}"), fix)),
+            Err((message, fix)) => errors.push(Diagnostic::error(
+                line,
+                say!("El valor inicial no sirve: {message}", "The initial value doesn't work: {message}"),
+                fix,
+            )),
         }
     }
     (errors.len() == before).then_some(o)

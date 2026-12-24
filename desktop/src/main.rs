@@ -266,13 +266,13 @@ fn project_architecture(app: State<AppState>) -> Reply<ArchitectureView> {
 #[tauri::command(async)]
 fn preparation(app: State<AppState>) -> Reply<Plan> {
     // As it is now: the last change may not have been noticed yet.
-    prepare::plan(&Project::open(app.project()?.root()).map_err(text)?).map_err(text)
+    prepare::plan(&Project::open(app.project()?.root()).map_err(text)?, None).map_err(text)
 }
 
 /// Called with the files the user saw and accepted.
 #[tauri::command(async)]
 fn accept_preparation(seen: Vec<PlannedFile>, app: State<AppState>) -> Reply<()> {
-    prepare::accept(app.project()?.root(), &seen).map_err(text)
+    prepare::accept(app.project()?.root(), &seen, None).map_err(text)
 }
 
 #[derive(Serialize, TS)]

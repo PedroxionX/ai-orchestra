@@ -10,11 +10,11 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de la bitácora está en la etiqueta `mockup-bitacora-aprobado`: `git show mockup-bitacora-aprobado:mockups/bitacora.html > /tmp/mockup.html`.
 - El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - El de leer y escribir Markdown con formato está en la etiqueta `mockup-editor-aprobado`: `git show mockup-editor-aprobado:mockups/editor-markdown.html > /tmp/mockup.html`.
-- Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos.
+- Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos. Su copia en inglés es `config/CUADERNO.en.md`: se cambian juntas.
 - Falta la versión web. Lo anterior salió del prompt [.ai-orchestra/cuaderno/prompts/terminar-harness.md](.ai-orchestra/cuaderno/prompts/terminar-harness.md).
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
-- Comando de terminal, `ai-orchestra`: `cargo run -p cli -- ayuda`; sus pruebas: `cargo test -p cli`.
+- Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
 - Instalador para Linux: `installer/linux/pack.sh`. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.

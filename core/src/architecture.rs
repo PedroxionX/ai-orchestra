@@ -3,6 +3,7 @@
 
 use crate::config::toml_error;
 use crate::detect::Rules;
+use crate::language::{say, write_in};
 use crate::model::Error;
 use crate::notebook::{Diagnostic, is_name};
 use crate::project::Project;
@@ -175,18 +176,30 @@ pub(crate) fn check(p: &Project, text: &str) -> Vec<Diagnostic> {
     let at = |value: &str| line_of(text, &format!("\"{value}\""));
     let mut errors = vec![];
     for part in w.parts.iter().filter(|x| x.kind == PartKind::Own && x.source.is_none()) {
-        let fix = "Agrega el archivo del proyecto donde se comprueba.";
-        errors.push(Diagnostic::error(at(&part.id), format!("A «{}» le falta `fuente`.", part.name), fix));
+        let fix = say!("Agrega el archivo del proyecto donde se comprueba.", "Add the project file where it can be checked.");
+        errors.push(Diagnostic::error(at(&part.id), say!("A «{}» le falta `fuente`.", "\"{}\" is missing `fuente`.", part.name), fix));
     }
     for source in w.sources() {
         if let Err(e) = p.read(source) {
-            errors.push(Diagnostic::error(at(source), e.to_string(), "Usa como `fuente` un archivo de texto del proyecto."));
+            errors.push(Diagnostic::error(
+                at(source),
+                e.to_string(),
+                say!("Usa como `fuente` un archivo de texto del proyecto.", "Use a text file of the project as `fuente`."),
+            ));
         }
     }
     for t in w.technologies.iter().filter(|t| !t.version.is_empty()) {
         if p.read(&t.source).is_ok_and(|l| !l.text.contains(&t.version)) {
-            let message = format!("`{}` no dice la versión «{}» de {}.", t.source, t.version, t.name);
-            errors.push(Diagnostic::error(at(&t.name), message, "Escríbela como está ahí, cambia la fuente o quita la versión."));
+            let message =
+                say!("`{}` no dice la versión «{}» de {}.", "`{}` doesn't mention version \"{}\" of {}.", t.source, t.version, t.name);
+            errors.push(Diagnostic::error(
+                at(&t.name),
+                message,
+                say!(
+                    "Escríbela como está ahí, cambia la fuente o quita la versión.",
+                    "Write it as it is there, change the source or remove the version."
+                ),
+            ));
         }
     }
     errors
@@ -236,42 +249,93 @@ fn parse(text: &str) -> Result<Written, Vec<Diagnostic>> {
     })?;
     let at = |value: &str| line_of(text, &format!("\"{value}\""));
     let mut errors = vec![];
-    let mut wrong = |value: &str, message: String, fix: &str| errors.push(Diagnostic::error(at(value), message, fix));
+    let mut wrong = |value: &str, message: String, fix: String| errors.push(Diagnostic::error(at(value), message, fix));
     if w.format != 1 {
-        wrong("", format!("`formato = {}` es más nuevo que esta aplicación.", w.format), "Usa `formato = 1` o actualízala.");
+        wrong(
+            "",
+            say!("`formato = {}` es más nuevo que esta aplicación.", "`formato = {}` is newer than this app.", w.format),
+            say!("Usa `formato = 1` o actualízala.", "Use `formato = 1` or update it."),
+        );
     }
     if w.parts.is_empty() {
-        wrong("", "No tiene ninguna parte.".into(), "Agrega al menos una con `[[partes]]`.");
+        wrong(
+            "",
+            say!("No tiene ninguna parte.", "It has no parts."),
+            say!("Agrega al menos una con `[[partes]]`.", "Add at least one with `[[partes]]`."),
+        );
     }
     if w.parts.len() > MAX_PARTS || w.flows.len() > MAX_FLOWS {
-        let message = format!("Tiene {} partes y {} conexiones: no se podría leer.", w.parts.len(), w.flows.len());
-        wrong("", message, &format!("Junta las que van unidas. Como mucho {MAX_PARTS} partes y {MAX_FLOWS} conexiones."));
+        let message = say!(
+            "Tiene {} partes y {} conexiones: no se podría leer.",
+            "It has {} parts and {} connections: it couldn't be read.",
+            w.parts.len(),
+            w.flows.len()
+        );
+        wrong(
+            "",
+            message,
+            say!(
+                "Junta las que van unidas. Como mucho {MAX_PARTS} partes y {MAX_FLOWS} conexiones.",
+                "Join the ones that go together. At most {MAX_PARTS} parts and {MAX_FLOWS} connections."
+            ),
+        );
     }
     let mut ids = BTreeSet::new();
     for x in &w.parts {
         if !is_name(&x.id) {
-            wrong(&x.id, format!("«{}» no sirve como `id`.", x.id), "Usa minúsculas sin acento, números y guiones.");
+            wrong(
+                &x.id,
+                say!("«{}» no sirve como `id`.", "\"{}\" doesn't work as `id`.", x.id),
+                say!("Usa minúsculas sin acento, números y guiones.", "Use lowercase letters without accents, numbers and hyphens."),
+            );
         } else if !ids.insert(x.id.as_str()) {
-            wrong(&x.id, format!("Hay dos partes con el `id` «{}».", x.id), "Cambia uno.");
+            wrong(
+                &x.id,
+                say!("Hay dos partes con el `id` «{}».", "Two parts have the `id` \"{}\".", x.id),
+                say!("Cambia uno.", "Change one."),
+            );
         }
         if x.name.trim().is_empty() || x.layer.trim().is_empty() {
-            wrong(&x.id, format!("A la parte «{}» le falta el nombre o la capa.", x.id), "Completa `nombre` y `capa`.");
+            wrong(
+                &x.id,
+                say!("A la parte «{}» le falta el nombre o la capa.", "The part \"{}\" is missing its name or its layer.", x.id),
+                say!("Completa `nombre` y `capa`.", "Complete `nombre` and `capa`."),
+            );
         }
     }
     for f in &w.flows {
         for end in [&f.from, &f.to].into_iter().filter(|e| !ids.contains(e.as_str())) {
-            wrong(end, format!("Una conexión usa «{end}», y no hay ninguna parte con ese `id`."), "Corrígela o agrega la parte.");
+            wrong(
+                end,
+                say!(
+                    "Una conexión usa «{end}», y no hay ninguna parte con ese `id`.",
+                    "A connection uses \"{end}\", and no part has that `id`."
+                ),
+                say!("Corrígela o agrega la parte.", "Fix it or add the part."),
+            );
         }
         if f.from == f.to {
-            wrong(&f.from, format!("«{}» se conecta consigo misma.", f.from), "Quita esa conexión.");
+            wrong(
+                &f.from,
+                say!("«{}» se conecta consigo misma.", "\"{}\" connects to itself.", f.from),
+                say!("Quita esa conexión.", "Remove that connection."),
+            );
         }
     }
     let mut named = BTreeSet::new();
     for l in &w.layers {
         if !named.insert(l.name.as_str()) {
-            wrong(&l.name, format!("La capa «{}» está dos veces.", l.name), "Deja una.");
+            wrong(
+                &l.name,
+                say!("La capa «{}» está dos veces.", "The layer \"{}\" is there twice.", l.name),
+                say!("Deja una.", "Leave one."),
+            );
         } else if !w.parts.iter().any(|x| x.layer == l.name) {
-            wrong(&l.name, format!("La capa «{}» no tiene partes.", l.name), "Quítala, o corrige la `capa` de sus partes.");
+            wrong(
+                &l.name,
+                say!("La capa «{}» no tiene partes.", "The layer \"{}\" has no parts.", l.name),
+                say!("Quítala, o corrige la `capa` de sus partes.", "Remove it, or fix the `capa` of its parts."),
+            );
         }
     }
     if errors.is_empty() { Ok(w) } else { Err(errors) }
@@ -318,7 +382,11 @@ impl Architecture {
     fn written(&self) -> String {
         let mut t = String::new();
         if !self.outdated.is_empty() {
-            let _ = writeln!(t, "Puede estar desactualizado: cambió {}.\n", self.outdated.join(", "));
+            let _ = writeln!(
+                t,
+                "{}\n",
+                say!("Puede estar desactualizado: cambió {}.", "It may be out of date. Changed since then: {}.", self.outdated.join(", "))
+            );
         }
         let name = |id: &str| self.parts.iter().find(|x| x.id == id).map_or(id, |x| x.name.as_str()).to_string();
         for l in &self.layers {
@@ -333,7 +401,7 @@ impl Architecture {
             }
         }
         if !self.technologies.is_empty() {
-            t.push_str("Tecnologías\n");
+            let _ = writeln!(t, "{}", say!("Tecnologías", "Technologies"));
         }
         for x in &self.technologies {
             let _ = writeln!(t, "  {} ({})", format!("{} {}", x.name, x.version).trim(), x.source);
@@ -374,7 +442,7 @@ fn utc(seconds: u64) -> String {
     format!("{year:04}-{month:02}-{date:02}T{:02}:{:02}:{:02}Z", rest / 3_600, rest / 60 % 60, rest % 60)
 }
 
-const EXAMPLE: &str = r#"formato = 1
+const EXAMPLE_SPANISH: &str = r#"formato = 1
 
 # Opcional: el orden de las capas, de arriba abajo, y qué hay que saber de cada una.
 [[capas]]
@@ -405,27 +473,64 @@ nombre = "Spring Boot"
 version = "4"
 fuente = "pedidos/build.gradle.kts"
 "#;
+const EXAMPLE_ENGLISH: &str = r#"formato = 1
+
+# Optional: the order of the layers, from top to bottom, and what to know about each one.
+[[capas]]
+nombre = "Services"
+descripcion = "Each one is deployed on its own."
+
+[[partes]]
+id = "orders"
+nombre = "Orders"
+capa = "Services"
+tecnologia = "Java, Spring Boot"
+fuente = "orders/build.gradle.kts"
+
+[[partes]]
+id = "orders-db"
+nombre = "Order data"
+capa = "Data"
+tecnologia = "PostgreSQL"
+tipo = "datos"
+
+[[conexiones]]
+de = "orders"
+a = "orders-db"
+texto = "saves each order"
+
+[[tecnologias]]
+nombre = "Spring Boot"
+version = "4"
+fuente = "orders/build.gradle.kts"
+"#;
 
 fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Error> {
-    let found = Rules::load()?.technologies(p);
+    let l = p.language();
+    let found = Rules::load()?.technologies(p, l);
     let found: String = found.iter().map(|f| format!("- {} ({})\n", f.value, f.source)).collect();
-    let found = if found.is_empty() { "- Nada que se pueda comprobar.\n".into() } else { found };
+    let found = if found.is_empty() { l.of("- Nada que se pueda comprobar.\n", "- Nothing that can be checked.\n").into() } else { found };
+    let example = l.of(EXAMPLE_SPANISH, EXAMPLE_ENGLISH);
     let (what, changed) = match drawing {
-        None => ("Haz", String::new()),
-        Some(a) if a.outdated.is_empty() => {
-            ("Revisa", "\nEl actual está en ese archivo. Parte de una copia y cambia solo lo que ya no sea cierto.\n".into())
-        }
+        None => (l.of("Haz", "Make"), String::new()),
         Some(a) => {
+            let start = l.of(
+                "\nEl actual está en ese archivo. Parte de una copia y cambia solo lo que ya no sea cierto.",
+                "\nThe current one is in that file. Start from a copy and change only what is no longer true.",
+            );
             let list: String = a.outdated.iter().map(|s| format!("- `{s}`\n")).collect();
-            (
-                "Actualiza",
-                format!(
-                    "\nEl actual está en ese archivo. Parte de una copia y cambia solo lo que ya no sea cierto. Desde que se hizo cambió:\n\n{list}"
-                ),
-            )
+            if list.is_empty() {
+                (l.of("Revisa", "Review"), format!("{start}\n"))
+            } else {
+                (
+                    l.of("Actualiza", "Update"),
+                    write_in!(l, "{start} Desde que se hizo cambió:\n\n{list}", "{start} Changed since it was made:\n\n{list}"),
+                )
+            }
         }
     };
-    Ok(format!(
+    Ok(write_in!(
+        l,
         "{what} el diagrama de arquitectura de «{}»: `{PATH}`. Tú escribes los datos; la aplicación lo dibuja.
 {changed}
 ## Qué encontró la aplicación
@@ -437,10 +542,10 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 2. Escribe `arquitectura.toml` aparte, fuera de `.ai-orchestra/`, con este formato:
 
 ```toml
-{EXAMPLE}```
+{example}```
 
 3. `tipo` puede ser `propio`, que es lo normal, `datos`, `externo` o `usuario`. Con `icono` puedes elegir uno de lucide.dev.
-4. Entrégalo: `ai-orchestra proponer arquitectura.toml --autor \"tu nombre\" --motivo \"por qué\"`. Si algo está mal, te dice qué corregir. Yo decido en AI Orchestra.
+4. Entrégalo: `ai-orchestra propose arquitectura.toml --author \"tu nombre\" --reason \"por qué\"`. Si algo está mal, te dice qué corregir. Yo decido en AI Orchestra.
 
 ## Límites
 
@@ -448,6 +553,29 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 - Una parte es algo que se ejecuta, se guarda o se usa por separado; no una carpeta ni una clase. Lo normal son menos de doce.
 - No escribas `[hecho]`: lo anota la aplicación.
 - No cambies código ni escribas directo en `.ai-orchestra/`.
+",
+        "{what} the architecture diagram of \"{}\": `{PATH}`. You write the data; the app draws it.
+{changed}
+## What the app found
+
+{found}
+## How to do it
+
+1. Read `AGENTS.md`, what it links to and the files that declare technologies and services.
+2. Write `arquitectura.toml` separately, outside `.ai-orchestra/`, in this format. Its keys are always in Spanish:
+
+```toml
+{example}```
+
+3. `tipo` can be `propio` (the project's own, which is the usual one), `datos` (data), `externo` (external) or `usuario` (user). With `icono` you can choose one from lucide.dev.
+4. Hand it in: `ai-orchestra propose arquitectura.toml --author \"your name\" --reason \"why\"`. If something is wrong, it tells you what to fix. I decide in AI Orchestra.
+
+## Limits
+
+- Don't make things up. Each part of the project has as its `fuente` the file where it can be checked, and each version is written as it is in its own. If you can't find something, say so and ask me.
+- A part is something that runs, is stored or is used separately; not a folder or a class. Usually there are fewer than twelve.
+- Don't write `[hecho]`: the app adds it.
+- Don't change code or write directly in `.ai-orchestra/`.
 ",
         p.name()
     ))
@@ -466,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn the_example_for_agents_is_valid() {
-        assert_eq!(parse(EXAMPLE).unwrap().parts.len(), 2);
+    fn the_examples_for_agents_are_valid() {
+        assert!([EXAMPLE_SPANISH, EXAMPLE_ENGLISH].iter().all(|e| parse(e).unwrap().parts.len() == 2));
     }
 }

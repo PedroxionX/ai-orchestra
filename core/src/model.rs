@@ -1,7 +1,9 @@
 //! What the core hands to the screens: files, connections, issues and classes.
 //! Paths are relative to the project and use `/`. The root is the empty string.
 
+use crate::language::say;
 use serde::Serialize;
+use std::fmt;
 use ts_rs::TS;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -181,44 +183,61 @@ impl std::fmt::Display for Member {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum Error {
-    #[error("No encuentro la carpeta «{0}».")]
     NotAFolder(String),
-    #[error("«{0}» está fuera del proyecto o no existe.")]
     Unavailable(String),
-    #[error("«{0}» puede tener secretos, así que no se muestra.")]
     Secret(String),
-    #[error("«{0}» no es texto o es demasiado grande para mostrarse.")]
     NotText(String),
-    #[error("Todavía no sé leer la estructura de «{0}».")]
     NoStructure(String),
-    #[error("La configuración incluida tiene un error: {0}")]
     Config(String),
-    #[error("No puedo avisar de los cambios en la carpeta: {0}")]
     Watch(String),
-    #[error("No pude guardar en tu carpeta personal: {0}")]
     Save(String),
-    #[error("{0}")]
     Move(String),
-    #[error("{0}")]
     Prepare(String),
-    #[error("{0}")]
     Proposal(String),
-    #[error("{0}")]
     Logbook(String),
-    #[error("{0}")]
     Document(String),
-    #[error("No pude guardar en el cuaderno: {0}")]
     Notebook(String),
-    #[error("«{0}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.")]
     BadName(String),
-    #[error("Todavía no apruebas que se guarde en el cuaderno de este proyecto.")]
     NotApproved,
-    #[error("Ya existe «{0}».")]
     Exists(String),
-    #[error("«{0}» cambió por fuera mientras lo editabas. No lo toqué.")]
     ChangedOutside(String),
-    #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"))]
     Invalid(Vec<crate::notebook::Diagnostic>),
+}
+
+impl std::error::Error for Error {}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let text = match self {
+            Self::NotAFolder(x) => say!("No encuentro la carpeta «{x}».", "There is no folder `{x}`."),
+            Self::Unavailable(x) => say!("«{x}» está fuera del proyecto o no existe.", "`{x}` is outside the project or doesn't exist."),
+            Self::Secret(x) => say!("«{x}» puede tener secretos, así que no se muestra.", "`{x}` may hold secrets, so it isn't shown."),
+            Self::NotText(x) => say!("«{x}» no es texto o es demasiado grande para mostrarse.", "`{x}` isn't text or is too big to show."),
+            Self::NoStructure(x) => say!("Todavía no sé leer la estructura de «{x}».", "The structure of `{x}` can't be read yet."),
+            Self::Config(x) => say!("La configuración incluida tiene un error: {x}", "The built-in configuration has an error: {x}"),
+            Self::Watch(x) => say!("No puedo avisar de los cambios en la carpeta: {x}", "Can't watch the folder for changes: {x}"),
+            Self::Save(x) => say!("No pude guardar en tu carpeta personal: {x}", "Couldn't save in your personal folder: {x}"),
+            Self::Notebook(x) => say!("No pude guardar en el cuaderno: {x}", "Couldn't save in the notebook: {x}"),
+            Self::BadName(x) => say!(
+                "«{x}» no sirve como nombre. Usa minúsculas sin acento, números y guiones.",
+                "`{x}` can't be used as a name. Use lowercase letters without accents, numbers and hyphens."
+            ),
+            Self::NotApproved => say!(
+                "Todavía no apruebas que se guarde en el cuaderno de este proyecto.",
+                "You haven't approved saving in this project's notebook yet."
+            ),
+            Self::Exists(x) => say!("Ya existe «{x}».", "`{x}` already exists."),
+            Self::ChangedOutside(x) => {
+                say!(
+                    "«{x}» cambió por fuera mientras lo editabas. No lo toqué.",
+                    "`{x}` changed outside while you were editing it. It wasn't touched."
+                )
+            }
+            Self::Move(x) | Self::Prepare(x) | Self::Proposal(x) | Self::Logbook(x) | Self::Document(x) => x.clone(),
+            Self::Invalid(list) => list.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
+        };
+        f.write_str(&text)
+    }
 }

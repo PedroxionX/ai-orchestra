@@ -2,6 +2,7 @@
 //!
 //! Settings files are written by people, so their keys are in Spanish (see `rename`).
 
+use crate::language::{Language, say, spoken};
 use crate::model::{Error, Reason, RuleLevel, Visibility};
 use globset::{GlobBuilder, GlobMatcher};
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,9 @@ struct Settings {
     group_above: Option<usize>,
     #[serde(rename = "codigo_sin_guia")]
     unguided_code_limit: Option<usize>,
+    /// Of what the app writes in this project.
+    #[serde(default, rename = "idioma")]
+    language: Language,
     #[serde(default, rename = "importantes")]
     important: Vec<String>,
     #[serde(default, rename = "ignorar")]
@@ -70,6 +74,8 @@ struct Settings {
 struct RawFileKind {
     #[serde(rename = "nombre")]
     name: Option<String>,
+    #[serde(rename = "en_ingles")]
+    english: Option<String>,
     #[serde(rename = "icono")]
     icon: Option<String>,
     #[serde(rename = "silueta")]
@@ -136,10 +142,19 @@ pub struct LanguageConfig {
 #[ts(export)]
 pub struct FileKind {
     pub name: String,
+    /// For the terminal. `None` if the project gave it a name of its own.
+    #[serde(skip)]
+    pub english: Option<String>,
     pub icon: String,
     pub shape: String,
     pub color: String,
     pub warn_if_unmentioned: bool,
+}
+
+impl FileKind {
+    pub(crate) fn spoken(&self) -> &str {
+        spoken().of(None, self.english.as_deref()).unwrap_or(&self.name)
+    }
 }
 
 struct Rule {
@@ -155,6 +170,7 @@ pub struct Config {
     pub group_above: usize,
     pub unguided_code_limit: usize,
     pub ignored: Vec<String>,
+    pub language: Language,
     important: Vec<GlobMatcher>,
     secrets: Vec<GlobMatcher>,
     not_secrets: Vec<GlobMatcher>,
@@ -167,7 +183,7 @@ pub fn pattern(text: &str) -> Result<GlobMatcher, String> {
         .literal_separator(true)
         .build()
         .map(|g| g.compile_matcher())
-        .map_err(|_| format!("el patrón «{text}» no se entiende"))
+        .map_err(|_| say!("el patrón «{text}» no se entiende", "can't understand the pattern `{text}`"))
 }
 
 fn name_pattern(text: &str) -> Result<GlobMatcher, String> {
@@ -175,7 +191,7 @@ fn name_pattern(text: &str) -> Result<GlobMatcher, String> {
         .case_insensitive(true)
         .build()
         .map(|g| g.compile_matcher())
-        .map_err(|_| format!("el patrón «{text}» no se entiende"))
+        .map_err(|_| say!("el patrón «{text}» no se entiende", "can't understand the pattern `{text}`"))
 }
 
 fn rule(kind: &str, text: &str, level: RuleLevel) -> Result<Rule, String> {
@@ -204,6 +220,7 @@ impl Config {
             group_above: g.group_above,
             unguided_code_limit: g.unguided_code_limit,
             ignored: vec![],
+            language: Language::default(),
             important: vec![],
             secrets: g.secrets.iter().map(|p| name_pattern(p)).collect::<Result<_, _>>()?,
             not_secrets: g.not_secrets.iter().map(|p| name_pattern(p)).collect::<Result<_, _>>()?,
@@ -240,6 +257,7 @@ impl Config {
         check_format(a.format)?;
         self.group_above = a.group_above.unwrap_or(self.group_above);
         self.unguided_code_limit = a.unguided_code_limit.unwrap_or(self.unguided_code_limit);
+        self.language = a.language;
         self.ignored = a.ignored;
         for p in &a.important {
             self.important.push(pattern(p.trim_end_matches('/'))?);
@@ -256,17 +274,31 @@ impl Config {
     fn add_kind(&mut self, id: String, t: RawFileKind, level: RuleLevel) -> Result<(), String> {
         let previous = self.kinds.get(&id);
         let kind = FileKind {
-            name: t.name.or(previous.map(|p| p.name.clone())).ok_or(format!("al tipo «{id}» le falta `nombre`"))?,
+            english: t.english.or(previous.filter(|_| t.name.is_none()).and_then(|p| p.english.clone())),
+            name: t
+                .name
+                .or(previous.map(|p| p.name.clone()))
+                .ok_or(say!("al tipo «{id}» le falta `nombre`", "the kind `{id}` is missing `nombre`"))?,
             icon: t.icon.or(previous.map(|p| p.icon.clone())).unwrap_or("file".into()),
             shape: t.shape.or(previous.map(|p| p.shape.clone())).unwrap_or("simple".into()),
             color: t.color.or(previous.map(|p| p.color.clone())).unwrap_or("gris".into()),
             warn_if_unmentioned: t.warn_if_unmentioned.or(previous.map(|p| p.warn_if_unmentioned)).unwrap_or(false),
         };
         if !COLORS.contains(&kind.color.as_str()) {
-            return Err(format!("el color «{}» del tipo «{id}» no existe. Usa uno de estos: {}", kind.color, COLORS.join(", ")));
+            return Err(say!(
+                "el color «{}» del tipo «{id}» no existe. Usa uno de estos: {}",
+                "there is no color `{}`, used by the kind `{id}`. Use one of these: {}",
+                kind.color,
+                COLORS.join(", ")
+            ));
         }
         if !SHAPES.contains(&kind.shape.as_str()) {
-            return Err(format!("la silueta «{}» del tipo «{id}» no existe. Usa una de estas: {}", kind.shape, SHAPES.join(", ")));
+            return Err(say!(
+                "la silueta «{}» del tipo «{id}» no existe. Usa una de estas: {}",
+                "there is no shape `{}`, used by the kind `{id}`. Use one of these: {}",
+                kind.shape,
+                SHAPES.join(", ")
+            ));
         }
         for p in t.files.iter().chain(&t.add) {
             self.rules.push(rule(&id, p, level)?);
@@ -308,26 +340,29 @@ pub struct SettingsError {
 fn check_format(f: u32) -> Result<(), String> {
     match f {
         1 => Ok(()),
-        _ => Err(format!("`formato = {f}` es más nuevo que esta aplicación. Usa `formato = 1` o actualízala")),
+        _ => Err(say!(
+            "`formato = {f}` es más nuevo que esta aplicación. Usa `formato = 1` o actualízala",
+            "`formato = {f}` is newer than this app. Use `formato = 1` or update it"
+        )),
     }
 }
 
 pub(crate) fn toml_error(text: &str, e: &toml::de::Error) -> SettingsError {
     let line = e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1);
-    SettingsError { line, message: in_spanish(e.message()) }
+    SettingsError { line, message: explained(e.message()) }
 }
 
-/// Translates the most common TOML errors; the rest go through unchanged.
-fn in_spanish(m: &str) -> String {
+/// The most common TOML errors, in plain words; the rest go through unchanged.
+fn explained(m: &str) -> String {
     let between = |m: &str| m.split('`').nth(1).unwrap_or_default().to_string();
     if m.starts_with("unknown field") {
-        format!("no conozco la opción `{}`", between(m))
+        say!("no conozco la opción `{}`", "unknown option `{}`", between(m))
     } else if m.starts_with("missing field") {
-        format!("falta `{}`", between(m))
+        say!("falta `{}`", "`{}` is missing", between(m))
     } else if m.starts_with("invalid type") {
-        format!("un valor no es del tipo esperado ({m})")
+        say!("un valor no es del tipo esperado ({m})", "a value doesn't have the expected type ({m})")
     } else {
-        format!("no se entiende lo que está escrito ({m})")
+        say!("no se entiende lo que está escrito ({m})", "can't understand what is written ({m})")
     }
 }
 

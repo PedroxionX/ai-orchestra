@@ -4,6 +4,7 @@ use super::piece::{OptionKind, Piece, Value};
 use super::render::{self, Values};
 use super::source::{self, Block, Entry, Raw, Segment};
 use super::{Diagnostic, is_name};
+use crate::language::say;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -42,14 +43,24 @@ impl Prompt {
             match (e.key.as_str(), &e.value) {
                 ("formato", _) => {}
                 ("titulo", Raw::Text(t)) if !t.trim().is_empty() => title = Some(t.trim().to_string()),
-                ("titulo", _) => errors.push(Diagnostic::error(e.line, "El título debe ser un texto entre comillas.", "")),
-                (other, _) => {
-                    errors.push(Diagnostic::error(e.line, format!("No conozco `{other}` en un prompt."), "Puedes usar: formato y titulo."))
-                }
+                ("titulo", _) => errors.push(Diagnostic::error(
+                    e.line,
+                    say!("El título debe ser un texto entre comillas.", "The title must be a text in quotes."),
+                    "",
+                )),
+                (other, _) => errors.push(Diagnostic::error(
+                    e.line,
+                    say!("No conozco `{other}` en un prompt.", "Unknown key in a prompt: `{other}`."),
+                    say!("Puedes usar: formato y titulo.", "You can use: formato and titulo."),
+                )),
             }
         }
         if title.is_none() && errors.is_empty() {
-            errors.push(Diagnostic::error(1, "Falta el título.", "Agrega `titulo = \"…\"` al encabezado."));
+            errors.push(Diagnostic::error(
+                1,
+                say!("Falta el título.", "The title is missing."),
+                say!("Agrega `titulo = \"…\"` al encabezado.", "Add `titulo = \"…\"` to the header."),
+            ));
         }
         match title {
             Some(title) if errors.is_empty() => Ok(Prompt { title, body: source.body }),
@@ -66,7 +77,11 @@ impl Prompt {
         let parts: Vec<Written> = self.body.iter().map(|s| work.expand(s, None)).collect();
         let Written { plain, tagged } = Written::join(&parts);
         if work.errors.is_empty() && plain.is_empty() {
-            work.errors.push(Diagnostic::error(1, "El prompt está vacío.", "Escribe algo después del encabezado."));
+            work.errors.push(Diagnostic::error(
+                1,
+                say!("El prompt está vacío.", "The prompt is empty."),
+                say!("Escribe algo después del encabezado.", "Write something after the header."),
+            ));
         }
         if !work.errors.is_empty() {
             return Err(work.errors);
@@ -314,7 +329,11 @@ impl<'a> Work<'a> {
         let name = &b.piece;
         if self.path.contains(name) {
             let circle = self.path.iter().skip_while(|p| *p != name).chain([name]).map(String::as_str).collect::<Vec<_>>().join(" → ");
-            return Err(vec![Diagnostic::error(b.line, format!("Las piezas se incluyen en círculo: {circle}."), "Quita una de ellas.")]);
+            return Err(vec![Diagnostic::error(
+                b.line,
+                say!("Las piezas se incluyen en círculo: {circle}.", "The pieces include each other in a circle: {circle}."),
+                say!("Quita una de ellas.", "Remove one of them."),
+            )]);
         }
         let library = self.library;
         let piece = match library.pieces.get(name) {
@@ -322,7 +341,11 @@ impl<'a> Work<'a> {
             Some(Err(errors)) => return Err(errors.iter().map(|e| e.clone().in_piece(name)).collect()),
             None => {
                 let known = library.names().collect::<Vec<_>>().join(", ");
-                return Err(vec![Diagnostic::error(b.line, format!("No existe la pieza `{name}`."), format!("Las que hay son: {known}."))]);
+                return Err(vec![Diagnostic::error(
+                    b.line,
+                    say!("No existe la pieza `{name}`.", "There is no piece `{name}`."),
+                    say!("Las que hay son: {known}.", "These exist: {known}."),
+                )]);
             }
         };
         let (values, errors) = resolve(b, piece, parent);
@@ -363,15 +386,18 @@ fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> (Values, Vec<Dia
             Some(o) if b.values.iter().any(|e| e.key == o.name) => {
                 misplaced.push(Diagnostic::error(
                     b.line,
-                    format!("`{}` está dos veces: junto al nombre y abajo.", o.name),
-                    "Deja solo una.",
+                    say!("`{}` está dos veces: junto al nombre y abajo.", "`{}` is there twice: next to the name and below.", o.name),
+                    say!("Deja solo una.", "Leave only one."),
                 ));
             }
             Some(o) => set(&o.name, o.check_shorthand(text), b.line),
             None => misplaced.push(Diagnostic::error(
                 b.line,
-                format!("`{name}` no tiene opción principal, así que «{text}» no va junto al nombre."),
-                "Escribe cada opción abajo, en su renglón.",
+                say!(
+                    "`{name}` no tiene opción principal, así que «{text}» no va junto al nombre.",
+                    "`{name}` has no main option, so `{text}` can't go next to the name."
+                ),
+                say!("Escribe cada opción abajo, en su renglón.", "Write each option below, on its own line."),
             )),
         }
     }
@@ -380,15 +406,26 @@ fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> (Values, Vec<Dia
             Some(o) => set(&o.name, o.check(&e.value), e.line),
             None => {
                 let known = piece.options.iter().map(|o| o.name.as_str()).collect::<Vec<_>>().join(", ");
-                let fix = if known.is_empty() { "Esa pieza no tiene opciones.".into() } else { format!("Tiene: {known}.") };
-                misplaced.push(Diagnostic::error(e.line, format!("`{name}` no tiene la opción `{}`.", e.key), fix));
+                let fix = if known.is_empty() {
+                    say!("Esa pieza no tiene opciones.", "That piece has no options.")
+                } else {
+                    say!("Tiene: {known}.", "It has: {known}.")
+                };
+                misplaced.push(Diagnostic::error(
+                    e.line,
+                    say!("`{name}` no tiene la opción `{}`.", "`{name}` has no option `{}`.", e.key),
+                    fix,
+                ));
             }
         }
         if let Some(p) = parent.and_then(|p| borrowed(p, e)) {
             misplaced.push(Diagnostic::error(
                 e.line,
-                format!("`{{{{{p}}}}}` no funciona dentro de las opciones de otra pieza."),
-                "Escribe ahí el valor.",
+                say!(
+                    "`{{{{{p}}}}}` no funciona dentro de las opciones de otra pieza.",
+                    "`{{{{{p}}}}}` doesn't work inside another piece's options."
+                ),
+                say!("Escribe ahí el valor.", "Write the value there."),
             ));
         }
     }
@@ -398,8 +435,8 @@ fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> (Values, Vec<Dia
         if o.required && !(named && !errors.is_empty()) && values.get(&o.name).is_none_or(Value::is_empty) {
             errors.push(Diagnostic::error(
                 b.line,
-                format!("A `{name}` le falta `{}`.", o.name),
-                format!("Agrega, por ejemplo, `{} = {}`.", o.name, o.sample().written()),
+                say!("A `{name}` le falta `{}`.", "`{name}` is missing `{}`.", o.name),
+                say!("Agrega, por ejemplo, `{} = {}`.", "Add, for example, `{} = {}`.", o.name, o.sample().written()),
             ));
         }
     }
@@ -428,10 +465,18 @@ impl Piece {
             return Ok(self);
         }
         let fix = if is_name(file) {
-            format!("Escribe `nombre = \"{file}\"` o cambia el nombre del archivo.")
+            say!("Escribe `nombre = \"{file}\"` o cambia el nombre del archivo.", "Write `nombre = \"{file}\"` or rename the file.")
         } else {
-            format!("Llama al archivo `{}.md`.", self.name)
+            say!("Llama al archivo `{}.md`.", "Name the file `{}.md`.", self.name)
         };
-        Err(vec![Diagnostic::error(1, format!("La pieza se llama `{}`, pero su archivo es `{file}.md`.", self.name), fix)])
+        Err(vec![Diagnostic::error(
+            1,
+            say!(
+                "La pieza se llama `{}`, pero su archivo es `{file}.md`.",
+                "The piece is called `{}`, but its file is `{file}.md`.",
+                self.name
+            ),
+            fix,
+        )])
     }
 }

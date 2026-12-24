@@ -3,6 +3,7 @@
 use crate::compare::{self, Stretch};
 use crate::config::extension;
 use crate::files;
+use crate::language::say;
 use crate::model::Error;
 use crate::places;
 use crate::project::{FileText, Project};
@@ -51,17 +52,22 @@ pub fn save(p: &Project, path: &str, text: &str, expected: &str) -> Result<(), E
     if before == after {
         return Ok(());
     }
-    files::edit(&p.root().join(&path), &after).map_err(|e| Error::Document(format!("No pude guardar «{path}»: {e}")))
+    files::edit(&p.root().join(&path), &after)
+        .map_err(|e| Error::Document(say!("No pude guardar «{path}»: {e}", "Couldn't save `{path}`: {e}")))
 }
 
 fn work_out(p: &Project, path: &str, text: &str, expected: &str) -> Result<(String, String, String), Error> {
-    let real = place(p, path).ok_or_else(|| Error::Document(format!("«{path}» no se puede editar desde aquí.")))?;
+    let real = place(p, path)
+        .ok_or_else(|| Error::Document(say!("«{path}» no se puede editar desde aquí.", "`{path}` can't be edited from here.")))?;
     let now = p.read(&real)?;
     if now.hash != expected {
         return Err(Error::ChangedOutside(real));
     }
     if !faithful(&now) {
-        return Err(Error::Document(format!("«{real}» tiene partes que no son texto, así que no lo edito.")));
+        return Err(Error::Document(say!(
+            "«{real}» tiene partes que no son texto, así que no lo edito.",
+            "`{real}` has parts that aren't text, so it can't be edited."
+        )));
     }
     let after = compare::with_endings_of(&now.text, text);
     Ok((real, now.text, after))

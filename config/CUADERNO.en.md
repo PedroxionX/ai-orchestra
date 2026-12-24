@@ -1,0 +1,91 @@
+# Notebook
+
+A prompt is made of free text and pieces: parts that are reused and say what they are. Here is how to use them, how to design one and how to propose it. Don't write directly in `piezas/`, `prompts/`, `INDICE.md`, `arquitectura.toml` or `contexto/`: propose, and a person decides.
+
+The names of files and options are in Spanish, whatever the language of the text. Write them as they are here.
+
+## Use a piece
+
+`ai-orchestra pieces` shows the ones there are, with their options and an example to copy. In the prompt, each one goes in its own block, against the margin:
+
+````markdown
++++
+formato = 1
+titulo = "Tidy up the home page"
++++
+
+Tidy up the home page.
+
+```pieza limites
+no_tocar = ["the menu"]
+```
+````
+
+`ai-orchestra build prompt.md` shows the final text.
+
+## When a piece is worth it
+
+- **Reusable:** the same instruction works in several prompts.
+- **The prompt's own:** it only works there. It goes inside the prompt, in a `pieza-propia` block, with what it is, a title and its text:
+
+````markdown
+```pieza-propia contexto What I already measured
+The page takes 4 seconds to open.
+```
+````
+
+- **Free text:** the request itself. Don't turn it into a piece.
+
+## Design a piece
+
+1. A single idea. If it says two things, they are two pieces.
+2. `proposito` says what it is: `objetivo` (goal), `contexto` (context), `instrucciones` (instructions), `restricciones` (limits), `rol` (role), `herramientas` (tools), `entrega` (what to hand in) or `terminado-cuando` (done when). If none fits, make up another one in lowercase, with hyphens.
+3. Add an option only if it really changes between prompts. What is fixed goes in the text.
+4. `{{opcion}}` puts its value. With `frase`, the sentence appears only if the option has a value.
+5. The name goes in lowercase without accents, with hyphens, and is the name of the file.
+
+A complete example, `short-summary.md`:
+
+````markdown
++++
+formato = 1
+nombre = "short-summary"
+descripcion = "How I want the summary at the end"
+proposito = "entrega"
+principal = "lines"
+
+[opciones.lines]
+etiqueta = "Most lines"
+tipo = "numero"
+minimo = 3
+maximo = 20
+inicial = 8
+
+[opciones.pending]
+etiqueta = "Say first what is missing"
+tipo = "si_no"
+inicial = true
+frase = "Say first what you didn't test or left half done."
++++
+
+When you finish, sum up in {{lines}} lines or fewer what changed and how I can review it. {{pending}}
+````
+
+Types of option: `texto` (text), `texto_largo` (long text), `numero` (number, with `minimo` and `maximo`), `si_no` (yes or no), `una` and `varias` (one and several, with `valores`), and `lista` (list). With `obligatoria = true` it can't be left empty. The `principal` one can be written next to the name: `pieza short-summary 5`.
+
+## Validate and propose
+
+1. Write the complete version in a separate file, outside `.ai-orchestra/`. To change something that already exists, start from a copy with the same name.
+2. `ai-orchestra validate short-summary.md` says what to fix, with its line.
+3. `ai-orchestra propose short-summary.md --author "your name" --reason "why it's needed"` leaves it in the tray.
+4. Tell the person and wait. They review it in AI Orchestra, in Propuestas. `ai-orchestra proposals` says which ones are still there.
+
+The index is proposed the same way, with an `INDICE.md` file, and so is the project's context: `--target contexto/name.md`. Link the context from "Read first" in the index; otherwise nobody will find it.
+
+## Architecture diagram
+
+`ai-orchestra architecture` says what parts the project has, how they talk to each other and whether the diagram may be out of date. If there is none yet, it explains how to write it. It's proposed the same way, with an `arquitectura.toml` file.
+
+## Logbook
+
+If the project has a `BITACORA.md`, look for the row of your request when you finish: the one that links to your prompt and doesn't say what was done. Complete it instead of adding another one. If there is none, follow what the project's guide asks.

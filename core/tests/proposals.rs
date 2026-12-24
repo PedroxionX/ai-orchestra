@@ -11,6 +11,7 @@ const LIMITS: &str = "+++\nformato = 1\nnombre = \"tope\"\ndescripcion = \"Un to
 const PROMPT: &str = "+++\nformato = 1\ntitulo = \"Ordenar\"\n+++\n\nOrdena.\n\n```pieza tope\n```\n";
 const INDEX: &str = "# Dónde trabajar\n\n## Cambiar algo\n- Entra a: codigo/\n";
 const GUIDE: &str = include_str!("../../.ai-orchestra/cuaderno/CUADERNO.md");
+const GUIDE_IN_ENGLISH: &str = include_str!("../../config/CUADERNO.en.md");
 
 struct Case {
     dir: TempDir,
@@ -143,7 +144,7 @@ fn a_wrong_proposal_says_what_to_fix_and_leaves_nothing() {
     fails("tope.md", None, LIMITS, "Es igual a `piezas/tope.md`");
     fails("x.md", None, &PROMPT.replace("pieza tope", "pieza nada"), "nada");
     fails("piezas/otra.md", None, LIMITS, "otra");
-    fails("notas.md", None, "Hola", "--para");
+    fails("notas.md", None, "Hola", "--target");
     for path in ["AGENTS.md", "codigo/a.rs", "../fuera.md", "contexto/../../a.md", "contexto/Mal Nombre.md", "ajustes.toml"] {
         fails("a.md", Some(path), "Hola", "No puedo proponer cambios");
     }
@@ -228,27 +229,32 @@ fn it_needs_permission_to_write_in_the_projects_notebook() {
 }
 
 /// What is inside a block that starts with four quotes, by what it contains.
-fn example(contains: &str) -> String {
-    let mut blocks = GUIDE.split("\n````");
+fn example(guide: &str, contains: &str) -> String {
+    let mut blocks = guide.split("\n````");
     let found = blocks.find(|b| b.starts_with("markdown\n") && b.contains(contains)).unwrap();
     format!("{}\n", found.strip_prefix("markdown\n").unwrap())
 }
 
 #[test]
 fn following_only_the_guide_makes_a_valid_piece() {
-    let c = Case::new(true, &[]);
-    let piece = example("nombre = \"resumen-corto\"");
-    let p = c.propose("resumen-corto.md", None, &piece).unwrap();
-    assert_eq!((p.action.as_str(), p.errors.len()), ("Pieza nueva", 0));
-    c.accept(&p).unwrap();
-    let used = format!("{}\n```pieza resumen-corto 5\n```\n\n{}", example("titulo = "), example("pieza-propia"));
-    let p = c.propose("pagina.md", None, &used).unwrap();
-    c.accept(&p).unwrap();
-    let notebooks = Notebooks::open(c.path("mine"), Some(&c.path("p")));
-    let prompt = notebooks.read(Origin::Project, Kind::Prompt, "pagina").unwrap().text;
-    let text = app_core::notebook::Prompt::parse(&prompt).unwrap().assemble(&notebooks.library()).unwrap().plain;
-    assert!(text.contains("resume en 5 renglones o menos") && text.contains("Di primero lo que no probaste"), "{text}");
-    assert!(GUIDE.lines().count() < 110, "it stays short");
+    for (guide, name, expected) in [
+        (GUIDE, "resumen-corto", ["resume en 5 renglones o menos", "Di primero lo que no probaste"]),
+        (GUIDE_IN_ENGLISH, "short-summary", ["sum up in 5 lines or fewer", "Say first what you didn't test"]),
+    ] {
+        let c = Case::new(true, &[]);
+        let piece = example(guide, &format!("nombre = \"{name}\""));
+        let p = c.propose(&format!("{name}.md"), None, &piece).unwrap();
+        assert_eq!((p.action.as_str(), p.errors.len()), ("Pieza nueva", 0));
+        c.accept(&p).unwrap();
+        let used = format!("{}\n```pieza {name} 5\n```\n\n{}", example(guide, "titulo = "), example(guide, "pieza-propia"));
+        let p = c.propose("pagina.md", None, &used).unwrap();
+        c.accept(&p).unwrap();
+        let notebooks = Notebooks::open(c.path("mine"), Some(&c.path("p")));
+        let prompt = notebooks.read(Origin::Project, Kind::Prompt, "pagina").unwrap().text;
+        let text = app_core::notebook::Prompt::parse(&prompt).unwrap().assemble(&notebooks.library()).unwrap().plain;
+        assert!(expected.iter().all(|e| text.contains(e)), "{text}");
+        assert!(guide.lines().count() < 110, "it stays short");
+    }
 }
 
 #[test]

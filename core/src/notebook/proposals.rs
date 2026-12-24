@@ -9,6 +9,7 @@ use crate::architecture;
 use crate::compare::{Stretch, compare};
 use crate::files;
 use crate::index;
+use crate::language::{say, spoken};
 use crate::model::Error;
 use crate::places::{self, INDEX};
 use crate::project::{Project, read_text};
@@ -206,8 +207,9 @@ impl<'a> Tray<'a> {
             _ => Some(text).filter(|t| current.as_ref() != Some(t)),
         };
         let Some(text) = stamped else {
-            return Err(Error::Proposal(format!(
+            return Err(Error::Proposal(say!(
                 "Es igual a `{}`: no hay nada que proponer. Escribe tu versión en otro archivo, sin tocar el original.",
+                "It's the same as `{}`: there's nothing to propose. Write your version in another file, without touching the original.",
                 target.written()
             )));
         };
@@ -250,7 +252,11 @@ impl<'a> Tray<'a> {
             return Err(Error::Invalid(shown.errors));
         }
         if shown.outdated {
-            return Err(Error::Proposal(format!("Cambiaste «{}» después de esta propuesta. No lo toqué.", shown.title)));
+            return Err(Error::Proposal(say!(
+                "Cambiaste «{}» después de esta propuesta. No lo toqué.",
+                "You changed \"{}\" after this proposal. It wasn't touched.",
+                shown.title
+            )));
         }
         self.movable(&found.target)?;
         let current = self.current(&found.target, found.whose)?;
@@ -269,7 +275,13 @@ impl<'a> Tray<'a> {
             (target, None) => {
                 let path = self.in_project(target)?;
                 let written = if current.is_some() { files::edit(&path, &found.text) } else { files::create(&path, &found.text) };
-                written.map_err(|e| Error::Proposal(format!("No pude escribir «{}»: {e}. No cambié nada.", shown.path)))?;
+                written.map_err(|e| {
+                    Error::Proposal(say!(
+                        "No pude escribir «{}»: {e}. No cambié nada.",
+                        "Couldn't write `{}`: {e}. Nothing was changed.",
+                        shown.path
+                    ))
+                })?;
                 if *target == Target::Index {
                     tasks = index::new_tasks(current.as_deref().unwrap_or_default(), &found.text);
                 }
@@ -301,8 +313,12 @@ impl<'a> Tray<'a> {
     fn owner(&self, target: &Target) -> Result<Origin, Error> {
         let Some((kind, name)) = target.in_notebook() else {
             let project = self.project.map(|_| Origin::Project);
-            return project
-                .ok_or_else(|| Error::Proposal("Eso es de un proyecto, y aquí no encuentro ninguno. Usa `--proyecto carpeta`.".into()));
+            return project.ok_or_else(|| {
+                Error::Proposal(say!(
+                    "Eso es de un proyecto, y aquí no encuentro ninguno. Usa `--project carpeta`.",
+                    "That belongs to a project, and there is none here. Use `--project folder`."
+                ))
+            });
         };
         let exists = |o: &Origin| self.notebooks.text(*o, kind, name).is_some();
         let found = [Origin::Project, Origin::Personal].into_iter().find(exists);
@@ -350,7 +366,9 @@ impl<'a> Tray<'a> {
             Target::Prompt(_) => Prompt::parse(text).and_then(|p| p.assemble(&library)).err().unwrap_or_default(),
             Target::Index => self.project.map(|p| index::check(p, text)).unwrap_or_default(),
             Target::Architecture => self.project.map(|p| architecture::check(p, text)).unwrap_or_default(),
-            Target::Context(_) if text.trim().is_empty() => vec![Diagnostic::error(1, "El archivo está vacío.", "")],
+            Target::Context(_) if text.trim().is_empty() => {
+                vec![Diagnostic::error(1, say!("El archivo está vacío.", "The file is empty."), "")]
+            }
             Target::Context(_) => vec![],
         }
     }
@@ -399,7 +417,7 @@ impl<'a> Tray<'a> {
             tray,
             id: id.into(),
             title: id.into(),
-            action: "No se entiende".into(),
+            action: say!("No se entiende", "Can't be understood"),
             path: String::new(),
             author: author.clone(),
             reason: reason.clone(),
@@ -417,8 +435,11 @@ impl<'a> Tray<'a> {
         let Some(f) = found else {
             return Some(broken(vec![Diagnostic::error(
                 1,
-                "A esta propuesta le falta algo o no dice qué cambia.",
-                "Recházala y pide otra.",
+                say!(
+                    "A esta propuesta le falta algo o no dice qué cambia.",
+                    "This proposal is missing something or doesn't say what it changes."
+                ),
+                say!("Recházala y pide otra.", "Reject it and ask for another one."),
             )]));
         };
         let current = match self.current(&f.target, f.whose) {
@@ -454,26 +475,47 @@ impl<'a> Tray<'a> {
 
     fn describe(&self, f: &Found, exists: bool) -> (String, String) {
         let name = f.target.name().to_string();
-        let mine = if f.whose == Origin::Personal { "tuyo" } else { "del proyecto" };
+        let mine = if f.whose == Origin::Personal {
+            spoken().of("tuyo", "one of your prompts")
+        } else {
+            spoken().of("del proyecto", "a prompt of the project")
+        };
         match &f.target {
-            Target::Piece(_) if !exists => (name, "Pieza nueva".into()),
+            Target::Piece(_) if !exists => (name, say!("Pieza nueva", "New piece")),
             Target::Piece(_) => {
                 let uses = self.notebooks.uses(&name);
                 let prompts = uses.iter().filter(|u| u.kind == Kind::Prompt).count();
-                let used = [(prompts, "prompt"), (uses.len() - prompts, "pieza")];
+                let used = [(prompts, "prompt"), (uses.len() - prompts, spoken().of("pieza", "piece"))];
                 let used: Vec<String> =
                     used.iter().filter(|(n, _)| *n > 0).map(|(n, noun)| format!("{n} {noun}{}", if *n == 1 { "" } else { "s" })).collect();
-                let verb = if uses.len() == 1 { "usa" } else { "usan" };
-                let who = if used.is_empty() { "que nadie usa todavía".into() } else { format!("que {verb} {}", used.join(" y ")) };
-                (name, format!("Cambia una pieza {who}"))
+                let verb = if uses.len() == 1 { spoken().of("usa", "uses") } else { spoken().of("usan", "use") };
+                let who = if used.is_empty() {
+                    say!("que nadie usa todavía", "that nobody uses yet")
+                } else {
+                    say!("que {verb} {}", "that {} {verb}", used.join(spoken().of(" y ", " and ")))
+                };
+                (name, say!("Cambia una pieza {who}", "Changes a piece {who}"))
             }
             Target::Prompt(_) => {
                 let title = Prompt::parse(&f.text).map_or(name, |p| p.title);
-                (title, if exists { format!("Cambia un prompt {mine}") } else { "Prompt nuevo".into() })
+                (title, if exists { say!("Cambia un prompt {mine}", "Changes {mine}") } else { say!("Prompt nuevo", "New prompt") })
             }
-            Target::Index => ("Dónde trabajar".into(), if exists { "Cambia el índice" } else { "Índice nuevo" }.into()),
-            Target::Architecture => ("Arquitectura".into(), if exists { "Cambia el diagrama" } else { "Diagrama nuevo" }.into()),
-            Target::Context(_) => (name, if exists { "Cambia el contexto del proyecto" } else { "Contexto nuevo del proyecto" }.into()),
+            Target::Index => (
+                say!("Dónde trabajar", "Where to work"),
+                if exists { say!("Cambia el índice", "Changes the index") } else { say!("Índice nuevo", "New index") },
+            ),
+            Target::Architecture => (
+                say!("Arquitectura", "Architecture"),
+                if exists { say!("Cambia el diagrama", "Changes the diagram") } else { say!("Diagrama nuevo", "New diagram") },
+            ),
+            Target::Context(_) => (
+                name,
+                if exists {
+                    say!("Cambia el contexto del proyecto", "Changes the project's context")
+                } else {
+                    say!("Contexto nuevo del proyecto", "New project context")
+                },
+            ),
         }
     }
 
@@ -486,7 +528,12 @@ impl<'a> Tray<'a> {
     }
 
     fn same_as_seen(&self, tray: Origin, id: &str, seen: &str) -> Result<(Proposal, Found), Error> {
-        let changed = || Error::Proposal("La propuesta o el archivo cambió desde que lo viste. No toqué nada: revísalo otra vez.".into());
+        let changed = || {
+            Error::Proposal(say!(
+                "La propuesta o el archivo cambió desde que lo viste. No toqué nada: revísalo otra vez.",
+                "The proposal or the file changed since you saw it. Nothing was touched: review it again."
+            ))
+        };
         let shown = self.view(tray, id).ok_or_else(changed)?;
         let about = read_text(&self.inside(tray, id)?.join(ABOUT)).and_then(|l| toml::from_str(&l.text).ok()).ok_or_else(changed)?;
         let found = self.found(tray, about, shown.text.clone()).ok_or_else(changed)?;
@@ -545,9 +592,15 @@ impl<'a> Tray<'a> {
 /// Which file it changes: what was said, or what its name and its text tell.
 fn guess(new: &NewProposal) -> Result<Target, Error> {
     if let Some(t) = new.target {
-        let only = "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md`, `arquitectura.toml` o `contexto/nombre.md`";
+        let only = say!(
+            "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md`, `arquitectura.toml` o `contexto/nombre.md`",
+            "Proposals can only be for `piezas/name.md`, `prompts/name.md`, `INDICE.md`, `arquitectura.toml` or `contexto/name.md`"
+        );
         return Target::parse(t).ok_or_else(|| {
-            Error::Proposal(format!("No puedo proponer cambios a «{t}». {only}, con minúsculas sin acento, números y guiones."))
+            Error::Proposal(say!(
+                "No puedo proponer cambios a «{t}». {only}, con minúsculas sin acento, números y guiones.",
+                "Can't propose changes to `{t}`. {only}, in lowercase without accents, with numbers and hyphens."
+            ))
         });
     }
     let path = new.file.replace('\\', "/");
@@ -564,7 +617,10 @@ fn guess(new: &NewProposal) -> Result<Target, Error> {
         let title = Prompt::parse(new.text).map_err(Error::Invalid)?.title;
         return Ok(Target::Prompt(name.map_or_else(|| name_from(&title), String::from)));
     }
-    Err(Error::Proposal("No sé qué archivo quieres cambiar. Dilo con `--para`, por ejemplo `--para contexto/arquitectura.md`.".into()))
+    Err(Error::Proposal(say!(
+        "No sé qué archivo quieres cambiar. Dilo con `--target`, por ejemplo `--target contexto/arquitectura.md`.",
+        "Can't tell which file you want to change. Say it with `--target`, for example `--target contexto/arquitectura.md`."
+    )))
 }
 
 fn about_text(about: &About) -> Result<String, Error> {
@@ -576,5 +632,5 @@ fn line(text: &str) -> String {
 }
 
 fn save_error(e: std::io::Error) -> Error {
-    Error::Proposal(format!("No pude cambiar la bandeja de propuestas: {e}"))
+    Error::Proposal(say!("No pude cambiar la bandeja de propuestas: {e}", "Couldn't change the proposals tray: {e}"))
 }

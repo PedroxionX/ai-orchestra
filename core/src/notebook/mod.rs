@@ -15,6 +15,7 @@ pub use render::Values;
 pub use store::{Document, Kind, Notebooks, Origin, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
 pub use view::{NotebookView, PieceView, PromptView};
 
+use crate::language::say;
 use crate::model::Severity;
 use serde::Serialize;
 use std::fmt;
@@ -54,9 +55,9 @@ impl Diagnostic {
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.piece, self.line) {
-            (Some(p), Some(l)) => write!(f, "Pieza `{p}`, línea {l}: ")?,
-            (Some(p), None) => write!(f, "Pieza `{p}`: ")?,
-            (None, Some(l)) => write!(f, "Línea {l}: ")?,
+            (Some(p), Some(l)) => f.write_str(&say!("Pieza `{p}`, línea {l}: ", "Piece `{p}`, line {l}: "))?,
+            (Some(p), None) => f.write_str(&say!("Pieza `{p}`: ", "Piece `{p}`: "))?,
+            (None, Some(l)) => f.write_str(&say!("Línea {l}: ", "Line {l}: "))?,
             (None, None) => {}
         }
         write!(f, "{}", self.message)?;

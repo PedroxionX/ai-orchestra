@@ -164,6 +164,16 @@ fn without_a_logbook_the_first_row_creates_it() {
 }
 
 #[test]
+fn a_project_in_english_gets_its_own_in_english() {
+    let c = Case::new(None);
+    fs::create_dir_all(c.project.path().join(".ai-orchestra")).unwrap();
+    fs::write(c.project.path().join(".ai-orchestra/ajustes.toml"), "formato = 1\nidioma = \"en\"\n").unwrap();
+    c.save(&add(of(Origin::Project, "cambio"), "Done"));
+    assert!(c.log().starts_with("# Logbook\n") && c.log().ends_with(&format!("| 1 | 2026-12-22 | {LINK} | Done |  |  |\n")), "{}", c.log());
+    assert_eq!(c.rows()[0].cells[&LogField::Done], "Done");
+}
+
+#[test]
 fn it_adapts_to_how_each_one_is_written() {
     // Newest first, other titles, a column of its own, Windows line endings and nothing after the table.
     let own =

@@ -1,5 +1,6 @@
 //! The app's folders: where they are, what they were called before, and how to move them with permission.
 
+use crate::language::say;
 use crate::model::Error;
 use crate::notebook::Origin;
 use serde::{Deserialize, Serialize};
@@ -98,14 +99,22 @@ pub fn pending(whose: Origin, base: &Path) -> Option<Move> {
     let mut m = Move { whose, base: base.into(), files: vec![], blocked: None };
     match list(base, old) {
         Ok(files) => m.files = files.into_iter().map(|from| MovedFile { to: destination(whose, &from), from }).collect(),
-        Err(why) => m.blocked = Some(format!("{why} No moví nada: «{old}» sigue funcionando.")),
+        Err(why) => {
+            m.blocked = Some(say!("{why} No moví nada: «{old}» sigue funcionando.", "{why} Nothing was moved: `{old}` keeps working."))
+        }
     }
     if has_anything(&base.join(new)) {
         m.files.retain(|f| !same(base, f));
         m.blocked = Some(if m.files.is_empty() && m.blocked.is_none() {
-            format!("Existen «{old}» y «{new}». Uso la nueva, que ya tiene todo lo de la anterior. Puedes borrar «{old}».")
+            say!(
+                "Existen «{old}» y «{new}». Uso la nueva, que ya tiene todo lo de la anterior. Puedes borrar «{old}».",
+                "Both `{old}` and `{new}` exist. The new one is used, and it already has everything from the earlier one. You can delete `{old}`."
+            )
         } else {
-            format!("Existen «{old}» y «{new}». Uso la nueva y no toqué ninguna. Junta tú lo que falte y borra la anterior.")
+            say!(
+                "Existen «{old}» y «{new}». Uso la nueva y no toqué ninguna. Junta tú lo que falte y borra la anterior.",
+                "Both `{old}` and `{new}` exist. The new one is used and neither was touched. Bring together what is missing and delete the earlier one."
+            )
         });
     }
     Some(m)
@@ -114,7 +123,7 @@ pub fn pending(whose: Origin, base: &Path) -> Option<Move> {
 /// Why nothing can be written yet in the new folder: the project still uses the earlier one.
 pub(crate) fn must_move_first(root: &Path) -> Option<String> {
     let waiting = !root.join(FOLDER).exists() && pending(Origin::Project, root).is_some();
-    waiting.then(|| "Este proyecto todavía usa la carpeta con el nombre anterior. Primero múdala: la ventana lo ofrece al abrir el proyecto y, en la terminal, `ai-orchestra mudar`.".into())
+    waiting.then(|| say!("Este proyecto todavía usa la carpeta con el nombre anterior. Primero múdala: la ventana lo ofrece al abrir el proyecto y, en la terminal, `ai-orchestra migrate`.", "This project still uses the folder with its earlier name. Move it first: the window offers it when you open the project and, in the terminal, `ai-orchestra migrate`."))
 }
 
 fn destination(whose: Origin, from: &str) -> String {
@@ -126,16 +135,24 @@ fn destination(whose: Origin, from: &str) -> String {
 
 /// Every file inside, and the folders that have none. Shortcuts are not followed nor guessed.
 fn list(base: &Path, folder: &str) -> Result<Vec<String>, String> {
-    let shortcut = |path: &str| Err(format!("«{path}» es un acceso directo, y esos los tienes que mudar tú."));
+    let shortcut = |path: &str| {
+        Err(say!(
+            "«{path}» es un acceso directo, y esos los tienes que mudar tú.",
+            "`{path}` is a symlink, and you have to move those yourself."
+        ))
+    };
     if base.join(folder).is_symlink() {
         return shortcut(folder);
     }
-    let unreadable = |e: io::Error| format!("No puedo leer «{folder}»: {e}.");
+    let unreadable = |e: io::Error| say!("No puedo leer «{folder}»: {e}.", "Can't read `{folder}`: {e}.");
     let mut entries = fs::read_dir(base.join(folder)).and_then(Iterator::collect::<io::Result<Vec<_>>>).map_err(unreadable)?;
     entries.sort_by_key(fs::DirEntry::file_name);
     let mut found = vec![];
     for e in entries {
-        let name = e.file_name().into_string().map_err(|n| format!("No entiendo el nombre «{}».", n.to_string_lossy()))?;
+        let name = e
+            .file_name()
+            .into_string()
+            .map_err(|n| say!("No entiendo el nombre «{}».", "Can't understand the name `{}`.", n.to_string_lossy()))?;
         let path = format!("{folder}/{name}");
         let kind = e.file_type().map_err(unreadable)?;
         if kind.is_dir() {
@@ -163,16 +180,25 @@ pub fn accept(seen: &Move) -> Result<(), Error> {
         return Err(Error::Move(why));
     }
     if now.as_ref() != Some(seen) {
-        return Err(Error::Move("La carpeta cambió mientras la revisabas. No moví nada: vuelve a verla.".into()));
+        return Err(Error::Move(say!(
+            "La carpeta cambió mientras la revisabas. No moví nada: vuelve a verla.",
+            "The folder changed while you were reviewing it. Nothing was moved: look at it again."
+        )));
     }
     let (new, old) = names(seen.whose);
     let side = format!("{new}.nueva");
     let folder = seen.base.join(&side);
-    let failed = |e: io::Error| Error::Move(format!("No pude mudar «{old}»: {e}. Todo sigue donde estaba."));
+    let failed = |e: io::Error| {
+        Error::Move(say!(
+            "No pude mudar «{old}»: {e}. Todo sigue donde estaba.",
+            "Couldn't move `{old}`: {e}. Everything is still where it was."
+        ))
+    };
     fs::create_dir(&folder).map_err(|e| match e.kind() {
-        io::ErrorKind::AlreadyExists => {
-            Error::Move(format!("Ya existe «{side}», de un intento anterior. Revísala, bórrala y prueba otra vez."))
-        }
+        io::ErrorKind::AlreadyExists => Error::Move(say!(
+            "Ya existe «{side}», de un intento anterior. Revísala, bórrala y prueba otra vez.",
+            "`{side}` already exists, from an earlier attempt. Review it, delete it and try again."
+        )),
         _ => failed(e),
     })?;
     // Until it has its final name it is only a copy.
@@ -180,7 +206,7 @@ pub fn accept(seen: &Move) -> Result<(), Error> {
     let copied = copy(&seen.base, old, &side, &aside).and_then(|()| {
         let complete = aside.iter().all(|f| same(&seen.base, f)) && pending(seen.whose, &seen.base).as_ref() == Some(seen);
         if !complete {
-            return Err(io::Error::other("cambió mientras la copiaba"));
+            return Err(io::Error::other(say!("cambió mientras la copiaba", "it changed while it was being copied")));
         }
         // Only goes away if it is empty. Some systems do not rename over it.
         let _ = fs::remove_dir(seen.base.join(new));

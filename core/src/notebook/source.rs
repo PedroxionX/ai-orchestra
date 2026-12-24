@@ -1,6 +1,7 @@
 //! Reads the notebook's files: a TOML header between `+++`, then Markdown with `pieza` blocks.
 
 use super::{Diagnostic, FORMAT, is_purpose};
+use crate::language::say;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
 use toml::de::{DeTable, DeValue};
 
@@ -78,8 +79,11 @@ pub fn split(text: &str) -> Result<(&str, &str), Vec<Diagnostic>> {
     let missing = || {
         vec![Diagnostic::error(
             1,
-            "Falta el encabezado.",
-            format!("El archivo empieza con un renglón `+++`, luego `formato = {FORMAT}` y lo demás, y otro renglón `+++`."),
+            say!("Falta el encabezado.", "The header is missing."),
+            say!(
+                "El archivo empieza con un renglón `+++`, luego `formato = {FORMAT}` y lo demás, y otro renglón `+++`.",
+                "The file starts with a `+++` line, then `formato = {FORMAT}` and the rest, and another `+++` line."
+            ),
         )]
     };
     let rest = text.strip_prefix("+++\n").ok_or_else(missing)?;
@@ -98,16 +102,27 @@ pub fn split(text: &str) -> Result<(&str, &str), Vec<Diagnostic>> {
 /// Files made by a newer version must not be misread.
 fn check_format(header: &[Entry]) -> Result<(), Diagnostic> {
     let Some(e) = header.iter().find(|e| e.key == "formato") else {
-        return Err(Diagnostic::error(1, "Falta la versión del formato.", format!("Agrega `formato = {FORMAT}` al encabezado.")));
+        return Err(Diagnostic::error(
+            1,
+            say!("Falta la versión del formato.", "The format version is missing."),
+            say!("Agrega `formato = {FORMAT}` al encabezado.", "Add `formato = {FORMAT}` to the header."),
+        ));
     };
     match e.value {
         Raw::Number(FORMAT) => Ok(()),
         Raw::Number(n) if n > FORMAT => Err(Diagnostic::error(
             e.line,
-            format!("Usa el formato {n}, y esta versión entiende hasta el {FORMAT}."),
-            "Actualiza la aplicación para abrirlo.",
+            say!(
+                "Usa el formato {n}, y esta versión entiende hasta el {FORMAT}.",
+                "It uses format {n}, and this version understands up to {FORMAT}."
+            ),
+            say!("Actualiza la aplicación para abrirlo.", "Update the app to open it."),
         )),
-        _ => Err(Diagnostic::error(e.line, "La versión del formato no es válida.", format!("Escribe `formato = {FORMAT}`."))),
+        _ => Err(Diagnostic::error(
+            e.line,
+            say!("La versión del formato no es válida.", "The format version isn't valid."),
+            say!("Escribe `formato = {FORMAT}`.", "Write `formato = {FORMAT}`."),
+        )),
     }
 }
 
@@ -125,8 +140,8 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
                 if depth > 0 {
                     errors.push(Diagnostic::error(
                         line(range.start),
-                        "Una pieza no puede ir dentro de una lista o una cita.",
-                        "Ponla en su propio párrafo, pegada al margen.",
+                        say!("Una pieza no puede ir dentro de una lista o una cita.", "A piece can't go inside a list or a quote."),
+                        say!("Ponla en su propio párrafo, pegada al margen.", "Put it in its own paragraph, against the margin."),
                     ));
                 } else {
                     push_text(&mut found, &body[at..range.start]);
@@ -145,8 +160,8 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
             Event::Html(html) if html.trim_start().starts_with("```") && is_block(html.trim_start().trim_start_matches('`')) => {
                 errors.push(Diagnostic::error(
                     line(range.start),
-                    "Una pieza no puede ir dentro de HTML.",
-                    "Deja un renglón vacío antes y después de la pieza.",
+                    say!("Una pieza no puede ir dentro de HTML.", "A piece can't go inside HTML."),
+                    say!("Deja un renglón vacío antes y después de la pieza.", "Leave an empty line before and after the piece."),
                 ));
             }
             _ => {}
@@ -197,23 +212,29 @@ fn own(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
     if purpose.is_empty() {
         return Err(Diagnostic::error(
             line,
-            "Falta decir qué es esta pieza.",
-            "Escríbelo después de `pieza-propia`, por ejemplo: ```pieza-propia contexto",
+            say!("Falta decir qué es esta pieza.", "It doesn't say what this piece is."),
+            say!(
+                "Escríbelo después de `pieza-propia`, por ejemplo: ```pieza-propia contexto",
+                "Write it after `pieza-propia`, for example: ```pieza-propia contexto"
+            ),
         ));
     }
     if !is_purpose(purpose) {
         return Err(Diagnostic::error(
             line,
-            format!("`{purpose}` no sirve para decir qué es una pieza."),
-            "Usa minúsculas, números y guiones, como `terminado-cuando`.",
+            say!("`{purpose}` no sirve para decir qué es una pieza.", "`{purpose}` can't be used to say what a piece is."),
+            say!(
+                "Usa minúsculas, números y guiones, como `terminado-cuando`.",
+                "Use lowercase letters, numbers and hyphens, like `terminado-cuando`."
+            ),
         ));
     }
     let raw = raw.trim_end();
     let Some(text) = inside(raw) else {
         return Err(Diagnostic::error(
             line,
-            format!("La pieza propia `{purpose}` no se cierra."),
-            "Agrega un renglón con ``` después de su texto.",
+            say!("La pieza propia `{purpose}` no se cierra.", "The prompt's own piece `{purpose}` isn't closed."),
+            say!("Agrega un renglón con ``` después de su texto.", "Add a line with ``` after its text."),
         ));
     };
     Ok(Segment::Own(Own { purpose: purpose.into(), title, text: text.trim_matches('\n').trim_end().into(), raw: raw.into() }))
@@ -222,14 +243,18 @@ fn own(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
 fn block(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
     let (piece, shorthand) = words(info);
     if piece.is_empty() {
-        return Err(Diagnostic::error(line, "Falta el nombre de la pieza.", "Escríbelo después de `pieza`, por ejemplo: ```pieza mockups"));
+        return Err(Diagnostic::error(
+            line,
+            say!("Falta el nombre de la pieza.", "The name of the piece is missing."),
+            say!("Escríbelo después de `pieza`, por ejemplo: ```pieza mockups", "Write it after `pieza`, for example: ```pieza mockups"),
+        ));
     }
     let raw = raw.trim_end();
     let Some(values) = inside(raw) else {
         return Err(Diagnostic::error(
             line,
-            format!("La pieza `{piece}` no se cierra."),
-            "Agrega un renglón con ``` después de sus opciones.",
+            say!("La pieza `{piece}` no se cierra.", "The piece `{piece}` isn't closed."),
+            say!("Agrega un renglón con ``` después de sus opciones.", "Add a line with ``` after its options."),
         ));
     };
     Ok(Segment::Block(Block { piece: piece.into(), shorthand, values: table(values, line + 1)?, line, raw: raw.into() }))
@@ -242,12 +267,15 @@ fn table(text: &str, first_line: u32) -> Result<Vec<Entry>, Diagnostic> {
         let content = text.lines().nth(line as usize - 1).unwrap_or_default().trim();
         let at = first_line + line - 1;
         if e.message().contains("duplicate") {
-            Diagnostic::error(at, format!("Está repetido: `{content}`."), "Deja solo uno.")
+            Diagnostic::error(at, say!("Está repetido: `{content}`.", "Repeated: `{content}`."), say!("Deja solo uno.", "Leave only one."))
         } else {
             Diagnostic::error(
                 at,
-                format!("No entiendo `{content}`."),
-                "Revisa el signo `=`, las comillas, las comas y los corchetes. Los textos van entre comillas.",
+                say!("No entiendo `{content}`.", "Can't understand `{content}`."),
+                say!(
+                    "Revisa el signo `=`, las comillas, las comas y los corchetes. Los textos van entre comillas.",
+                    "Check the `=` sign, the quotes, the commas and the brackets. Texts go in quotes."
+                ),
             )
         }
     })?;

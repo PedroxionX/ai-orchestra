@@ -19,7 +19,7 @@
 
 Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por el proyecto: `CLAUDE.md`, `AGENTS.md`, reglas por carpeta. Es difícil saber cuáles lee, en qué orden y cuáles ignora. AI Orchestra lo muestra, avisa de lo que está roto y te ayuda a escribir mejores encargos.
 
-Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra actualizar`, para buscar y descargar una versión nueva.
+Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra update`, para buscar y descargar una versión nueva.
 
 > [!NOTE]
 > Es una versión temprana. Está probada solo en Linux (Fedora, x86_64) y la aplicación está en español.
@@ -45,20 +45,20 @@ En Linux x86_64, descarga el archivo `.tar.gz` de la [última versión](https://
 ```sh
 tar -xzf ai-orchestra-*.tar.gz
 cd ai-orchestra-*/
-./instalar.sh
+./install.sh
 ```
 
 Se instala en tu carpeta de usuario, sin contraseña, y no necesita Rust ni Node. Pide glibc 2.34 o más nueva y, para la ventana, WebKitGTK 4.1; si falta, el instalador te dice cómo agregarlo.
 
-Para actualizarlo: `ai-orchestra actualizar`. Te dice qué cambia antes de instalar.
+Para actualizarlo: `ai-orchestra update`. Te dice qué cambia antes de instalar.
 
-Para quitarlo: `./instalar.sh --quitar`. Tus prompts y piezas se quedan.
+Para quitarlo: `./install.sh --uninstall`. Tus prompts y piezas se quedan.
 
 En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
 
 ## Primeros pasos
 
-1. Abre **AI Orchestra** desde el menú de aplicaciones, o con `ai-orchestra-ventana`.
+1. Abre **AI Orchestra** desde el menú de aplicaciones, o con `ai-orchestra-window`.
 2. Elige la carpeta de un proyecto. Se abre en solo lectura.
 3. A la derecha verás lo que recibe un agente y los problemas encontrados.
 4. En **Cuaderno**, escribe tu encargo, agrega piezas y copia el resultado para tu agente.
@@ -67,17 +67,17 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 
 ## El comando
 
-`ai-orchestra` hace casi todo lo mismo desde la terminal, para ti y para los agentes. Estos son los más usados; `ai-orchestra ayuda` muestra todos.
+`ai-orchestra` hace casi todo lo mismo desde la terminal, para ti y para los agentes. Estos son los más usados; `ai-orchestra help` muestra todos. La terminal habla en inglés; lo que escribe en tu proyecto, en español o en inglés, según el ajuste `idioma`.
 
 | Orden | Qué hace |
 |---|---|
-| `ai-orchestra mapa` | Qué hay en una carpeta y qué instrucciones recibe ahí un agente |
-| `ai-orchestra init` | Prepara el proyecto, si aceptas lo que te muestra |
-| `ai-orchestra piezas` | Las piezas que hay y sus opciones |
-| `ai-orchestra armar prompt.md` | El texto final de un prompt |
-| `ai-orchestra proponer pieza.md --motivo "…"` | Deja un cambio en la bandeja para que una persona decida |
-| `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea |
-| `ai-orchestra actualizar` | Busca una versión nueva y la instala, si aceptas |
+| `ai-orchestra map` | Qué hay en una carpeta y qué instrucciones recibe ahí un agente |
+| `ai-orchestra init` | Prepara el proyecto, si aceptas lo que te muestra. Con `--lang en`, sus documentos van en inglés |
+| `ai-orchestra pieces` | Las piezas que hay y sus opciones |
+| `ai-orchestra build prompt.md` | El texto final de un prompt |
+| `ai-orchestra propose pieza.md --reason "…"` | Deja un cambio en la bandeja para que una persona decida |
+| `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea |
+| `ai-orchestra update` | Busca una versión nueva y la instala, si aceptas |
 
 Un prompt es un archivo Markdown con bloques de pieza:
 
@@ -142,4 +142,4 @@ Lo que falta: probar en Windows y Mac, y la versión web.
 
 ## Licencia
 
-[Apache 2.0](LICENSE). Puedes usarla, cambiarla y compartirla conservando los avisos. Las licencias de las bibliotecas que incluye van dentro del instalador, en `LICENCIAS-DE-TERCEROS.txt`.
+[Apache 2.0](LICENSE). Puedes usarla, cambiarla y compartirla conservando los avisos. Las licencias de las bibliotecas que incluye van dentro del instalador, en `THIRD-PARTY-LICENSES.txt`.

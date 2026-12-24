@@ -54,7 +54,7 @@ const all = [...crates().sort(byName), ...packages().sort(byName)];
 const groups = new Map();
 for (const p of all) for (const t of texts(p)) groups.set(t, [...(groups.get(t) ?? []), p]);
 
-const out = ["AI Orchestra incluye estas bibliotecas de otras personas. Cada una conserva su licencia.", "El código de cada una está en la dirección que la acompaña.", ""];
+const out = ["AI Orchestra includes these libraries by other people. Each one keeps its own license.", "The code of each one is at the address next to it.", ""];
 for (const [text, users] of groups) {
   out.push(line);
   for (const p of new Map(users.map((u) => [`${u.name} ${u.version}`, u])).values()) {

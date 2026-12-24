@@ -2,6 +2,7 @@
 //! it; the app reads it and changes a single row, only after showing it.
 
 use crate::files;
+use crate::language::say;
 use crate::model::Error;
 use crate::notebook::{Notebooks, Origin, is_name, name_from};
 use crate::project::Project;
@@ -10,11 +11,18 @@ use std::collections::BTreeMap;
 use ts_rs::TS;
 
 const FILE: &str = "BITACORA.md";
-const NEW: &str = "# Bitácora
+const NEW_SPANISH: &str = "# Bitácora
 
 Qué se pidió y qué se hizo. Lo más nuevo va al final.
 
 | N.º | Fecha | Qué pidió | Qué se hizo | Commit | Notas |
+|---|---|---|---|---|---|
+";
+const NEW_ENGLISH: &str = "# Logbook
+
+What was asked and what was done. The newest goes last.
+
+| No. | Date | What was asked | What was done | Commit | Notes |
 |---|---|---|---|---|---|
 ";
 
@@ -32,12 +40,12 @@ pub enum LogField {
 
 /// What a column may be called, written the way `name_from` leaves it.
 const TITLES: [(LogField, &[&str]); 6] = [
-    (LogField::Number, &["n-o", "n", "no", "num", "numero"]),
-    (LogField::Date, &["fecha", "dia"]),
-    (LogField::Asked, &["que-pidio", "que-se-pidio", "prompt", "encargo"]),
-    (LogField::Done, &["que-se-hizo", "que-hizo", "resultado"]),
+    (LogField::Number, &["n-o", "n", "no", "num", "numero", "number"]),
+    (LogField::Date, &["fecha", "dia", "date", "day"]),
+    (LogField::Asked, &["que-pidio", "que-se-pidio", "prompt", "encargo", "what-was-asked", "asked", "request"]),
+    (LogField::Done, &["que-se-hizo", "que-hizo", "resultado", "what-was-done", "done", "result"]),
     (LogField::Commit, &["commit", "commits"]),
-    (LogField::Notes, &["notas", "nota"]),
+    (LogField::Notes, &["notas", "nota", "notes", "note"]),
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -126,7 +134,7 @@ pub fn view(p: &Project, n: &Notebooks) -> LogbookView {
         Ok(found) => found,
         Err(e) => return LogbookView { path: FILE.into(), exists: true, table: None, problem: Some(e.to_string()) },
     };
-    let text_now = text.as_deref().unwrap_or(NEW);
+    let text_now = text.as_deref().unwrap_or(new(p));
     let table = Table::find(text_now).map(|t| {
         let known: Vec<(PromptRef, String)> = prompts(n);
         let mut rows: Vec<LogRow> = t.rows.iter().map(|&at| t.row(at, &known)).collect();
@@ -154,19 +162,24 @@ pub fn save(p: &Project, n: &Notebooks, change: &LogChange, seen: &LogPlan) -> R
         return Err(Error::Unavailable(now.path));
     }
     let written = if now.whole.is_some() { files::create(&path, &text) } else { files::edit(&path, &text) };
-    written.map_err(|e| Error::Logbook(format!("No pude guardar `{}`: {e}", now.path)))
+    written.map_err(|e| Error::Logbook(say!("No pude guardar `{}`: {e}", "Couldn't save `{}`: {e}", now.path)))
 }
 
 /// Marks a prompt as used: its exact text stays in this computer and its row in the logbook.
 pub fn mark(p: &Project, n: &Notebooks, change: &LogChange, seen: &LogPlan, text: &str, when: &str) -> Result<(), Error> {
     let (LogChange::Add { prompt, .. } | LogChange::Link { prompt, .. }) = change else {
-        return Err(Error::Logbook("Ese cambio no usa un prompt.".into()));
+        return Err(Error::Logbook(say!("Ese cambio no usa un prompt.", "That change doesn't use a prompt.")));
     };
     if plan(p, n, change)? != *seen {
         return Err(Error::ChangedOutside(seen.path.clone()));
     }
     let copy = n.mark_used(prompt.origin, &prompt.name, text, when)?;
     save(p, n, change, seen).inspect_err(|_| n.forget_used(prompt.origin, &copy))
+}
+
+/// What it starts with.
+fn new(p: &Project) -> &'static str {
+    p.language().of(NEW_SPANISH, NEW_ENGLISH)
 }
 
 /// The file and its text. `None` if there is none yet.
@@ -186,7 +199,7 @@ fn find(p: &Project) -> Result<(String, Option<String>), Error> {
 
 fn work_out(p: &Project, n: &Notebooks, change: &LogChange) -> Result<(LogPlan, String), Error> {
     let (path, current) = find(p)?;
-    let text = current.as_deref().unwrap_or(NEW);
+    let text = current.as_deref().unwrap_or(new(p));
     let table = Table::find(text).ok_or_else(|| Error::Logbook(not_understood(&path)))?;
     let mut lines: Vec<String> = table.lines.iter().map(|l| l.to_string()).collect();
     let place = |row: &str| table.rows.iter().copied().find(|&at| bare(table.lines[at]) == row).ok_or(Error::ChangedOutside(path.clone()));
@@ -348,7 +361,10 @@ impl<'a> Table<'a> {
 }
 
 fn not_understood(path: &str) -> String {
-    format!("No entiendo la tabla de `{path}`: necesito columnas de fecha, qué pidió y qué se hizo.")
+    say!(
+        "No entiendo la tabla de `{path}`: necesito columnas de fecha, qué pidió y qué se hizo.",
+        "Can't understand the table in `{path}`: it needs columns for the date, what was asked and what was done."
+    )
 }
 
 fn bare(line: &str) -> &str {

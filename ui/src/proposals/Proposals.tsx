@@ -116,7 +116,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
           <section className="sheet p-6" aria-label="Propuestas">
             <h1 className="title">No hay propuestas</h1>
             <p className="mt-1.5 text-soft">Cuando un agente quiera cambiar una pieza, un prompt, el índice o el contexto, su versión llega aquí para que la compares con la tuya. La deja con este comando:</p>
-            <p className="mt-2"><code className="selectable">ai-orchestra proponer archivo.md --motivo "…"</code></p>
+            <p className="mt-2"><code className="selectable">ai-orchestra propose archivo.md --reason "…"</code></p>
             {elsewhere && <div className="mt-2 -ml-3">{elsewhere}</div>}
           </section>
         )}

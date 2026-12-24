@@ -22,65 +22,73 @@ const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 
 #[test]
 fn lists_the_pieces_of_both_notebooks() {
-    let (out, _, code) = run(&["piezas"], "");
+    let (out, _, code) = run(&["pieces"], "");
     assert_eq!(code, 0);
-    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  Qué es: entrega\n  cantidad: un número de 2 a 6; obligatoria; puede ir junto al nombre\n"), "{out}");
-    assert!(out.contains("limites (del proyecto): Qué no se toca en Mirador"), "{out}");
+    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  What it is: entrega\n  cantidad: a number from 2 to 6; required; can go next to the name\n"), "{out}");
+    assert!(out.contains("limites (project): Qué no se toca en Mirador"), "{out}");
     assert!(!out.contains("limites (personal)"));
-    let (out, _, _) = run(&["piezas", "mockups", "--json"], "");
+    let (out, _, _) = run(&["pieces", "mockups", "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(data["piezas"][0]["opciones"][0]["tipo"], "numero");
-    assert_eq!(data["piezas"][0]["proposito"], "entrega");
-    assert_eq!(run(&["piezas", "nada"], "").2, 1);
+    assert_eq!(data["pieces"][0]["options"][0]["type"], "numero");
+    assert_eq!(data["pieces"][0]["purpose"], "entrega");
+    assert_eq!(run(&["pieces", "nada"], "").2, 1);
 }
 
 #[test]
 fn assembles_the_same_text_as_the_core() {
-    let (out, _, code) = run(&["armar", PROMPT], "");
+    let (out, _, code) = run(&["build", PROMPT], "");
     assert_eq!(code, 0);
     assert!(out.starts_with("<tarea>\nRediseña la pantalla") && out.ends_with("sin ayuda.\n</terminado-cuando>\n"), "{out}");
-    let (plain, _, code) = run(&["armar", PROMPT, "--solo-texto"], "");
+    let (plain, _, code) = run(&["build", PROMPT, "--plain"], "");
     assert_eq!(code, 0);
     assert!(plain.starts_with("Rediseña la pantalla") && plain.ends_with("sin ayuda.\n") && !plain.contains('<'), "{plain}");
-    for (args, text) in [(&["armar", PROMPT, "--json"][..], out), (&["armar", PROMPT, "--json", "--solo-texto"], plain)] {
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&run(args, "").0).unwrap()["texto"], text);
+    for (args, text) in [(&["build", PROMPT, "--json"][..], out), (&["build", PROMPT, "--json", "--plain"], plain)] {
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&run(args, "").0).unwrap()["text"], text);
     }
 }
 
 #[test]
 fn says_what_to_fix() {
-    assert_eq!(run(&["validar", PROMPT], ""), ("El prompt está bien. Usa: mockups, limites, terminado-cuando.\n".into(), String::new(), 0));
+    assert_eq!(
+        run(&["validate", PROMPT], ""),
+        ("The prompt is right. Uses: mockups, limites, terminado-cuando.\n".into(), String::new(), 0)
+    );
     let bad = format!("{HEAD}```pieza mockups\n```\n");
-    let expected = "Línea 5: A `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 2`.\n";
-    assert_eq!(run(&["validar", "-"], &bad), (expected.into(), String::new(), 1));
+    let expected = "Line 5: `mockups` is missing `cantidad`. Add, for example, `cantidad = 2`.\n";
+    assert_eq!(run(&["validate", "-"], &bad), (expected.into(), String::new(), 1));
     // The final text goes alone to the output, so a mistake is never saved as if it were one.
-    assert_eq!(run(&["armar", "-"], &bad), (String::new(), expected.into(), 1));
-    let (out, _, code) = run(&["validar", "-", "--json"], &bad);
-    assert_eq!((serde_json::from_str::<serde_json::Value>(&out).unwrap()["errores"][0]["linea"].as_u64(), code), (Some(5), 1));
-    assert_eq!(run(&["validar", ".ai-orchestra/cuaderno/piezas/limites.md"], "").2, 0);
+    assert_eq!(run(&["build", "-"], &bad), (String::new(), expected.into(), 1));
+    let (out, _, code) = run(&["validate", "-", "--json"], &bad);
+    assert_eq!((serde_json::from_str::<serde_json::Value>(&out).unwrap()["errors"][0]["line"].as_u64(), code), (Some(5), 1));
+    assert_eq!(run(&["validate", ".ai-orchestra/cuaderno/piezas/limites.md"], "").2, 0);
 }
 
 #[test]
 fn shows_what_the_explorer_shows() {
-    let (out, _, code) = run(&["mapa", "servicios/reservas"], "");
+    let (out, _, code) = run(&["map", "servicios/reservas"], "");
     assert_eq!(code, 0);
     assert!(out.contains("servicios/reservas/CLAUDE.md"), "{out}");
-    let (out, _, _) = run(&["mapa", "servicios/reservas", "--json"], "");
+    let (out, _, _) = run(&["map", "servicios/reservas", "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(data["carpeta"], "servicios/reservas");
-    assert_eq!(data["instrucciones"][0]["ruta"], "CLAUDE.md");
+    assert_eq!(data["folder"], "servicios/reservas");
+    assert_eq!(data["instructions"][0]["path"], "CLAUDE.md");
 }
 
 #[test]
 fn explains_an_order_it_does_not_understand() {
-    for args in [&["hacer"][..], &["armar"], &["armar", "a", "b"], &["--raro"], &["piezas", "--proyecto"], &["mapa", "--solo-texto"]] {
+    for args in [&["do"][..], &["build"], &["build", "a", "b"], &["--odd"], &["pieces", "--project"], &["map", "--plain"]] {
         let (out, err, code) = run(args, "");
-        assert!(out.is_empty() && err.contains("ai-orchestra ayuda") && code == 2, "{args:?} {err}");
+        assert!(out.is_empty() && err.contains("ai-orchestra help") && code == 2, "{args:?} {err}");
     }
-    assert_eq!(run(&["ayuda"], "").2, 0);
+    assert_eq!(run(&["help"], "").2, 0);
+    // Whoever follows an old guide is told the new name.
+    for (args, now) in [(&["proponer", "x.md"][..], "propose"), (&["pieces", "--proyecto", "."], "--project")] {
+        let (out, err, code) = run(args, "");
+        assert!(out.is_empty() && err.contains(&format!("It's now `{now}`.")) && code == 2, "{err}");
+    }
     let version = format!("ai-orchestra {}\n", env!("CARGO_PKG_VERSION"));
     assert_eq!(run(&["--version"], ""), (version, String::new(), 0));
-    assert_eq!(run(&["armar", "no-existe.md"], ""), (String::new(), "No encuentro el archivo «no-existe.md».\n".into(), 1));
+    assert_eq!(run(&["build", "no-existe.md"], ""), (String::new(), "There is no file `no-existe.md`.\n".into(), 1));
 }
 
 #[test]
@@ -98,16 +106,16 @@ fn without_a_person_to_answer_it_only_shows_what_it_would_move() {
         let o = c.stdin(Stdio::null()).output().unwrap();
         (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
     };
-    let (out, err, code) = run(&["mudar"]);
+    let (out, err, code) = run(&["migrate"]);
     assert!(out.contains("  .cuaderno/prompts/x.md\n    → .ai-orchestra/cuaderno/prompts/x.md\n"), "{out}");
-    assert!(out.contains("cuaderno/state.toml") && out.contains("una persona ejecuta `ai-orchestra mudar`"), "{out}");
+    assert!(out.contains("cuaderno/state.toml") && out.contains("a person runs `ai-orchestra migrate`"), "{out}");
     assert_eq!((err.as_str(), code), ("", 0));
-    let data: serde_json::Value = serde_json::from_str(&run(&["mudar", "--json"]).0).unwrap();
-    assert_eq!(data["carpetas"][1]["archivos"][0]["a"], ".ai-orchestra/cuaderno/prompts/x.md");
+    let data: serde_json::Value = serde_json::from_str(&run(&["migrate", "--json"]).0).unwrap();
+    assert_eq!(data["folders"][1]["files"][0]["to"], ".ai-orchestra/cuaderno/prompts/x.md");
     // The earlier folder keeps working, and the text goes alone to the output.
-    let (out, err, code) = run(&["armar", ".cuaderno/prompts/x.md"]);
+    let (out, err, code) = run(&["build", ".cuaderno/prompts/x.md"]);
     assert_eq!((out.as_str(), code), ("<tarea>\nHola.\n</tarea>\n", 0));
-    assert_eq!(err.matches("`ai-orchestra mudar`").count(), 2, "{err}");
+    assert_eq!(err.matches("`ai-orchestra migrate`").count(), 2, "{err}");
     assert!(!d.path().join("p/.ai-orchestra").exists() && !d.path().join("data/ai-orchestra").exists());
 }
 
@@ -125,12 +133,21 @@ fn without_a_person_to_answer_it_only_shows_what_it_would_prepare() {
     };
     let (out, err, code) = run(&["init"]);
     assert_eq!((err.as_str(), code), ("", 0));
-    assert!(out.contains(".ai-orchestra/INDICE.md (nuevo): Dónde trabajar, por tarea\n  | # Dónde trabajar\n"), "{out}");
+    assert!(out.contains(".ai-orchestra/INDICE.md (new): Where to work, by task\n  | # Dónde trabajar\n"), "{out}");
     assert!(out.contains("  | Qué es.\n  |\n+ | Antes de cambiar algo, busca tu tarea en"), "{out}");
-    assert!(out.contains("No escribí nada.") && out.contains("Copia este encargo"), "{out}");
+    assert!(out.contains("Nothing was written.") && out.contains("Copy this and paste it"), "{out}");
     let data: serde_json::Value = serde_json::from_str(&run(&["init", "--json"]).0).unwrap();
-    assert_eq!((&data["archivos"][0]["nuevo"], &data["archivos"][1]["lineas_nuevas"]), (&true.into(), &serde_json::json!([5, 7])));
+    assert_eq!((&data["files"][0]["new"], &data["files"][1]["new_lines"]), (&true.into(), &serde_json::json!([5, 7])));
     assert_eq!(run(&["init", "algo"]).2, 2);
+    // The terminal always speaks English; what it writes follows the project, or what is asked.
+    let (out, _, _) = run(&["init", "--lang", "en"]);
+    assert!(
+        out.contains(".ai-orchestra/ajustes.toml (new): ")
+            && out.contains("  | idioma = \"en\"\n")
+            && out.contains("  | # Where to work\n"),
+        "{out}"
+    );
+    assert_eq!((run(&["init", "--lang", "fr"]).2, run(&["init", "--lang"]).2, run(&["pieces", "--lang", "en"]).2), (2, 2, 2));
     assert_eq!(std::fs::read_to_string(d.path().join("p/AGENTS.md")).unwrap(), "# Hola\n\nQué es.\n");
     assert!(!d.path().join("p/.ai-orchestra").exists() && !d.path().join("data").exists());
 }
@@ -152,46 +169,46 @@ fn proposes_without_touching_the_original() {
         let o = c.output().unwrap();
         (String::from_utf8(o.stdout).unwrap() + &String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
     };
-    assert_eq!(run(&["propuestas"]), ("No hay propuestas.\n".into(), 0));
-    let (out, code) = run(&["proponer", "../tope.md"]);
-    assert!(code == 2 && out.contains("--motivo"), "{out}");
-    assert_eq!(run(&["validar", "../tope.md", "--motivo", "x"]).1, 2);
-    assert_eq!(run(&["proponer", "../mala.md", "--motivo", "x"]).1, 1);
+    assert_eq!(run(&["proposals"]), ("There are no proposals.\n".into(), 0));
+    let (out, code) = run(&["propose", "../tope.md"]);
+    assert!(code == 2 && out.contains("--reason"), "{out}");
+    assert_eq!(run(&["validate", "../tope.md", "--reason", "x"]).1, 2);
+    assert_eq!(run(&["propose", "../mala.md", "--reason", "x"]).1, 1);
     assert!(!d.path().join("p/.ai-orchestra/cuaderno/propuestas").exists() && !d.path().join("data").exists());
 
-    let (out, code) = run(&["proponer", "../tope.md", "--motivo", "Tres es poco", "--autor", "Un agente"]);
+    let (out, code) = run(&["propose", "../tope.md", "--reason", "Tres es poco", "--author", "Un agente"]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(
         out,
-        "Está en la bandeja del proyecto: cambia una pieza que nadie usa todavía, «tope».\nNo cambié el original. Una persona lo revisa en AI Orchestra, en Propuestas.\n"
+        "It's in the project's tray: changes a piece that nobody uses yet, \"tope\".\nThe original wasn't changed. A person reviews it in AI Orchestra, in Propuestas.\n"
     );
     assert_eq!(std::fs::read_to_string(d.path().join("p/.ai-orchestra/cuaderno/piezas/tope.md")).unwrap(), piece(3));
     write("p/.ai-orchestra/cuaderno/prompts/a.md", "+++\nformato = 1\ntitulo = \"A\"\n+++\n\n```pieza tope\n```\n");
     write("tope.md", &piece(5).replace("+++\n\n", "\n[opciones.n]\ntipo = \"numero\"\nobligatoria = true\n+++\n\n{{n}} "));
-    let (out, code) = run(&["proponer", "../tope.md", "--motivo", "x"]);
-    assert!(code == 0 && out.contains("Aviso: si se acepta, deja de funcionar el prompt «A». "), "{out}");
+    let (out, code) = run(&["propose", "../tope.md", "--reason", "x"]);
+    assert!(code == 0 && out.contains("Warning: if accepted, the prompt \"A\" stops working. "), "{out}");
     std::fs::remove_dir_all(d.path().join("p/.ai-orchestra/cuaderno/propuestas/tope-2")).unwrap();
-    let (out, _) = run(&["propuestas"]);
-    assert!(out.contains("  Quién: Un agente\n  Por qué: Tres es poco\n  Estado: espera a que una persona la revise\n"), "{out}");
-    let data: serde_json::Value = serde_json::from_str(&run(&["propuestas", "--json"]).0).unwrap();
+    let (out, _) = run(&["proposals"]);
+    assert!(out.contains("  Who: Un agente\n  Why: Tres es poco\n  State: waiting for a person to review it\n"), "{out}");
+    let data: serde_json::Value = serde_json::from_str(&run(&["proposals", "--json"]).0).unwrap();
     assert_eq!(
-        (&data["propuestas"][0]["archivo"], &data["propuestas"][0]["cambios"]),
+        (&data["proposals"][0]["file"], &data["proposals"][0]["changes"]),
         (&".ai-orchestra/cuaderno/piezas/tope.md".into(), &1.into())
     );
 }
 
 #[test]
 fn shows_the_architecture_and_how_to_make_it() {
-    let (out, _, code) = run(&["arquitectura"], "");
+    let (out, _, code) = run(&["architecture"], "");
     assert!(code == 0 && out.contains("→ Tarifas: pregunta el precio"), "{out}");
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("AGENTS.md"), "# Guía\n").unwrap();
     let project = folder.path().to_str().unwrap();
-    let (out, _, code) = run(&["arquitectura", "--proyecto", project], "");
-    assert!(code == 0 && out.contains("todavía no tiene diagrama") && out.contains("proponer arquitectura.toml"), "{out}");
-    let (out, _, _) = run(&["arquitectura", "--proyecto", project, "--json"], "");
+    let (out, _, code) = run(&["architecture", "--project", project], "");
+    assert!(code == 0 && out.contains("has no architecture diagram yet") && out.contains("propose arquitectura.toml"), "{out}");
+    let (out, _, _) = run(&["architecture", "--project", project, "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert!(data["arquitectura"].is_null() && data["encargo"].is_string(), "{out}");
+    assert!(data["architecture"].is_null() && data["assignment"].is_string(), "{out}");
 }
 
 #[test]
@@ -200,17 +217,17 @@ fn shows_the_structure_of_a_file() {
         env!("CARGO_MANIFEST_DIR"),
         "/../examples/central-reservas-mirador/servicios/reservas/src/main/java/mx/mirador/reservas/ReservaService.java"
     );
-    let (out, _, code) = run(&["estructura", file], "");
+    let (out, _, code) = run(&["structure", file], "");
     assert!(
-        code == 0 && out.starts_with("servicios/reservas/") && out.contains("    9   + método cancelar(UUID, String): Reembolso\n"),
+        code == 0 && out.starts_with("servicios/reservas/") && out.contains("    9   + method cancelar(UUID, String): Reembolso\n"),
         "{out}"
     );
-    let (out, _, _) = run(&["estructura", file, "--json"], "");
+    let (out, _, _) = run(&["structure", file, "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(data["estructura"][0]["contiene"][4]["visibilidad"], "protegido", "{out}");
+    assert_eq!(data["structure"][0]["contains"][4]["visibility"], "protected", "{out}");
     let guide = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/central-reservas-mirador/AGENTS.md");
-    assert_eq!(run(&["estructura", guide], "").2, 1);
-    assert_eq!(run(&["estructura"], "").2, 2);
+    assert_eq!(run(&["structure", guide], "").2, 1);
+    assert_eq!(run(&["structure"], "").2, 2);
 }
 
 /// Runs it as if it were installed in `home`, with a `curl` that answers what GitHub would say. It never uses the network.
@@ -236,24 +253,24 @@ fn without_a_person_to_answer_it_only_says_what_would_be_updated() {
     let home = tempfile::tempdir().unwrap();
     let this = env!("CARGO_PKG_VERSION");
     let page = |v: &str| format!("printf https://github.com/PedroxionX/ai-orchestra/releases/tag/v{v}");
-    let (out, err, code) = update(home.path(), &["actualizar"], &page("99.0.0"));
+    let (out, err, code) = update(home.path(), &["update"], &page("99.0.0"));
     assert_eq!((err.as_str(), code), ("", 0));
     assert!(
-        out.starts_with(&format!("Tienes la {this} y ya está la 99.0.0.\n\n99.0.0 (hoy)\n\n- Algo nuevo.\n\nNo instalé nada.")),
+        out.starts_with(&format!("You have {this}, and 99.0.0 is out.\n\n99.0.0 (hoy)\n\n- Algo nuevo.\n\nNothing was installed.")),
         "{out}"
     );
     assert!(!out.contains("Viejo"), "{out}");
 
-    let (out, _, _) = update(home.path(), &["actualizar", "--json"], &page("99.0.0"));
+    let (out, _, _) = update(home.path(), &["update", "--json"], &page("99.0.0"));
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!((&data["hay_nueva"], &data["ultima"], &data["impedimento"]), (&true.into(), &"99.0.0".into(), &serde_json::Value::Null));
+    assert_eq!((&data["newer"], &data["latest"], &data["blocked"]), (&true.into(), &"99.0.0".into(), &serde_json::Value::Null));
 
     // The same one, or an older one: it never goes back.
     for v in [this, "0.0.1"] {
-        assert_eq!(update(home.path(), &["actualizar"], &page(v)).0, format!("Tienes la {this}. En GitHub no hay una más nueva.\n"));
+        assert_eq!(update(home.path(), &["update"], &page(v)).0, format!("You have {this}. There is no newer one on GitHub.\n"));
     }
-    let (out, err, code) = update(home.path(), &["actualizar"], "exit 6");
+    let (out, err, code) = update(home.path(), &["update"], "exit 6");
     assert_eq!((out.as_str(), code), ("", 1));
-    assert!(err.contains("No pude conectarme con GitHub"), "{err}");
-    assert!(update(home.path(), &["actualizar"], "printf https://example.com/otra").2 == 1);
+    assert!(err.contains("Couldn't connect to GitHub"), "{err}");
+    assert!(update(home.path(), &["update"], "printf https://example.com/otra").2 == 1);
 }

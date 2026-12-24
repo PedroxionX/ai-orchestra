@@ -41,7 +41,7 @@ pub fn latest() -> Result<Version, String> {
     let page = curl(&["-o", "/dev/null", "-w", "%{url_effective}", "--max-time", "30", &format!("{REPOSITORY}/releases/latest")])?;
     let page = String::from_utf8_lossy(&page);
     let version = page.rsplit_once("/releases/tag/v").and_then(|(_, v)| Version::parse(v.trim()));
-    version.ok_or_else(|| format!("GitHub no dijo cuál es la última versión. Puedes verla en {REPOSITORY}/releases"))
+    version.ok_or_else(|| format!("GitHub didn't say which version is the latest. You can see it at {REPOSITORY}/releases"))
 }
 
 /// What the history of `to` says about each version after `from`. Empty if it cannot be read: it is not needed to update.
@@ -71,12 +71,12 @@ fn between(history: &str, from: Version, to: Version) -> String {
 pub fn blocked(new: Version) -> Option<String> {
     let page = new.page();
     if !cfg!(target_os = "linux") {
-        return Some(format!("Aquí todavía no se actualiza sola. La versión nueva está en {page}"));
+        return Some(format!("It can't update itself here yet. The new version is at {page}"));
     }
     let same = |a: PathBuf, b: PathBuf| a.canonicalize().ok().is_some_and(|a| Some(a) == b.canonicalize().ok());
     let installed = installed().zip(std::env::current_exe().ok()).is_some_and(|(a, b)| same(a, b));
     (!installed).then(|| {
-        format!("Esta copia no la puso el instalador, así que no la cambio. Si la compilaste desde el repositorio, usa `git pull` y vuelve a compilar. Para instalarla: {page}")
+        format!("The installer didn't put this copy here, so it won't be replaced. If you built it from the repository, use `git pull` and build it again. To install it: {page}")
     })
 }
 
@@ -86,40 +86,40 @@ fn installed() -> Option<PathBuf> {
 
 /// Downloads the installer, checks that it arrived whole and runs it. Until then, nothing installed is touched.
 pub fn install(new: Version) -> Result<(), String> {
-    let folder = tempfile::tempdir().map_err(|e| format!("No pude crear una carpeta temporal: {e}"))?;
+    let folder = tempfile::tempdir().map_err(|e| format!("Couldn't create a temporary folder: {e}"))?;
     let name = format!("ai-orchestra-{new}-linux-{}", std::env::consts::ARCH);
     let file = format!("{name}.tar.gz");
     let address = format!("{REPOSITORY}/releases/download/v{new}");
-    let by_hand = format!("Tu versión sigue igual. Puedes descargarla a mano en {}", new.page());
+    let by_hand = format!("Your version stays the same. You can download the new one by hand at {}", new.page());
 
     let sums = curl(&["--max-time", "30", &format!("{address}/{SUMS}")]).map_err(|e| format!("{e} {by_hand}"))?;
     let sums = String::from_utf8_lossy(&sums);
-    let expected = sum_of(&sums, &file)
-        .ok_or_else(|| format!("La {new} no tiene instalador para tu computadora ({}). {by_hand}", std::env::consts::ARCH))?;
+    let expected =
+        sum_of(&sums, &file).ok_or_else(|| format!("{new} has no installer for your computer ({}). {by_hand}", std::env::consts::ARCH))?;
     let path = folder.path().join(&file);
     let to = path.to_string_lossy();
     // Without a limit for the whole download, only for one that stops moving.
     curl(&["--speed-limit", "1000", "--speed-time", "30", "-o", &to, &format!("{address}/{file}")])
         .map_err(|e| format!("{e} {by_hand}"))?;
-    let data = fs::read(&path).map_err(|e| format!("No pude leer lo que descargué: {e}. {by_hand}"))?;
+    let data = fs::read(&path).map_err(|e| format!("Couldn't read the download: {e}. {by_hand}"))?;
     if fingerprint(&data) != expected {
-        return Err(format!("Lo que descargué no es igual a lo publicado, así que no lo instalé. {by_hand}"));
+        return Err(format!("The download isn't the same as what was published, so it wasn't installed. {by_hand}"));
     }
     let unpacked = Command::new("tar").arg("-xzf").arg(&path).arg("-C").arg(folder.path()).status();
     if !unpacked.is_ok_and(|s| s.success()) {
-        return Err(format!("No pude abrir lo que descargué. {by_hand}"));
+        return Err(format!("Couldn't open the download. {by_hand}"));
     }
     run_installer(&folder.path().join(name), new)
 }
 
 fn run_installer(folder: &Path, new: Version) -> Result<(), String> {
-    let done = Command::new("sh").arg(folder.join("instalar.sh")).status().is_ok_and(|s| s.success());
+    let done = Command::new("sh").arg(folder.join("install.sh")).status().is_ok_and(|s| s.success());
     let now = installed()
         .and_then(|p| Command::new(p).arg("--version").output().ok())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
     match now {
         Some(v) if done && v == format!("ai-orchestra {new}") => Ok(()),
-        _ => Err(format!("La instalación no terminó. Vuelve a intentarlo o descárgala a mano en {}", new.page())),
+        _ => Err(format!("The installation didn't finish. Try again or download it by hand at {}", new.page())),
     }
 }
 
@@ -137,9 +137,9 @@ fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
     match out {
         Ok(o) if o.status.success() => Ok(o.stdout),
         // 22 is an answer from GitHub that says no.
-        Ok(o) if o.status.code() == Some(22) => Err("GitHub no tiene lo que busqué.".into()),
-        Ok(_) => Err("No pude conectarme con GitHub. Revisa tu conexión y vuelve a intentarlo.".into()),
-        Err(_) => Err("Para actualizar hace falta `curl`, y no lo encuentro.".into()),
+        Ok(o) if o.status.code() == Some(22) => Err("GitHub doesn't have what was looked for.".into()),
+        Ok(_) => Err("Couldn't connect to GitHub. Check your connection and try again.".into()),
+        Err(_) => Err("Updating needs `curl`, and it isn't installed.".into()),
     }
 }
 

@@ -20,6 +20,7 @@ no_secretos = [".env.example", ".env.sample", ".env.template"]
 
 [tipos.contexto]
 nombre = "Contexto para IA"
+en_ingles = "AI context"
 icono = "compass"
 silueta = "lleno"
 color = "acento"
@@ -32,6 +33,7 @@ archivos = [
 
 [tipos.guia]
 nombre = "Guía"
+en_ingles = "Guide"
 icono = "book-open"
 silueta = "hoja"
 color = "azul"
@@ -40,6 +42,7 @@ archivos = ["**/guias/**/*.md", "**/guides/**/*.md", "**/guia-*.md", "**/guide-*
 
 [tipos.decision]
 nombre = "Decisión"
+en_ingles = "Decision"
 icono = "signpost"
 silueta = "sello"
 color = "ciruela"
@@ -47,6 +50,7 @@ archivos = ["**/decisiones/**/*.md", "**/decisions/**/*.md", "**/adr/**/*.md", "
 
 [tipos.documento]
 nombre = "Documento"
+en_ingles = "Document"
 icono = "file-text"
 silueta = "hoja"
 color = "azul"
@@ -54,6 +58,7 @@ archivos = ["**/*.md", "**/*.mdx", "**/*.txt", "**/*.rst", "**/*.adoc", "**/*.pd
 
 [tipos.prompt]
 nombre = "Prompt"
+en_ingles = "Prompt"
 icono = "message-square-text"
 silueta = "globo"
 color = "naranja"
@@ -61,6 +66,7 @@ archivos = ["**/prompts/**/*.md", "**/prompts/**/*.txt", "**/*.prompt.md", "**/.
 
 [tipos.prueba]
 nombre = "Prueba"
+en_ingles = "Test"
 icono = "flask-conical"
 silueta = "punteada"
 color = "verde"
@@ -71,6 +77,7 @@ archivos = [
 
 [tipos.datos]
 nombre = "Datos"
+en_ingles = "Data"
 icono = "database"
 silueta = "monton"
 color = "ocre"
@@ -78,6 +85,7 @@ archivos = ["**/*.json", "**/*.jsonl", "**/*.csv", "**/*.tsv", "**/*.xml", "**/*
 
 [tipos.configuracion]
 nombre = "Configuración"
+en_ingles = "Configuration"
 icono = "sliders-horizontal"
 silueta = "simple"
 color = "gris"
@@ -90,6 +98,7 @@ archivos = [
 
 [tipos.recurso]
 nombre = "Recurso"
+en_ingles = "Asset"
 icono = "image"
 silueta = "simple"
 color = "gris"
@@ -101,12 +110,14 @@ archivos = [
 # Los archivos de este tipo salen de config/lenguajes: cada extensión declarada ahí es código.
 [tipos.codigo]
 nombre = "Código"
+en_ingles = "Code"
 icono = "box"
 silueta = "clase"
 color = "gris"
 
 [tipos.otro]
 nombre = "Otro"
+en_ingles = "Other"
 icono = "file"
 silueta = "simple"
 color = "gris"

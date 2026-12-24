@@ -4,6 +4,7 @@ mod common;
 
 use app_core::Project;
 use app_core::index::{self, Zone};
+use app_core::language::Language;
 use app_core::model::IssueKind;
 use app_core::notebook::SaveResult;
 use app_core::prepare::{Plan, PlannedFile, accept, plan};
@@ -39,9 +40,9 @@ fn finding<'a>(p: &'a Plan, label: &str) -> (&'a str, &'a str, bool) {
 /// Prepares it, checks that nothing else changed and that there is nothing left to do.
 fn prepare(d: &tempfile::TempDir) -> Project {
     let before = contents(d.path());
-    let seen = plan(&open(d)).unwrap();
+    let seen = plan(&open(d), None).unwrap();
     assert_eq!(contents(d.path()), before, "planning must not write");
-    accept(d.path(), &seen.files).unwrap();
+    accept(d.path(), &seen.files, None).unwrap();
     let mut after = contents(d.path());
     for f in &seen.files {
         assert_eq!(String::from_utf8(after.remove(&f.path).unwrap().0).unwrap(), f.text);
@@ -58,7 +59,7 @@ fn prepare(d: &tempfile::TempDir) -> Project {
     }
     let written = paths(&seen);
     assert_eq!(after, before.into_iter().filter(|(p, _)| !written.contains(&p.as_str())).collect());
-    let again = plan(&open(d)).unwrap();
+    let again = plan(&open(d), None).unwrap();
     assert_eq!(paths(&again), Vec::<&str>::new(), "a second time there is nothing to do");
     open(d)
 }
@@ -102,7 +103,7 @@ fn both_examples_get_an_index_that_leads_to_the_right_folder() {
 #[test]
 fn an_almost_empty_folder_says_what_it_does_not_know() {
     let d = temp_project(&[("notas.txt", "algo")]);
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     assert_eq!(paths(&p), [INDEX, "AGENTS.md", GUIDE]);
     for label in ["Tecnologías", "Zonas", "Cómo se prueba", "Guías"] {
         assert!(finding(&p, label).2, "{label}: {:?}", finding(&p, label));
@@ -112,7 +113,7 @@ fn an_almost_empty_folder_says_what_it_does_not_know() {
     prepare(&d);
     // The first folders with work fill the index, and what says that it is empty goes away.
     write_files(d.path(), &[("app/uno.py", ""), ("datos/uno.csv", "")]);
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     let f = file(&p, INDEX);
     assert_eq!((paths(&p).len(), f.text.contains("Todavía no"), f.added.len()), (1, false, 4));
     assert!(f.text.contains("## Cambiar algo de app\n- Entra a: app/\n\n## Cambiar algo de datos\n- Entra a: datos/\n"), "{}", f.text);
@@ -141,7 +142,7 @@ fn every_fact_says_where_it_comes_from() {
         ("README.md", "# Mi tienda\n\nVende."),
         (".env", "CLAVE=secreta"),
     ]);
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     let (value, source, _) = finding(&p, "Tecnologías");
     assert!(value.starts_with("React, Flask, ") && source.starts_with("package.json, sin/requirements.txt, "), "{value} | {source}");
     assert!(!value.contains("Vue"));
@@ -165,7 +166,7 @@ fn a_big_project_still_fits_on_one_screen() {
     let mut files: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "")).collect();
     files.extend([("nucleo/AGENTS.md", "# N"), ("nucleo/a.rs", ""), ("nucleo/dentro/AGENTS.md", "# D"), ("nucleo/dentro/b.rs", "")]);
     let d = temp_project(&files);
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     let text = &file(&p, INDEX).text;
     assert_eq!(text.matches("\n## ").count(), 10);
     assert!(text.contains("nucleo/\n") && !text.contains("nucleo/dentro/\n"), "{text}");
@@ -173,7 +174,7 @@ fn a_big_project_still_fits_on_one_screen() {
     // A single folder with everything is divided.
     let d =
         temp_project(&[("src/main/java/x/cobros/A.java", ""), ("src/main/java/x/avisos/B.java", ""), ("src/test/java/x/ATest.java", "")]);
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     let text = &file(&p, INDEX).text;
     assert!(text.contains("- Entra a: src/main/java/x/avisos/\n") && text.contains("- Entra a: src/main/java/x/cobros/\n"), "{text}");
 }
@@ -182,7 +183,7 @@ fn a_big_project_still_fits_on_one_screen() {
 fn claude_code_also_reads_the_new_guide() {
     let with = |files: &[(&str, &str)]| {
         let d = temp_project(files);
-        let p = plan(&open(&d)).unwrap();
+        let p = plan(&open(&d), None).unwrap();
         let text = p.files.iter().find(|f| f.path.contains("CLAUDE")).map(|f| (f.path.clone(), f.text.clone()));
         prepare(&d);
         text
@@ -209,40 +210,40 @@ fn symlinks_are_followed_inside_and_never_outside() {
     for (real, link) in [("AGENTS.md", "CLAUDE.md"), ("CLAUDE.md", "AGENTS.md")] {
         let d = temp_project(&[("a/x.rs", ""), (real, "# Hola\n")]);
         symlink(real, d.path().join(link)).unwrap();
-        let p = plan(&open(&d)).unwrap();
+        let p = plan(&open(&d), None).unwrap();
         assert_eq!(paths(&p), [INDEX, real, GUIDE]);
-        accept(d.path(), &p.files).unwrap();
+        accept(d.path(), &p.files, None).unwrap();
         assert!(d.path().join(link).is_symlink());
-        assert!(paths(&plan(&open(&d)).unwrap()).is_empty());
+        assert!(paths(&plan(&open(&d), None).unwrap()).is_empty());
     }
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("A.md"), "# Ajeno\n").unwrap();
     let d = temp_project(&[("a/x.rs", "")]);
     symlink(outside.path().join("A.md"), d.path().join("AGENTS.md")).unwrap();
     symlink(outside.path(), d.path().join(".ai-orchestra")).unwrap();
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     assert!(p.notes.iter().any(|n| n.contains("`AGENTS.md` ya existe")), "{:?}", p.notes);
-    assert!(accept(d.path(), &p.files).is_err());
+    assert!(accept(d.path(), &p.files, None).is_err());
     assert_eq!(contents(outside.path()).len(), 1);
 }
 
 #[test]
 fn if_something_changed_after_it_was_shown_nothing_is_written() {
     let d = temp_project(&[("a/x.rs", ""), ("AGENTS.md", "# Hola\n")]);
-    let seen = plan(&open(&d)).unwrap();
+    let seen = plan(&open(&d), None).unwrap();
     std::fs::write(d.path().join("AGENTS.md"), "# Otra cosa\n").unwrap();
     let before = contents(d.path());
-    assert!(accept(d.path(), &seen.files).unwrap_err().to_string().contains("cambió desde que viste"));
+    assert!(accept(d.path(), &seen.files, None).unwrap_err().to_string().contains("cambió desde que viste"));
     // Neither what was not shown.
-    let mut forged = plan(&open(&d)).unwrap().files;
+    let mut forged = plan(&open(&d), None).unwrap().files;
     forged[0].path = "a/x.rs".into();
-    assert!(accept(d.path(), &forged).is_err());
+    assert!(accept(d.path(), &forged, None).is_err());
     assert_eq!(contents(d.path()), before);
     // With the earlier folder still in use, moving it goes first.
     let d = temp_project(&[("a/x.rs", ""), (".cuaderno/prompts/x.md", "+++\nformato = 1\n+++\n")]);
-    let seen = plan(&open(&d)).unwrap();
-    assert!(seen.blocked.as_ref().unwrap().contains("ai-orchestra mudar"));
-    assert!(accept(d.path(), &seen.files).is_err());
+    let seen = plan(&open(&d), None).unwrap();
+    assert!(seen.blocked.as_ref().unwrap().contains("ai-orchestra migrate"));
+    assert!(accept(d.path(), &seen.files, None).is_err());
 }
 
 #[test]
@@ -250,7 +251,7 @@ fn the_link_goes_before_any_other() {
     let line = "Antes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).\n\nPara usar piezas, o proponer cambios a ellas y al índice: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md).";
     let place = |text: &str| {
         let d = temp_project(&[("a/x.rs", ""), ("docs/a.md", ""), ("AGENTS.md", text)]);
-        let p = plan(&open(&d)).unwrap();
+        let p = plan(&open(&d), None).unwrap();
         file(&p, "AGENTS.md").text.replace(line, "@@")
     };
     assert_eq!(place("# T\n\nQué es.\nSigue.\n\n## Más\n"), "# T\n\nQué es.\nSigue.\n\n@@\n\n## Más\n");
@@ -321,9 +322,53 @@ fn the_index_warns_when_it_grows_old() {
 
     // Running it again adds what is missing, once, and leaves the rest to the person.
     let before = std::fs::read_to_string(d.path().join(INDEX)).unwrap();
-    let p = plan(&open(&d)).unwrap();
+    let p = plan(&open(&d), None).unwrap();
     assert!(p.notes[0].contains("`dialogos/`"));
     assert_eq!(file(&p, INDEX).text, format!("{before}\n## Cambiar algo de sonidos\n- Entra a: sonidos/\n"));
     prepare(&d);
     assert_eq!(warnings(&d).len(), 1);
+}
+
+#[test]
+fn a_project_chooses_the_language_of_its_documents() {
+    const SETTINGS: &str = ".ai-orchestra/ajustes.toml";
+    let d = temp_project(&[("README.md", "# Shop\n"), ("shop/a.py", "x = 1\n"), ("tools/b.py", "y = 2\n"), ("tools/test_b.py", "z = 3\n")]);
+    let english = Some(Language::English);
+    let seen = plan(&open(&d), english).unwrap();
+    assert_eq!(paths(&seen), [SETTINGS, INDEX, "AGENTS.md", GUIDE]);
+    assert_eq!(file(&seen, SETTINGS).text, "formato = 1\nidioma = \"en\"\n");
+    let written = file(&seen, INDEX).text.as_str();
+    assert!(written.starts_with("# Where to work\n") && written.contains("## Change something in shop\n- Go to: shop/\n"), "{written}");
+    assert!(written.contains("- Test: ") && file(&seen, GUIDE).text.starts_with("# Notebook\n"), "{written}");
+    assert!(file(&seen, "AGENTS.md").text.contains("Before changing anything, find your task in"));
+    let assignment = seen.assignment.as_ref().unwrap();
+    assert!(assignment.contains("what tasks lead there") && assignment.contains("ai-orchestra propose INDICE.md"), "{assignment}");
+    for f in &seen.files {
+        assert!(!f.text.contains(['á', 'é', 'í', 'ó', 'ú', 'ñ', '¿', '«']), "{}: {}", f.path, f.text);
+    }
+    assert!(accept(d.path(), &seen.files, None).is_err(), "it is not what was seen");
+    accept(d.path(), &seen.files, english).unwrap();
+
+    // From here on the project says it by itself.
+    let p = open(&d);
+    assert_eq!(p.language(), Language::English);
+    assert!(paths(&plan(&p, None).unwrap()).is_empty() && p.issues.is_empty());
+    let v = index::view(&p).unwrap().unwrap();
+    assert!(v.zones.iter().all(|z| z.detected && !z.enter.is_empty()), "{:?}", v.zones);
+    let mut zones = v.zones.clone();
+    zones[0].read = vec!["README.md".into()];
+    zones[0].limit = "Never touch prices.".into();
+    assert!(matches!(index::save(&p, &zones, &v.hash).unwrap(), SaveResult::Saved(_)));
+    let after = std::fs::read_to_string(d.path().join(INDEX)).unwrap();
+    assert!(after.contains("- Read first: README.md\n") && after.contains("- Limit: Never touch prices."), "{after}");
+
+    // Changing it later touches the setting and nothing that is already written.
+    write_files(d.path(), &[(SETTINGS, "# Mine\nformato = 1\nidioma = \"en\" # for now\n\n[tipos.contexto]\nagregar = [\"x.md\"]\n")]);
+    let seen = plan(&open(&d), Some(Language::Spanish)).unwrap();
+    assert_eq!(paths(&seen), [SETTINGS]);
+    assert_eq!(seen.files[0].added, [2]);
+    accept(d.path(), &seen.files, Some(Language::Spanish)).unwrap();
+    let now = std::fs::read_to_string(d.path().join(SETTINGS)).unwrap();
+    assert!(now.starts_with("# Mine\nformato = 1\nidioma = \"es\"") && now.contains("[tipos.contexto]\nagregar = [\"x.md\"]"), "{now}");
+    assert_eq!(std::fs::read_to_string(d.path().join(INDEX)).unwrap(), after);
 }
