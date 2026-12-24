@@ -12,6 +12,7 @@ use app_core::notebook::{
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
+use app_core::specs::{self, DocumentState, Spec, SpecGuide, SpecKit, SpecRole, SpecStage};
 use app_core::structure::Symbol;
 use app_core::{Project, outline, update};
 use serde_json::{Value, json};
@@ -36,6 +37,7 @@ Nothing is changed unless a person accepts it.
   ai-orchestra map [folder]         What a folder holds and which instructions an agent gets there
   ai-orchestra structure file       What a code file declares, with its line and who can use it
   ai-orchestra architecture         The parts of the project and how they talk; if there is no diagram, how to make it
+  ai-orchestra specs [spec]         What was made with Spec Kit: each spec, how far it is and what comes next. With one, its details
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
@@ -258,6 +260,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["map", folder] => map(args, Some(folder)),
         ["structure", file] => show_structure(args, file),
         ["architecture"] => show_architecture(args),
+        ["specs"] => list_specs(args),
+        ["specs", spec] => show_spec(args, spec),
         ["web"] => serve(args, None),
         ["web", folder] => serve(args, Some(folder)),
         ["devices"] => list_devices(),
@@ -271,7 +275,7 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
-        ["pieces" | "validate" | "build" | "propose" | "mockup" | "map" | "structure" | "web", ..] => {
+        ["pieces" | "validate" | "build" | "propose" | "mockup" | "map" | "structure" | "specs" | "web", ..] => {
             Err(Failure::Usage(format!("`{}` takes a single argument.", order[0])))
         }
         [other, ..] => Err(Failure::Usage(unknown("command", other))),
@@ -819,6 +823,149 @@ fn mockup_data(m: &Mockup) -> Value {
         "reviewed": m.state == MockupState::Reviewed, "can_be_shown": m.page.is_some(), "missing": m.problem == Some(MockupProblem::Missing),
         "run": m.run,
     })
+}
+
+/// The project as it is now, with what a person let see outside of it.
+fn specs_of(args: &Args) -> Result<(Project, Vec<SpecKit>), Failure> {
+    let here = Path::new(".");
+    let root = project_root(args, here)?.map_or_else(|| here.canonicalize(), |r| r.canonicalize())?;
+    let project = Project::open(&root)?;
+    let kits = specs::view(&project).kits;
+    Ok((project, kits))
+}
+
+fn stage_name(s: SpecStage) -> &'static str {
+    match s {
+        SpecStage::InProgress => "In progress",
+        SpecStage::Written => "Just written",
+        SpecStage::Unclear => "Can't tell how far",
+        SpecStage::Finished => "Finished",
+    }
+}
+
+fn state_name(d: DocumentState) -> &'static str {
+    match d {
+        DocumentState::Written => "",
+        DocumentState::Template => " (still the template)",
+        DocumentState::Empty => " (empty)",
+        DocumentState::Unreadable => " (can't be read)",
+    }
+}
+
+fn count(n: usize, one: &str) -> String {
+    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
+}
+
+fn next_name(s: &Spec) -> String {
+    if s.step.is_some() { format!("Next: {}", s.step_name) } else { s.step_name.clone() }
+}
+
+fn list_specs(args: &Args) -> Result<Answer, Failure> {
+    let (_, kits) = specs_of(args)?;
+    let mut text = String::new();
+    for k in &kits {
+        if kits.len() > 1 {
+            text += &format!("# {}\n\n", if k.folder.is_empty() { "The project's root" } else { &k.folder });
+        }
+        let mut stage = None;
+        for s in &k.specs {
+            if stage.replace(s.stage) != Some(s.stage) {
+                text += &format!("{}\n", stage_name(s.stage));
+            }
+            text += &format!("  {}  {}{}\n", s.key, s.name, if s.active { " (active)" } else { "" });
+            text += &format!("    {}. {}\n", next_name(s), s.reason);
+            if !s.doubts.is_empty() {
+                text += &format!("    To clear up: {}\n", count(s.doubts.len(), "doubt"));
+            }
+            text += &format!("    Folder: {}\n", s.folder);
+        }
+        if k.specs.is_empty() {
+            text += "Spec Kit is ready and there are no specs yet.\n";
+        }
+        if !k.loose.is_empty() {
+            text += &format!("Of no spec\n  {}\n", k.loose.join("\n  "));
+        }
+        if let Some(c) = &k.constitution {
+            text += &format!("Constitution\n  {}{}\n", c.path, state_name(c.state));
+        }
+        text += "\n";
+    }
+    if kits.is_empty() {
+        text = "This project doesn't use Spec Kit: it has no `.specify/` folder.\n".into();
+    } else {
+        text += "One of them, with its documents, doubts and guides: `ai-orchestra specs 001`.\n";
+    }
+    Ok(Answer { text, data: json!({ "kits": kits }), ok: true })
+}
+
+fn show_spec(args: &Args, asked: &str) -> Result<Answer, Failure> {
+    let (project, kits) = specs_of(args)?;
+    let all: Vec<&Spec> = kits.iter().flat_map(|k| &k.specs).collect();
+    let folder = asked.trim_end_matches('/');
+    let named = |s: &&&Spec| s.key.eq_ignore_ascii_case(asked) || s.folder.rsplit('/').next() == Some(folder);
+    let found: Vec<&Spec> = match all.iter().find(|s| s.folder == folder) {
+        Some(s) => vec![s],
+        None => all.iter().filter(named).copied().collect(),
+    };
+    let s = match found[..] {
+        [s] => s,
+        [] => return Err(Failure::Other(format!("There is no spec `{asked}`. To see them: `ai-orchestra specs`."))),
+        _ => {
+            let folders: Vec<_> = found.iter().map(|s| format!("  {}", s.folder)).collect();
+            return Err(Failure::Other(format!("There are several called `{asked}`. Write the folder:\n{}", folders.join("\n"))));
+        }
+    };
+    let permissions = Personal::open(personal_folder()?).permissions();
+    let guides = specs::guides(&project, &s.folder, &permissions)?;
+    let mut data = serde_json::to_value(s)?;
+    data["guides"] = json!(guides);
+    Ok(Answer { text: spec_text(s, &guides), data, ok: true })
+}
+
+fn spec_text(s: &Spec, guides: &[SpecGuide]) -> String {
+    let mut text = format!("{}  {}{}\n{}\n\n", s.key, s.name, if s.active { " (active)" } else { "" }, s.folder);
+    text += &format!("{}\n  {}\n\nDocuments\n", next_name(s), s.reason);
+    for d in &s.documents {
+        text += &format!("  {}{}\n", d.path, state_name(d.state));
+    }
+    if !s.doubts.is_empty() {
+        text += "\nTo clear up\n";
+        for d in &s.doubts {
+            text += &format!("  {}:{}  {}\n", d.path, d.line, d.text);
+        }
+    }
+    if let Some(t) = &s.tasks {
+        text += &format!("\nTasks: {} of {} done\n", t.done, t.total);
+        for p in &t.phases {
+            text += &format!("  {} of {}  {}\n", p.done, p.total, if p.name.is_empty() { "Without a title" } else { &p.name });
+        }
+        if let (Some(n), Some(list)) = (&t.next, s.documents.iter().find(|d| d.role == Some(SpecRole::Tasks))) {
+            text += &format!(
+                "  Next one, in {}:{}: {}{}\n",
+                list.path,
+                n.line,
+                n.id.as_ref().map(|i| format!("{i} ")).unwrap_or_default(),
+                n.text
+            );
+        }
+    }
+    text += "\nGuides that Claude Code gets while it works on this\n";
+    let (unread, read): (Vec<_>, Vec<_>) = guides.iter().partition(|g| g.unread_because.is_some());
+    for g in &read {
+        let when = match &g.when {
+            When::AtStart => String::new(),
+            When::OnEnter(folder) => format!(", when it works in {folder}"),
+            When::OnTouch(paths) => format!(", when it touches {}", paths.join(", ")),
+        };
+        text += &format!("  {}{when}\n", g.path);
+    }
+    if read.is_empty() {
+        text += "  None\n";
+    }
+    for g in unread {
+        text += &format!("  It will NOT get {}, because `{}` exists\n", g.path, g.unread_because.as_deref().unwrap_or_default());
+    }
+    text
 }
 
 fn list_mockups(args: &Args) -> Result<Answer, Failure> {

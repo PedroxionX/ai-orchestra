@@ -1,0 +1,42 @@
+# Qué archivos usa Spec Kit y cómo se reconocen. Si una versión nueva cambia algo, se corrige aquí.
+# Comprobado con Spec Kit 1.5.1.
+formato = 1
+
+# Un proyecto usa Spec Kit si tiene esta carpeta. Las specs están junto a ella.
+carpeta = ".specify"
+specs = "specs"
+
+# Dentro de esa carpeta: qué spec está activa, la constitución y las plantillas.
+activa = "feature.json"
+activa_en = "feature_directory"
+constitucion = "memory/constitution.md"
+plantillas = "templates"
+
+# Así empieza una duda por aclarar. Termina en su `]`.
+duda = "[NEEDS CLARIFICATION:"
+
+# `sin_llenar`: si están todas, el documento sigue siendo la plantilla.
+# `titulos`: lo que va antes del nombre en el título.
+[documentos.spec]
+archivo = "spec.md"
+plantilla = "spec-template.md"
+sin_llenar = ["[FEATURE NAME]", "[Describe this user journey"]
+titulos = ["Feature Specification:", "Specification:", "Spec:", "Especificación:"]
+
+[documentos.plan]
+archivo = "plan.md"
+plantilla = "plan-template.md"
+sin_llenar = ["[FEATURE]", "[Extract from feature spec"]
+titulos = ["Implementation Plan:", "Plan:"]
+
+[documentos.tareas]
+archivo = "tasks.md"
+plantilla = "tasks-template.md"
+sin_llenar = ["[FEATURE NAME]", "[Title]"]
+titulos = ["Tasks:", "Tareas:"]
+
+[documentos.constitucion]
+archivo = "constitution.md"
+plantilla = "constitution-template.md"
+sin_llenar = ["[PRINCIPLE_1_NAME]"]
+titulos = []

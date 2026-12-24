@@ -26,6 +26,8 @@ import type { Preview } from "@/types/Preview";
 import type { ProjectView } from "@/types/ProjectView";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { SaveResult } from "@/types/SaveResult";
+import type { SpecGuide } from "@/types/SpecGuide";
+import type { SpecsView } from "@/types/SpecsView";
 import type { Startup } from "@/types/Startup";
 import type { TrayState } from "@/types/TrayState";
 import type { Update } from "@/types/Update";
@@ -70,6 +72,7 @@ export const core = {
   outline: (folder: string) => ask<string>("outline", { folder }),
   setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),
   saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
+  saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
   saveCanvas: (canvas: CanvasLayout) => ask<void>("save_canvas", { canvas }),
   notebook: () => ask<NotebookState>("notebook"),
   addPieces: (names: string[]) => ask<void>("add_pieces", { names }),
@@ -80,6 +83,8 @@ export const core = {
   reviewIndex: (zones: Zone[]) => ask<ZoneReview[]>("review_index", { zones }),
   saveIndex: (zones: Zone[], expected: string) => ask<SaveResult>("save_index", { zones, expected }),
   architecture: () => ask<ArchitectureView>("project_architecture"),
+  specs: () => ask<SpecsView>("specs"),
+  specGuides: (folder: string) => ask<SpecGuide[]>("spec_guides", { folder }),
   preparation: () => ask<Plan>("preparation"),
   acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
   proposals: () => ask<TrayState>("proposals"),

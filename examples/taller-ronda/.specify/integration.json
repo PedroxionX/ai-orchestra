@@ -1,0 +1,5 @@
+{
+  "version": "1.5.1",
+  "default_integration": "claude",
+  "installed_integrations": ["claude", "codex"]
+}

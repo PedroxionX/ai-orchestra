@@ -14,6 +14,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
+use app_core::specs::{self, SpecGuide, SpecsView};
 use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, fingerprint};
 use serde::Serialize;
@@ -33,6 +34,8 @@ pub type Reply<T> = Result<T, String>;
 pub struct Startup {
     pub recent: Vec<RecentProject>,
     pub appearance: Appearance,
+    /// Whether what was made with Spec Kit is shown.
+    pub show_specs: bool,
     /// The user's home folder, so paths can be shown with `~`.
     pub home: String,
     pub version: String,
@@ -97,6 +100,7 @@ impl App {
         Startup {
             recent: p.recent(),
             appearance: p.state.appearance.clone(),
+            show_specs: !p.state.hide_specs,
             home: home().map(|c| c.display().to_string()).unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION").into(),
             project: None,
@@ -228,6 +232,7 @@ requests! {
         outline(folder),
         set_permission(place, allowed),
         save_appearance(appearance),
+        save_show_specs(show),
         save_canvas(canvas),
         notebook(),
         add_pieces(names),
@@ -238,6 +243,8 @@ requests! {
         review_index(zones),
         save_index(zones, expected),
         project_architecture(),
+        specs(),
+        spec_guides(folder),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -302,6 +309,12 @@ fn set_permission(app: &Context, place: OutsidePlace, allowed: bool) -> Reply<()
 fn save_appearance(app: &Context, appearance: Appearance) -> Reply<()> {
     let mut p = app.personal();
     p.state.appearance = appearance;
+    p.save().map_err(text)
+}
+
+fn save_show_specs(app: &Context, show: bool) -> Reply<()> {
+    let mut p = app.personal();
+    p.state.hide_specs = !show;
     p.save().map_err(text)
 }
 
@@ -383,6 +396,15 @@ fn save_index(app: &Context, zones: Vec<Zone>, expected: String) -> Reply<SaveRe
 
 fn project_architecture(app: &Context) -> Reply<ArchitectureView> {
     architecture::view(app.project()?).map_err(text)
+}
+
+fn specs(app: &Context) -> Reply<SpecsView> {
+    Ok(specs::view(app.project()?))
+}
+
+fn spec_guides(app: &Context, folder: String) -> Reply<Vec<SpecGuide>> {
+    let permissions = app.personal().permissions();
+    specs::guides(app.project()?, &folder, &permissions).map_err(text)
 }
 
 fn preparation(app: &Context) -> Reply<Plan> {
@@ -536,6 +558,17 @@ fn read_used(app: &Context, origin: Origin, file: String) -> Reply<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_specs_are_shown_until_somebody_turns_them_off() {
+        let d = tempfile::tempdir().unwrap();
+        let app = App::new(d.path().into());
+        assert!(app.startup().show_specs);
+        for show in [false, true] {
+            app.call(None, "save_show_specs", serde_json::json!({ "show": show })).unwrap();
+            assert_eq!(App::new(d.path().into()).startup().show_specs, show);
+        }
+    }
 
     /// The UI writes the names by hand. Whatever is not here is answered by the window or by the server.
     #[test]

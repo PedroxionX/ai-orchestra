@@ -92,6 +92,51 @@ fn explains_an_order_it_does_not_understand() {
 }
 
 #[test]
+fn says_how_far_each_spec_is_and_what_comes_next() {
+    let on = |args: &[&str]| run(&[args, &["--project", "../taller-ronda"]].concat(), "");
+    let (out, _, code) = on(&["specs"]);
+    assert_eq!(code, 0);
+    let first = "In progress\n  002  Avisos de entrega (active)\n    Next: Go on with the tasks. 4 of 9 tasks are done. T004 is next, in \"Fase 2: Mandar el aviso (Historia 1)\".\n";
+    assert!(out.contains(first), "{out}");
+    assert!(out.contains("What comes next isn't known. `tasks.md` has nothing to check off."), "{out}");
+    assert!(out.contains(".specify/memory/constitution.md (still the template)\n"), "{out}");
+
+    // By its number, its name or its folder.
+    let (out, _, code) = on(&["specs", "f13"]);
+    assert_eq!(code, 0);
+    assert!(out.starts_with("F13  Repuestos en existencia\nspecs/features/F13-repuestos\n"), "{out}");
+    let (out, _, _) = on(&["specs", "specs/002-avisos-de-entrega/"]);
+    assert_eq!(out, on(&["specs", "002-avisos-de-entrega"]).0);
+    assert!(out.contains("plan.md:14  ¿el taller abre en domingo?\n") && out.contains("tasks.md:17: T004 [Avisos]"), "{out}");
+    assert!(out.contains("It will NOT get servicio/ordenes/AGENTS.md, because `CLAUDE.md` exists\n"), "{out}");
+    assert_eq!(on(&["specs", "999"]).2, 1);
+
+    let data: serde_json::Value = serde_json::from_str(&on(&["specs", "002", "--json"]).0).unwrap();
+    assert_eq!((&data["step"], &data["tasks"]["done"]), (&"implement".into(), &4.into()));
+    assert_eq!(data["guides"][1]["path"], "servicio/avisos/CLAUDE.md");
+    let all: serde_json::Value = serde_json::from_str(&on(&["specs", "--json"]).0).unwrap();
+    assert_eq!(all["kits"][0]["specs"].as_array().unwrap().len(), 5);
+
+    let (out, _, code) = run(&["specs"], "");
+    assert_eq!((out.as_str(), code), ("This project doesn't use Spec Kit: it has no `.specify/` folder.\n", 0));
+}
+
+#[test]
+fn two_specs_with_the_same_number_are_told_apart_by_their_folder() {
+    let d = tempfile::tempdir().unwrap();
+    for f in [".specify/x", "specs/001-a/spec.md", "specs/web/001-b/spec.md"] {
+        std::fs::create_dir_all(d.path().join(f).parent().unwrap()).unwrap();
+        std::fs::write(d.path().join(f), "# A\n").unwrap();
+    }
+    let on = |spec: &str| run(&["specs", spec, "--project", d.path().to_str().unwrap()], "");
+    assert_eq!(
+        on("001"),
+        (String::new(), "There are several called `001`. Write the folder:\n  specs/001-a\n  specs/web/001-b\n".into(), 1)
+    );
+    assert_eq!(on("001-b").2, 0);
+}
+
+#[test]
 fn without_a_person_to_answer_it_only_shows_what_it_would_move() {
     let d = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {

@@ -21,6 +21,7 @@ pub mod personal;
 pub mod places;
 pub mod prepare;
 mod project;
+pub mod specs;
 pub mod structure;
 pub mod update;
 mod view;

@@ -209,18 +209,32 @@ impl Project {
         }
     }
 
-    fn scan(&mut self) {
-        let mut walker = ignore::WalkBuilder::new(&self.root);
+    /// Goes through a folder without looking at anything outside the project nor at what its settings leave out.
+    pub(crate) fn walker(&self, folder: &Path) -> ignore::WalkBuilder {
+        let mut walker = ignore::WalkBuilder::new(folder);
         // `parents` and `git_global` would look at files outside the project.
         walker.hidden(false).parents(false).git_global(false).require_git(false).follow_links(false);
+        walker.overrides(self.left_out());
+        walker
+    }
+
+    fn left_out(&self) -> ignore::overrides::Override {
         let mut outside = ignore::overrides::OverrideBuilder::new(&self.root);
-        let mut any = false;
         for p in &self.config.ignored {
-            any |= outside.add(&format!("!{p}")).is_ok();
+            // One that isn't understood was already said when reading the settings.
+            let _ = outside.add(&format!("!{p}"));
         }
-        if let (true, Ok(o)) = (any, outside.build()) {
-            walker.overrides(o);
-        }
+        outside.build().unwrap_or_else(|_| ignore::overrides::Override::empty())
+    }
+
+    /// Do its settings leave out this folder?
+    pub(crate) fn is_left_out(&self, folder: &str) -> bool {
+        let rules = self.left_out();
+        paths::ancestry(folder).iter().any(|f| !f.is_empty() && rules.matched(self.root.join(f), true).is_ignore())
+    }
+
+    fn scan(&mut self) {
+        let mut walker = self.walker(&self.root);
         walker.filter_entry(|e| e.file_name() != ".git");
         let entries: Vec<_> = walker.build().flatten().filter(|e| e.depth() > 0).collect();
         for e in entries {
@@ -272,7 +286,7 @@ impl Project {
             reason,
             language: self.config.language(&path).map(String::from),
             size: meta.len(),
-            modified: meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64),
+            modified: modified(&meta),
             points_to,
             ignored_by_git,
             path: path.clone(),
@@ -455,6 +469,11 @@ fn family<'a>(p: &'a Project, language: &str) -> &'a str {
 fn stem(path: &str) -> &str {
     let n = paths::name(path);
     n.rsplit_once('.').map_or(n, |(a, _)| a)
+}
+
+/// Milliseconds since 1970.
+pub(crate) fn modified(meta: &fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
 }
 
 pub(crate) fn with_slashes(p: &Path) -> String {

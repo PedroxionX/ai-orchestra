@@ -4,6 +4,10 @@ import type { RecentProject } from "./RecentProject";
 
 export type Startup = { recent: Array<RecentProject>, appearance: Appearance, 
 /**
+ * Whether what was made with Spec Kit is shown.
+ */
+show_specs: boolean, 
+/**
  * The user's home folder, so paths can be shown with `~`.
  */
 home: string, version: string, 

@@ -1,0 +1,3 @@
+aviso:
+  orden: texto
+  canal: [mensaje, correo]
