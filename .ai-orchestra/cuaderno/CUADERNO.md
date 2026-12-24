@@ -82,6 +82,18 @@ Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `s
 
 También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--target contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.
 
+## Entregar un mockup
+
+Una persona ve tus mockups en AI Orchestra, en Propuestas, tal como los hiciste. Ponlos en una carpeta del proyecto con un `index.html` que los abra, y entrégala:
+
+```bash
+ai-orchestra mockup mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente"
+```
+
+La carpeta lleva todo lo que usan, porque ahí no hay internet. Si algo va a faltar, el comando dice qué y cómo arreglarlo. `ai-orchestra mockup`, sin nada más, explica el resto, también qué hacer si no es una página. `ai-orchestra mockups` dice cuáles faltan por revisar.
+
+Para que una pieza pida entregar así su resultado, pon `se_ve_en = "vitrina"` en su encabezado.
+
 ## Diagrama de arquitectura
 
 `ai-orchestra architecture` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.

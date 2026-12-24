@@ -223,6 +223,7 @@ nombre = "mockups"
 descripcion = "Propuestas visuales antes de programar"
 proposito = "entrega"
 principal = "cantidad"
+se_ve_en = "vitrina"
 
 [opciones.cantidad]
 tipo = "numero"
@@ -434,7 +435,7 @@ estado = "por_revisar"
 | No puede | Porque |
 |---|---|
 | Leer archivos del proyecto | Solo se le da lo que se entregó. Lo demás no existe para él: ni con `../`, ni por un acceso directo, ni si parece un secreto. |
-| Llamar a AI Orchestra | Su origen es distinto al de la pantalla: no ve su página, su llave ni lo que guarda. En la ventana tampoco recibe la puerta por la que se piden las cosas. |
+| Llamar a AI Orchestra | Su origen es distinto al de la pantalla: no ve su página, su llave ni lo que guarda. En la ventana puede mandar un recado a la aplicación, pero se rechaza: cada vez que abre inventa una clave, y solo la pantalla la tiene. |
 | Conectarse a internet | La política de cada respuesta solo permite su propia carpeta, y la de la pantalla impide que el marco se vaya a otra página. |
 | Abrir ventanas, avisos o descargas | El marco no tiene ese permiso. |
 
@@ -442,8 +443,10 @@ estado = "por_revisar"
 - **En el navegador** se sirve en `/mockup/<pase>/<mockup>/…`. Un marco no puede mandar la llave, así que lleva un pase que sale de ella, solo sirve para ver mockups y deja de valer al quitarle el permiso al dispositivo.
 - **Dos salidas que la política normal no cubre** son la conexión anticipada, que piden muchas páginas con letras de Google, y WebRTC. En la ventana no salen, por no tener red. En Chrome las cierra `Connection-Allowlist`, desde la versión 152. En Firefox y Safari se quita de la página lo que se puede; una hecha a propósito todavía podría abrir una conexión, sin nada tuyo que contar.
 - **Un ayudante** pequeño va al principio de cada página, `showcase.js`: dice qué se bloqueó o qué faltó, pasa la tecla Esc, evita que la página mueva la pantalla de AI Orchestra y le presta un `localStorage` que se olvida al cerrar. Es comodidad, no seguridad: el aislamiento no depende de él.
+- **La prueba** es `npm run test:isolation`, en `ui/`. Entrega un mockup hostil, que intenta todas las salidas, y lo abre en la aplicación real: en Chrome y en la ventana. Comprueba qué alcanzó, qué salió y que la aplicación sigue igual. La misma página, sin aislar, sí sale.
+- **Lo que falta:** en la ventana, un mockup que se queda trabado puede trabar también la pantalla, porque Linux los corre juntos. En Chrome corren aparte.
 
-**Nunca queda un cuadro vacío.** Si el tipo de archivo no se puede mostrar, si sus archivos ya no están o si la página abre en blanco, se dice qué pasó y se ofrece la orden para verlo por fuera y un recado para pedirle al agente otra versión.
+**Nunca queda un cuadro vacío.** Si el tipo de archivo no se puede mostrar, si sus archivos ya no están, si la página abre en blanco, si no termina de abrir o si se va a otra parte, se dice qué pasó y se ofrece la orden para verlo por fuera y un recado para pedirle al agente otra versión.
 
 **Cómo se agrega otro tipo.** En `config/vitrina.toml`, sin tocar el visor:
 

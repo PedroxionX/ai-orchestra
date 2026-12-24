@@ -84,6 +84,18 @@ Types of option: `texto` (text), `texto_largo` (long text), `numero` (number, wi
 
 The index is proposed the same way, with an `INDICE.md` file, and so is the project's context: `--target contexto/name.md`. Link the context from "Read first" in the index; otherwise nobody will find it.
 
+## Deliver a mockup
+
+A person sees your mockups in AI Orchestra, in Propuestas, just as you made them. Put them in a folder of the project with an `index.html` that opens them, and deliver it:
+
+```bash
+ai-orchestra mockup mockups/home --title "Home screen" --about "Three ways to arrange what is pending"
+```
+
+The folder has everything they use, because there is no internet there. If something is going to be missing, the command says what and how to fix it. `ai-orchestra mockup`, with nothing else, explains the rest, also what to do if it isn't a page. `ai-orchestra mockups` says which ones are still to be reviewed.
+
+For a piece to ask for its result to be delivered this way, put `se_ve_en = "vitrina"` in its header.
+
 ## Architecture diagram
 
 `ai-orchestra architecture` says what parts the project has, how they talk to each other and whether the diagram may be out of date. If there is none yet, it explains how to write it. It's proposed the same way, with an `arquitectura.toml` file.

@@ -31,6 +31,7 @@ Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a m
 - **Recorrer el proyecto.** Archivos y conexiones en un lienzo, con la estructura del código en quince lenguajes.
 - **Armar prompts con piezas.** Límites, entregas o condiciones que se escriben una vez y se ajustan en cada encargo.
 - **Recibir propuestas de un agente.** Propone cambios a piezas, prompts o al índice; tú los comparas y decides.
+- **Ver sus mockups.** Lo que diseña un agente se abre dentro de la aplicación, tal como lo hizo, aislado y sin internet.
 - **Preparar un proyecto.** Una guía de entrada y un índice que le dicen a un agente dónde trabajar.
 - **Ver la arquitectura.** Un diagrama que escribe tu agente; la aplicación lo dibuja y avisa si una de sus fuentes cambió.
 

@@ -10,12 +10,14 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de la bitácora está en la etiqueta `mockup-bitacora-aprobado`: `git show mockup-bitacora-aprobado:mockups/bitacora.html > /tmp/mockup.html`.
 - El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - El de leer y escribir Markdown con formato está en la etiqueta `mockup-editor-aprobado`: `git show mockup-editor-aprobado:mockups/editor-markdown.html > /tmp/mockup.html`.
+- El de ver mockups está en la etiqueta `mockup-vitrina-aprobado`. Lee sus muestras de proyectos vecinos, así que se abre aquí mismo: `git archive mockup-vitrina-aprobado mockups | tar -x`, y luego `mockups/visor/index.html`. No lo subas.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos. Su copia en inglés es `config/CUADERNO.en.md`: se cambian juntas.
 - El de las pantallas para teléfono está en la etiqueta `mockup-telefono-aprobado`: `git show mockup-telefono-aprobado:mockups/telefono.html > /tmp/mockup.html`. Se aprobó «Taller», con el panel de «Mesa». Su código está en `ui/src/phone/`; lo demás se comparte con la ventana.
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.
 - La ventana y el navegador piden lo mismo, en `requests/`: una petición nueva se agrega ahí y en `ui/src/lib/core.ts`. Para abrirla en el navegador, compila antes la pantalla (`npm run build` en `ui/`) y usa `cargo run --release -p cli -- web`.
+- Un mockup es código ajeno. Si cambias cómo se sirve o se abre (`showcase.rs`, `showcase.js`, `Showcase.tsx`), corre también `npm run test:isolation` en `ui/`, con la pantalla, `cli` y `desktop` recién compilados.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
 - Los agentes solo hacen commits. Subir y publicar lo hace una persona con `./push-release.sh`.
 - Probar e instalar en Mac: sigue [.ai-orchestra/cuaderno/prompts/probar-en-mac.md](.ai-orchestra/cuaderno/prompts/probar-en-mac.md).
