@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Lock, Search, TriangleAlert, Unlink } from "lucide-react";
+import { Check, CircleArrowUp, FolderOpen, Lock, Search, TriangleAlert, Unlink } from "lucide-react";
 import { useState } from "react";
 import { plural, withTilde } from "@/lib/look";
 import { when } from "@/lib/when";
@@ -11,7 +11,7 @@ function Status({ project }: { project: RecentProject }) {
   return <span className="tag ok"><Check />Sin problemas</span>;
 }
 
-export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Startup; busy: boolean; onOpen: (path: string) => void; onChoose: () => void }) {
+export function StartScreen({ startup, busy, onOpen, onChoose, onUpdate }: { startup: Startup; busy: boolean; onOpen: (path: string) => void; onChoose: () => void; onUpdate?: () => void }) {
   const [text, setText] = useState("");
   const { within } = startup;
   const query = text.trim().toLowerCase();
@@ -58,7 +58,7 @@ export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Star
         </ul>
         <p className="mt-5 flex items-center gap-2 text-[13px] text-soft"><Lock className="size-4" aria-hidden />Los proyectos se abren en solo lectura. Nada cambia sin tu aprobación.</p>
         {within !== null && <p className="selectable mt-1.5 text-[13px] text-soft">Aquí solo se abren proyectos que estén en <code>{withTilde(within, startup.home)}</code>.</p>}
-        <p className="selectable mt-1.5 text-[13px] text-soft tabular-nums">Versión {startup.version}</p>
+        <p className="selectable mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-soft tabular-nums">Versión {startup.version}{onUpdate && <button type="button" className="btn small" onClick={onUpdate}><CircleArrowUp className="size-3.5" />Actualizar AI Orchestra</button>}</p>
       </div>
     </main>
   );

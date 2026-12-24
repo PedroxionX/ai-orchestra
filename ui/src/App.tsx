@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LeaveDialog } from "@/components/LeaveDialog";
 import { MoveDialog } from "@/components/MoveDialog";
+import { UpdateDialog } from "@/components/UpdateDialog";
 import { core, messageOf } from "@/lib/core";
 import { useTheme } from "@/lib/hooks";
 import { Project } from "@/lib/project";
@@ -29,6 +30,8 @@ export function App() {
   const [later, setLater] = useState<string[]>([]);
   /** What the person asked for while something was unsaved. */
   const [leaving, setLeaving] = useState<{ verb: string; go: () => void } | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const onUpdate = core.updates ? () => setUpdating(true) : undefined;
   const appearance = startup?.appearance ?? DEFAULT;
   const theme = useTheme(appearance);
   const phone = useSmallScreen();
@@ -110,16 +113,17 @@ export function App() {
   };
 
   const project = useMemo(() => opened && new Project(opened.view), [opened]);
-  const common = { home: startup?.home ?? "", recent: startup?.recent ?? [], appearance, onAppearance: setAppearance, onOpen: open, onChoose: choose, onNotice: setNotice };
+  const common = { home: startup?.home ?? "", recent: startup?.recent ?? [], appearance, onAppearance: setAppearance, onOpen: open, onChoose: choose, onNotice: setNotice, onUpdate };
 
   return (
     <OnPhone value={phone}>
       {project && opened ? (
         phone ? <Phone key={project.view.root} {...common} project={project} /> : <Explorer key={project.view.root} {...common} project={project} saved={opened.canvas} theme={theme} />
       ) : (
-        startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
+        startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} onUpdate={onUpdate} />
           : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>
       )}
+      {updating && <UpdateDialog onClose={() => setUpdating(false)} onReopen={() => { setUpdating(false); asking("Abrir de nuevo", () => void core.reopen().catch(fail)); }} />}
       {leaving && <LeaveDialog verb={leaving.verb} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
       {move && !opening && (
         <MoveDialog key={keyOf(move)} move={move} onClose={() => setLater((l) => [...l, keyOf(move)])}

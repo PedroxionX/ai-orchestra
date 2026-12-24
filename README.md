@@ -19,7 +19,7 @@
 
 Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por el proyecto: `CLAUDE.md`, `AGENTS.md`, reglas por carpeta. Es difícil saber cuáles lee, en qué orden y cuáles ignora. AI Orchestra lo muestra, avisa de lo que está roto y te ayuda a escribir mejores encargos.
 
-Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si ejecutas `ai-orchestra update`, para buscar y descargar una versión nueva. Si quieres entrar desde tu teléfono, lo que ves viaja cifrado entre tus dispositivos con [Tailscale](https://tailscale.com/download).
+Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**. Solo se conecta a GitHub si le pides actualizarse, para buscar y descargar una versión nueva. Si quieres entrar desde tu teléfono, lo que ves viaja cifrado entre tus dispositivos con [Tailscale](https://tailscale.com/download).
 
 > [!NOTE]
 > Es una versión temprana. Está probada solo en Linux (Fedora, x86_64) y la aplicación está en español.

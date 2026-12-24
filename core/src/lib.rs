@@ -1,4 +1,5 @@
 //! The core of the explorer and the notebook. It knows nothing about screens and never runs what it reads.
+//! `update` is apart: it is the only part that uses the network, and it runs the installer that the app itself publishes.
 
 pub mod architecture;
 pub mod claude;
@@ -21,6 +22,7 @@ pub mod places;
 pub mod prepare;
 mod project;
 pub mod structure;
+pub mod update;
 mod view;
 mod watch;
 

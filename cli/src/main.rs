@@ -1,7 +1,5 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
-mod update;
-
 use app_core::architecture;
 use app_core::claude::{When, instructions};
 use app_core::language::{self, Language};
@@ -14,13 +12,12 @@ use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
 use app_core::structure::Symbol;
-use app_core::{Project, outline};
+use app_core::{Project, outline, update};
 use serde_json::{Value, json};
 use server::{Server, Visitor};
 use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use update::Version;
 
 const HELP: &str = "\
 Builds prompts from reusable pieces and shows what an agent knows about a project.
@@ -414,24 +411,19 @@ fn relocate(args: &Args) -> Result<Answer, Failure> {
 
 /// Shows what the new version changes, and installs it only if a person accepts.
 fn bring_new_version(args: &Args) -> Result<Answer, Failure> {
-    let this = Version::this();
-    let last = update::latest().map_err(Failure::Other)?;
-    let newer = last > this;
-    let changes = if newer { update::changes(this, last) } else { String::new() };
-    let blocked = newer.then(|| update::blocked(last)).flatten();
+    let found = update::look().map_err(Failure::Other)?;
     if args.json {
-        let data = json!({
-            "version": this.to_string(), "latest": last.to_string(), "newer": newer, "changes": changes,
-            "page": last.page(), "blocked": blocked,
-        });
-        return Ok(Answer { text: String::new(), data, ok: true });
+        return Ok(Answer { text: String::new(), data: serde_json::to_value(&found)?, ok: true });
     }
-    let done = if !newer {
+    let (this, last) = (&found.version, &found.latest);
+    let done = if !found.newer {
         format!("You have {this}. There is no newer one on GitHub.")
+    } else if found.installed {
+        format!("{last} is already installed. This is still {this}: run it again.")
     } else {
         println!("You have {this}, and {last} is out.\n");
-        println!("{}\n", if changes.is_empty() { format!("What changes: {}", last.page()) } else { changes });
-        match blocked {
+        println!("{}\n", if found.changes.is_empty() { format!("What changes: {}", found.page) } else { found.changes });
+        match found.blocked {
             Some(why) => why,
             None => match ask(&format!("Download {last} from GitHub and install it?"))? {
                 None => "Nothing was installed. To do it, a person runs `ai-orchestra update` in a terminal and accepts.".into(),

@@ -1,4 +1,4 @@
-import { BookOpen, Boxes, Check, ChevronDown, FolderOpen, Inbox, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
+import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, FolderOpen, Inbox, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -16,7 +16,7 @@ const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726
 export type Section = "project" | "notebook" | "architecture" | "proposals";
 const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow]] as const;
 
-export function TopBar({ project, home, recent, appearance, narrow, section, proposals, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue }: {
+export function TopBar({ project, home, recent, appearance, narrow, section, proposals, onSection, onAppearance, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -31,13 +31,14 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   onChoose: () => void;
   onSearch: () => void;
   onIssue: (issue: Issue) => void;
+  onUpdate?: () => void;
 }) {
   const [showIssues, setShowIssues] = useState(false);
   const { name, issues } = project.view;
   const errors = issues.some((i) => i.severity === "error");
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
-      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose}>
+      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
         <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
         {!narrow && <span className="tag"><Lock />Solo lectura</span>}
       </ProjectMenu>
@@ -65,7 +66,7 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
 }
 
 /** The other projects and how the app looks. */
-export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onOpen, onChoose }: {
+export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onOpen, onChoose, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -75,6 +76,8 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
   onAppearance: (a: Appearance) => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
+  /** Not in the browser. */
+  onUpdate?: () => void;
 }) {
   const { root } = project.view;
   const others = recent.filter((r) => r.path !== root && r.exists).slice(0, 6);
@@ -95,6 +98,7 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
         <DropdownMenuRadioGroup value={appearance.palette} onValueChange={(palette) => onAppearance({ ...appearance, palette: palette as Palette })}>
           {Object.entries(PALETTES).map(([id, [label, color]]) => <DropdownMenuRadioItem key={id} value={id}><span className="size-3 rounded-full" style={{ background: color }} />{label}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
+        {onUpdate && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={onUpdate}><CircleArrowUp />Actualizar AI Orchestra</DropdownMenuItem></>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

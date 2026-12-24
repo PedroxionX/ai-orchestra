@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app_core::personal::data_folder;
+use app_core::update::{self, Update};
 use app_core::{Project, ProjectView, ProjectWatcher};
 use app_requests::{App, Reply, json, lock, path_of, text};
 use serde_json::Value;
@@ -84,6 +85,23 @@ fn export_text(name: String, content: String, app: AppHandle) -> Reply<bool> {
     std::fs::write(&path, content).map(|()| true).map_err(|e| format!("No pude guardar «{}»: {e}", path.display()))
 }
 
+/// Asks GitHub, and only because the person asked. Only the window has this: a browser must not install programs.
+#[tauri::command(async)]
+fn look_for_update() -> Reply<Update> {
+    update::look()
+}
+
+#[tauri::command(async)]
+fn install_update(version: String) -> Reply<()> {
+    update::install(&version)
+}
+
+/// Closes and opens again, now with the new version.
+#[tauri::command]
+fn reopen(app: AppHandle) {
+    app.request_restart();
+}
+
 fn main() {
     let data = data_folder().expect("no encuentro tu carpeta personal");
     tauri::Builder::default()
@@ -97,7 +115,16 @@ fn main() {
                 api.prevent_close();
             }
         })
-        .invoke_handler(tauri::generate_handler![request, set_unsaved, close_window, choose_folder, export_text])
+        .invoke_handler(tauri::generate_handler![
+            request,
+            set_unsaved,
+            close_window,
+            choose_folder,
+            export_text,
+            look_for_update,
+            install_update,
+            reopen
+        ])
         .run(tauri::generate_context!())
         .expect("no se pudo abrir la ventana");
 }

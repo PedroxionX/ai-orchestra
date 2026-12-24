@@ -26,6 +26,7 @@ import type { PromptDocument } from "@/types/PromptDocument";
 import type { SaveResult } from "@/types/SaveResult";
 import type { Startup } from "@/types/Startup";
 import type { TrayState } from "@/types/TrayState";
+import type { Update } from "@/types/Update";
 import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
 import type { DocumentReview } from "@/types/DocumentReview";
@@ -49,6 +50,11 @@ export const core = {
   closeWindow: () => invoke<void>("close_window"),
   /** Only the window can show the system's dialog. */
   picksFolders: !web,
+  /** Only the window installs a new version of itself. */
+  updates: !web,
+  lookForUpdate: () => invoke<Update>("look_for_update"),
+  installUpdate: (version: string) => invoke<void>("install_update", { version }),
+  reopen: () => invoke<void>("reopen"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   open: (path: string) => (web ? web.open(path) : ask<OpenedProject>("open", { path })),
   /** The person goes back to choose a project. */
