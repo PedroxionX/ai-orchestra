@@ -16,6 +16,8 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
+- Los agentes solo hacen commits. Subir y publicar lo hace una persona con `./push-release.sh`.
+- Probar e instalar en Mac: sigue [.ai-orchestra/cuaderno/prompts/probar-en-mac.md](.ai-orchestra/cuaderno/prompts/probar-en-mac.md).
 - Instalador para Linux: `installer/linux/pack.sh`. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.
 - Los errores de `examples/` (enlaces rotos, guías sin leer) son a propósito: las pruebas los buscan.

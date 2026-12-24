@@ -35,6 +35,14 @@ installer/linux/pack.sh
 
 Queda en `target/instalador/`.
 
+### Subir y publicar
+
+```sh
+./push-release.sh
+```
+
+Hace falta `gh`, con tu cuenta. Si `Cargo.toml` tiene una versión que no está en GitHub, la publica con su instalador; si no, pregunta si subes solo los commits. Pregunta antes de subir, corre todas las pruebas y se puede repetir si algo se corta.
+
 ## Windows y Mac, sin probar
 
 Cada uno se compila en su propio sistema, con Rust y Node instalados. Windows pide además las «Build Tools» de Visual Studio con C++; Mac, las herramientas de línea de comandos de Xcode.

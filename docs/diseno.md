@@ -408,7 +408,8 @@ Lo que la aplicación **dice** y lo que **escribe** en un proyecto van aparte. L
 - **Cómo se escoge:** `ai-orchestra init --lang en`, que muestra el ajuste con los demás archivos antes de escribirlo, o a mano.
 - **Al leer** entiende los dos: un índice o una bitácora en el otro idioma siguen funcionando.
 - **No cambia con el idioma:** nombres de carpetas y archivos, opciones de piezas y ajustes, ni las etiquetas de lo que se copia. Son parte del formato.
-- **Falta:** las piezas iniciales en inglés y escoger el idioma desde la ventana.
+- **Decidido:** las piezas iniciales se quedan solo en español.
+- **A futuro:** escoger desde la ventana el idioma del proyecto y el de la propia ventana.
 
 ### Actualizar
 
