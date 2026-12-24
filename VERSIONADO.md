@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.2.0**, del 2026-12-23.
+**Versión actual: 0.3.0**, del 2026-12-23.
 
 ## Cómo se numera
 
@@ -20,6 +20,16 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.3.0 (2026-12-23)
+
+- **Actualizar desde la ventana:** «Actualizar AI Orchestra», en la pantalla de inicio y en el menú del proyecto, busca una versión nueva, dice qué cambia y la instala, si aceptas.
+- **En el navegador:** `ai-orchestra web` abre lo mismo que la ventana en el navegador de tu computadora. Solo lee proyectos que estén en la carpeta donde lo ejecutas.
+- **Desde tu teléfono u otra computadora:** `ai-orchestra web --devices` los deja entrar con [Tailscale](https://tailscale.com/download). Cada dispositivo se acepta una vez en la terminal, y `ai-orchestra devices` le quita el permiso.
+- **Pantallas para teléfono:** tres pestañas, y las piezas se ajustan en un panel que sube desde abajo. Todavía no se prueba en un teléfono real.
+- **Piezas más libres:** ya no obligan a escoger una opción y aceptan un texto tuyo.
+- **Piezas nuevas:** si una versión trae otras, la lista las ofrece y tú decides si las agregas.
+- **Algo sin guardar:** la ventana pregunta antes de cerrarse o de abrir otro proyecto.
 
 ### 0.2.0 (2026-12-23)
 
