@@ -2,13 +2,13 @@ import { useMemo, useState } from "react";
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { iconNamed, lookOf, toneStyle } from "@/lib/look";
 import { nameOf, parentOf, type Project } from "@/lib/project";
+import { plain, wordsOf } from "@/lib/words";
 
 const LIMIT = 40;
-const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Every word must appear in the path. Matches in the name go first, then short paths. */
 function search(paths: string[], query: string): string[] {
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = wordsOf(query);
   if (!words.length) return [];
   const found: [number, string][] = [];
   for (const path of paths) {

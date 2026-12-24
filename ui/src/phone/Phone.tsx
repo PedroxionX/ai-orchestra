@@ -11,6 +11,7 @@ import { lookOf, plural, toneStyle, withTilde } from "@/lib/look";
 import { type FolderNode, nameOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { Proposals, useTray } from "@/proposals/Proposals";
+import { MockupRows, MockupScreen, useMockups } from "@/proposals/Showcase";
 import type { Instructions } from "@/types/Instructions";
 import type { Issue } from "@/types/Issue";
 import type { Props as ExplorerProps } from "@/views/Explorer";
@@ -26,13 +27,14 @@ type Props = Omit<ExplorerProps, "saved" | "theme">;
 export function Phone({ project, home, recent, appearance, onAppearance, onOpen, onChoose, onNotice }: Props) {
   const { screen, show } = useScreens(project.view.root);
   const { tray, reload } = useTray(project, onNotice);
+  const mockups = useMockups(project, onNotice);
   const version = useMemo(() => ({ project, tray }), [project, tray]);
   const { edits, markUnsaved } = useEdits();
   const [searching, setSearching] = useState(false);
   const page = useRef<HTMLDivElement>(null);
   useSpaceOverKeyboard(page);
 
-  const section = screen.at === "project" || screen.at === "file" ? "project" : screen.at === "tray" || screen.at === "proposal" ? "tray" : "notebook";
+  const section = screen.at === "project" || screen.at === "file" ? "project" : screen.at === "tray" || screen.at === "proposal" || screen.at === "mockup" ? "tray" : "notebook";
   /** The notebook and the proposals stay as they were once opened. */
   const opened = useRef(new Set<string>());
   opened.current.add(section);
@@ -48,7 +50,7 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
   const goToIssue = (i: Issue) => (i.kind === "stale_index" || i.kind === "unlisted_folder" ? onNotice("El índice se arregla desde la computadora.") : go(i.path));
 
   const issues = node.path ? project.issuesUnder(node.path) : project.view.issues;
-  const waiting = tray?.proposals.length ?? 0;
+  const waiting = (tray?.proposals.length ?? 0) + mockups.waiting;
   const file = screen.at === "file" ? project.files.get(screen.path) : undefined;
   const tabs = [["project", "Proyecto", Boxes, { at: "project", folder: "", tab: "receives" }], ["notebook", "Cuaderno", BookOpen, { at: "notebook" }], ["tray", "Propuestas", Inbox, { at: "tray" }]] as const;
 
@@ -82,12 +84,13 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
           </Screen>
         )}
         {opened.current.has("notebook") && <Notebook version={version} active={section === "notebook"} onOpenFile={go} onNotice={onNotice} screen={screen} onScreen={show} />}
-        {opened.current.has("tray") && <Proposals tray={tray} home={home} hidden={section !== "tray"} reload={reload} onNotice={onNotice} screen={screen} onScreen={show} />}
+        {opened.current.has("tray") && <Proposals tray={tray} home={home} hidden={section !== "tray"} reload={reload} onNotice={onNotice} screen={screen} onScreen={show} more={<MockupRows mockups={mockups} onScreen={show} />} />}
+        {screen.at === "mockup" && <MockupScreen id={screen.id} mockups={mockups} onNotice={onNotice} />}
       </main>
       {root && (
         <nav className="phone-tabs" aria-label="Secciones">
           {tabs.map(([id, name, Icon, to]) => (
-            <button type="button" key={id} aria-current={section === id ? "page" : undefined} aria-label={id === "tray" && waiting ? `${name}: ${waiting}` : name} onClick={() => { show(to satisfies At, true); if (id === "tray") void reload(); }}>
+            <button type="button" key={id} aria-current={section === id ? "page" : undefined} aria-label={id === "tray" && waiting ? `${name}: ${waiting}` : name} onClick={() => { show(to satisfies At, true); if (id === "tray") { void reload(); void mockups.reload(); } }}>
               <Icon className="size-5" />{name}{id === "tray" && waiting > 0 && <span className="phone-dot">{waiting}</span>}
             </button>
           ))}

@@ -1,9 +1,10 @@
 // What agents propose: the current version next to the proposed one, who and why. Nothing changes until it is accepted.
 import { Check, Inbox, Pencil, TriangleAlert, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
+import { useLatest } from "@/lib/latest";
 import { plural, withTilde } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
@@ -24,37 +25,13 @@ type Mode = "compare" | "read" | "exact";
 const MODES: [Mode, string][] = [["compare", "Comparar"], ["read", "Leer"], ["exact", "Texto exacto"]];
 const keyOf = (p: Proposal) => `${p.tray}/${p.id}`;
 
-/** Agents write while the app is open: it looks again when the project changes and when the user comes back. */
 export function useTray(version: unknown, onNotice: (text: string) => void) {
-  const [tray, setTray] = useState<TrayState | null>(null);
-  const turn = useRef(0);
-  const last = useRef<Promise<void>>(undefined);
-  const reload = useCallback(async () => {
-    const mine = ++turn.current;
-    const reading = (async () => {
-      try {
-        const next = await core.proposals();
-        // If somebody else asked meanwhile, whoever waits for this one wants the last answer.
-        if (mine === turn.current) setTray(next);
-        else await last.current;
-      } catch (e) {
-        onNotice(messageOf(e));
-      }
-    })();
-    last.current = reading;
-    return reading;
-  }, [onNotice]);
-  useEffect(() => void reload(), [version, reload]);
-  useEffect(() => {
-    const again = () => void reload();
-    addEventListener("focus", again);
-    return () => removeEventListener("focus", again);
-  }, [reload]);
+  const { value: tray, reload } = useLatest<TrayState>(core.proposals, version, onNotice);
   return { tray, reload };
 }
 
 /** It stays mounted while hidden, so what was being corrected is not lost. */
-export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScreen }: {
+export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScreen, more }: {
   tray: TrayState | null;
   home: string;
   hidden: boolean;
@@ -63,6 +40,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
   /** On a phone, which one is in sight, and how to go to another. */
   screen?: At;
   onScreen?: (next: At) => void;
+  /** What goes after them in the list of a phone. */
+  more?: ReactNode;
 }) {
   const [picked, setChosen] = useState<string | null>(null);
   const chosen = screen?.at === "proposal" ? screen.key : picked;
@@ -171,6 +150,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
             {list.length > 0 && <h2 className="phone-label">Por decidir</h2>}
             {list.map((x) => <Row key={keyOf(x)} icon={x.errors.length || x.outdated ? TriangleAlert : Inbox} name={x.title} about={<>{x.action}<br />{x.author || "Un agente"}, {when(x.created_at)}</>} onClick={() => { setTab("changes"); setError(null); onScreen({ at: "proposal", key: keyOf(x) }); }} />)}
             {elsewhere && <div className="-mx-3 mt-2">{elsewhere}</div>}
+            {more}
           </Body>
         </Screen>
         <Screen label="Propuesta" hidden={hidden || screen?.at !== "proposal"}>
@@ -269,7 +249,7 @@ function State({ of }: { of: Proposal }) {
   return <span className="tag ok"><Check />Válida</span>;
 }
 
-const Warning = ({ children }: { children: React.ReactNode }) => <div className="notice" role="alert"><TriangleAlert aria-hidden /><p className="selectable">{children}</p></div>;
+const Warning = ({ children }: { children: ReactNode }) => <div className="notice" role="alert"><TriangleAlert aria-hidden /><p className="selectable">{children}</p></div>;
 
 const explain = (e: Diagnostic) => {
   const place = [e.piece && `pieza ${e.piece}`, e.line && `línea ${e.line}`].filter(Boolean).join(", ");

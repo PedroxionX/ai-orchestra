@@ -14,7 +14,8 @@ import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
-import { Proposals, useTray } from "@/proposals/Proposals";
+import { useTray } from "@/proposals/Proposals";
+import { ProposalsSection, useMockups } from "@/proposals/Showcase";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
@@ -55,6 +56,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [trayOpened, setTrayOpened] = useState(false);
   const [architectureOpened, setArchitectureOpened] = useState(false);
   const { tray, reload } = useTray(project, onNotice);
+  const mockups = useMockups(project, onNotice);
+  /** A mockup takes the whole window. */
+  const [covered, setCovered] = useState(false);
   /** Another one each time the project or a notebook may have changed. */
   const version = useMemo(() => ({ project, tray }), [project, tray]);
   const [indexOpened, setIndexOpened] = useState(false);
@@ -145,6 +149,16 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     else if (c.type === "open") close(tile.id);
     else if (c.type === "closed" || c.type === "group") toggle(tile.id, true);
   }, [close, toggle]);
+
+  const goTo = (s: Section) => {
+    setSection(s);
+    if (s === "notebook") setNotebookOpened(true);
+    if (s === "architecture") setArchitectureOpened(true);
+    if (s !== "proposals") return;
+    setTrayOpened(true);
+    void reload();
+    void mockups.reload();
+  };
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -283,8 +297,10 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       {notebookOpened && <Notebook version={version} active={section === "notebook"} onOpenFile={go} onNotice={onNotice} />}
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
-      {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}
-      <TopBar section={section} proposals={tray?.proposals.length ?? 0} onSection={(s) => { setSection(s); if (s === "notebook") setNotebookOpened(true); if (s === "architecture") setArchitectureOpened(true); if (s === "proposals") { setTrayOpened(true); reload(); } }} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={setCovered} />}
+      <div className="contents" inert={covered}>
+      <TopBar section={section} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      </div>
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

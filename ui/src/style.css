@@ -359,7 +359,7 @@
   .cells h3, .cells label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
 
   /* ===== Proposals: the current version next to the proposed one ===== */
-  .tray { position: absolute; inset: 0; display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 0 24px; padding: 80px 16px 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+  .tray { position: absolute; inset: 0; display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 0 24px; padding: 128px 16px 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
   .tray.empty { display: block; }
   .tray.empty > .sheet { max-width: 560px; margin: 8vh auto 0; }
   .tray > .panel { align-self: start; max-height: calc(100% - 16px); display: flex; flex-direction: column; overflow: hidden; }

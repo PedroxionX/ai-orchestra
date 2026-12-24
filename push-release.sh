@@ -18,7 +18,9 @@ check() {
   cargo fmt --check
   cargo clippy -q --workspace --all-targets -- -D warnings
   cargo test -q --workspace
-  (cd ui && npx tsc --noEmit && npm test)
+  (cd ui && npm run build && npm test)
+  cargo build -q --release -p cli -p desktop --features desktop/custom-protocol
+  (cd ui && npm run test:isolation)
   clean || stop "The tests changed a file. Look at it with git diff, commit it and try again."
 }
 

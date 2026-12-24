@@ -1,0 +1,75 @@
+/* The showcase of mockups. Its look is the one approved in `mockup-vitrina-aprobado`. */
+.mock-tools { position: absolute; inset: 78px 28px auto; z-index: 5; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mock-tools > .seg { flex: none; }
+.mock-tools > .seg button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; font-size: 13.5px; }
+.mock-find { flex: 0 1 380px; min-width: 200px; height: 36px; padding-right: 4px; }
+.mock-find input { flex: 1; min-width: 0; outline: none; background: none; color: var(--ink); }
+.mock-find input::placeholder { color: var(--soft); opacity: 1; }
+.mock-find input::-webkit-search-cancel-button { display: none; }
+.mock-find .icon-btn { width: 28px; height: 28px; border-radius: 7px; }
+.mock-projects { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+.mock-projects .choice { flex: none; display: inline-flex; align-items: center; gap: 7px; }
+.mock-ground { position: absolute; inset: 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+.mock-wall { position: absolute; inset: 126px 0 0; overflow-y: auto; padding: 8px 28px 40px; }
+
+.mock-shelf + .mock-shelf { margin-top: 34px; }
+.mock-shelf > h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.mock-shelf > h2 small { font-weight: 400; font-size: 13px; letter-spacing: 0; }
+.mock-shelf > ul { display: grid; gap: 26px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); }
+.mock-shelf.reviewed > ul { gap: 20px 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+
+/* What a page does inside never moves nor covers what is around it. */
+.mock-page { position: relative; min-width: 0; min-height: 0; overflow: clip; contain: strict; background: var(--surface-3); }
+.mock-frame { position: absolute; inset: 0; overflow: clip; }
+.mock-frame > span { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; color: var(--soft); }
+.mock-frame > iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
+/* The same paper that a browser would put behind it. */
+.mock-frame[data-state="ready"] > iframe { background: Canvas; }
+.mock-frame:is([data-state="empty"], [data-state="gone"]) > iframe { visibility: hidden; }
+.mock-thumb { aspect-ratio: 16 / 10; contain: layout paint style; border-radius: 10px; border: 1px solid var(--line-2); box-shadow: var(--shadow-1); transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out; }
+.mock-thumb iframe { width: 1440px; height: 900px; pointer-events: none; }
+.mock-card { position: relative; min-width: 0; }
+.mock-card:hover .mock-thumb { border-color: var(--brand); box-shadow: var(--shadow-2); }
+.mock-open { position: absolute; inset: 0; z-index: 2; border-radius: 10px; cursor: pointer; }
+.mock-name { padding: 9px 2px 0; }
+.mock-name b { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.mock-name p { margin-top: 1px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
+.mock-name mark { background: color-mix(in srgb, var(--brand) 24%, transparent); color: inherit; border-radius: 3px; }
+.reviewed .mock-name b { font-size: 13.5px; font-weight: 550; }
+.reviewed .mock-name p:not(.hit) { display: none; }
+.reviewed .mock-name p.hit { font-size: 12.5px; }
+.mock-thumb.blind { display: grid; align-content: center; justify-items: center; gap: 5px; padding: 24px; text-align: center; background: var(--surface); border: 1.5px dashed var(--line-2); box-shadow: none; }
+.mock-thumb.blind > svg { width: 26px; height: 26px; margin-bottom: 5px; color: var(--warning); }
+.mock-thumb.blind p { max-width: 34ch; color: var(--soft); text-wrap: balance; overflow-wrap: anywhere; }
+.reviewed .mock-thumb.blind { padding: 10px; }
+.reviewed .mock-thumb.blind p { display: none; }
+
+.mock-none { max-width: 560px; margin: 8vh auto 0; padding: 24px; }
+.mock-none h2 { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.mock-none p { margin-top: 6px; color: var(--soft); text-wrap: pretty; }
+.mock-none div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ===== One that takes the whole window ===== */
+.mock-full { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow: clip; background: var(--surface); transform-origin: 0 0; }
+.mock-full > header { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: 48px; padding: 0 8px; border-bottom: 1px solid var(--line-2); }
+.mock-full > header > :first-child { justify-self: start; }
+.mock-full > header > :nth-child(2) { display: flex; align-items: baseline; justify-content: center; gap: 10px; min-width: 0; }
+.mock-full > header > :last-child { justify-self: end; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mock-full > .mock-page, .mock-phone > .mock-page { flex: 1; }
+.mock-lacks { flex: none; display: flex; align-items: center; gap: 9px; padding: 7px 18px; background: var(--warning-soft); color: var(--warning); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.mock-cannot { position: absolute; inset: 0; overflow-y: auto; padding: 7vh 24px 24px; background: var(--surface); }
+.mock-cannot > div { display: grid; gap: 18px; max-width: 620px; margin-inline: auto; }
+.mock-cannot h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.mock-cannot h2 svg { flex: none; width: 20px; height: 20px; color: var(--warning); }
+.mock-cannot h3 { font-weight: 600; }
+.mock-cannot p { max-width: 66ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.mock-cannot .way > p { color: var(--soft); }
+.mock-copy { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; padding: 7px 7px 7px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.mock-copy > :first-child { flex: 1; min-width: 0; padding: 7px 0; line-height: 1.45; overflow-wrap: anywhere; }
+.mock-copy .btn { min-width: 98px; }
+.mock-undo { position: absolute; left: 50%; bottom: 28px; z-index: 40; transform: translateX(-50%); padding: 10px 16px; border-radius: 11px; background: var(--ink); color: var(--surface); font-weight: 550; box-shadow: var(--shadow-2); }
+.mock-undo button { margin-left: 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.mock-phone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+@media (max-width: 1180px) { .mock-full > header small.ellipsis { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mock-thumb { transition: none; } }

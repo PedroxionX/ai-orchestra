@@ -31,7 +31,8 @@ export type Screen =
   | { at: "prompt"; origin: Origin; name: string }
   | { at: "row"; raw: string }
   | { at: "tray" }
-  | { at: "proposal"; key: string };
+  | { at: "proposal"; key: string }
+  | { at: "mockup"; id: string };
 
 const HOME: Screen = { at: "project", folder: "", tab: "receives" };
 

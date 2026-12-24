@@ -1,6 +1,7 @@
 import { ChevronLeft, Folder, Pencil, PencilLine, Plus, Puzzle, Search, TriangleAlert, User } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { plural } from "@/lib/look";
+import { plain, wordsOf } from "@/lib/words";
 import { Sheet } from "@/phone/parts";
 import { useOnPhone } from "@/phone/screens";
 import type { BlockView } from "@/types/BlockView";
@@ -19,8 +20,6 @@ export type Panel =
   | { mode: "adjust"; block: BlockView; at: number }
   /** One that exists only in this prompt. */
   | { mode: "own"; at: number };
-
-export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function OriginTag({ origin }: { origin: Origin }) {
   return origin === "project" ? <span className="tag"><Folder />Del proyecto</span> : <span className="tag"><User />Personal</span>;
@@ -52,7 +51,7 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
 }) {
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = wordsOf(query);
   const active = pieces.filter((p) => !p.overridden);
   /** The project has its own version of a personal piece. */
   const replaces = (name: string) => pieces.some((p) => p.overridden && p.name === name);
@@ -128,7 +127,7 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
           {chosen ? (
             <p className="mt-1.5 mb-4 text-[13px] text-soft">
               <span className="mb-1 block">{chosen.purpose ? <Purpose of={chosen.purpose} /> : "Todavía no dice qué es. Puedes decirlo al editarla."}</span>
-              {chosen.description}. {uses > 0 && `La ${uses === 1 ? "usa" : "usan"} ${plural(uses, "prompt")}.`}{" "}
+              {chosen.description}. {chosen.showcase && "Lo que haga el agente se ve en Propuestas, en Mockups. "} {uses > 0 && `La ${uses === 1 ? "usa" : "usan"} ${plural(uses, "prompt")}.`}{" "}
               <button type="button" className="plain-link inline-flex items-center gap-1 text-brand" onClick={() => onEdit(chosen)}><Pencil className="size-3" />Editar la pieza</button>
             </p>
           ) : <p className="mt-1.5 mb-4 text-[13px] text-soft">Esta pieza no existe en tus cuadernos.</p>}
