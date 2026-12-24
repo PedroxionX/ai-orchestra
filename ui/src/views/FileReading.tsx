@@ -1,15 +1,19 @@
 import { GitCompare, Pencil, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IssueRow } from "@/components/IssueList";
 import { isMarkdown, Markdown } from "@/components/Markdown";
 import { FileTile, FolderTile, MissingTile } from "@/components/Tile";
 import { type Link, Wires } from "@/components/Wires";
 import { core } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { lookOf, plural } from "@/lib/look";
+import { useUnsaved } from "@/lib/unsaved";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
 import { MarkdownText } from "@/markdown/MarkdownText";
-import type { Project } from "@/lib/project";
+import { nameOf, type Project } from "@/lib/project";
+import { Head } from "@/phone/parts";
+import { useOnPhone } from "@/phone/screens";
 import type { Connection } from "@/types/Connection";
 import type { ProjectFile } from "@/types/ProjectFile";
 import { ReviewChanges } from "./ReviewChanges";
@@ -22,6 +26,15 @@ const IN = { imports: "Lo importa", mentions: "Lo menciona", tests: "Lo prueba",
 export interface Edit {
   text: string;
   hash: string;
+}
+
+/** What is being corrected in each file. It is not lost by going to see something else. */
+export function useEdits() {
+  const [edits] = useState(() => new Map<string, Edit>());
+  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
+  const markUnsaved = useCallback((path: string, on: boolean) => setUnsaved((l) => (l.includes(path) === on ? l : on ? [...l, path] : l.filter((p) => p !== path))), []);
+  useUnsaved(unsaved.length ? unsaved.join(", ") : null);
+  return { edits, markUnsaved };
 }
 
 interface Props {
@@ -39,6 +52,7 @@ interface Props {
 
 export function FileReading({ project, file, line, edits, onUnsaved, onEditing, onOpen, onNotice }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const phone = useOnPhone();
   const [times, setTimes] = useState(0);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project, times]);
   const [edit, setEdit] = useState(() => edits.get(file.path) ?? null);
@@ -87,6 +101,45 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
   };
   const more = (n: number) => n > SIDE && <small className="block">Y {n - SIDE} más, en el panel del lienzo.</small>;
 
+  const start = () => data && change({ text: data.text, hash: data.hash });
+  const conflict = stale && (
+    <div className="notice mb-3 rounded-[9px]" role="alert"><TriangleAlert aria-hidden /><p><b>Este archivo cambió por fuera y no lo toqué.</b> Si dejas el tuyo, antes de guardar verás qué cambia.</p>
+      <button type="button" className="btn" onClick={start}>Cargar el de fuera</button>
+      <button type="button" className="btn" onClick={() => change({ ...edit, hash: data.hash })}>Dejar el mío</button>
+    </div>
+  );
+  const text = edit ? <MarkdownText value={edit.text} label={file.path} editable autoFocus={!phone} exact={exact} onChange={(text) => change({ ...edit, text })} onReady={setEditor} />
+    : data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>);
+  const decide = (
+    <>
+      <button type="button" className="btn plain" onClick={() => change(null)}>Cancelar</button>
+      <button type="button" className="btn primary" disabled={stale} onClick={() => setReviewing(true)}><GitCompare className="size-4" />Revisar cambios</button>
+    </>
+  );
+  const review = edit && reviewing && (
+    <ReviewChanges path={file.path} edit={edit} onClose={() => { setReviewing(false); setTimes((n) => n + 1); }}
+      onSaved={(path) => { setReviewing(false); change(null); setTimes((n) => n + 1); onNotice(`Guardé los cambios en ${path}.`); }} />
+  );
+  if (phone) {
+    const importer = incoming.find((c) => c.kind === "imports");
+    return (
+      <>
+        <Head title={nameOf(file.path)} sub={edit ? "Todavía no se escribe nada en tu proyecto" : `${look.kindName}${importer ? `, lo importa ${nameOf(importer.from)}` : ""}`}>
+          {data?.editable && !edit && <button type="button" className="icon-btn" aria-label="Editar" onClick={start}><Pencil className="size-5" /></button>}
+        </Head>
+        {edit && <FormatBar target={editor} exact={exact} onExact={setExact} />}
+        <div className="phone-body" ref={host}>
+          {!edit && (project.issues.get(file.path) ?? []).map((i, n) => <div key={n} className="phone-issue"><IssueRow issue={i} onOpen={nothing} fix /></div>)}
+          {conflict}
+          {error && <p className="text-soft">{error}</p>}
+          {text}
+        </div>
+        {edit && <footer className="phone-foot">{decide}</footer>}
+        {review}
+      </>
+    );
+  }
+
   return (
     <>
     <div className="absolute inset-0 overflow-y-auto">
@@ -105,17 +158,12 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>
             <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>
-            {data?.editable && !edit && <button type="button" className="btn ml-auto" onClick={() => change({ text: data.text, hash: data.hash })}><Pencil className="size-4" />Editar</button>}
+            {data?.editable && !edit && <button type="button" className="btn ml-auto" onClick={start}><Pencil className="size-4" />Editar</button>}
           </header>
           {edit && <FormatBar target={editor} exact={exact} onExact={setExact} />}
-          {stale && (
-            <div className="notice mb-3 rounded-[9px]" role="alert"><TriangleAlert aria-hidden /><p><b>Este archivo cambió por fuera y no lo toqué.</b> Si dejas el tuyo, antes de guardar verás qué cambia.</p>
-              <button type="button" className="btn" onClick={() => change({ text: data.text, hash: data.hash })}>Cargar el de fuera</button>
-              <button type="button" className="btn" onClick={() => change({ ...edit, hash: data.hash })}>Dejar el mío</button>
-            </div>
-          )}
+          {conflict}
           {error && <p className="text-soft">{error}</p>}
-          {edit ? <MarkdownText value={edit.text} label={file.path} editable autoFocus exact={exact} onChange={(text) => change({ ...edit, text })} onReady={setEditor} /> : data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>)}
+          {text}
         </article>
         <div className="relative space-y-5">
           {outgoing.length > 0 && <h2 className="heading text-soft">Lleva a</h2>}
@@ -127,17 +175,15 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
     {edit && (
       <div className="glass bar read-decide" role="group" aria-label="Decidir">
         <span>Todavía no se escribe nada en tu proyecto</span>
-        <button type="button" className="btn plain" onClick={() => change(null)}>Cancelar</button>
-        <button type="button" className="btn primary" disabled={stale} onClick={() => setReviewing(true)}><GitCompare className="size-4" />Revisar cambios</button>
+        {decide}
       </div>
     )}
-    {edit && reviewing && (
-      <ReviewChanges path={file.path} edit={edit} onClose={() => { setReviewing(false); setTimes((n) => n + 1); }}
-        onSaved={(path) => { setReviewing(false); change(null); setTimes((n) => n + 1); onNotice(`Guardé los cambios en ${path}.`); }} />
-    )}
+    {review}
     </>
   );
 }
+
+const nothing = () => {};
 
 /** The text, with one line marked. */
 function AtLine({ text, line }: { text: string; line: number | null }) {

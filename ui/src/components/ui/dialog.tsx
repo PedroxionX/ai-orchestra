@@ -6,10 +6,12 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { useBackCloses, useOnPhone } from "@/phone/screens"
 
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  useBackCloses(useOnPhone() && props.open === true, () => props.onOpenChange?.(false))
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 

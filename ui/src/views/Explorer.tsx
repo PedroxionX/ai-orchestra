@@ -8,10 +8,9 @@ import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { type Section, TopBar } from "@/components/TopBar";
 import { core, messageOf } from "@/lib/core";
-import { useLoaded, useWindowWidth } from "@/lib/hooks";
-import { isLater, relevant } from "@/lib/instructions";
+import { useWindowWidth } from "@/lib/hooks";
+import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
-import { useUnsaved } from "@/lib/unsaved";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
@@ -19,9 +18,8 @@ import { Proposals, useTray } from "@/proposals/Proposals";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
-import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { RecentProject } from "@/types/RecentProject";
-import { type Edit, FileReading } from "./FileReading";
+import { FileReading, useEdits } from "./FileReading";
 import { FolderReading } from "./FolderReading";
 import { FolderTiles } from "./FolderTiles";
 
@@ -31,7 +29,7 @@ const VIEWS: Record<View, [typeof Network, string]> = { canvas: [Network, "Lienz
 /** With more connections than this, drawing them all is slow and unreadable: only the selected tile's are shown. */
 const MANY_EDGES = 120;
 
-interface Props {
+export interface Props {
   project: Project;
   saved: CanvasLayout;
   home: string;
@@ -62,10 +60,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [selected, setSelected] = useState("");
   const [outline, setOutline] = useState<Outline>(NOTHING_SEEN);
   const [view, setView] = useState<View>("canvas");
-  const edits = useRef(new Map<string, Edit>());
-  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
-  const markUnsaved = useCallback((path: string, on: boolean) => setUnsaved((l) => (l.includes(path) === on ? l : on ? [...l, path] : l.filter((p) => p !== path))), []);
-  useUnsaved(unsaved.length ? unsaved.join(", ") : null);
+  const { edits, markUnsaved } = useEdits();
   /** The document on screen is being corrected: its own bar takes the place of the views. */
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(saved.open_folders ?? initialOpen(project)));
@@ -77,12 +72,11 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
   const [agentText, setAgentText] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [permissions, setPermissions] = useState(0);
 
   // What was selected may have been deleted outside the app.
   const item = project.find(selected) ?? { type: "folder" as const, id: "", node: project.root };
   const folder = item.type === "folder" ? item.node.path : item.type === "file" ? parentOf(item.id) : item.group.folder;
-  const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
+  const { instructions, permissions, allow } = useInstructions(project, folder, onNotice);
   const steps = useMemo(() => (item.type === "folder" ? relevant(instructions.data?.items ?? []) : []), [item.type, instructions.data]);
 
   // The index belongs to the whole project, whatever is selected.
@@ -201,15 +195,6 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     return c.type === "file" ? !kinds.has(c.file.kind) : c.type === "group" ? !kinds.has(c.group.kind) : c.type === "missing" || c.type === "outside";
   }, [kinds]);
 
-  const allow = async (place: OutsidePlace) => {
-    try {
-      await core.setPermission(place, true);
-      setPermissions((n) => n + 1);
-    } catch (e) {
-      onNotice(messageOf(e));
-    }
-  };
-
   const common = { project, onOpen: go, onNotice };
   const showPanel = shownView === "canvas" || shownView === "tiles";
   const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
@@ -224,7 +209,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
       {shownView === "reading" && item.type === "folder" && <FolderReading {...common} node={item.node} instructions={instructions} onAllow={allow} />}
-      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits.current} onUnsaved={markUnsaved} onEditing={setEditing} />}
+      {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits} onUnsaved={markUnsaved} onEditing={setEditing} />}
       {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
       {showPanel && (

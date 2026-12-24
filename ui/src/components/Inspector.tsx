@@ -131,7 +131,7 @@ export function Permission({ places, onAllow }: { places: OutsidePlace[]; onAllo
       {places.map((p) => (
         <div key={p} className="flex items-center gap-2 py-1">
           <span className="min-w-0 flex-1 leading-tight"><b className="font-medium">{PLACES[p].name}</b><small className="block">{PLACES[p].what}</small></span>
-          <button type="button" className="btn h-7! px-2.5! text-[12.5px]" aria-label={`Permitir ${PLACES[p].name}`} onClick={() => onAllow(p)}>Permitir</button>
+          <button type="button" className="btn small" aria-label={`Permitir ${PLACES[p].name}`} onClick={() => onAllow(p)}>Permitir</button>
         </div>
       ))}
     </div>

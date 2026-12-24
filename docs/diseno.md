@@ -425,7 +425,13 @@ La ventana, el navegador y la terminal pueden estar abiertos a la vez: las prefe
 - **Lo demás se rechaza:** lo que llega de internet, si alguien activó Funnel, no trae cuenta; y una página que se disfrace no puede tener un nombre que termine en `.ts.net`. Los dispositivos con etiqueta de Tailscale tampoco traen cuenta y no entran.
 - **Lo que se ve por fuera:** para dar el candado de `https`, Tailscale anota el nombre de la computadora y el de la red en un registro público de certificados. No anota nada de los proyectos.
 
-**A futuro:** pantallas para teléfono. Hoy un teléfono ve las de la ventana.
+**En un teléfono** cambia el acomodo, no lo que hace. Usa las mismas piezas de la pantalla, y lo suyo está en `ui/src/phone/`:
+
+- **Cuándo:** con menos de 640 px de ancho, o acostado y con el dedo. No cambia de acomodo mientras hay algo sin guardar.
+- **Tres pestañas abajo:** Proyecto, Cuaderno y Propuestas. Lo demás se abre como una pantalla encima, y el botón «atrás» del teléfono regresa una. Al recargar sigue en la misma.
+- **Las piezas se ajustan en un panel** que sube desde abajo y se arrastra a tres alturas. El prompt se ve atrás y cambia al momento.
+- **Los cambios van en una columna:** lo que se quita y lo que se agrega, en su lugar, con lo que sigue igual guardado aparte.
+- **Solo en la computadora:** el lienzo, la arquitectura, preparar el índice, corregir una propuesta antes de aceptarla y marcar un prompt como usado.
 
 ### Idiomas
 

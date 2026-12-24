@@ -11,6 +11,31 @@ import { Purpose } from "./purpose";
 const NO_TARGETS = {};
 const nothing = () => {};
 
+const countOf = ({ parts, errors, blocks }: Preview) => ({
+  problems: errors.length + blocks.reduce((n, b) => n + b.errors.length, 0),
+  words: parts.reduce((n, p) => n + (p.text.match(/\S+/g)?.length ?? 0), 0),
+});
+
+/** How much there is to receive, or to fix. */
+export function Summary({ preview }: { preview: Preview }) {
+  const { problems, words } = countOf(preview);
+  return problems ? <span className="tag error"><TriangleAlert />{plural(problems, "cosa")} por corregir</span> : <small>{plural(preview.parts.length, "sección", "secciones")}, {plural(words, "palabra")}</small>;
+}
+
+export const Mistakes = ({ preview }: { preview: Preview }) => preview.errors.map((e, i) => <p key={`e${i}`} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">{e.message} {e.fix}</p>);
+
+export function Parts({ preview, lit }: { preview: Preview; lit: number | undefined }) {
+  if (!preview.parts.length && !countOf(preview).problems) return <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>;
+  return preview.parts.map((p, i) => (
+    <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p, lit)}`}>
+      <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
+      <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
+    </div>
+  ));
+}
+
+const light = (p: Part, lit: number | undefined) => (p.block !== null && p.block === lit ? "lit" : "");
+
 /** `lit` is the block being adjusted. Nothing can be taken while `ready` is false. */
 export function Result({ preview, lit, ready, used, strip, asking, onCopy, onExport, onUsed }: {
   preview: Preview;
@@ -27,16 +52,13 @@ export function Result({ preview, lit, ready, used, strip, asking, onCopy, onExp
   onUsed: () => void;
 }) {
   const [exact, setExact] = useState(false);
-  const { parts, errors, text, plain } = preview;
-  const problems = errors.length + preview.blocks.reduce((n, b) => n + b.errors.length, 0);
-  const words = parts.reduce((n, p) => n + (p.text.match(/\S+/g)?.length ?? 0), 0);
-  const light = (p: Part) => (p.block !== null && p.block === lit ? "lit" : "");
+  const { parts, text, plain } = preview;
   return (
     <>
       <header className="flex flex-wrap items-start gap-2 px-4 py-3.5">
         <div className="min-w-0 flex-[1_1_150px]">
           <h2 className="heading">Lo que recibe el agente</h2>
-          {problems ? <span className="tag error"><TriangleAlert />{plural(problems, "cosa")} por corregir</span> : <small>{plural(parts.length, "sección", "secciones")}, {plural(words, "palabra")}</small>}
+          <Summary preview={preview} />
         </div>
         <div className="seg" role="group" aria-label="Cómo verlo">
           <button type="button" aria-pressed={!exact} onClick={() => setExact(false)}>Secciones</button>
@@ -44,17 +66,11 @@ export function Result({ preview, lit, ready, used, strip, asking, onCopy, onExp
         </div>
       </header>
       <div className="result min-h-0 flex-1 overflow-y-auto px-4 py-2" tabIndex={0} aria-label="Texto final">
-        {errors.map((e, i) => <p key={`e${i}`} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">{e.message} {e.fix}</p>)}
-        {exact ? (
+        <Mistakes preview={preview} />
+        {exact && parts.length > 0 ? (
           // The line break between two parts leaves the blank line that goes there.
-          <div className="exact">{parts.map((p, i) => [i > 0 && "\n", <Exact key={i} part={p} className={light(p)} />])}</div>
-        ) : parts.map((p, i) => (
-          <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p)}`}>
-            <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
-            <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
-          </div>
-        ))}
-        {!parts.length && !problems && <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>}
+          <div className="exact">{parts.map((p, i) => [i > 0 && "\n", <Exact key={i} part={p} className={light(p, lit)} />])}</div>
+        ) : <Parts preview={preview} lit={lit} />}
       </div>
       {strip}
       <footer className={`flex flex-wrap items-center gap-2 px-4 py-3 ${asking ? "[@media(max-height:760px)]:hidden" : ""}`}>

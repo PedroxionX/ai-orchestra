@@ -5,6 +5,8 @@ import { MoveDialog } from "@/components/MoveDialog";
 import { core, messageOf } from "@/lib/core";
 import { useTheme } from "@/lib/hooks";
 import { Project } from "@/lib/project";
+import { Phone } from "@/phone/Phone";
+import { OnPhone, useSmallScreen } from "@/phone/screens";
 import { isUnsaved } from "@/lib/unsaved";
 import type { Appearance } from "@/types/Appearance";
 import type { Move } from "@/types/Move";
@@ -29,6 +31,7 @@ export function App() {
   const [leaving, setLeaving] = useState<{ verb: string; go: () => void } | null>(null);
   const appearance = startup?.appearance ?? DEFAULT;
   const theme = useTheme(appearance);
+  const phone = useSmallScreen();
   const fail = useCallback((e: unknown) => setNotice(messageOf(e)), []);
 
   const refresh = useCallback(async () => {
@@ -107,12 +110,12 @@ export function App() {
   };
 
   const project = useMemo(() => opened && new Project(opened.view), [opened]);
+  const common = { home: startup?.home ?? "", recent: startup?.recent ?? [], appearance, onAppearance: setAppearance, onOpen: open, onChoose: choose, onNotice: setNotice };
 
   return (
-    <>
+    <OnPhone value={phone}>
       {project && opened ? (
-        <Explorer key={project.view.root} project={project} saved={opened.canvas} home={startup?.home ?? ""} recent={startup?.recent ?? []} theme={theme}
-          appearance={appearance} onAppearance={setAppearance} onOpen={open} onChoose={choose} onNotice={setNotice} />
+        phone ? <Phone key={project.view.root} {...common} project={project} /> : <Explorer key={project.view.root} {...common} project={project} saved={opened.canvas} theme={theme} />
       ) : (
         startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
           : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>
@@ -134,6 +137,6 @@ export function App() {
           </div>
         )}
       </div>
-    </>
+    </OnPhone>
   );
 }

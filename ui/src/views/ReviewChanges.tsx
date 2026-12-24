@@ -6,8 +6,12 @@ import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
+import { nameOf } from "@/lib/project";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { MarkdownText, useSides } from "@/markdown/MarkdownText";
+import { Changes } from "@/markdown/Changes";
+import { Head } from "@/phone/parts";
+import { useBackCloses, useOnPhone } from "@/phone/screens";
 import type { Edit } from "./FileReading";
 
 const MAX_WIRES = 12;
@@ -37,6 +41,24 @@ export function ReviewChanges({ path, edit, onClose, onSaved }: { path: string; 
     }
   };
   const wrong = error ?? unread;
+  const phone = useOnPhone();
+  useBackCloses(phone, onClose);
+  const accept = <button type="button" className="btn primary" disabled={busy || !data?.changes} onClick={() => void save()}><Check className="size-4" />Guardar en el proyecto</button>;
+  const note = data?.changes === 0 ? "No cambiaste nada" : data && data.path !== path ? `${path} lleva a este archivo. Se escribe solo en él, y solo si aceptas` : "Se escribe solo en este archivo, y solo si aceptas";
+  if (phone) {
+    return (
+      <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content className="phone-over" aria-describedby={undefined}>
+            <Head title={<DialogPrimitive.Title className="ellipsis">Qué cambia en {nameOf(data?.path ?? path)}</DialogPrimitive.Title>} sub={note} />
+            {wrong && <p className="notice selectable" role="alert">{wrong}</p>}
+            <div className="phone-body">{data && data.changes > 0 && <Changes before={data.before} after={data.after} />}</div>
+            <footer className="phone-foot">{accept}</footer>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -45,9 +67,9 @@ export function ReviewChanges({ path, edit, onClose, onSaved }: { path: string; 
             <button type="button" className="btn plain" onClick={onClose}><ArrowLeft className="size-4" />Seguir editando</button>
             <div>
               <DialogPrimitive.Title className="font-[650] [overflow-wrap:anywhere]">Qué cambia en {data?.path ?? path}</DialogPrimitive.Title>
-              <small>{data?.changes === 0 ? "No cambiaste nada" : data && data.path !== path ? `${path} lleva a este archivo. Se escribe solo en él, y solo si aceptas` : "Se escribe solo en este archivo, y solo si aceptas"}</small>
+              <small>{note}</small>
             </div>
-            <button type="button" className="btn primary" disabled={busy || !data?.changes} onClick={() => void save()}><Check className="size-4" />Guardar en el proyecto</button>
+            {accept}
           </header>
           {wrong && <p className="notice selectable" role="alert">{wrong}</p>}
           <div className="tray-page" ref={page}>

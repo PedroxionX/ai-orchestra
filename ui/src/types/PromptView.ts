@@ -2,4 +2,8 @@
 import type { Diagnostic } from "./Diagnostic";
 import type { Origin } from "./Origin";
 
-export type PromptView = { name: string, origin: Origin, title: string, errors: Array<Diagnostic>, };
+export type PromptView = { name: string, origin: Origin, title: string, 
+/**
+ * How many pieces it has, and how many words an agent would receive.
+ */
+pieces: number, words: number, errors: Array<Diagnostic>, };

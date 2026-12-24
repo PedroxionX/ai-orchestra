@@ -74,6 +74,7 @@
   .btn:hover { background: var(--surface-2); }
   .btn.primary { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
   .btn.primary:hover { filter: brightness(1.07); }
+  .btn.small { height: 28px; padding: 0 10px; font-size: 12.5px; }
   .btn.plain { border-color: transparent; background: transparent; }
   .btn.plain:hover { background: var(--surface-3); }
   .bar { display: flex; align-items: center; gap: 4px; padding: 6px; height: 48px; white-space: nowrap; }

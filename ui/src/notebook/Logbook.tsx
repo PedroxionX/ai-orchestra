@@ -1,12 +1,13 @@
 // The project's BITACORA.md, to find what was done and with which prompt.
-import { ChevronDown, Copy, FileText, Pencil, Search, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Clock, Copy, FileText, Pencil, Search, TriangleAlert } from "lucide-react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { Markdown } from "@/components/Markdown";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { core, messageOf } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import { when } from "@/lib/when";
+import { Body, Head, Row, Screen } from "@/phone/parts";
 import type { FileContent } from "@/types/FileContent";
 import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
@@ -33,11 +34,19 @@ interface Props {
   onNotice: (text: string) => void;
   /** After writing: how it is now, and the row to stay in. */
   onLog: (log: LogbookView, selected: string) => void;
+  /** On a phone, which one is in sight: the list or the row. */
+  at?: "list" | "row" | null;
+  /** On a phone, what goes before the list. */
+  above?: ReactNode;
 }
 
+/** Rows a phone shows before asking for the rest. */
+const SOME = 12;
+
 /** It stays mounted while hidden, so what was being written is not lost. */
-export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpenPrompt, onOpenFile, onNotice, onLog }: Props) {
+export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpenPrompt, onOpenFile, onNotice, onLog, at, above }: Props) {
   const [query, setQuery] = useState("");
+  const [all, setAll] = useState(false);
   /** What is being corrected, by the line it had. */
   const [edits, setEdits] = useState<ReadonlyMap<string, Cells>>(new Map());
   const { data: file } = useLoaded(async () => (log.exists ? await core.read(log.path) : null), log.path, [log]);
@@ -55,14 +64,54 @@ export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpen
   const frame = { style: hidden ? { visibility: "hidden" as const } : undefined, inert: hidden };
   const link = <button type="button" className="doc-link" onClick={() => onOpenFile(log.path)}>{log.path}</button>;
 
+  const overwritten = lost.map(([raw, cells]) => (
+              <div key={raw} className="notice" role="alert">
+                <TriangleAlert /><p>Una fila que corregías cambió por fuera y no la toqué. Lo que escribiste: «{Object.values(cells).join(" / ")}»</p>
+                <button type="button" className="btn" onClick={async () => onNotice((await copy(Object.values(cells).join("\n"))) ? "Texto copiado." : "No pude copiar el texto.")}>Copiar</button>
+                <button type="button" className="btn plain" onClick={() => edit(raw, null)}>Descartar</button>
+              </div>
+            ));
+  const side = table && row && (
+            <Side key={row.raw} row={row} table={table} path={log.path} file={file} log={log} used={used} prompts={prompts} cells={edits.get(row.raw) ?? null} onEdit={(c) => edit(row.raw, c)} onOpenPrompt={onOpenPrompt} onOpenFile={onOpenFile} onNotice={onNotice}
+              onSaved={async (raw) => {
+                const now = await core.logbook();
+                edit(row.raw, null);
+                onLog(now, raw);
+              }} />
+  );
+  const empty = !log.exists ? <p>Este proyecto todavía no tiene bitácora. Marca un prompt como usado y se crea <code>{log.path}</code> con su primera fila. Antes de escribir la ves completa.</p>
+            : table ? <p>{link} todavía no tiene filas. Marca un prompt como usado para agregar la primera.</p>
+            : <p><Code text={log.problem ?? ""} /> Mientras tanto solo {file ? <>muestro {link}</> : "la dejo como está"}.</p>;
+  if (at !== undefined) {
+    return (
+      <>
+        <Screen label="Cuaderno" hidden={hidden || at !== "list"}>
+          <Body id="notebook">
+            {above}
+            <h2 className="phone-label">Bitácora</h2>
+            {overwritten}
+            {!table?.rows.length && <div className="text-soft">{empty}</div>}
+            {table?.rows.slice(0, all ? undefined : SOME).map((r) => {
+              const done = cell(r, "done");
+              return <Row key={r.raw} icon={done ? Check : Clock} name={<span className="line-clamp-2">{done ? plain(done) : "Falta anotar qué se hizo"}</span>} about={dayOf(cell(r, "date"))} onClick={() => onSelect(r.raw)} />;
+            })}
+            {!all && (table?.rows.length ?? 0) > SOME && <button type="button" className="btn my-3 w-full" onClick={() => setAll(true)}>Ver las {table?.rows.length} filas</button>}
+          </Body>
+        </Screen>
+        <Screen label="Fila" hidden={hidden || at !== "row"}>
+          {row && <Head title={cell(row, "number") ? `Fila ${cell(row, "number")}` : "Fila"} sub={dayOf(cell(row, "date"))} />}
+          <div className="wide-side">{side}</div>
+        </Screen>
+      </>
+    );
+  }
+
   if (!table || !table.rows.length) {
     return (
       <div {...frame}><div className="wide alone"><div className="wide-list"><section className="sheet">
         <header className="lead"><div>
           <h1>Bitácora</h1>
-          {!log.exists ? <p>Este proyecto todavía no tiene bitácora. Marca un prompt como usado y se crea <code>{log.path}</code> con su primera fila. Antes de escribir la ves completa.</p>
-            : table ? <p>{link} todavía no tiene filas. Marca un prompt como usado para agregar la primera.</p>
-            : <p><Code text={log.problem ?? ""} /> Mientras tanto solo {file ? <>muestro {link}</> : "la dejo como está"}.</p>}
+          {empty}
         </div></header>
         {!table && file && <div className="border-t border-line px-5 py-4"><Markdown text={file.text} targets={file.link_targets} onOpen={onOpenFile} /></div>}
       </section></div></div></div>
@@ -76,13 +125,7 @@ export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpen
         <div className="wide-list">
           <section className="sheet" aria-label="Bitácora">
             <header className="lead"><div><h1>Bitácora</h1><p>Lo que has ido construyendo, tal como está en {link}. Lo más nuevo va arriba.</p></div></header>
-            {lost.map(([raw, cells]) => (
-              <div key={raw} className="notice" role="alert">
-                <TriangleAlert /><p>Una fila que corregías cambió por fuera y no la toqué. Lo que escribiste: «{Object.values(cells).join(" / ")}»</p>
-                <button type="button" className="btn" onClick={async () => onNotice((await copy(Object.values(cells).join("\n"))) ? "Texto copiado." : "No pude copiar el texto.")}>Copiar</button>
-                <button type="button" className="btn plain" onClick={() => edit(raw, null)}>Descartar</button>
-              </div>
-            ))}
+            {overwritten}
             <div className="find px-5 pb-3.5"><label className="field-box"><Search className="size-4 shrink-0" /><input className="min-w-0 flex-1 bg-transparent text-ink outline-none" aria-label="Buscar en la bitácora" placeholder="Buscar por palabra, número o commit" value={query} onChange={(e) => setQuery(e.target.value)} /></label></div>
             {!rows.length && <p className="border-t border-line px-5 py-5 text-soft">Ninguna fila dice «{query.trim()}».</p>}
             {days.map((date) => (
@@ -95,12 +138,7 @@ export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpen
         </div>
         {row && (
           <div className="wide-side">
-            <Side key={row.raw} row={row} table={table} path={log.path} file={file} log={log} used={used} prompts={prompts} cells={edits.get(row.raw) ?? null} onEdit={(c) => edit(row.raw, c)} onOpenPrompt={onOpenPrompt} onOpenFile={onOpenFile} onNotice={onNotice}
-              onSaved={async (raw) => {
-                const now = await core.logbook();
-                edit(row.raw, null);
-                onLog(now, raw);
-              }} />
+            {side}
           </div>
         )}
       </div>

@@ -1,3 +1,6 @@
+import { useCallback, useState } from "react";
+import { core, messageOf } from "@/lib/core";
+import { useLoaded } from "@/lib/hooks";
 import { isInside, nameOf, parentOf, type Project } from "@/lib/project";
 import type { Instruction } from "@/types/Instruction";
 import type { Issue } from "@/types/Issue";
@@ -32,4 +35,19 @@ export function splitIssues(project: Project, folder: string, items: Instruction
   const far: Issue[] = [];
   for (const i of project.view.issues) (i.path === folder || isInside(i.path, folder) || read.has(i.path) ? near : far).push(i);
   return [near, far];
+}
+
+/** What an agent receives in a folder. `permissions` changes when the user allows another place. */
+export function useInstructions(project: Project, folder: string, onNotice: (text: string) => void) {
+  const [permissions, setPermissions] = useState(0);
+  const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
+  const allow = useCallback(async (place: OutsidePlace) => {
+    try {
+      await core.setPermission(place, true);
+      setPermissions((n) => n + 1);
+    } catch (e) {
+      onNotice(messageOf(e));
+    }
+  }, [onNotice]);
+  return { instructions, permissions, allow };
 }

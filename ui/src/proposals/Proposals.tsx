@@ -1,5 +1,5 @@
 // What agents propose: the current version next to the proposed one, who and why. Nothing changes until it is accepted.
-import { Check, Pencil, TriangleAlert, X } from "lucide-react";
+import { Check, Inbox, Pencil, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { type Link, Wires } from "@/components/Wires";
@@ -9,8 +9,11 @@ import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
+import { Changes } from "@/markdown/Changes";
 import { MarkdownText, useSides } from "@/markdown/MarkdownText";
 import { ApproveDialog } from "@/notebook/dialogs";
+import { Body, Head, Row, Screen, Seg } from "@/phone/parts";
+import { goBack, type Screen as At } from "@/phone/screens";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Proposal } from "@/types/Proposal";
 import type { TrayState } from "@/types/TrayState";
@@ -51,8 +54,19 @@ export function useTray(version: unknown, onNotice: (text: string) => void) {
 }
 
 /** It stays mounted while hidden, so what was being corrected is not lost. */
-export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: TrayState | null; home: string; hidden: boolean; reload: () => Promise<void>; onNotice: (text: string) => void }) {
-  const [chosen, setChosen] = useState<string | null>(null);
+export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScreen }: {
+  tray: TrayState | null;
+  home: string;
+  hidden: boolean;
+  reload: () => Promise<void>;
+  onNotice: (text: string) => void;
+  /** On a phone, which one is in sight, and how to go to another. */
+  screen?: At;
+  onScreen?: (next: At) => void;
+}) {
+  const [picked, setChosen] = useState<string | null>(null);
+  const chosen = screen?.at === "proposal" ? screen.key : picked;
+  const [tab, setTab] = useState<"changes" | "why">("changes");
   const [draft, setDraft] = useState<{ of: string; seen: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
@@ -105,6 +119,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
       if (done && corrected) setDraft(null);
       setBusy(false);
     }
+    // On a phone, what was decided leaves the screen.
+    if (done && !corrected && onScreen) goBack();
   };
   const accept = (x: Proposal) => attempt(async () => {
     const replaced = await core.acceptProposal(x.tray, x.id, x.seen);
@@ -119,15 +135,70 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
     await core.editProposal(x.tray, x.id, text, seen);
   }, true);
 
+  const no = (x: Proposal) => <button type="button" className="btn plain text-error!" disabled={busy} onClick={() => void reject(x)}><X className="size-4" />Rechazar</button>;
+  const yes = (x: Proposal) => <button type="button" className="btn primary" disabled={busy || blocked} onClick={() => (x.needs_approval ? setApproving(true) : void accept(x))}><Check className="size-4" />{onScreen ? "Aceptar" : "Aceptar cambios"}</button>;
+
   const frame = { style: hidden ? { visibility: "hidden" as const } : undefined, inert: hidden };
   const elsewhere = tray !== null && tray.elsewhere > 0 && <p className="px-3 py-2 text-[13px] text-soft">{tray.elsewhere === 1 ? "Hay 1 más para otro proyecto. Ábrelo para revisarla." : `Hay ${tray.elsewhere} más para otros proyectos. Ábrelos para revisarlas.`}</p>;
+  const problems = p && (
+    <>
+            {error && <Warning><span className="whitespace-pre-line"><Code text={error} /></span></Warning>}
+            {p.outdated && !editing && <Warning><b>Cambiaste este archivo después de esta propuesta.</b> No lo toqué, y así no se puede aceptar. Con «Editar» la ajustas a lo que hay ahora; si no, recházala y pide otra.</Warning>}
+            {p.errors.length > 0 && !error && <Warning><b>Hay que corregirla.</b> {p.errors.map((e, n) => <span key={n} className="block"><Code text={explain(e)} /></span>)}</Warning>}
+            {p.breaks.length > 0 && !editing && !error && (
+              <Warning><b>Si la aceptas, {p.breaks.length === 1 ? "algo deja" : `${p.breaks.length} cosas dejan`} de funcionar.</b>
+                {p.breaks.map((b, n) => <span key={n} className="block">{b.kind === "prompt" ? "El prompt" : "La pieza"} «{b.title}»: <Code text={explain(b.error)} /></span>)}
+              </Warning>
+            )}
+    </>
+  );
+  const approval = approving && tray && p && (
+        <ApproveDialog folder={tray.folder} onClose={() => setApproving(false)} onApprove={async () => {
+          await core.approveNotebook();
+          setApproving(false);
+          await accept(p);
+        }} />
+  );
+  const none = "Cuando un agente quiera cambiar una pieza, un prompt, el índice o el contexto, su versión llega aquí para que la compares con la tuya.";
+  if (onScreen) {
+    // One that is gone is not replaced by the next one: it would be easy to accept something else.
+    const one = p && shown === chosen ? p : null;
+    return (
+      <>
+        <Screen label="Propuestas" hidden={hidden || screen?.at !== "tray"}>
+          <Body id="tray">
+            {tray && !list.length && <><h2 className="phone-label">No hay nada por decidir</h2><p className="text-soft">{none}</p></>}
+            {list.length > 0 && <h2 className="phone-label">Por decidir</h2>}
+            {list.map((x) => <Row key={keyOf(x)} icon={x.errors.length || x.outdated ? TriangleAlert : Inbox} name={x.title} about={<>{x.action}<br />{x.author || "Un agente"}, {when(x.created_at)}</>} onClick={() => { setTab("changes"); setError(null); onScreen({ at: "proposal", key: keyOf(x) }); }} />)}
+            {elsewhere && <div className="-mx-3 mt-2">{elsewhere}</div>}
+          </Body>
+        </Screen>
+        <Screen label="Propuesta" hidden={hidden || screen?.at !== "proposal"}>
+          <Head title={one?.title ?? "Propuesta"} sub={one && `${one.author || "Un agente"}, ${when(one.created_at)}`} />
+          {!one && tray && !busy && <div className="phone-body"><p>Esta propuesta ya no está.</p></div>}
+          {one && (
+            <>
+              <Seg label="Qué ver" at={tab} names={{ changes: "Cambios", why: "Por qué" }} onPick={setTab} />
+              <div className="phone-body" key={`${shown}/${tab}`}>
+                {problems}
+                {tab === "changes" ? <Changes before={one.before} after={one.after} /> : <p className="selectable whitespace-pre-line">{one.reason || "No dijo por qué."}</p>}
+                <div className="phone-note"><Inbox /><span>{one.action}<br /><code className="selectable">{withTilde(one.path, home)}</code></span></div>
+              </div>
+              <footer className="phone-foot">{no(one)}{yes(one)}</footer>
+            </>
+          )}
+        </Screen>
+        {approval}
+      </>
+    );
+  }
   if (!p || !shown) {
     return (
       <div {...frame} className="tray empty">
         {tray && (
           <section className="sheet p-6" aria-label="Propuestas">
             <h1 className="title">No hay propuestas</h1>
-            <p className="mt-1.5 text-soft">Cuando un agente quiera cambiar una pieza, un prompt, el índice o el contexto, su versión llega aquí para que la compares con la tuya. La deja con este comando:</p>
+            <p className="mt-1.5 text-soft">{none} La deja con este comando:</p>
             <p className="mt-2"><code className="selectable">ai-orchestra propose archivo.md --reason "…"</code></p>
             {elsewhere && <div className="mt-2 -ml-3">{elsewhere}</div>}
           </section>
@@ -164,14 +235,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
             <header><h2 className="heading flex-1">Después</h2>{p.changes > 0 && <span className="tag brand">{plural(p.changes, "cambio")}</span>}<State of={p} /></header>
             {editing && <FormatBar target={editor} exact={mode === "exact"} />}
             <div className="why"><b>{p.author || "Un agente que no dijo su nombre"}</b><p className="selectable">{p.reason || "No dijo por qué."}</p></div>
-            {error && <Warning><span className="whitespace-pre-line"><Code text={error} /></span></Warning>}
-            {p.outdated && !editing && <Warning><b>Cambiaste este archivo después de esta propuesta.</b> No lo toqué, y así no se puede aceptar. Con «Editar» la ajustas a lo que hay ahora; si no, recházala y pide otra.</Warning>}
-            {p.errors.length > 0 && !error && <Warning><b>Hay que corregirla.</b> {p.errors.map((e, n) => <span key={n} className="block"><Code text={explain(e)} /></span>)}</Warning>}
-            {p.breaks.length > 0 && !editing && !error && (
-              <Warning><b>Si la aceptas, {p.breaks.length === 1 ? "algo deja" : `${p.breaks.length} cosas dejan`} de funcionar.</b>
-                {p.breaks.map((b, n) => <span key={n} className="block">{b.kind === "prompt" ? "El prompt" : "La pieza"} «{b.title}»: <Code text={explain(b.error)} /></span>)}
-              </Warning>
-            )}
+            {problems}
             <MarkdownText value={editing?.text ?? p.text} {...(sides.after ? { marked: sides.after } : {})} side="after" bars={reading} exact={mode === "exact"} label="Texto propuesto" editable={editing !== null} autoFocus
               onChange={(text) => setDraft((d) => d && { ...d, text })} onReady={setEditor} />
           </section>
@@ -188,19 +252,13 @@ export function Proposals({ tray, home, hidden, reload, onNotice }: { tray: Tray
         ) : (
           <>
             <span>{blocked ? "Así no se puede aceptar" : p.before ? "Al aceptar se borra tu versión anterior" : "Al aceptar se crea el archivo"}</span>
-            <button type="button" className="btn plain text-error!" disabled={busy} onClick={() => void reject(p)}><X className="size-4" />Rechazar</button>
+            {no(p)}
             <button type="button" className="btn" disabled={busy || !p.seen} onClick={() => { setError(null); setDraft({ of: shown, seen: p.seen, text: p.text }); }}><Pencil className="size-4" />Editar</button>
-            <button type="button" className="btn primary" disabled={busy || blocked} onClick={() => (p.needs_approval ? setApproving(true) : void accept(p))}><Check className="size-4" />Aceptar cambios</button>
+            {yes(p)}
           </>
         )}
       </div>
-      {approving && tray && (
-        <ApproveDialog folder={tray.folder} onClose={() => setApproving(false)} onApprove={async () => {
-          await core.approveNotebook();
-          setApproving(false);
-          await accept(p);
-        }} />
-      )}
+      {approval}
     </div>
   );
 }

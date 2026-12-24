@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FileText, History, Network, NotebookPen, Plus } from "lucide-react";
+import { Check, ChevronDown, Copy, FileText, History, Network, NotebookPen, Plus, Puzzle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
@@ -9,6 +9,8 @@ import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
 import type { Target } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
+import { Head, Row, Screen, Seg } from "@/phone/parts";
+import type { Screen as At } from "@/phone/screens";
 import type { BlockView } from "@/types/BlockView";
 import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
@@ -28,7 +30,7 @@ import { same } from "./logbook";
 import { Marked, MarkStrip } from "./MarkStrip";
 import { type Panel, PiecePanel } from "./PiecePanel";
 import { purposeName } from "./purpose";
-import { Result } from "./Result";
+import { Mistakes, Parts, Result, Summary } from "./Result";
 
 type Layout = "canvas" | "document" | "logbook";
 type Asking =
@@ -47,7 +49,20 @@ const stamp = (d = new Date()) => {
 };
 
 /** `version` changes when the project's files do. */
-export function Notebook({ version, active, onOpenFile, onNotice }: { version: unknown; active: boolean; onOpenFile: (path: string) => void; onNotice: (text: string) => void }) {
+export function Notebook({ version, active, onOpenFile, onNotice, screen, onScreen }: {
+  version: unknown;
+  active: boolean;
+  onOpenFile: (path: string) => void;
+  onNotice: (text: string) => void;
+  /** On a phone, which one is in sight, and how to go to another. */
+  screen?: At;
+  onScreen?: (next: At, instead?: boolean) => void;
+}) {
+  const phone = onScreen !== undefined;
+  const wanted = screen?.at === "prompt" ? screen : null;
+  const [tab, setTab] = useState<"write" | "result">("write");
+  /** On a phone the pieces are not in sight until they are asked for. */
+  const [picking, setPicking] = useState(false);
   const [state, setState] = useState<NotebookState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [body, setBody] = useState("");
@@ -75,8 +90,8 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
   const holder = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const editor = useRef<PromptEditor | null>(null);
-  const latest = useRef({ state, draft, panel, body });
-  latest.current = { state, draft, panel, body };
+  const latest = useRef({ state, draft, panel, body, wanted });
+  latest.current = { state, draft, panel, body, wanted };
   const fail = useCallback((e: unknown) => onNotice(messageOf(e)), [onNotice]);
 
   const load = useCallback(async () => {
@@ -113,10 +128,15 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
   // The first time, open whatever there is.
   useEffect(() => {
     load().then((s) => {
-      const first = s.view.prompts.find((p) => !p.errors.length) ?? s.view.prompts[0];
+      const first = latest.current.wanted ?? s.view.prompts.find((p) => !p.errors.length) ?? s.view.prompts[0];
       if (first && !latest.current.draft) void open(first.origin, first.name, s.approved);
     }, fail);
   }, [load, open, fail]);
+
+  useEffect(() => {
+    setTab("write");
+    if (wanted && latest.current.state) void open(wanted.origin, wanted.name);
+  }, [wanted?.origin, wanted?.name]);
 
   // Others may write in the notebooks: agents, an editor, Git.
   const refresh = useCallback(() => {
@@ -144,6 +164,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
       if (!block) return;
       const place = at ?? ed.insertionPoint();
       setPanel({ mode: "insert", block, at: place });
+      setPicking(false);
       ed.hole({ at: place, name });
     } catch (e) {
       fail(e);
@@ -155,7 +176,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
     if (!holder.current || !has) return;
     const ed = new PromptEditor(holder.current, latest.current.draft?.body ?? "", {
       about: (piece) => latest.current.state?.view.pieces.find((p) => p.name === piece && !p.overridden),
-      onInsert: () => search.current?.focus(),
+      onInsert: () => (phone ? setPicking(true) : search.current?.focus()),
       onConvert: (from, to) => {
         const whole = ed.whole(from, to);
         if (whole) setAsking({ what: "piece", ...whole });
@@ -241,10 +262,19 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
 
   const cancel = () => {
     setPanel(LIST);
+    setPicking(false);
     editor.current?.hole(null);
     editor.current?.select(null);
-    editor.current?.view.focus();
+    // On a phone it would bring up the keyboard.
+    if (!phone) editor.current?.view.focus();
   };
+  // Behind the panel, the piece it is about.
+  const place = panel.mode === "list" ? null : panel.at;
+  useEffect(() => {
+    if (!phone || place === null) return;
+    const later = requestAnimationFrame(() => holder.current?.querySelector(".chip.selected, .hole")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(later);
+  }, [phone, place]);
 
   /** Asks for permission first if it is about the project and there is none yet. */
   const allowed = async (origin: Origin, action: () => Promise<void>) => {
@@ -357,6 +387,100 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
     ...(layout === "document" || !has ? [] : [{ from: "sheet", to: "result", tone: "piece" } as const]),
   ], [panel, layout, has]);
 
+  const insert = () => {
+    if (!coming) return;
+    editor.current?.insert(coming.at, coming.block);
+    // Its options were already chosen: what matters now is the text.
+    if (phone) cancel();
+  };
+  const remove = () => {
+    if (panel.mode !== "adjust" && panel.mode !== "own") return;
+    editor.current?.remove(panel.at);
+    if (phone) editor.current?.view.contentDOM.blur();
+  };
+  const write = () => {
+    editor.current?.insertOwn({ purpose: "contexto", title: "", text: "" });
+    setPicking(false);
+    if (phone) editor.current?.select(null);
+  };
+  const status = draft && <Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} />;
+  const title = draft && <input className="selectable" aria-label="Título" value={draft.title} onChange={(e) => { draft.edit({ title: e.target.value }); redraw(); }} />;
+  const pieces = (
+          <PiecePanel pieces={state?.view.pieces ?? []} offered={state?.offered ?? []} onOffered={(add) => void answerOffer(add)} own={own} panel={panel.mode === "list" || panel.mode === "own" ? panel : { ...panel, block: { ...panel.block, errors: live?.errors ?? panel.block.errors } }} search={search} disabled={!has}
+            onPick={(name) => void startInsert(name)} onChange={(v) => void change(v)} onCancel={cancel} onDone={cancel} onDrag={dragged}
+            onInsert={insert}
+            onRemove={remove}
+            onEdit={(piece) => setAsking({ what: "edit", piece })}
+            onOwn={(o) => panel.mode === "own" && editor.current?.setOwn(panel.at, o)} onNewOwn={write} onLocal={makeLocal}
+            onSave={() => own && panel.mode === "own" && setAsking({ what: "piece", from: panel.at, ...own })} />
+  );
+  const dialogs = (
+    <>
+      {asking?.what === "approve" && <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
+      {asking?.what === "prompt" && (
+        <NewPromptDialog onClose={() => setAsking(null)} onCreate={(origin, title) => allowed(origin, async () => {
+          const name = await core.createPrompt(origin, title);
+          const s = await load();
+          setAsking(null);
+          if (onScreen) return onScreen({ at: "prompt", origin, name });
+          await open(origin, name, s.approved);
+          editor.current?.view.focus();
+        })} />
+      )}
+      {asking?.what === "piece" && (
+        <NewPieceDialog from={asking} onClose={() => setAsking(null)} onCreate={(origin, { name, description, purpose, content }) => allowed(origin, async () => {
+          if (state?.view.pieces.some((p) => p.name === name && p.origin === origin)) throw new Error(`Ya existe la pieza «${name}».`);
+          await core.createPiece(origin, name, description, purpose, content);
+          await load();
+          const block = await core.newBlock(name);
+          if (block) editor.current?.convert(asking.from, asking.to, block);
+          setAsking(null);
+          onNotice(`La pieza «${name}» está lista.`);
+        })} />
+      )}
+      {asking?.what === "edit" && (
+        state?.approved || asking.piece.origin === "personal"
+          ? <EditPieceDialog piece={asking.piece} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load().catch(fail); onNotice("Pieza guardada."); }} />
+          : <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(async () => setAsking(asking))} />
+      )}
+      {big && grown !== null && draft && (
+        <BigPiece title={big.title || purposeName(big.purpose)} of={draft.title} text={big.text} status={status}
+          onChange={(text, caret, typed) => editor.current?.writeOwn(grown, { purpose: big.purpose, title: big.title, text }, caret, typed)}
+          onClose={() => { setGrown(null); requestAnimationFrame(() => editor.current?.focusOwn(grown)); }} />
+      )}
+      {asking?.what === "used" && <UsedDialog used={asking.used} onNotice={onNotice} onClose={() => setAsking(null)} />}
+    </>
+  );
+
+  if (phone) {
+    const taken = draft !== null && copied?.from === draft && copied.text === preview.text;
+    return (
+      <>
+        <Screen label="Prompt" hidden={!active || !wanted}>
+          <Head title={title ?? ""} sub={status} />
+          <Seg label="Qué ver" at={tab} names={{ write: "Escribir", result: "Resultado" }} onPick={setTab} />
+          <div className="phone-main">
+            <div className="phone-body prompt-page" data-covered={panel.mode !== "list" || undefined} style={tab === "write" ? undefined : { visibility: "hidden" }} inert={tab !== "write"}>
+              <div ref={holder} className="prompt-text" hidden={!has} />
+            </div>
+            {tab === "result" && <div className="phone-body result"><p className="mb-2"><Summary preview={preview} /></p><Mistakes preview={preview} /><Parts preview={preview} lit={undefined} /></div>}
+          </div>
+          <footer className="phone-foot">
+            <button type="button" className="btn" disabled={!has} onClick={() => { setTab("write"); setPicking(true); }}><Puzzle className="size-5" />Pieza</button>
+            <button type="button" className="btn primary" disabled={!ready} onClick={() => preview.text && void take(preview.text, true)}>{taken ? <Check className="size-5" /> : <Copy className="size-5" />}{taken ? "Copiado" : "Copiar"}</button>
+          </footer>
+          {wanted && has && (picking || panel.mode !== "list") && pieces}
+        </Screen>
+        {log && (
+          <Logbook log={log} used={state?.view.used ?? []} prompts={state?.view.prompts ?? []} hidden={!active} selected={screen?.at === "row" ? screen.raw : null} onSelect={(raw) => onScreen({ at: "row", raw })} onOpenFile={onOpenFile} onNotice={onNotice}
+            onOpenPrompt={(p) => onScreen({ at: "prompt", ...p })} onLog={(l, raw) => { setLog(l); onScreen({ at: "row", raw }, true); }}
+            above={<PromptRows state={state} onOpen={(origin, name) => onScreen({ at: "prompt", origin, name })} onNew={() => setAsking({ what: "prompt" })} />} at={screen?.at === "row" ? "row" : screen?.at === "notebook" ? "list" : null} />
+        )}
+        {dialogs}
+      </>
+    );
+  }
+
   const shows = active && layout !== "logbook";
   return (
     <>
@@ -370,13 +494,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
       <Wires host={host} links={links} />
       <div className="notebook-side">
         <aside data-wire="pieces" className="panel relative flex max-h-full min-h-0 flex-col overflow-hidden" aria-label="Piezas">
-          <PiecePanel pieces={state?.view.pieces ?? []} offered={state?.offered ?? []} onOffered={(add) => void answerOffer(add)} own={own} panel={panel.mode === "list" || panel.mode === "own" ? panel : { ...panel, block: { ...panel.block, errors: live?.errors ?? panel.block.errors } }} search={search} disabled={!has}
-            onPick={(name) => void startInsert(name)} onChange={(v) => void change(v)} onCancel={cancel} onDone={cancel} onDrag={dragged}
-            onInsert={() => coming && editor.current?.insert(coming.at, coming.block)}
-            onRemove={() => (panel.mode === "adjust" || panel.mode === "own") && editor.current?.remove(panel.at)}
-            onEdit={(piece) => setAsking({ what: "edit", piece })}
-            onOwn={(o) => panel.mode === "own" && editor.current?.setOwn(panel.at, o)} onNewOwn={() => editor.current?.insertOwn({ purpose: "contexto", title: "", text: "" })} onLocal={makeLocal}
-            onSave={() => own && panel.mode === "own" && setAsking({ what: "piece", from: panel.at, ...own })} />
+          {pieces}
         </aside>
       </div>
 
@@ -384,9 +502,9 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
         <section data-wire="sheet" className="notebook-sheet" aria-label="Prompt">
           {draft && (
             <header className="notebook-title">
-              <input className="selectable" aria-label="Título" value={draft.title} onChange={(e) => { draft.edit({ title: e.target.value }); redraw(); }} />
+              {title}
               <div className="flex flex-wrap items-center gap-x-2">
-                <small>{draft.origin === "project" ? "Prompt del proyecto" : "Prompt personal"}, <Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} /></small>
+                <small>{draft.origin === "project" ? "Prompt del proyecto" : "Prompt personal"}, {status}</small>
                 {uses[0] && <button type="button" className="doc-link text-[12.5px]" title="Ver en la bitácora" onClick={() => seeRow(uses[0]?.raw ?? "")}>Usado {plural(uses.length, "vez", "veces")}</button>}
                 <Popover open={choosing} onOpenChange={setChoosing}>
                   <PopoverTrigger className="btn plain h-7! px-2! text-[12.5px]">Otros prompts<ChevronDown className="size-3.5" /></PopoverTrigger>
@@ -409,38 +527,7 @@ export function Notebook({ version, active, onOpenFile, onNotice }: { version: u
         </section>
       </div>
 
-      {asking?.what === "approve" && <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
-      {asking?.what === "prompt" && (
-        <NewPromptDialog onClose={() => setAsking(null)} onCreate={(origin, title) => allowed(origin, async () => {
-          const name = await core.createPrompt(origin, title);
-          const s = await load();
-          setAsking(null);
-          await open(origin, name, s.approved);
-          editor.current?.view.focus();
-        })} />
-      )}
-      {asking?.what === "piece" && (
-        <NewPieceDialog from={asking} onClose={() => setAsking(null)} onCreate={(origin, { name, description, purpose, content }) => allowed(origin, async () => {
-          if (state?.view.pieces.some((p) => p.name === name && p.origin === origin)) throw new Error(`Ya existe la pieza «${name}».`);
-          await core.createPiece(origin, name, description, purpose, content);
-          await load();
-          const block = await core.newBlock(name);
-          if (block) editor.current?.convert(asking.from, asking.to, block);
-          setAsking(null);
-          onNotice(`La pieza «${name}» está lista.`);
-        })} />
-      )}
-      {asking?.what === "edit" && (
-        state?.approved || asking.piece.origin === "personal"
-          ? <EditPieceDialog piece={asking.piece} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load().catch(fail); onNotice("Pieza guardada."); }} />
-          : <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(async () => setAsking(asking))} />
-      )}
-      {big && grown !== null && draft && (
-        <BigPiece title={big.title || purposeName(big.purpose)} of={draft.title} text={big.text} status={<Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} />}
-          onChange={(text, caret, typed) => editor.current?.writeOwn(grown, { purpose: big.purpose, title: big.title, text }, caret, typed)}
-          onClose={() => { setGrown(null); requestAnimationFrame(() => editor.current?.focusOwn(grown)); }} />
-      )}
-      {asking?.what === "used" && <UsedDialog used={asking.used} onNotice={onNotice} onClose={() => setAsking(null)} />}
+      {dialogs}
     </div>
     {log && <Logbook log={log} used={state?.view.used ?? []} prompts={state?.view.prompts ?? []} hidden={!active || layout !== "logbook"} selected={row} onSelect={setRow} onOpenFile={onOpenFile} onNotice={onNotice}
       onOpenPrompt={(p) => { setLayout("canvas"); void open(p.origin, p.name); }} onLog={(l, raw) => { setLog(l); setRow(raw); }} />}
@@ -471,13 +558,32 @@ function Status({ draft, onApprove, onLoad }: { draft: Draft; onApprove: () => v
   }
 }
 
+const GROUPS: [string, string, Origin][] = [["Del proyecto", "Prompts del proyecto", "project"], ["Personales", "Prompts personales", "personal"]];
+
+/** The same list, as the first screen of the notebook on a phone. */
+function PromptRows({ state, onOpen, onNew }: { state: NotebookState | null; onOpen: (origin: Origin, name: string) => void; onNew: () => void }) {
+  return (
+    <>
+      {GROUPS.map(([, label, origin]) => {
+        const list = state?.view.prompts.filter((p) => p.origin === origin) ?? [];
+        return list.length > 0 && (
+          <section key={origin}>
+            <h2 className="phone-label">{label}</h2>
+            {list.map((p) => <Row key={p.name} icon={NotebookPen} name={p.title} about={p.errors.length ? "Tiene algo por corregir" : `${plural(p.pieces, "pieza")}, ${plural(p.words, "palabra")}`} onClick={() => onOpen(p.origin, p.name)} />)}
+          </section>
+        );
+      })}
+      <button type="button" className="btn my-3 w-full" disabled={!state} onClick={onNew}><Plus className="size-5" />Nuevo prompt</button>
+    </>
+  );
+}
+
 function Prompts({ state, draft, onOpen, onNew, onUsed }: { state: NotebookState | null; draft: Draft; onOpen: (origin: Origin, name: string) => void; onNew: () => void; onUsed: (used: UsedPrompt) => void }) {
-  const groups: [string, Origin][] = [["Del proyecto", "project"], ["Personales", "personal"]];
   const used = state?.view.used ?? [];
   return (
     <>
       <button type="button" className="tree-row font-[550] text-brand" onClick={onNew}><Plus className="text-brand!" />Nuevo prompt</button>
-      {groups.map(([label, origin]) => {
+      {GROUPS.map(([label, , origin]) => {
         const list = state?.view.prompts.filter((p) => p.origin === origin) ?? [];
         return list.length > 0 && (
           <div key={origin} className="mt-1.5">

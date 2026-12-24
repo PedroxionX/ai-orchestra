@@ -1,6 +1,8 @@
 import { ChevronLeft, Folder, Pencil, PencilLine, Plus, Puzzle, Search, TriangleAlert, User } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { plural } from "@/lib/look";
+import { Sheet } from "@/phone/parts";
+import { useOnPhone } from "@/phone/screens";
 import type { BlockView } from "@/types/BlockView";
 import type { OfferedPiece } from "@/types/OfferedPiece";
 import type { Origin } from "@/types/Origin";
@@ -65,26 +67,34 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
     if (panel.mode === "list") setQuery("");
   }, [panel.mode]);
 
+  const phone = useOnPhone();
   const back = (
     <header className="border-b border-line p-3">
       <button type="button" className="flex h-9 items-center gap-2 font-[550] text-soft hover:text-ink" onClick={onDone}><ChevronLeft className="size-4" />Todas las piezas</button>
     </header>
   );
+  const remove = <button type="button" className="btn plain text-error" onClick={onRemove}>Quitar</button>;
+  const done = <button type="button" className="btn primary" onClick={onDone}>Listo</button>;
   if (panel.mode === "own" && own) {
-    return (
+    const what = (
       <>
-        {back}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div>
             <label htmlFor="own-title" className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-semibold">Título<small className="font-normal">opcional</small></label>
             <TitleField key={panel.at} value={own.title} onChange={(title) => onOwn({ ...own, title })} />
           </div>
           <PurposePicker key={panel.at} value={own.purpose} onChange={(purpose) => onOwn({ ...own, purpose })} />
           <p className="text-[13px] text-soft">Solo existe en este prompt. El agente la recibe como <code>{`<${own.purpose}>`}</code></p>
-        </div>
+      </>
+    );
+    const keep = <button type="button" className="btn wrap w-full" disabled={!own.text.trim()} onClick={onSave}><Puzzle className="size-4 shrink-0" />Guardar para usarla en otros prompts</button>;
+    if (phone) return <Sheet key={panel.at} label="Pieza" head={<><Named name={own.title || "Pieza de este prompt"} about="Su texto se escribe atrás" />{done}</>} onClose={onDone}><div className="space-y-4">{what}{keep}{remove}</div></Sheet>;
+    return (
+      <>
+        {back}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">{what}</div>
         <footer className="flex flex-wrap gap-2 border-t border-line p-3">
-          <button type="button" className="btn wrap w-full" disabled={!own.text.trim()} onClick={onSave}><Puzzle className="size-4 shrink-0" />Guardar para usarla en otros prompts</button>
-          <button type="button" className="btn plain text-error" onClick={onRemove}>Quitar</button>
+          {keep}
+          {remove}
           <button type="button" className="btn primary flex-1" onClick={onDone}>Listo</button>
         </footer>
       </>
@@ -92,6 +102,22 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
   }
 
   if (panel.mode === "adjust") {
+    const local = chosen && (
+            <div className="mt-5">
+              <button type="button" className="btn wrap" disabled={!onLocal} onClick={() => onLocal?.()}><PencilLine className="size-4 shrink-0" />Cambiar solo en este prompt</button>
+              <small className="mt-1.5 block">Se vuelve una pieza propia, con su texto a la vista. La original no cambia.</small>
+            </div>
+    );
+    const form = chosen && chosen.options.length > 0 && <PieceForm key={panel.at} options={chosen.options} values={panel.block.values} onChange={onChange} />;
+    if (phone) {
+      return (
+        <Sheet key={panel.at} label={`Pieza ${panel.block.piece ?? ""}`} head={<><Named name={panel.block.piece ?? ""} about="Los cambios se ven atrás" />{done}</>} onClose={onDone}>
+          <Errors block={panel.block} />
+          {!chosen && <p className="text-soft">Esta pieza no existe en tus cuadernos.</p>}
+          {form}{local}<div className="mt-5">{remove}</div>
+        </Sheet>
+      );
+    }
     const Icon = purposeIcon(chosen?.purpose ?? null);
     const uses = chosen?.uses.filter((u) => u.kind === "prompt").length ?? 0;
     return (
@@ -108,26 +134,28 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
           ) : <p className="mt-1.5 mb-4 text-[13px] text-soft">Esta pieza no existe en tus cuadernos.</p>}
           {panel.block.piece && replaces(panel.block.piece) && <p className="-mt-2.5 mb-4 text-[13px] text-brand">También tienes una personal con este nombre. Aquí se usa la del proyecto.</p>}
           <Errors block={panel.block} />
-          {chosen && chosen.options.length > 0 && <PieceForm key={panel.at} options={chosen.options} values={panel.block.values} onChange={onChange} />}
-          {chosen && (
-            <div className="mt-5">
-              <button type="button" className="btn wrap" disabled={!onLocal} onClick={() => onLocal?.()}><PencilLine className="size-4 shrink-0" />Cambiar solo en este prompt</button>
-              <small className="mt-1.5 block">Se vuelve una pieza propia, con su texto a la vista. La original no cambia.</small>
-            </div>
-          )}
+          {form}
+          {local}
         </div>
         <footer className="flex gap-2 border-t border-line p-3">
-          <button type="button" className="btn plain text-error" onClick={onRemove}>Quitar</button>
+          {remove}
           <button type="button" className="btn primary flex-1" onClick={onDone}>Listo</button>
         </footer>
       </>
     );
   }
 
+  if (phone && panel.mode === "insert") {
+    return (
+      <Sheet label={`Pieza ${panel.block.piece ?? ""}`} head={<><Named name={panel.block.piece ?? ""} about="Todavía no está en el prompt" /><button type="button" className="btn primary" onClick={onInsert}>Insertar</button></>} onClose={onCancel}>
+        <Errors block={panel.block} />
+        {chosen && <><p className="mb-4 text-soft">{chosen.description}.</p><PieceForm key={chosen.name} options={chosen.options} values={panel.block.values} onChange={onChange} /></>}
+      </Sheet>
+    );
+  }
+
   const pick = (p: PieceView | undefined) => p && !p.errors.length && !disabled && onPick(p.name);
-  return (
-    <>
-      <header className="border-b border-line p-3">
+  const find = (
         <label className="field-box">
           <Search className="size-4 shrink-0" aria-hidden />
           <input ref={search} className="selectable min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-soft" value={query} placeholder="Buscar pieza" aria-label="Buscar pieza" onChange={(e) => setQuery(e.target.value)}
@@ -138,10 +166,11 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
               else return;
               e.preventDefault();
             }} />
-          <kbd>{panel.mode === "insert" || query ? "Esc" : "/"}</kbd>
+          {!phone && <kbd>{panel.mode === "insert" || query ? "Esc" : "/"}</kbd>}
         </label>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+  );
+  const list = (
+      <>
         {panel.mode !== "insert" && (
           <button type="button" className="new-own" disabled={disabled} onClick={onNewOwn}>
             <PencilLine className="mt-0.5 size-4 shrink-0" /><span><b>Escribir una pieza aquí</b><small className="block">Tú dices qué es y qué dice. Sin campos.</small></span>
@@ -163,7 +192,7 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
             <li key={`${p.origin}/${p.name}`} data-purpose={p.purpose}>
               {panel.mode !== "insert" && (i === 0 || list[i - 1]?.purpose !== p.purpose) && <h3 className="px-2.5 pt-2.5 pb-1">{p.purpose ? <Purpose of={p.purpose} /> : <span className="purpose">No dicen qué son</span>}</h3>}
               <button type="button" className="piece-row" aria-current={panel.mode === "insert" ? p === chosen : query !== "" && i === cursor} disabled={disabled}
-                onClick={() => (p.errors.length ? onEdit(p) : pick(p))} onPointerDown={(e) => !p.errors.length && onDrag(p.name, e)}>
+                onClick={() => (p.errors.length ? onEdit(p) : pick(p))} onPointerDown={(e) => !phone && !p.errors.length && onDrag(p.name, e)}>
                 <Puzzle className="mt-0.5 size-4 shrink-0 text-piece" />
                 <span className="min-w-0 flex-[1_1_125px]"><b className="[overflow-wrap:anywhere]">{p.name}</b><small className="block">{p.errors.length ? "Tiene errores. Tócala para corregirla." : p.description}</small>{replaces(p.name) && <small className="block text-brand">Se usa esta, no la personal</small>}</span>
                 {p.errors.length ? <span className="tag error"><TriangleAlert />Con errores</span> : <OriginTag origin={p.origin} />}
@@ -172,6 +201,14 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
           ))}
           {!found.length && <li className="px-2.5 py-2 text-soft">Ninguna pieza se llama así.</li>}
         </ul>
+      </>
+  );
+  if (phone) return <Sheet label="Piezas" start={2} head={find} onClose={onCancel}><div className="-mx-4">{list}</div></Sheet>;
+  return (
+    <>
+      <header className="border-b border-line p-3">{find}</header>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {list}
         {panel.mode === "insert" && chosen && (
           <div className="border-t border-line p-4">
             <h2 className="heading mb-3">Opciones de {chosen.name}</h2>
@@ -192,6 +229,8 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
     </>
   );
 }
+
+const Named = ({ name, about }: { name: string; about: string }) => <div className="min-w-0 flex-1"><b className="ellipsis block">{name}</b><small className="ellipsis block">{about}</small></div>;
 
 function Errors({ block }: { block: BlockView }) {
   if (!block.errors.length) return null;

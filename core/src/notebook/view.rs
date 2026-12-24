@@ -33,6 +33,9 @@ pub struct PromptView {
     pub name: String,
     pub origin: Origin,
     pub title: String,
+    /// How many pieces it has, and how many words an agent would receive.
+    pub pieces: usize,
+    pub words: usize,
     pub errors: Vec<Diagnostic>,
 }
 
@@ -46,13 +49,17 @@ impl From<&Notebooks> for NotebookView {
             };
             PieceView { name: s.name, origin: s.origin, overridden: s.overridden, description, purpose, options, uses, errors }
         });
+        let library = n.library();
         let prompts = n.prompts().into_iter().map(|s| {
             // One with mistakes in its text still has a title.
-            let title = s.content.as_ref().ok().map(|p| p.title.clone()).or_else(|| Some(n.prompt(s.origin, &s.name).ok()?.title));
+            let doc = n.prompt(s.origin, &s.name).ok();
+            let result = doc.as_ref().map(|d| super::preview(&d.body, &library));
             PromptView {
-                title: title.unwrap_or_else(|| s.name.clone()),
+                title: doc.map_or_else(|| s.name.clone(), |d| d.title),
                 name: s.name,
                 origin: s.origin,
+                pieces: result.as_ref().map_or(0, |r| r.blocks.len()),
+                words: result.map_or(0, |r| r.parts.iter().map(|p| p.text.split_whitespace().count()).sum()),
                 errors: s.content.err().unwrap_or_default(),
             }
         });

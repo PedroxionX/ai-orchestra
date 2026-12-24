@@ -7,6 +7,7 @@ import { FormatBar } from "@/markdown/FormatBar";
 import { titles } from "@/markdown/format";
 import { MarkdownText } from "@/markdown/MarkdownText";
 import { plural } from "@/lib/look";
+import { useBackCloses, useOnPhone } from "@/phone/screens";
 
 interface Props {
   title: string;
@@ -21,6 +22,7 @@ interface Props {
 export function BigPiece({ title, of, text, status, onChange, onClose }: Props) {
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
   const [exact, setExact] = useState(false);
+  useBackCloses(useOnPhone(), onClose);
   const later = useDeferredValue(text);
   const index = useMemo(() => titles(later), [later]);
   const words = useMemo(() => later.split(/\s+/).filter(Boolean).length, [later]);

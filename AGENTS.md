@@ -11,7 +11,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - El de leer y escribir Markdown con formato está en la etiqueta `mockup-editor-aprobado`: `git show mockup-editor-aprobado:mockups/editor-markdown.html > /tmp/mockup.html`.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos. Su copia en inglés es `config/CUADERNO.en.md`: se cambian juntas.
-- De la versión web faltan las pantallas para teléfono: el mockup es `mockups/telefono.html`, por aprobar. Lo anterior salió del prompt [.ai-orchestra/cuaderno/prompts/terminar-harness.md](.ai-orchestra/cuaderno/prompts/terminar-harness.md).
+- El de las pantallas para teléfono está en la etiqueta `mockup-telefono-aprobado`: `git show mockup-telefono-aprobado:mockups/telefono.html > /tmp/mockup.html`. Se aprobó «Taller», con el panel de «Mesa». Su código está en `ui/src/phone/`; lo demás se comparte con la ventana.
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.

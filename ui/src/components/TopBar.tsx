@@ -1,5 +1,5 @@
 import { BookOpen, Boxes, Check, ChevronDown, FolderOpen, Inbox, Lock, Search, TriangleAlert, Workflow } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { withTilde } from "@/lib/look";
@@ -33,32 +33,14 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   onIssue: (issue: Issue) => void;
 }) {
   const [showIssues, setShowIssues] = useState(false);
-  const { name, root, issues } = project.view;
-  const others = recent.filter((r) => r.path !== root && r.exists).slice(0, 6);
+  const { name, issues } = project.view;
   const errors = issues.some((i) => i.severity === "error");
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
-      <DropdownMenu>
-        <DropdownMenuTrigger className="glass bar max-w-full justify-self-start gap-2! pl-3!" title={withTilde(root, home)}>
-          <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
-          {!narrow && <span className="tag"><Lock />Solo lectura</span>}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-[280px]">
-          {others.length > 0 && <DropdownMenuLabel>Otros proyectos</DropdownMenuLabel>}
-          {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
-          <DropdownMenuItem onSelect={onChoose}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Modo</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={appearance.mode} onValueChange={(mode) => onAppearance({ ...appearance, mode: mode as ThemeMode })}>
-            {Object.entries(MODES).map(([id, label]) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Paleta</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={appearance.palette} onValueChange={(palette) => onAppearance({ ...appearance, palette: palette as Palette })}>
-            {Object.entries(PALETTES).map(([id, [label, color]]) => <DropdownMenuRadioItem key={id} value={id}><span className="size-3 rounded-full" style={{ background: color }} />{label}</DropdownMenuRadioItem>)}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose}>
+        <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
+        {!narrow && <span className="tag"><Lock />Solo lectura</span>}
+      </ProjectMenu>
 
       <nav className="glass bar" aria-label="Secciones">
         {SECTIONS.map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
@@ -79,5 +61,41 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
         </button>
       </div>
     </header>
+  );
+}
+
+/** The other projects and how the app looks. */
+export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onOpen, onChoose }: {
+  project: Project;
+  home: string;
+  recent: RecentProject[];
+  appearance: Appearance;
+  className: string;
+  children: ReactNode;
+  onAppearance: (a: Appearance) => void;
+  onOpen: (path: string) => void;
+  onChoose: () => void;
+}) {
+  const { root } = project.view;
+  const others = recent.filter((r) => r.path !== root && r.exists).slice(0, 6);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={className} title={withTilde(root, home)}>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-[280px]">
+        {others.length > 0 && <DropdownMenuLabel>Otros proyectos</DropdownMenuLabel>}
+        {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
+        <DropdownMenuItem onSelect={onChoose}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Modo</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={appearance.mode} onValueChange={(mode) => onAppearance({ ...appearance, mode: mode as ThemeMode })}>
+          {Object.entries(MODES).map(([id, label]) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Paleta</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={appearance.palette} onValueChange={(palette) => onAppearance({ ...appearance, palette: palette as Palette })}>
+          {Object.entries(PALETTES).map(([id, [label, color]]) => <DropdownMenuRadioItem key={id} value={id}><span className="size-3 rounded-full" style={{ background: color }} />{label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

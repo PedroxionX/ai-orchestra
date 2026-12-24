@@ -55,7 +55,7 @@ export function subtitle(project: Project, file: ProjectFile): string {
 }
 
 export const ISSUE_ICONS: Record<IssueKind, LucideIcon> = {
-  broken_link: iconNamed("unlink"),
+  broken_link: iconNamed("link-broken"),
   import_cycle: iconNamed("refresh-cw"),
   unread_guide: iconNamed("eye-off"),
   folder_without_guide: iconNamed("folder"),
