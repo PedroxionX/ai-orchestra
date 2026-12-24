@@ -6,4 +6,4 @@ export type Startup = { recent: Array<RecentProject>, appearance: Appearance,
 /**
  * The user's home folder, so paths can be shown with `~`.
  */
-home: string, };
+home: string, version: string, };

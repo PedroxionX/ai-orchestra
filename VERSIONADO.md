@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.1.0**, del 2026-12-23.
+**Versión actual: 0.1.1**, del 2026-12-23.
 
 ## Cómo se numera
 
@@ -9,7 +9,7 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 | Sube | Cuándo |
 |---|---|
 | Segundo | Hay algo nuevo o, antes de la `1.0.0`, algo que ya se usaba deja de funcionar igual. En ese caso el historial lo avisa. |
-| Tercero | Solo hay arreglos. |
+| Tercero | Solo hay arreglos o detalles pequeños, sin nada nuevo que aprender. |
 | Ninguno | No cambió nada que note quien usa la aplicación. |
 
 - Al subir un número, los que siguen vuelven a cero. Nunca se baja ni se repite uno.
@@ -19,6 +19,11 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Cada versión lleva una etiqueta de git, como `v0.1.0`. Las `mockup-…` no son versiones. Publicar un instalador se decide aparte.
 
 ## Historial
+
+### 0.1.1 (2026-12-23)
+
+- La versión se ve en la pantalla de inicio y con `ai-orchestra --version`.
+- El instalador incluye las licencias de las bibliotecas que usa la aplicación.
 
 ### 0.1.0 (2026-12-23)
 

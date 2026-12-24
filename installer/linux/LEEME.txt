@@ -8,3 +8,6 @@ La ventana usa WebKitGTK 4.1, que ya traen muchas distribuciones; si falta, el
 instalador te dice cómo agregarlo. El comando de terminal no lo necesita.
 
 Al quitarlo, tus prompts y piezas se quedan.
+
+Licencia: Apache 2.0, en LICENSE. Las de las bibliotecas que incluye están en
+LICENCIAS-DE-TERCEROS.txt.

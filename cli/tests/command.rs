@@ -78,6 +78,8 @@ fn explains_an_order_it_does_not_understand() {
         assert!(out.is_empty() && err.contains("ai-orchestra ayuda") && code == 2, "{args:?} {err}");
     }
     assert_eq!(run(&["ayuda"], "").2, 0);
+    let version = format!("ai-orchestra {}\n", env!("CARGO_PKG_VERSION"));
+    assert_eq!(run(&["--version"], ""), (version, String::new(), 0));
     assert_eq!(run(&["armar", "no-existe.md"], ""), (String::new(), "No encuentro el archivo «no-existe.md».\n".into(), 1));
 }
 

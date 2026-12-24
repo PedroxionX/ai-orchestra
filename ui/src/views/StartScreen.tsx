@@ -55,6 +55,7 @@ export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Star
           ))}
         </ul>
         <p className="mt-5 flex items-center gap-2 text-[13px] text-soft"><Lock className="size-4" aria-hidden />Los proyectos se abren en solo lectura. Nada cambia sin tu aprobación.</p>
+        <p className="selectable mt-1.5 text-[13px] text-soft tabular-nums">Versión {startup.version}</p>
       </div>
     </main>
   );

@@ -131,7 +131,7 @@ Para saber más: [diseño técnico](docs/diseno.md), [reglas y decisiones](REGLA
 
 ## Contribuir
 
-Los errores y las ideas van en [Issues](https://github.com/PedroxionX/ai-orchestra/issues). Si es un error, di qué versión usas (está en el nombre del archivo que descargaste), tu sistema y cómo repetirlo, sin incluir secretos.
+Los errores y las ideas van en [Issues](https://github.com/PedroxionX/ai-orchestra/issues). Si es un error, di qué versión usas (`ai-orchestra --version`, o la pantalla de inicio), tu sistema y cómo repetirlo, sin incluir secretos.
 
 Para cambiar código, abre primero un issue y lee [REGLAS.md](REGLAS.md). El código va en inglés; los textos y documentos, en español. Las pruebas tienen que pasar.
 
@@ -139,4 +139,4 @@ Lo que falta: probar en Windows y Mac, y la versión web.
 
 ## Licencia
 
-[Apache 2.0](LICENSE). Puedes usarla, cambiarla y compartirla conservando los avisos.
+[Apache 2.0](LICENSE). Puedes usarla, cambiarla y compartirla conservando los avisos. Las licencias de las bibliotecas que incluye van dentro del instalador, en `LICENCIAS-DE-TERCEROS.txt`.

@@ -38,6 +38,7 @@ No cambia ningún archivo sin que una persona lo acepte.
   --para archivo                    Al proponer, qué cambia, si el nombre no lo dice: contexto/arquitectura.md
   --json                            La respuesta como datos
   --proyecto carpeta                El proyecto; si no, se busca desde donde estás
+  --version                         Qué versión es
 
 Con - en lugar del archivo, lo lee de la entrada.
 Termina en 0 si todo está bien, en 1 si hay algo que corregir y en 2 si la orden no se entiende.
@@ -79,7 +80,7 @@ fn main() -> ExitCode {
         Err(message) => return fail(false, Failure::Usage(message)),
     };
     let json = args.json;
-    if !json && !matches!(args.order.first().map(String::as_str), None | Some("ayuda" | "mudar")) {
+    if !json && !matches!(args.order.first().map(String::as_str), None | Some("ayuda" | "version" | "mudar")) {
         for m in pending_moves(&args).unwrap_or_default() {
             eprintln!(
                 "{}",
@@ -123,6 +124,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--autor" => args.author = Some(list.next().ok_or("Falta el nombre después de --autor.")?),
             "--motivo" => args.reason = Some(list.next().ok_or("Falta el motivo después de --motivo.")?),
             "--para" => args.target = Some(list.next().ok_or("Falta el archivo después de --para.")?),
+            "-V" | "--version" => args.order = vec!["version".into()],
             "-h" | "--help" | "--ayuda" => args.order = vec!["ayuda".into()],
             other if other.starts_with("--") => return Err(format!("No conozco {other}.")),
             _ => args.order.push(a),
@@ -141,6 +143,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         return Err(Failure::Usage("`--autor`, `--motivo` y `--para` solo sirven con `proponer`.".into()));
     }
     match order[..] {
+        ["version"] => {
+            let version = env!("CARGO_PKG_VERSION");
+            Ok(Answer { text: format!("ai-orchestra {version}\n"), data: json!({ "version": version }), ok: true })
+        }
         [] | ["ayuda"] => Ok(Answer { text: HELP.into(), data: json!({ "ayuda": HELP }), ok: true }),
         ["piezas"] => list_pieces(args, None),
         ["piezas", name] => list_pieces(args, Some(name)),

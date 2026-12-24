@@ -45,6 +45,7 @@ struct Startup {
     appearance: Appearance,
     /// The user's home folder, so paths can be shown with `~`.
     home: String,
+    version: String,
 }
 
 #[derive(Serialize, TS)]
@@ -86,6 +87,7 @@ fn startup(app: State<AppState>) -> Startup {
         recent: p.recent(),
         appearance: p.state.appearance.clone(),
         home: home().map(|c| c.display().to_string()).unwrap_or_default(),
+        version: env!("CARGO_PKG_VERSION").into(),
     }
 }
 
