@@ -33,6 +33,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
+- Una pieza nunca obliga a escoger: cualquier opción se puede dejar vacía y, si sugiere valores, se puede escribir otro. Es obligatoria solo la opción sin la que la pieza no diría nada.
 - El Markdown se lee y se escribe con formato, con el mismo editor en todas las pantallas. Lo que se guarda es el texto exacto, y siempre se puede ver. Abrirlo no cambia nada, y lo que no se puede mostrar con formato, como un comentario, se ve tal cual: nada queda escondido.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.

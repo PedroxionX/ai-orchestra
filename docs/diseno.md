@@ -208,7 +208,7 @@ Es el que un agente acierta a la primera y tú puedes leer sin la aplicación. R
 - **Opción sencilla:** si la pieza declara una opción principal, basta con ```` ```pieza mockups 3 ````.
 - **Mostrar un bloque sin usarlo:** se envuelve en uno con más comillas invertidas, como en cualquier Markdown.
 - **Versión:** `formato = 1`. Una versión nueva sabe abrir las anteriores; nunca reescribe un archivo sin avisar.
-- **Errores:** dicen línea, qué pasó y qué hacer. Ejemplo: «Línea 9: a `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 3`».
+- **Errores:** dicen línea, qué pasó y qué hacer. Ejemplo: «Línea 9: A `terminado-cuando` le falta `condiciones`. Agrega, por ejemplo, `condiciones = ["Lo puedo abrir y usar."]`».
 
 ### Una pieza por dentro
 
@@ -222,7 +222,6 @@ principal = "cantidad"
 
 [opciones.cantidad]
 tipo = "numero"
-obligatoria = true
 minimo = 2
 maximo = 6
 
@@ -254,7 +253,8 @@ colores. {{modos}}
 - `proposito` dice qué es la pieza para el agente. Los conocidos son `objetivo`, `contexto`, `instrucciones`, `restricciones`, `rol`, `herramientas`, `entrega` y `terminado-cuando`; cada uno tiene ícono y color. Se puede inventar otro, con minúsculas, números y guiones.
 - `proposito` es opcional: las piezas anteriores se abren igual. Una pieza inicial guardada antes toma el de la actual, sin cambiar su archivo.
 - El formulario sale de `[opciones]`. Agregar una opción es agregar un bloque.
-- Tipos: `texto`, `texto_largo`, `numero`, `si_no`, `una`, `varias` y `lista`.
+- Tipos: `texto`, `texto_largo`, `numero`, `si_no`, `una`, `varias` y `lista`. En `una` y `varias`, los `valores` son sugerencias: se acepta otro texto.
+- Dejar vacía una opción que trae `inicial` se escribe `opcion = ""`, o `[]` si es una lista. Sin escribirla, vale la inicial.
 - `{{nombre}}` solo significa algo dentro de una pieza y solo si es una opción declarada. Cualquier otra llave es texto.
 - Una lista se escribe según dónde esté. Dentro de una frase queda «a, b y c». Sola después de un marcador, como `- {{condiciones}}` o `3. {{ademas}}`, ocupa un renglón por elemento.
 - `ejemplo` ayuda en el formulario y en los errores. No aparece en el texto.

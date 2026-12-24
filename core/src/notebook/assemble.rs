@@ -378,7 +378,7 @@ fn resolve(b: &Block, piece: &Piece, parent: Option<&Piece>) -> (Values, Vec<Dia
         Ok(v) => {
             values.insert(o.into(), v);
         }
-        Err((message, fix)) => errors.push(Diagnostic::error(line, format!("En `{name}`, {message}"), fix)),
+        Err((message, fix)) => errors.push(Diagnostic::error(line, say!("En `{name}`, {message}", "In `{name}`, {message}"), fix)),
     };
     let mut misplaced = vec![];
     if let Some(text) = &b.shorthand {

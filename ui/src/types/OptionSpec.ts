@@ -4,7 +4,7 @@ import type { OptionValue } from "./OptionValue";
 
 export type OptionSpec = { name: string, label: string, kind: OptionKind, required: boolean, min: number | null, max: number | null, 
 /**
- * What can be chosen, for `One` and `Several`.
+ * What it suggests, for `One` and `Several`. Any other text is accepted too.
  */
 values: Array<string>, initial: OptionValue | null, 
 /**

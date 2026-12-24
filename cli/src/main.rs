@@ -440,8 +440,8 @@ fn describe_option(o: &OptionSpec, primary: bool) -> String {
         OptionKind::LongText => "a long text".into(),
         OptionKind::Number => format!("a number {}", o.range()).trim_end().to_string(),
         OptionKind::YesNo => "true or false".into(),
-        OptionKind::One => format!("one of {}", list_of(&o.values)),
-        OptionKind::Several => format!("a list with some of {}", list_of(&o.values)),
+        OptionKind::One => format!("a text, such as {}", list_of(&o.values)),
+        OptionKind::Several => format!("a list of texts, such as {}", list_of(&o.values)),
         OptionKind::List => "a list of texts".into(),
     };
     let mut notes = vec![kind];
@@ -458,6 +458,9 @@ fn describe_option(o: &OptionSpec, primary: bool) -> String {
     let label = if label == o.name.replace('_', " ") { String::new() } else { format!("{}; ", o.label) };
     label + &notes.join("; ")
 }
+        if !o.required && o.kind != OptionKind::YesNo {
+            notes.push(format!("{} leaves it blank", if matches!(o.kind, OptionKind::Several | OptionKind::List) { "[]" } else { "\"\"" }));
+        }
 
 fn piece_data(s: &Stored<Piece>) -> Value {
     let mut data = json!({ "name": s.name, "notebook": if s.origin == Origin::Project { "project" } else { "personal" } });

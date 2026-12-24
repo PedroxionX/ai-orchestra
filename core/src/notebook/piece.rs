@@ -30,7 +30,7 @@ pub struct OptionSpec {
     pub required: bool,
     pub min: Option<i64>,
     pub max: Option<i64>,
-    /// What can be chosen, for `One` and `Several`.
+    /// What it suggests, for `One` and `Several`. Any other text is accepted too.
     pub values: Vec<String>,
     pub initial: Option<Value>,
     /// What appears in the text when it has a value. Without one, the value itself does.
@@ -147,10 +147,12 @@ impl OptionSpec {
         let name = &self.name;
         let texts =
             |list: &[Raw]| list.iter().map(|r| if let Raw::Text(t) = r { Some(t.clone()) } else { None }).collect::<Option<Vec<_>>>();
-        let known = |t: &String| self.values.contains(t);
-        let choices = || say!("Escoge entre {}.", "Choose from {}.", list_of(&self.values));
+        // Nobody has to have an opinion: whatever has a value from the start can also be left blank.
+        if self.kind == OptionKind::Number && matches!(raw, Raw::Text(t) if t.trim().is_empty()) {
+            return Ok(Value::Text(String::new()));
+        }
         let value = match (self.kind, raw) {
-            (OptionKind::Text | OptionKind::LongText, Raw::Text(t)) => Value::Text(t.trim().into()),
+            (OptionKind::Text | OptionKind::LongText | OptionKind::One, Raw::Text(t)) => Value::Text(t.trim().into()),
             (OptionKind::YesNo, Raw::YesNo(b)) => Value::YesNo(*b),
             (OptionKind::Number, Raw::Number(n)) => {
                 if self.min.is_some_and(|m| *n < m) || self.max.is_some_and(|m| *n > m) {
@@ -161,20 +163,20 @@ impl OptionSpec {
                 }
                 Value::Number(*n)
             }
-            (OptionKind::One, Raw::Text(t)) if known(t) => Value::Text(t.clone()),
-            (OptionKind::One, Raw::Text(t)) => {
-                return Err((say!("`{name}` no acepta \"{t}\".", "`{name}` doesn't accept \"{t}\"."), choices()));
-            }
-            (OptionKind::Several, Raw::List(l)) if texts(l).is_some() => {
-                let list = texts(l).unwrap_or_default();
-                if let Some(t) = list.iter().find(|t| !known(t)) {
-                    return Err((say!("`{name}` no acepta \"{t}\".", "`{name}` doesn't accept \"{t}\"."), choices()));
+            (OptionKind::Several | OptionKind::List, Raw::List(l)) if texts(l).is_some() => {
+                let written: Vec<String> =
+                    texts(l).unwrap_or_default().iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+                if self.kind == OptionKind::List {
+                    return Ok(Value::List(written));
                 }
-                // In the order the piece declares, and without repeating.
-                Value::List(self.values.iter().filter(|v| list.contains(v)).cloned().collect())
-            }
-            (OptionKind::List, Raw::List(l)) if texts(l).is_some() => {
-                Value::List(texts(l).unwrap_or_default().iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect())
+                // What the piece suggests goes first, in its order; then what the person wrote. Without repeating.
+                let mut list: Vec<String> = self.values.iter().filter(|v| written.contains(v)).cloned().collect();
+                for t in written {
+                    if !list.contains(&t) {
+                        list.push(t);
+                    }
+                }
+                Value::List(list)
             }
             _ => {
                 return Err((
@@ -221,9 +223,9 @@ impl OptionSpec {
             OptionKind::Text | OptionKind::LongText => say!("un texto entre comillas", "a text in quotes"),
             OptionKind::Number => say!("un número entero {}", "a whole number {}", self.range()).trim_end().into(),
             OptionKind::YesNo => say!("`true` o `false`, sin comillas", "`true` or `false`, without quotes"),
-            OptionKind::One => say!("uno de estos valores: {}", "one of these values: {}", list_of(&self.values)),
+            OptionKind::One => say!("un texto, como {}", "a text, such as {}", list_of(&self.values)),
             OptionKind::Several => {
-                say!("una lista con algunos de estos valores: {}", "a list with some of these values: {}", list_of(&self.values))
+                say!("una lista de textos, como {}", "a list of texts, such as {}", list_of(&self.values))
             }
             OptionKind::List => say!("una lista de textos entre corchetes", "a list of texts in brackets"),
         }

@@ -24,7 +24,7 @@ const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 fn lists_the_pieces_of_both_notebooks() {
     let (out, _, code) = run(&["pieces"], "");
     assert_eq!(code, 0);
-    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  What it is: entrega\n  cantidad: a number from 2 to 6; required; can go next to the name\n"), "{out}");
+    assert!(out.contains("mockups (personal): Propuestas visuales antes de programar\n  What it is: entrega\n  cantidad: a number from 2 to 6; can go next to the name\n"), "{out}");
     assert!(out.contains("limites (project): Qué no se toca en Mirador"), "{out}");
     assert!(!out.contains("limites (personal)"));
     let (out, _, _) = run(&["pieces", "mockups", "--json"], "");
@@ -53,8 +53,8 @@ fn says_what_to_fix() {
         run(&["validate", PROMPT], ""),
         ("The prompt is right. Uses: mockups, limites, terminado-cuando.\n".into(), String::new(), 0)
     );
-    let bad = format!("{HEAD}```pieza mockups\n```\n");
-    let expected = "Line 5: `mockups` is missing `cantidad`. Add, for example, `cantidad = 2`.\n";
+    let bad = format!("{HEAD}```pieza mockups 9\n```\n");
+    let expected = "Line 5: In `mockups`, `cantidad` can't be 9. Use a number from 2 to 6.\n";
     assert_eq!(run(&["validate", "-"], &bad), (expected.into(), String::new(), 1));
     // The final text goes alone to the output, so a mistake is never saved as if it were one.
     assert_eq!(run(&["build", "-"], &bad), (String::new(), expected.into(), 1));

@@ -7,7 +7,6 @@ principal = "cantidad"
 
 [opciones.cantidad]
 tipo = "numero"
-obligatoria = true
 minimo = 2
 maximo = 6
 

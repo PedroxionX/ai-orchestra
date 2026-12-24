@@ -6,13 +6,16 @@ proposito = "terminado-cuando"
 
 [opciones.preguntas]
 tipo = "lista"
-obligatoria = true
 inicial = [
   "¿Todo se lee bien, sin nada cortado ni encimado?",
   "¿Se siente limpio, con lo importante primero?",
   "¿Se entiende cómo usarlo sin explicación?",
   "¿Los textos están correctos y abre sin errores?",
 ]
+frase = """
+Contesta esto:
+
+- [ ] {{preguntas}}"""
 
 [opciones.modos]
 tipo = "varias"
@@ -32,8 +35,8 @@ minimo = 1
 frase = "Haz como máximo {{capturas}} capturas para revisar y no te quedes puliendo sin fin."
 +++
 
-Antes de enseñármelo, revisa esto:
+Antes de enseñármelo, revísalo tú.
 
-- [ ] {{preguntas}}
+{{preguntas}}
 
 {{modos}} {{tamanos}} {{capturas}}

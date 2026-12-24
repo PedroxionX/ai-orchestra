@@ -41,6 +41,7 @@ La página tarda 4 segundos en abrir.
 3. Agrega una opción solo si de verdad cambia entre prompts. Lo fijo va en el texto.
 4. `{{opcion}}` pone su valor. Con `frase`, la frase aparece solo si la opción tiene valor.
 5. El nombre va en minúsculas sin acento, con guiones, y es el del archivo.
+6. No obligues a escoger. La persona puede dejar vacía cualquier opción y, en `una` y `varias`, escribir algo distinto a los `valores`. Con `frase`, el texto se lee bien aunque falte.
 
 Ejemplo completo, `resumen-corto.md`:
 
@@ -58,6 +59,7 @@ tipo = "numero"
 minimo = 3
 maximo = 20
 inicial = 8
+frase = "en {{renglones}} renglones o menos"
 
 [opciones.pendientes]
 etiqueta = "Decir primero lo que falta"
@@ -66,10 +68,10 @@ inicial = true
 frase = "Di primero lo que no probaste o quedó a medias."
 +++
 
-Al terminar, resume en {{renglones}} renglones o menos qué cambió y cómo lo reviso. {{pendientes}}
+Al terminar, resume {{renglones}} qué cambió y cómo lo reviso. {{pendientes}}
 ````
 
-Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `si_no`, `una` y `varias` (con `valores`), y `lista`. Con `obligatoria = true` no se puede dejar vacía. La `principal` se puede escribir junto al nombre: `pieza resumen-corto 5`.
+Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `si_no`, `una` y `varias` (con `valores`), y `lista`. `obligatoria = true` es solo para una opción sin la que la pieza no diría nada. La `principal` se puede escribir junto al nombre: `pieza resumen-corto 5`.
 
 ## Validar y proponer
 

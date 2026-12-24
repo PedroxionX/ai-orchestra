@@ -43,6 +43,7 @@ The page takes 4 seconds to open.
 3. Add an option only if it really changes between prompts. What is fixed goes in the text.
 4. `{{opcion}}` puts its value. With `frase`, the sentence appears only if the option has a value.
 5. The name goes in lowercase without accents, with hyphens, and is the name of the file.
+6. Don't force a choice. The person can leave any option blank and, in `una` and `varias`, write something other than the `valores`. With `frase`, the text reads well even if it's missing.
 
 A complete example, `short-summary.md`:
 
@@ -60,6 +61,7 @@ tipo = "numero"
 minimo = 3
 maximo = 20
 inicial = 8
+frase = "in {{lines}} lines or fewer"
 
 [opciones.pending]
 etiqueta = "Say first what is missing"
@@ -68,10 +70,10 @@ inicial = true
 frase = "Say first what you didn't test or left half done."
 +++
 
-When you finish, sum up in {{lines}} lines or fewer what changed and how I can review it. {{pending}}
+When you finish, sum up {{lines}} what changed and how I can review it. {{pending}}
 ````
 
-Types of option: `texto` (text), `texto_largo` (long text), `numero` (number, with `minimo` and `maximo`), `si_no` (yes or no), `una` and `varias` (one and several, with `valores`), and `lista` (list). With `obligatoria = true` it can't be left empty. The `principal` one can be written next to the name: `pieza short-summary 5`.
+Types of option: `texto` (text), `texto_largo` (long text), `numero` (number, with `minimo` and `maximo`), `si_no` (yes or no), `una` and `varias` (one and several, with `valores`), and `lista` (list). `obligatoria = true` (required) is only for an option without which the piece would say nothing. The `principal` one can be written next to the name: `pieza short-summary 5`.
 
 ## Validate and propose
 

@@ -10,7 +10,7 @@ etiqueta = "Cómo se ve la versión"
 tipo = "una"
 valores = ["1.0", "1.0.0", "2026.12", "el que mejor le quede al proyecto"]
 inicial = "1.0.0"
-obligatoria = true
+frase = "- Formato: {{formato}}."
 
 [opciones.decide]
 etiqueta = "Quién decide cada versión"
@@ -21,7 +21,7 @@ valores = [
   "yo, con una propuesta del agente",
 ]
 inicial = "el agente, pero los cambios grandes los apruebo yo"
-obligatoria = true
+frase = "- Quién decide: {{decide}}."
 
 [opciones.cuando]
 etiqueta = "Cuándo sube"
@@ -33,7 +33,7 @@ valores = [
   "cuando el agente lo vea necesario",
 ]
 inicial = "al terminar cada encargo"
-obligatoria = true
+frase = "- Cuándo sube: {{cuando}}."
 
 [opciones.empezar_en]
 etiqueta = "Empezar en"
@@ -83,9 +83,12 @@ Estas reglas mandan sobre todo lo anterior:
 
 Lleva el versionado de este proyecto, con versiones que una persona pueda leer, recordar y comparar.
 
-- Formato: {{formato}}.
-- Quién decide: {{decide}}.
-- Cuándo sube: {{cuando}}. Si no cambió nada que note quien usa el proyecto, déjala igual, salvo que yo la pida.
+{{formato}}
+{{decide}}
+{{cuando}}
+- Si no cambió nada que note quien usa el proyecto, la versión se queda igual, salvo que yo pida subirla.
+
+Si arriba no digo el formato, quién decide o cuándo sube, escógelo tú y dime por qué en una línea.
 
 Antes de empezar, revisa si ya hay versiones: en archivos del proyecto, etiquetas de git o un historial. Si las hay, continúa desde la última y nunca bajes ni repitas un número. Si su formato es distinto al pedido, cambiarlo cuenta como un cambio grande.
 
@@ -97,7 +100,7 @@ Cómo sube, según el formato:
 - `1.0.0`: el primero, cuando algo que ya se usaba deja de funcionar igual; el segundo, con algo nuevo; el tercero, con arreglos.
 - `2026.12`: el año y el mes, sin cero delante. Si hay otra en el mismo mes, `2026.12.1`.
 
-Al subir un número, los que siguen vuelven a cero. Si el formato queda a tu criterio, escoge uno de estos, dime por qué en una línea y no lo cambies después. En un proyecto sin código, piensa en quien lo lee o lo recibe: qué cambia para esa persona.
+Al subir un número, los que siguen vuelven a cero. Si el formato queda a tu criterio, escoge uno de estos y no lo cambies después. Si te pido otro, sigue la misma idea: lo grande sube lo de más a la izquierda. En un proyecto sin código, piensa en quien lo lee o lo recibe: qué cambia para esa persona.
 
 La versión se escribe en un solo lugar: el que ya use el proyecto, como `package.json` o `Cargo.toml`; si no tiene, `VERSIONADO.md` si lo lleva, o un archivo `VERSION`. Lo demás la toma de ahí o se actualiza en el mismo cambio. Si una herramienta exige tres números, completa con ceros solo ahí. Un código de commit o de compilación puede acompañar a la versión como dato técnico, nunca reemplazarla.
 

@@ -7,15 +7,22 @@ import type { OptionValue } from "@/types/OptionValue";
 
 type Values = BlockView["values"];
 
+/** The same for the same values, whatever their order. */
+const textOf = (values: Values) => JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** The form comes entirely from what the piece declares. */
 export function PieceForm({ options, values, onChange }: { options: OptionSpec[]; values: Values; onChange: (values: Values) => void }) {
   // Kept here while writing, so the answer to an earlier key never overwrites a later one.
   const [draft, setDraft] = useState(values);
-  const sent = useRef(JSON.stringify(values));
+  /** What was written and has not come back yet, oldest first. A late answer must not replace what was written after it. */
+  const sent = useRef<string[]>([]);
+  const last = useRef(textOf(values));
   useEffect(() => {
-    const text = JSON.stringify(values);
-    if (text === sent.current) return;
-    sent.current = text;
+    const text = textOf(values);
+    const at = sent.current.indexOf(text);
+    sent.current = at < 0 ? [] : sent.current.slice(at + 1);
+    if (at >= 0 || text === last.current) return;
+    last.current = text;
     setDraft(values);
   }, [values]);
 
@@ -24,7 +31,8 @@ export function PieceForm({ options, values, onChange }: { options: OptionSpec[]
     if (value === undefined) delete next[name];
     else next[name] = value;
     setDraft(next);
-    sent.current = JSON.stringify(next);
+    last.current = textOf(next);
+    sent.current.push(last.current);
     onChange(next);
   };
   if (!options.length) return <p className="text-soft">Esta pieza no tiene opciones.</p>;
@@ -48,17 +56,14 @@ function Field({ option: o, value, onChange }: { option: OptionSpec; value: Opti
     number: () => <Stepper id={id} option={o} value={typeof value === "number" ? value : undefined} onChange={onChange} />,
     text: () => <input id={id} className="field selectable" value={String(value ?? "")} placeholder={example(o)} onChange={(e) => onChange(e.target.value)} />,
     long_text: () => <Growing id={id} value={String(value ?? "")} placeholder={example(o)} onChange={onChange} />,
-    one: () => <Choices options={o.values} chosen={[String(value ?? "")]} onPick={(v) => onChange(v === value && !o.required ? "" : v)} />,
-    several: () => {
-      const list = Array.isArray(value) ? value : [];
-      return <Choices options={o.values} chosen={list} onPick={(v) => onChange(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])} />;
-    },
+    one: () => <One id={id} option={o} value={String(value ?? "")} onChange={onChange} />,
+    several: () => <Several id={id} option={o} value={Array.isArray(value) ? value : []} onChange={onChange} />,
     list: () => <Items id={id} option={o} value={Array.isArray(value) ? value : []} onChange={onChange} />,
   }[o.kind];
   return (
     <div className={o.kind === "number" ? "" : "w-full"} role="group" aria-labelledby={`${id}-label`}>
       <label id={`${id}-label`} htmlFor={id} className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-semibold">
-        {o.label}<small className="font-normal">{o.required ? "obligatoria" : o.kind === "number" || o.kind === "several" ? "" : "opcional"}</small>
+        {o.label}<small className="font-normal">{o.required ? "obligatoria" : "opcional"}</small>
       </label>
       {field()}
     </div>
@@ -67,7 +72,7 @@ function Field({ option: o, value, onChange }: { option: OptionSpec; value: Opti
 
 const example = (o: OptionSpec) => (o.example ? `Por ejemplo: ${o.example}` : "");
 
-function Stepper({ id, option: o, value, onChange }: { id: string; option: OptionSpec; value: number | undefined; onChange: (v: number | undefined) => void }) {
+function Stepper({ id, option: o, value, onChange }: { id: string; option: OptionSpec; value: number | undefined; onChange: (v: number | "" | undefined) => void }) {
   const [text, setText] = useState(value === undefined ? "" : String(value));
   useEffect(() => setText((t) => (Number(t) === value && t !== "" ? t : value === undefined ? "" : String(value))), [value]);
   const fit = (n: number) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, n));
@@ -79,7 +84,8 @@ function Stepper({ id, option: o, value, onChange }: { id: string; option: Optio
         onChange={(e) => {
           const next = e.target.value.replace(/[^\d-]/g, "");
           setText(next);
-          if (next === "") onChange(undefined);
+          // One that starts with a number is left blank by saying so.
+          if (next === "") onChange(o.initial === null ? undefined : "");
           else if (/^-?\d{1,9}$/.test(next) && fit(Number(next)) === Number(next)) onChange(Number(next));
         }}
         onBlur={() => text && /^-?\d{1,9}$/.test(text) && onChange(fit(Number(text)))} />
@@ -88,13 +94,46 @@ function Stepper({ id, option: o, value, onChange }: { id: string; option: Optio
   );
 }
 
-function Choices({ options, chosen, onPick }: { options: string[]; chosen: string[]; onPick: (v: string) => void }): ReactNode {
+/** What the piece suggests, and a last one to write something else. Touching a chosen one leaves it. */
+function Choices({ options, chosen, own, onPick, onOwn }: { options: string[]; chosen: string[]; own: boolean; onPick: (v: string) => void; onOwn: () => void }): ReactNode {
+  const choice = (name: string, on: boolean, onClick: () => void) => (
+    <button type="button" key={name} className="choice" aria-pressed={on} onClick={onClick}>{on && <Check className="size-3.5" />}<span className="first-letter:uppercase">{name}</span></button>
+  );
+  return <div className="flex flex-wrap gap-2">{options.map((v) => choice(v, chosen.includes(v), () => onPick(v)))}{choice("Escribir otra", own, onOwn)}</div>;
+}
+
+interface Choosing<T> {
+  id: string;
+  option: OptionSpec;
+  value: T;
+  onChange: (v: T) => void;
+}
+
+function One({ id, option: o, value, onChange }: Choosing<string>) {
+  // While writing, what matches a suggestion halfway stays in its field.
+  const [writing, setWriting] = useState(false);
+  const own = writing || (value !== "" && !o.values.includes(value));
   return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((v) => {
-        const on = chosen.includes(v);
-        return <button type="button" key={v} className="choice" aria-pressed={on} onClick={() => onPick(v)}>{on && <Check className="size-3.5" />}<span className="first-letter:uppercase">{v}</span></button>;
-      })}
+    <div className="space-y-2">
+      <Choices options={o.values} chosen={own ? [] : [value]} own={own}
+        onPick={(v) => { setWriting(false); onChange(v === value && !own ? "" : v); }}
+        onOwn={() => { setWriting(!own); onChange(""); }} />
+      {own && <Growing id={id} focus={writing} aria-label={`${o.label}, otra`} value={value} placeholder={example(o)} onChange={onChange} />}
+    </div>
+  );
+}
+
+function Several({ id, option: o, value, onChange }: Choosing<string[]>) {
+  const [writing, setWriting] = useState(false);
+  const picked = value.filter((v) => o.values.includes(v));
+  const others = value.filter((v) => !o.values.includes(v));
+  const own = writing || others.length > 0;
+  return (
+    <div className="space-y-2">
+      <Choices options={o.values} chosen={picked} own={own}
+        onPick={(v) => onChange([...(picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v]), ...others])}
+        onOwn={() => { setWriting(!own); if (own) onChange(picked); }} />
+      {own && <Items id={id} option={o} value={others} onChange={(list) => onChange([...picked, ...list])} />}
     </div>
   );
 }

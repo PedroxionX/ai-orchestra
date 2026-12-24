@@ -8,13 +8,14 @@ principal = "idioma"
 [opciones.idioma]
 tipo = "texto"
 inicial = "español"
-obligatoria = true
+frase = "Háblame en {{idioma}}."
 
 [opciones.largo]
+etiqueta = "Cómo son las respuestas"
 tipo = "una"
 valores = ["corto", "con detalle"]
 inicial = "corto"
-obligatoria = true
+frase = "Contesta {{largo}}."
 
 [opciones.sin_tecnicismos]
 etiqueta = "Evitar tecnicismos"
@@ -29,4 +30,4 @@ inicial = true
 frase = "Si algo quedó a medias o no lo probaste, dilo en la primera línea."
 +++
 
-Háblame en {{idioma}}, {{largo}}. {{sin_tecnicismos}} {{pendientes}}
+{{idioma}} {{largo}} {{sin_tecnicismos}} {{pendientes}}

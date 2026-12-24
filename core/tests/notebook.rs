@@ -200,7 +200,10 @@ fn normal_text_is_never_touched() {
 fn errors_say_the_line_the_problem_and_the_fix() {
     let l = initial();
     let cases = [
-        ("```pieza mockups\n```", "Línea 6: A `mockups` le falta `cantidad`. Agrega, por ejemplo, `cantidad = 2`."),
+        (
+            "```pieza terminado-cuando\n```",
+            "Línea 6: A `terminado-cuando` le falta `condiciones`. Agrega, por ejemplo, `condiciones = [\"Lo puedo abrir y usar. Un plan o un mockup no cuentan.\"]`.",
+        ),
         (
             "hola\n\n```pieza mockups\nmodos = [\"claro\"]\ncantidad = 9\n```",
             "Línea 10: En `mockups`, `cantidad` no puede ser 9. Usa un número de 2 a 6.",
@@ -210,8 +213,8 @@ fn errors_say_the_line_the_problem_and_the_fix() {
             "Línea 7: En `mockups`, `cantidad` debe ser un número entero de 2 a 6. Escribe, por ejemplo, `cantidad = 2`.",
         ),
         (
-            "```pieza mockups 3\nmodos = [\"azul\"]\n```",
-            "Línea 7: En `mockups`, `modos` no acepta \"azul\". Escoge entre \"claro\", \"oscuro\".",
+            "```pieza mockups 3\nmodos = \"claro\"\n```",
+            "Línea 7: En `mockups`, `modos` debe ser una lista de textos, como \"claro\", \"oscuro\". Escribe, por ejemplo, `modos = [\"claro\", \"oscuro\"]`.",
         ),
         ("```pieza mockups 3\ncantidad = 3\n```", "Línea 6: `cantidad` está dos veces: junto al nombre y abajo. Deja solo una."),
         (
@@ -449,11 +452,12 @@ fn the_preview_shows_what_it_can_and_matches_the_final_text() {
     let what = |i: usize| (p.parts[i].purpose.as_deref(), p.parts[i].name.as_deref());
     assert_eq!((what(0), what(1)), ((Some("tarea"), None), (Some("restricciones"), Some("limites"))));
 
-    let Preview { text, parts, blocks, errors, .. } = preview("Hola.\n\n```pieza mockups\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
+    let Preview { text, parts, blocks, errors, .. } =
+        preview("Hola.\n\n```pieza mockups 9\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
     assert_eq!((text, parts.len(), blocks.len(), errors.len()), (None, 1, 1, 1));
     // What is right is kept, so the form can show it.
     assert_eq!(blocks[0].values["capturas"], Value::Number(4));
-    assert!(blocks[0].errors[0].message.contains("le falta `cantidad`") && blocks[0].errors[0].line == Some(3));
+    assert!(blocks[0].errors[0].message.contains("`cantidad` no puede ser 9") && blocks[0].errors[0].line == Some(3));
     assert_eq!(errors[0].line, Some(8));
     assert_eq!(preview("", &l).text, None);
 }
@@ -462,7 +466,7 @@ fn the_preview_shows_what_it_can_and_matches_the_final_text() {
 fn the_form_changes_only_what_it_must() {
     let l = initial();
     let new = l.new_block("mockups").unwrap();
-    assert_eq!((new.raw.as_str(), new.errors.len()), ("```pieza mockups\ncantidad = 2\n```", 0));
+    assert_eq!((new.raw.as_str(), new.errors.len()), ("```pieza mockups\n```", 0));
     let raw = "```pieza mockups 3\n# para revisar rápido\ncapturas = 6 # pocas\n```";
     let edit = |raw: &str, change: &[(&str, Value)]| {
         let mut v = preview(raw, &l).blocks[0].values.clone();
@@ -475,7 +479,7 @@ fn the_form_changes_only_what_it_must() {
     );
     // Going back to the initial value removes the line.
     let one = edit(&new.raw, &[("detenerse", Value::YesNo(false))]);
-    assert_eq!(one, "```pieza mockups\ncantidad = 2\ndetenerse = false\n```");
+    assert_eq!(one, "```pieza mockups\ndetenerse = false\n```");
     assert_eq!(edit(&one, &[("detenerse", Value::YesNo(true))]), new.raw);
     let long: Vec<String> = ["Lo puedo abrir y usar. Un plan no cuenta.", "Dice \"hola\" y C:\\ sin romperse."].map(String::from).into();
     let b = l.edit_block("```pieza terminado-cuando\n```", &values(&[("condiciones", Value::List(long.clone()))])).unwrap();
@@ -581,4 +585,56 @@ fn an_initial_piece_saved_before_still_says_what_it_is() {
     let purpose = |name: &str| n.pieces().into_iter().find(|p| p.name == name).unwrap().content.unwrap().purpose;
     assert_eq!((purpose("limites").as_deref(), purpose("mia")), (Some("restricciones"), None));
     assert_eq!(std::fs::read_to_string(d.path().join("piezas/limites.md")).unwrap(), initial);
+}
+
+/// The person may have no opinion, or one that nobody thought of.
+#[test]
+fn no_piece_forces_a_choice() {
+    let l = initial();
+    let own = |t: &str| Value::Text(t.into());
+    for name in l.names() {
+        let new = l.new_block(name).unwrap();
+        let piece = Piece::parse(&std::fs::read_to_string(format!("{}/../pieces/{name}.md", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+        // The only one that would say nothing without it.
+        let needed: Vec<_> = piece.options.iter().filter(|o| o.required).map(|o| o.name.as_str()).collect();
+        assert_eq!(needed, if name == "terminado-cuando" { vec!["condiciones"] } else { vec![] }, "{name}");
+        if !needed.is_empty() {
+            continue;
+        }
+        let blank = piece.options.iter().map(|o| {
+            let nothing = match o.kind {
+                OptionKind::YesNo => Value::YesNo(false),
+                OptionKind::Several | OptionKind::List => Value::List(vec![]),
+                _ => own(""),
+            };
+            (o.name.clone(), nothing)
+        });
+        let block = l.edit_block(&new.raw, &blank.collect()).unwrap();
+        assert!(block.errors.is_empty(), "{name}: {:?}", block.errors);
+        let text = assembled(&block.raw, &l).map_or(String::new(), |a| a.plain);
+        for odd in ["{{", "  ", " ,", " .", ": .", "\n\n\n"] {
+            assert!(!text.contains(odd), "{name}, {odd:?}: {text}");
+        }
+        for o in piece.options.iter().filter(|o| matches!(o.kind, OptionKind::One | OptionKind::Several)) {
+            let mine = if o.kind == OptionKind::One {
+                own("como en mi otro proyecto")
+            } else {
+                Value::List(vec!["alto contraste".into(), o.values[0].clone()])
+            };
+            let block = l.edit_block(&new.raw, &[(o.name.clone(), mine.clone())].into()).unwrap();
+            let expected = if o.kind == OptionKind::One { mine } else { Value::List(vec![o.values[0].clone(), "alto contraste".into()]) };
+            assert_eq!((block.errors.len(), &block.values[&o.name]), (0, &expected), "{name}");
+        }
+    }
+    let text = |body: &str| assembled(body, &l).unwrap().plain;
+    assert!(
+        text("```pieza versionado\nformato = \"1.0.0-beta\"\ndecide = \"\"\n```")
+            .contains("- Formato: 1.0.0-beta.\n- Cuándo sube: al terminar cada encargo.\n- Si no")
+    );
+    assert!(text("```pieza primer-mensaje\ndudas = \"\"\n```").contains("2. Tus dudas, cada una con lo que recomiendas."));
+    assert!(text("```pieza primer-mensaje\n```").contains("2. Tus dudas, 5 como máximo, cada una"));
+    assert_eq!(
+        text("```pieza forma-de-hablar\nlargo = \"en una tabla\"\npendientes = false\n```"),
+        "Háblame en español. Contesta en una tabla. Evita los tecnicismos innecesarios.\n"
+    );
 }
