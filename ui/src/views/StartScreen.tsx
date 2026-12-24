@@ -13,6 +13,7 @@ function Status({ project }: { project: RecentProject }) {
 
 export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Startup; busy: boolean; onOpen: (path: string) => void; onChoose: () => void }) {
   const [text, setText] = useState("");
+  const { within } = startup;
   const query = text.trim().toLowerCase();
   const isPath = /^(~?\/|[a-z]:\\)/i.test(text.trim());
   const shown = isPath ? [] : startup.recent.filter((r) => `${r.name} ${r.path}`.toLowerCase().includes(query));
@@ -31,10 +32,11 @@ export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Star
           <input autoFocus value={text} onChange={(e) => setText(e.target.value)} disabled={busy} aria-label="Busca un proyecto o escribe una ruta" placeholder="Busca un proyecto o escribe una ruta"
             className="selectable h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-soft" />
           {isPath ? <button type="submit" className="btn primary h-10!" disabled={busy}>Abrir esta ruta</button>
-            : <button type="button" className="btn primary h-10!" disabled={busy} onClick={onChoose}><FolderOpen className="size-4" />{busy ? "Abriendo…" : "Abrir carpeta"}</button>}
+            : within === null ? <button type="button" className="btn primary h-10!" disabled={busy} onClick={onChoose}><FolderOpen className="size-4" />{busy ? "Abriendo…" : "Abrir carpeta"}</button>
+            : busy && <span className="pr-2 text-soft">Abriendo…</span>}
         </form>
         {startup.recent.length > 0 && !isPath && <h2 className="heading mt-9 mb-1">Recientes</h2>}
-        {query && !isPath && !shown.length && <p className="mt-6 text-soft">Ningún proyecto reciente se llama así. Abre su carpeta o escribe su ruta completa.</p>}
+        {query && !isPath && !shown.length && <p className="mt-6 text-soft">Ningún proyecto reciente se llama así. {within === null && "Abre su carpeta o "}{within === null ? "escribe" : "Escribe"} su ruta completa.</p>}
         <ul>
           {shown.map((r) => (
             <li key={r.path} className="border-b border-line-2">
@@ -55,6 +57,7 @@ export function StartScreen({ startup, busy, onOpen, onChoose }: { startup: Star
           ))}
         </ul>
         <p className="mt-5 flex items-center gap-2 text-[13px] text-soft"><Lock className="size-4" aria-hidden />Los proyectos se abren en solo lectura. Nada cambia sin tu aprobación.</p>
+        {within !== null && <p className="selectable mt-1.5 text-[13px] text-soft">Aquí solo se abren proyectos que estén en <code>{withTilde(within, startup.home)}</code>.</p>}
         <p className="selectable mt-1.5 text-[13px] text-soft tabular-nums">Versión {startup.version}</p>
       </div>
     </main>

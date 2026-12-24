@@ -16,6 +16,7 @@ use app_core::prepare::{self, PlannedFile};
 use app_core::structure::Symbol;
 use app_core::{Project, outline};
 use serde_json::{Value, json};
+use server::Server;
 use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -34,6 +35,7 @@ Nothing is changed unless a person accepts it.
   ai-orchestra map [folder]         What a folder holds and which instructions an agent gets there
   ai-orchestra structure file       What a code file declares, with its line and who can use it
   ai-orchestra architecture         The parts of the project and how they talk; if there is no diagram, how to make it
+  ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
@@ -43,6 +45,7 @@ Nothing is changed unless a person accepts it.
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
+  --port number                     For web: 4180 if not given
   --json                            The answer as data
   --project folder                  The project; otherwise, it's looked for from where you are
   --version                         Which version it is
@@ -100,6 +103,7 @@ struct Args {
     target: Option<String>,
     project: Option<PathBuf>,
     language: Option<Language>,
+    port: Option<u16>,
 }
 
 fn main() -> ExitCode {
@@ -157,6 +161,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                 let code = list.next().unwrap_or_default();
                 args.language = Some(Language::parse(&code).ok_or("--lang needs a language: es or en.")?);
             }
+            "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
             "-V" | "--version" => args.order = vec!["version".into()],
             "-h" | "--help" => args.order = vec!["help".into()],
             other if other.starts_with("--") => return Err(unknown("option", other)),
@@ -178,6 +183,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.language.is_some() && order.first() != Some(&"init") {
         return Err(Failure::Usage("`--lang` only works with `init`.".into()));
     }
+    if args.port.is_some() && order.first() != Some(&"web") {
+        return Err(Failure::Usage("`--port` only works with `web`.".into()));
+    }
     match order[..] {
         ["version"] => {
             let version = env!("CARGO_PKG_VERSION");
@@ -194,6 +202,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["map", folder] => map(args, Some(folder)),
         ["structure", file] => show_structure(args, file),
         ["architecture"] => show_architecture(args),
+        ["web"] => serve(args, None),
+        ["web", folder] => serve(args, Some(folder)),
         ["init"] => prepare_project(args),
         ["migrate"] => relocate(args),
         ["update"] => bring_new_version(args),
@@ -202,11 +212,46 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["init" | "migrate" | "update" | "proposals" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
-        ["pieces" | "validate" | "build" | "propose" | "map" | "structure", ..] => {
+        ["pieces" | "validate" | "build" | "propose" | "map" | "structure" | "web", ..] => {
             Err(Failure::Usage(format!("`{}` takes a single argument.", order[0])))
         }
         [other, ..] => Err(Failure::Usage(unknown("command", other))),
     }
+}
+
+const PORT: u16 = 4180;
+
+/// Prints the link and answers until the person closes it.
+fn serve(args: &Args, folder: Option<&str>) -> Result<Answer, Failure> {
+    let (within, is_project) = match folder.map(PathBuf::from) {
+        Some(f) if !f.is_dir() => return Err(Failure::Other(format!("There is no folder `{}`.", f.display()))),
+        Some(f) => (f.clone(), places::is_project(&f) || f.join(".git").exists()),
+        None => project_root(args, Path::new("."))?.map_or_else(|| (PathBuf::from("."), false), |root| (root, true)),
+    };
+    if !server::has_ui() {
+        return Err(Failure::Other("This copy was compiled without the screen. Run `npm run build` in `ui/` and compile it again.".into()));
+    }
+    let data = data_folder().ok_or_else(|| Failure::Other("Can't find your personal folder.".into()))?;
+    let port = args.port.unwrap_or(PORT);
+    let server = Server::new(data, &within, is_project, port).map_err(|e| match e.kind() {
+        ErrorKind::AddrInUse => {
+            Failure::Other(format!("Port {port} is taken. Close what uses it or pick another one: `ai-orchestra web --port {}`.", port ^ 1))
+        }
+        _ => e.into(),
+    })?;
+    let (link, within) = (server.link(), server.within().display());
+    if args.json {
+        println!("{:#}", json!({ "url": link, "folder": within.to_string() }));
+    } else {
+        println!(
+            "AI Orchestra is ready. Open this link:\n\n  {link}\n\nOnly this computer can reach it, and it only opens projects in {within}.\n\
+             The link has the key, so don't share it. To close it: Ctrl+C."
+        );
+    }
+    // From here on, the messages are for the screen.
+    language::speak(Language::Spanish);
+    server.run()?;
+    Ok(Answer { text: String::new(), data: Value::Null, ok: true })
 }
 
 fn unknown(what: &str, name: &str) -> String {

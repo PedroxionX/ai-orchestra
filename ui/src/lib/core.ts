@@ -1,5 +1,5 @@
-// The only door to the core. The web version will answer the same requests over HTTP.
-import { invoke } from "@tauri-apps/api/core";
+// The only door to the core. The requests are the same in the window and in the browser; only how they travel changes.
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
@@ -30,62 +30,72 @@ import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
 import type { DocumentReview } from "@/types/DocumentReview";
 import type { Structure } from "@/types/Structure";
+import { connect } from "./web";
+
+/** `null` in the window. */
+const web = isTauri() ? null : connect();
+
+const ask = <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => (web ? web.ask<T>(name, args) : invoke<T>("request", { name, args }));
 
 export const core = {
-  startup: () => invoke<Startup>("startup"),
+  startup: () => ask<Startup>("startup"),
   /** Whether something would be lost by closing the window now. */
-  setUnsaved: (unsaved: boolean) => invoke<void>("set_unsaved", { unsaved }),
+  setUnsaved: (unsaved: boolean) => (web ? web.setUnsaved(unsaved) : invoke<void>("set_unsaved", { unsaved })),
   closeWindow: () => invoke<void>("close_window"),
+  /** Only the window can show the system's dialog. */
+  picksFolders: !web,
   chooseFolder: () => invoke<string | null>("choose_folder"),
-  open: (path: string) => invoke<OpenedProject>("open", { path }),
-  read: (path: string) => invoke<FileContent>("read", { path }),
+  open: (path: string) => (web ? web.open(path) : ask<OpenedProject>("open", { path })),
+  /** The person goes back to choose a project. */
+  leave: () => web?.leave(),
+  read: (path: string) => ask<FileContent>("read", { path }),
   /** What would change in a document of the project. `expected` is the fingerprint of what was being edited. */
-  reviewDocument: (path: string, content: string, expected: string) => invoke<DocumentReview>("review_document", { path, content, expected }),
-  saveDocument: (path: string, content: string, expected: string) => invoke<void>("save_document", { path, content, expected }),
-  structure: (path: string) => invoke<Structure>("structure", { path }),
-  instructions: (folder: string) => invoke<Instructions>("received_instructions", { folder }),
-  outline: (folder: string) => invoke<string>("outline", { folder }),
-  setPermission: (place: OutsidePlace, allowed: boolean) => invoke<void>("set_permission", { place, allowed }),
-  saveAppearance: (appearance: Appearance) => invoke<void>("save_appearance", { appearance }),
-  saveCanvas: (canvas: CanvasLayout) => invoke<void>("save_canvas", { canvas }),
-  notebook: () => invoke<NotebookState>("notebook"),
-  addPieces: (names: string[]) => invoke<void>("add_pieces", { names }),
-  declinePieces: (names: string[]) => invoke<void>("decline_pieces", { names }),
-  pendingMoves: () => invoke<Move[]>("pending_moves"),
-  acceptMove: (seen: Move) => invoke<void>("accept_move", { seen }),
-  index: () => invoke<IndexView | null>("project_index"),
-  reviewIndex: (zones: Zone[]) => invoke<ZoneReview[]>("review_index", { zones }),
-  saveIndex: (zones: Zone[], expected: string) => invoke<SaveResult>("save_index", { zones, expected }),
-  architecture: () => invoke<ArchitectureView>("project_architecture"),
-  preparation: () => invoke<Plan>("preparation"),
-  acceptPreparation: (seen: PlannedFile[]) => invoke<void>("accept_preparation", { seen }),
-  proposals: () => invoke<TrayState>("proposals"),
+  reviewDocument: (path: string, content: string, expected: string) => ask<DocumentReview>("review_document", { path, content, expected }),
+  saveDocument: (path: string, content: string, expected: string) => ask<void>("save_document", { path, content, expected }),
+  structure: (path: string) => ask<Structure>("structure", { path }),
+  instructions: (folder: string) => ask<Instructions>("received_instructions", { folder }),
+  outline: (folder: string) => ask<string>("outline", { folder }),
+  setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),
+  saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
+  saveCanvas: (canvas: CanvasLayout) => ask<void>("save_canvas", { canvas }),
+  notebook: () => ask<NotebookState>("notebook"),
+  addPieces: (names: string[]) => ask<void>("add_pieces", { names }),
+  declinePieces: (names: string[]) => ask<void>("decline_pieces", { names }),
+  pendingMoves: () => ask<Move[]>("pending_moves"),
+  acceptMove: (seen: Move) => ask<void>("accept_move", { seen }),
+  index: () => ask<IndexView | null>("project_index"),
+  reviewIndex: (zones: Zone[]) => ask<ZoneReview[]>("review_index", { zones }),
+  saveIndex: (zones: Zone[], expected: string) => ask<SaveResult>("save_index", { zones, expected }),
+  architecture: () => ask<ArchitectureView>("project_architecture"),
+  preparation: () => ask<Plan>("preparation"),
+  acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
+  proposals: () => ask<TrayState>("proposals"),
   /** Says whether an earlier version was replaced. */
-  acceptProposal: (tray: Origin, id: string, seen: string) => invoke<boolean>("accept_proposal", { tray, id, seen }),
-  rejectProposal: (tray: Origin, id: string) => invoke<void>("reject_proposal", { tray, id }),
-  editProposal: (tray: Origin, id: string, content: string, seen: string) => invoke<void>("edit_proposal", { tray, id, content, seen }),
-  approveNotebook: () => invoke<void>("approve_notebook"),
-  readPrompt: (origin: Origin, name: string) => invoke<PromptDocument>("read_prompt", { origin, name }),
-  createPrompt: (origin: Origin, title: string) => invoke<string>("create_prompt", { origin, title }),
-  savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => invoke<SaveResult>("save_prompt", { origin, name, title, body, expected }),
-  preview: (body: string) => invoke<Preview>("preview_prompt", { body }),
-  newBlock: (piece: string) => invoke<BlockView | null>("new_block", { piece }),
-  editBlock: (raw: string, values: BlockView["values"]) => invoke<BlockView | null>("edit_block", { raw, values }),
-  readPiece: (origin: Origin, name: string) => invoke<Document>("read_piece", { origin, name }),
-  checkPiece: (content: string) => invoke<Diagnostic[]>("check_piece_text", { content }),
-  savePiece: (origin: Origin, name: string, content: string, expected: string | null) => invoke<SaveResult>("save_piece", { origin, name, content, expected }),
-  createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => invoke<SaveResult>("create_piece", { origin, name, description, purpose, content }),
-  setPurpose: (content: string, purpose: string) => invoke<string | null>("set_purpose", { content, purpose }),
-  markUsed: (origin: Origin, name: string, content: string, when: string) => invoke<string>("mark_used", { origin, name, content, when }),
-  logbook: () => invoke<LogbookView>("logbook"),
-  planLog: (change: LogChange) => invoke<LogPlan>("plan_log", { change }),
-  saveLog: (change: LogChange, seen: LogPlan) => invoke<void>("save_log", { change, seen }),
-  markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => invoke<void>("mark_in_log", { change, seen, content, when }),
-  readUsed: (origin: Origin, file: string) => invoke<string>("read_used", { origin, file }),
-  exportText: (name: string, content: string) => invoke<boolean>("export_text", { name, content }),
+  acceptProposal: (tray: Origin, id: string, seen: string) => ask<boolean>("accept_proposal", { tray, id, seen }),
+  rejectProposal: (tray: Origin, id: string) => ask<void>("reject_proposal", { tray, id }),
+  editProposal: (tray: Origin, id: string, content: string, seen: string) => ask<void>("edit_proposal", { tray, id, content, seen }),
+  approveNotebook: () => ask<void>("approve_notebook"),
+  readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
+  createPrompt: (origin: Origin, title: string) => ask<string>("create_prompt", { origin, title }),
+  savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => ask<SaveResult>("save_prompt", { origin, name, title, body, expected }),
+  preview: (body: string) => ask<Preview>("preview_prompt", { body }),
+  newBlock: (piece: string) => ask<BlockView | null>("new_block", { piece }),
+  editBlock: (raw: string, values: BlockView["values"]) => ask<BlockView | null>("edit_block", { raw, values }),
+  readPiece: (origin: Origin, name: string) => ask<Document>("read_piece", { origin, name }),
+  checkPiece: (content: string) => ask<Diagnostic[]>("check_piece_text", { content }),
+  savePiece: (origin: Origin, name: string, content: string, expected: string | null) => ask<SaveResult>("save_piece", { origin, name, content, expected }),
+  createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => ask<SaveResult>("create_piece", { origin, name, description, purpose, content }),
+  setPurpose: (content: string, purpose: string) => ask<string | null>("set_purpose", { content, purpose }),
+  markUsed: (origin: Origin, name: string, content: string, when: string) => ask<string>("mark_used", { origin, name, content, when }),
+  logbook: () => ask<LogbookView>("logbook"),
+  planLog: (change: LogChange) => ask<LogPlan>("plan_log", { change }),
+  saveLog: (change: LogChange, seen: LogPlan) => ask<void>("save_log", { change, seen }),
+  markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => ask<void>("mark_in_log", { change, seen, content, when }),
+  readUsed: (origin: Origin, file: string) => ask<string>("read_used", { origin, file }),
+  exportText: (name: string, content: string) => (web ? web.download(name, content) : invoke<boolean>("export_text", { name, content })),
   /** The person tried to close the window with something unsaved. */
-  onCloseAsked: (listener: () => void) => listen("close-asked", listener),
-  onProjectChanged: (listener: (view: ProjectView) => void) => listen<ProjectView>("project-changed", (e) => listener(e.payload)),
+  onCloseAsked: async (listener: () => void) => (web ? () => {} : listen("close-asked", listener)),
+  onProjectChanged: async (listener: (view: ProjectView) => void) => (web ? web.onProjectChanged(listener) : listen<ProjectView>("project-changed", (e) => listener(e.payload))),
 };
 
 export const messageOf = (error: unknown) => (typeof error === "string" ? error : error instanceof Error ? error.message : "Algo salió mal.");

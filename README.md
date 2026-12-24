@@ -77,6 +77,7 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 | `ai-orchestra build prompt.md` | El texto final de un prompt |
 | `ai-orchestra propose pieza.md --reason "…"` | Deja un cambio en la bandeja para que una persona decida |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea |
+| `ai-orchestra web` | Lo mismo que la ventana, en el navegador de esta computadora |
 | `ai-orchestra update` | Busca una versión nueva y la instala, si aceptas |
 
 Un prompt es un archivo Markdown con bloques de pieza:
@@ -101,6 +102,7 @@ Cómo usar, diseñar y proponer piezas: [guía del cuaderno](.ai-orchestra/cuade
 - Nada se escribe en un proyecto sin que lo apruebes, y antes ves qué cambia.
 - Los archivos con secretos, como `.env` o llaves, no se leen ni se muestran.
 - El contenido de un proyecto se muestra como texto: no se ejecuta su código ni se cargan imágenes remotas.
+- En el navegador, solo responde a esta computadora y a quien tiene la llave del enlace, y solo abre proyectos dentro de la carpeta que indiques.
 - Las instrucciones de fuera del proyecto, como `~/.claude/CLAUDE.md`, se leen solo si das permiso.
 
 ## Desarrollo
@@ -124,6 +126,8 @@ cd ui && npm test
 |---|---|
 | `core/` | El núcleo, en Rust: todas las reglas |
 | `desktop/` | La ventana, con Tauri 2 |
+| `requests/` | Lo que la pantalla puede pedir al núcleo |
+| `server/` | La versión para el navegador |
 | `cli/` | El comando `ai-orchestra` |
 | `ui/` | La pantalla, con React y TypeScript |
 | `config/` | Tipos de archivo, lenguajes y tecnologías que se reconocen |
@@ -138,7 +142,7 @@ Los errores y las ideas van en [Issues](https://github.com/PedroxionX/ai-orchest
 
 Para cambiar código, abre primero un issue y lee [REGLAS.md](REGLAS.md). El código va en inglés; los textos y documentos, en español. Las pruebas tienen que pasar.
 
-Lo que falta: probar en Windows y Mac, y la versión web.
+Lo que falta: probar en Windows y Mac, y entrar desde otros dispositivos.
 
 ## Licencia
 

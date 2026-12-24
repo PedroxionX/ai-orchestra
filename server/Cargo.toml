@@ -1,0 +1,20 @@
+[package]
+name = "server"
+description = "The same UI, in a browser"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+app-core = { path = "../core" }
+app-requests = { path = "../requests" }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+getrandom = "0.4.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.55.0", default-features = false, features = ["rt-multi-thread", "net", "time", "sync"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

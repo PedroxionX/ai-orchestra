@@ -1,0 +1,500 @@
+//! What the UI can ask for, the same from the window and from the browser. It has no rules of its own.
+
+use app_core::architecture::{self, ArchitectureView};
+use app_core::claude::{Instructions, OutsidePlace, instructions};
+use app_core::documents::{self, DocumentReview};
+use app_core::index::{self, IndexView, Zone, ZoneReview};
+use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
+use app_core::model::Error;
+use app_core::notebook::{
+    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
+    SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
+};
+use app_core::personal::{Appearance, CanvasLayout, Personal, RecentProject, home};
+use app_core::places::{self, Move};
+use app_core::prepare::{self, Plan, PlannedFile};
+use app_core::structure::Structure;
+use app_core::{FileContent, Project, ProjectView};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+use ts_rs::TS;
+
+/// Errors reach the UI as text that can be shown as is.
+pub type Reply<T> = Result<T, String>;
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct Startup {
+    pub recent: Vec<RecentProject>,
+    pub appearance: Appearance,
+    /// The user's home folder, so paths can be shown with `~`.
+    pub home: String,
+    pub version: String,
+    /// The one to open right away, if it was already chosen.
+    pub project: Option<String>,
+    /// In the browser, the folder that projects must be in.
+    pub within: Option<String>,
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct OpenedProject {
+    pub view: ProjectView,
+    canvas: CanvasLayout,
+    /// Why the project could not be watched, if it could not.
+    watch_error: Option<String>,
+}
+
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn text(e: Error) -> String {
+    e.to_string()
+}
+
+/// A path as a person writes it.
+pub fn path_of(written: &str) -> PathBuf {
+    match (written.trim().strip_prefix("~/"), home()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(written.trim()),
+    }
+}
+
+/// What is common to every project.
+pub struct App {
+    /// Where the system keeps what programs save for this user.
+    data: PathBuf,
+    personal: Mutex<Personal>,
+}
+
+impl App {
+    pub fn new(data: PathBuf) -> Self {
+        Self { personal: Mutex::new(Personal::open(places::personal(&data))), data }
+    }
+
+    /// Read again each time: the window, the browser and the terminal may be open at once, and none must undo what another saved.
+    fn personal(&self) -> MutexGuard<'_, Personal> {
+        let mut p = lock(&self.personal);
+        *p = Personal::open(places::personal(&self.data));
+        p
+    }
+
+    pub fn startup(&self) -> Startup {
+        let p = self.personal();
+        Startup {
+            recent: p.recent(),
+            appearance: p.state.appearance.clone(),
+            home: home().map(|c| c.display().to_string()).unwrap_or_default(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            project: None,
+            within: None,
+        }
+    }
+
+    /// What the UI needs of a project that was just opened. It becomes the most recent one.
+    pub fn opened(&self, project: &Project, watch_error: Option<String>) -> OpenedProject {
+        let view = ProjectView::from(project);
+        let mut personal = self.personal();
+        personal.remember(RecentProject {
+            path: view.root.clone(),
+            name: view.name.clone(),
+            files: view.files.len(),
+            issues: view.issues.len(),
+            opened_at: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+            exists: true,
+        });
+        // Failing to remember it must not prevent opening it.
+        let _ = personal.save();
+        OpenedProject { view, canvas: personal.canvas(project.root()), watch_error }
+    }
+
+    /// Answers with JSON. `project` is the one that is open where it was asked.
+    pub fn call(&self, project: Option<Arc<Project>>, name: &str, args: Value) -> Reply<String> {
+        answer(&Context { app: self, project }, name, Args(args))
+    }
+}
+
+struct Context<'a> {
+    app: &'a App,
+    project: Option<Arc<Project>>,
+}
+
+impl Context<'_> {
+    fn personal(&self) -> MutexGuard<'_, Personal> {
+        self.app.personal()
+    }
+
+    fn project(&self) -> Reply<&Project> {
+        self.project.as_deref().ok_or("No hay ningún proyecto abierto.".into())
+    }
+
+    fn notebooks(&self) -> Reply<Notebooks> {
+        let project = self.project()?;
+        Ok(self.personal().notebooks(project.root()))
+    }
+
+    /// With the project as it is now: what is accepted must be what was seen.
+    fn with_tray<T>(&self, action: impl FnOnce(&Tray, &Notebooks) -> Result<T, Error>) -> Reply<T> {
+        let project = Project::open(self.project()?.root()).map_err(text)?;
+        let notebooks = self.notebooks()?;
+        action(&Tray::new(&notebooks, Some(&project)), &notebooks).map_err(text)
+    }
+}
+
+struct Args(Value);
+
+impl Args {
+    fn take<T: DeserializeOwned>(&mut self, name: &str) -> Reply<T> {
+        let value = self.0.get_mut(name).map(Value::take).unwrap_or_default();
+        serde_json::from_value(value).map_err(|e| format!("La petición no se entiende: `{name}`: {e}"))
+    }
+}
+
+pub fn json<T: Serialize>(value: &T) -> Reply<String> {
+    serde_json::to_string(value).map_err(|e| e.to_string())
+}
+
+/// Each request is a function with the same name, and its arguments are the function's.
+macro_rules! requests {
+    ($($name:ident($($arg:ident),*),)*) => {
+        #[cfg(test)]
+        const REQUESTS: &[(&str, &[&str])] = &[$((stringify!($name), &[$(stringify!($arg)),*]),)*];
+
+        fn answer(cx: &Context, name: &str, #[allow(unused_mut)] mut args: Args) -> Reply<String> {
+            match name {
+                $(stringify!($name) => json(&$name(cx, $(args.take(stringify!($arg))?),*)?),)*
+                _ => Err(format!("No existe la petición `{name}`.")),
+            }
+        }
+    };
+}
+
+requests! {
+        read(path),
+        review_document(path, content, expected),
+        save_document(path, content, expected),
+        structure(path),
+        received_instructions(folder),
+        outline(folder),
+        set_permission(place, allowed),
+        save_appearance(appearance),
+        save_canvas(canvas),
+        notebook(),
+        add_pieces(names),
+        decline_pieces(names),
+        pending_moves(),
+        accept_move(seen),
+        project_index(),
+        review_index(zones),
+        save_index(zones, expected),
+        project_architecture(),
+        preparation(),
+        accept_preparation(seen),
+        proposals(),
+        accept_proposal(tray, id, seen),
+        reject_proposal(tray, id),
+        edit_proposal(tray, id, content, seen),
+        approve_notebook(),
+        read_prompt(origin, name),
+        create_prompt(origin, title),
+        save_prompt(origin, name, title, body, expected),
+        preview_prompt(body),
+        new_block(piece),
+        edit_block(raw, values),
+        read_piece(origin, name),
+        check_piece_text(content),
+        save_piece(origin, name, content, expected),
+        create_piece(origin, name, description, purpose, content),
+        set_purpose(content, purpose),
+        mark_used(origin, name, content, when),
+        logbook(),
+        plan_log(change),
+        save_log(change, seen),
+        mark_in_log(change, seen, content, when),
+        read_used(origin, file),
+}
+
+fn read(app: &Context, path: String) -> Reply<FileContent> {
+    app.project()?.content(&path).map_err(text)
+}
+
+/// What would change in a document of the project. Nothing is written.
+fn review_document(app: &Context, path: String, content: String, expected: String) -> Reply<DocumentReview> {
+    documents::review(app.project()?, &path, &content, &expected).map_err(text)
+}
+
+fn save_document(app: &Context, path: String, content: String, expected: String) -> Reply<()> {
+    documents::save(app.project()?, &path, &content, &expected).map_err(text)
+}
+
+fn structure(app: &Context, path: String) -> Reply<Structure> {
+    app.project()?.structure(&path).map_err(text)
+}
+
+fn received_instructions(app: &Context, folder: String) -> Reply<Instructions> {
+    let permissions = app.personal().permissions();
+    Ok(instructions(app.project()?, &folder, &permissions))
+}
+
+fn outline(app: &Context, folder: String) -> Reply<String> {
+    let permissions = app.personal().permissions();
+    Ok(app_core::outline::outline(app.project()?, &folder, &permissions))
+}
+
+fn set_permission(app: &Context, place: OutsidePlace, allowed: bool) -> Reply<()> {
+    let mut p = app.personal();
+    p.set_permission(place, allowed);
+    p.save().map_err(text)
+}
+
+fn save_appearance(app: &Context, appearance: Appearance) -> Reply<()> {
+    let mut p = app.personal();
+    p.state.appearance = appearance;
+    p.save().map_err(text)
+}
+
+fn save_canvas(app: &Context, canvas: CanvasLayout) -> Reply<()> {
+    let project = app.project()?;
+    app.personal().save_canvas(project.root(), &canvas).map_err(text)
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct NotebookState {
+    view: NotebookView,
+    /// Whether the user allowed writing in the project's notebook.
+    approved: bool,
+    /// Where the project's notebook is, or would be.
+    folder: String,
+    /// Pieces that came with a later version than the user's notebook.
+    offered: Vec<OfferedPiece>,
+}
+
+fn notebook(app: &Context) -> Reply<NotebookState> {
+    let approved = app.personal().approved(app.project()?.root());
+    let notebooks = app.notebooks()?;
+    let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
+    let offered = app.personal().offered(&notebooks);
+    Ok(NotebookState { view: NotebookView::from(&notebooks), approved, folder, offered })
+}
+
+fn add_pieces(app: &Context, names: Vec<String>) -> Reply<()> {
+    app.notebooks()?.add_missing(&names).map_err(text)
+}
+
+/// They are not offered again.
+fn decline_pieces(app: &Context, names: Vec<String>) -> Reply<()> {
+    let mut personal = app.personal();
+    personal.decline(names);
+    personal.save().map_err(text)
+}
+
+/// The folders that still have their earlier name: the user's and the open project's.
+fn pending_moves(app: &Context) -> Reply<Vec<Move>> {
+    let personal = places::pending(Origin::Personal, &app.app.data);
+    let project = app.project().ok().and_then(|p| places::pending(Origin::Project, p.root()));
+    Ok(personal.into_iter().chain(project).collect())
+}
+
+/// Called with what the user saw and accepted.
+fn accept_move(app: &Context, seen: Move) -> Reply<()> {
+    // Nothing is saved there meanwhile.
+    let _personal = app.personal();
+    let mine = match seen.whose {
+        Origin::Personal => Some(app.app.data.clone()),
+        Origin::Project => app.project().ok().map(|p| p.root().to_path_buf()),
+    };
+    if mine.as_ref() != Some(&seen.base) {
+        return Err("Esa carpeta no es la tuya ni la del proyecto abierto.".into());
+    }
+    places::accept(&seen).map_err(text)
+}
+
+/// Where to work, by task. `None` if the project has no index yet.
+fn project_index(app: &Context) -> Reply<Option<IndexView>> {
+    let mut view = index::view(app.project()?).map_err(text)?;
+    if let Some(v) = &mut view {
+        app.personal().mark_tasks(&mut v.zones);
+    }
+    Ok(view)
+}
+
+/// How the tasks would be written, while the user edits them.
+fn review_index(app: &Context, zones: Vec<Zone>) -> Reply<Vec<ZoneReview>> {
+    Ok(index::review(app.project()?, &zones))
+}
+
+/// Called after the user saw the whole file and accepted.
+fn save_index(app: &Context, zones: Vec<Zone>, expected: String) -> Reply<SaveResult> {
+    index::save(app.project()?, &zones, &expected).map_err(text)
+}
+
+fn project_architecture(app: &Context) -> Reply<ArchitectureView> {
+    architecture::view(app.project()?).map_err(text)
+}
+
+fn preparation(app: &Context) -> Reply<Plan> {
+    // As it is now: the last change may not have been noticed yet.
+    prepare::plan(&Project::open(app.project()?.root()).map_err(text)?, None).map_err(text)
+}
+
+/// Called with the files the user saw and accepted.
+fn accept_preparation(app: &Context, seen: Vec<PlannedFile>) -> Reply<()> {
+    prepare::accept(app.project()?.root(), &seen, None).map_err(text)
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct TrayState {
+    proposals: Vec<Proposal>,
+    /// How many wait for other projects.
+    elsewhere: usize,
+    /// Where the project's notebook is, or would be.
+    folder: String,
+}
+
+/// What agents have proposed for this project and for the personal notebook.
+fn proposals(app: &Context) -> Reply<TrayState> {
+    app.with_tray(|tray, notebooks| {
+        let (proposals, elsewhere) = tray.list();
+        let folder = notebooks.base(Origin::Project).map(|f| f.display().to_string()).unwrap_or_default();
+        Ok(TrayState { proposals, elsewhere, folder })
+    })
+}
+
+/// Called with the fingerprint of what the user saw. Says whether an earlier version was replaced.
+fn accept_proposal(app: &Context, tray: Origin, id: String, seen: String) -> Reply<bool> {
+    let done = app.with_tray(|t, _| t.accept(tray, &id, &seen))?;
+    if !done.tasks.is_empty() {
+        let mut p = app.personal();
+        p.remember_tasks(done.tasks);
+        // The index is already saved: not remembering who wrote it is not a failure.
+        let _ = p.save();
+    }
+    Ok(done.replaced)
+}
+
+fn reject_proposal(app: &Context, tray: Origin, id: String) -> Reply<()> {
+    app.with_tray(|t, _| t.reject(tray, &id))
+}
+
+fn edit_proposal(app: &Context, tray: Origin, id: String, content: String, seen: String) -> Reply<()> {
+    app.with_tray(|t, _| t.edit(tray, &id, &content, &seen))
+}
+
+/// Called after the user saw which folder it is and accepted.
+fn approve_notebook(app: &Context) -> Reply<()> {
+    let project = app.project()?;
+    let mut p = app.personal();
+    p.approve(project.root());
+    p.save().map_err(text)
+}
+
+fn read_prompt(app: &Context, origin: Origin, name: String) -> Reply<PromptDocument> {
+    app.notebooks()?.prompt(origin, &name).map_err(text)
+}
+
+fn create_prompt(app: &Context, origin: Origin, title: String) -> Reply<String> {
+    app.notebooks()?.create_prompt(origin, &title).map_err(text)
+}
+
+fn save_prompt(app: &Context, origin: Origin, name: String, title: String, body: String, expected: String) -> Reply<SaveResult> {
+    app.notebooks()?.save_prompt(origin, &name, &title, &body, &expected).map_err(text)
+}
+
+fn preview_prompt(app: &Context, body: String) -> Reply<Preview> {
+    Ok(preview(&body, &app.notebooks()?.library()))
+}
+
+fn new_block(app: &Context, piece: String) -> Reply<Option<BlockView>> {
+    Ok(app.notebooks()?.library().new_block(&piece))
+}
+
+fn edit_block(app: &Context, raw: String, values: Values) -> Reply<Option<BlockView>> {
+    Ok(app.notebooks()?.library().edit_block(&raw, &values))
+}
+
+fn read_piece(app: &Context, origin: Origin, name: String) -> Reply<Document> {
+    app.notebooks()?.read(origin, Kind::Piece, &name).map_err(text)
+}
+
+/// What is wrong with a piece while it is being written.
+fn check_piece_text(app: &Context, content: String) -> Reply<Vec<Diagnostic>> {
+    let library = app.notebooks()?.library();
+    Ok(match Piece::parse(&content) {
+        Ok(p) => check_piece(&p, &library).into_iter().chain(p.warnings).collect(),
+        Err(errors) => errors,
+    })
+}
+
+fn save_piece(app: &Context, origin: Origin, name: String, content: String, expected: Option<String>) -> Reply<SaveResult> {
+    app.notebooks()?.save_piece(origin, &name, &content, expected.as_deref()).map_err(text)
+}
+
+fn create_piece(app: &Context, origin: Origin, name: String, description: String, purpose: String, content: String) -> Reply<SaveResult> {
+    app.notebooks()?.save_piece(origin, &name, &piece_from_text(&name, &description, &purpose, &content), None).map_err(text)
+}
+
+/// The text of a piece, saying what it is.
+fn set_purpose(_: &Context, content: String, purpose: String) -> Reply<Option<String>> {
+    Ok(with_purpose(&content, &purpose))
+}
+
+fn mark_used(app: &Context, origin: Origin, name: String, content: String, when: String) -> Reply<String> {
+    app.notebooks()?.mark_used(origin, &name, &content, &when).map_err(text)
+}
+
+fn logbook(app: &Context) -> Reply<LogbookView> {
+    Ok(logbook::view(app.project()?, &app.notebooks()?))
+}
+
+/// The row as it would be written, to see it before accepting.
+fn plan_log(app: &Context, change: LogChange) -> Reply<LogPlan> {
+    logbook::plan(app.project()?, &app.notebooks()?, &change).map_err(text)
+}
+
+fn save_log(app: &Context, change: LogChange, seen: LogPlan) -> Reply<()> {
+    logbook::save(app.project()?, &app.notebooks()?, &change, &seen).map_err(text)
+}
+
+/// Keeps the exact text of the prompt too.
+fn mark_in_log(app: &Context, change: LogChange, seen: LogPlan, content: String, when: String) -> Reply<()> {
+    logbook::mark(app.project()?, &app.notebooks()?, &change, &seen, &content, &when).map_err(text)
+}
+
+fn read_used(app: &Context, origin: Origin, file: String) -> Reply<String> {
+    app.notebooks()?.read_used(origin, &file).map_err(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The UI writes the names by hand. Whatever is not here is answered by the window or by the server.
+    #[test]
+    fn the_ui_asks_for_what_exists() {
+        let ui = include_str!("../../ui/src/lib/core.ts").split_once("export const core").unwrap().1;
+        let mut asked: Vec<(String, Vec<String>)> = ui
+            .match_indices("ask<")
+            .filter_map(|(i, _)| {
+                let call = ui[i..].lines().next()?.split_once(">(\"")?.1;
+                let (name, rest) = call.split_once('"')?;
+                let args = rest.split_once('{').and_then(|(_, r)| r.split_once('}')).map_or("", |(a, _)| a);
+                Some((name.into(), args.split(',').map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect()))
+            })
+            .filter(|(name, _): &(String, _)| name != "startup" && name != "open")
+            .collect();
+        let mut known: Vec<(String, Vec<String>)> =
+            REQUESTS.iter().map(|(n, args)| (n.to_string(), args.iter().map(|a| a.to_string()).collect())).collect();
+        for list in [&mut asked, &mut known] {
+            list.iter_mut().for_each(|(_, args)| args.sort());
+            list.sort();
+        }
+        assert_eq!(asked, known);
+    }
+}

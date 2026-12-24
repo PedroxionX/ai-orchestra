@@ -20,6 +20,8 @@ export function App() {
   const [opened, setOpened] = useState<OpenedProject | null>(null);
   const [opening, setOpening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Why there is nothing to show at all. */
+  const [unreachable, setUnreachable] = useState<string | null>(null);
   /** Folders with their earlier name, and the ones the user prefers to leave for another day. */
   const [moves, setMoves] = useState<Move[]>([]);
   const [later, setLater] = useState<string[]>([]);
@@ -29,8 +31,16 @@ export function App() {
   const theme = useTheme(appearance);
   const fail = useCallback((e: unknown) => setNotice(messageOf(e)), []);
 
-  const refresh = useCallback(() => core.startup().then(setStartup, fail), [fail]);
-  useEffect(() => void refresh(), [refresh]);
+  const refresh = useCallback(async () => {
+    try {
+      const next = await core.startup();
+      setStartup(next);
+      return next;
+    } catch (e) {
+      setUnreachable(messageOf(e));
+      return null;
+    }
+  }, []);
   const root = opened?.view.root;
   const findMoves = useCallback(() => core.pendingMoves().then(setMoves, fail), [fail]);
   useEffect(() => void findMoves(), [root, findMoves]);
@@ -69,19 +79,27 @@ export function App() {
       setOpening(false);
     }
   }, [fail, refresh]);
-  const open = useCallback(async (path: string) => {
-    if (!isUnsaved()) return openNow(path);
-    setLeaving({ verb: "Abrir el otro", go: () => { setLeaving(null); void openNow(path); } });
-  }, [openNow]);
+  useEffect(() => {
+    void refresh().then((s) => {
+      if (s?.project) void openNow(s.project);
+    });
+  }, [refresh, openNow]);
+
+  const asking = useCallback((verb: string, go: () => void) => {
+    if (!isUnsaved()) return go();
+    setLeaving({ verb, go: () => { setLeaving(null); go(); } });
+  }, []);
+  const open = useCallback(async (path: string) => asking("Abrir el otro", () => void openNow(path)), [asking, openNow]);
 
   const choose = useCallback(async () => {
+    if (!core.picksFolders) return asking("Salir", () => { core.leave(); setOpened(null); });
     try {
       const path = await core.chooseFolder();
       if (path) await open(path);
     } catch (e) {
       fail(e);
     }
-  }, [fail, open]);
+  }, [asking, fail, open]);
 
   const setAppearance = (next: Appearance) => {
     setStartup((s) => s && { ...s, appearance: next });
@@ -96,7 +114,8 @@ export function App() {
         <Explorer key={project.view.root} project={project} saved={opened.canvas} home={startup?.home ?? ""} recent={startup?.recent ?? []} theme={theme}
           appearance={appearance} onAppearance={setAppearance} onOpen={open} onChoose={choose} onNotice={setNotice} />
       ) : (
-        startup && <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
+        startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} />
+          : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>
       )}
       {leaving && <LeaveDialog verb={leaving.verb} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
       {move && !opening && (

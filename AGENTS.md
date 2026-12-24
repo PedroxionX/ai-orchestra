@@ -11,10 +11,11 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - El de leer y escribir Markdown con formato está en la etiqueta `mockup-editor-aprobado`: `git show mockup-editor-aprobado:mockups/editor-markdown.html > /tmp/mockup.html`.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos. Su copia en inglés es `config/CUADERNO.en.md`: se cambian juntas.
-- Falta la versión web. Lo anterior salió del prompt [.ai-orchestra/cuaderno/prompts/terminar-harness.md](.ai-orchestra/cuaderno/prompts/terminar-harness.md).
+- De la versión web falta entrar desde otros dispositivos y las pantallas para teléfono. Lo anterior salió del prompt [.ai-orchestra/cuaderno/prompts/terminar-harness.md](.ai-orchestra/cuaderno/prompts/terminar-harness.md).
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.
+- La ventana y el navegador piden lo mismo, en `requests/`: una petición nueva se agrega ahí y en `ui/src/lib/core.ts`. Para abrirla en el navegador, compila antes la pantalla (`npm run build` en `ui/`) y usa `cargo run --release -p cli -- web`.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
 - Los agentes solo hacen commits. Subir y publicar lo hace una persona con `./push-release.sh`.
 - Probar e instalar en Mac: sigue [.ai-orchestra/cuaderno/prompts/probar-en-mac.md](.ai-orchestra/cuaderno/prompts/probar-en-mac.md).

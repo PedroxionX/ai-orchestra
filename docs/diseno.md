@@ -1,6 +1,6 @@
 # Diseño técnico
 
-**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`. También el índice, la preparación de un proyecto, el [instalador para Linux](instalar.md) y la bandeja de propuestas.
+**Estado: aprobado.** Construidas las partes 1 a 4: el explorador y el cuaderno en escritorio, y el comando, `ai-orchestra`. De la parte 6, la web, está el navegador en la misma computadora. También el índice, la preparación de un proyecto, el [instalador para Linux](instalar.md) y la bandeja de propuestas.
 
 ## 1. Partes del sistema
 
@@ -9,7 +9,8 @@
 | **Núcleo** (Rust) | Escanea, clasifica, conecta, detecta problemas, valida y arma prompts. Todas las reglas viven aquí. | No sabe nada de pantallas. |
 | **Escritorio** (Tauri 2) | Abre la ventana, pide la carpeta con el diálogo del sistema y pasa las peticiones al núcleo. | No tiene reglas propias. |
 | **Terminal** | Lo mismo, para agentes y para ti. | No tiene reglas propias. |
-| **Servidor** (Rust, después) | Lo mismo, por `127.0.0.1`, en contenedor. | No abre carpetas fuera de la que le indiques. |
+| **Peticiones** (Rust) | Lo que la pantalla puede pedir al núcleo, igual en la ventana y en el navegador. | No tiene reglas propias. |
+| **Servidor** (Rust) | Lo mismo que la ventana, en un navegador de esta computadora. | No abre carpetas fuera de la que le indiques ni responde sin la llave. |
 | **Pantalla** (React) | Muestra y pide. Es la misma en escritorio y web. | No arma el texto final: lo pide al núcleo. |
 
 Por eso el texto final es idéntico en los tres lados: lo produce una sola función.
@@ -18,7 +19,8 @@ Por eso el texto final es idéntico en los tres lados: lo produce una sola funci
 core/          el núcleo: reglas y pruebas
 desktop/       la ventana, con Tauri 2
 cli/           el comando
-server/        la versión web; parte 6
+requests/      lo que la pantalla puede pedir, igual en la ventana y en el navegador
+server/        la versión para el navegador; la abre `ai-orchestra web`
 ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
@@ -40,6 +42,7 @@ docs/
 | Leer y guardar opciones | `toml`, `toml_edit` | Guarda sin perder tus comentarios. |
 | Datos UML | `tree-sitter` | Lee código sin ejecutarlo. |
 | Tipos para TypeScript | `ts-rs` | Estable e igual para escritorio y web. |
+| Servir la pantalla | `axum`, con `tokio` | La opción habitual en Rust; casi todo lo que usa ya venía con Tauri. |
 | Lienzo | Propio, en `ui/src/canvas` | `@xyflow/react` no fue fluida en esta computadora: 22 cuadros por segundo con 70 clases, contra 54 a 57 del propio. |
 | Editor de Markdown | CodeMirror 6 | Muestra fichas y formato dentro del texto, con deshacer y selección, y lo que guarda es el texto exacto. Lexical aún no llega a su versión 1. |
 
@@ -394,11 +397,27 @@ huella = "…"
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
+| `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
 | `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Con `--lang en`, sus documentos van en inglés. Ver abajo. |
 | `ai-orchestra migrate` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
 | `ai-orchestra update` | Busca en GitHub una versión nueva, dice qué cambia y la instala, si una persona acepta. |
 
 Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use un nombre anterior, como `proponer`, le dice el nuevo. Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
+
+### En el navegador
+`ai-orchestra web [carpeta]` da un enlace y responde hasta que se cierra con Ctrl+C. Sin carpeta, usa el proyecto en el que estás. Con `--port` se cambia el puerto, que es el 4180.
+
+- **Solo esta computadora.** Escucha en `127.0.0.1`: otro dispositivo no puede ni conectarse.
+- **Con llave.** Cualquier página abierta en el navegador puede intentar hablarle a `localhost`, así que sin la llave no responde nada. Es distinta cada vez y va en el enlace después de `#`, la parte que los navegadores no mandan. No se usa una cookie porque le llegaría a los demás servidores de la computadora.
+- **Solo la carpeta indicada.** No se abre nada fuera de ella, tampoco por un acceso directo.
+- **Cada pestaña dice en qué proyecto está** en cada petición. Así, dos pestañas con proyectos distintos nunca escriben en el equivocado.
+- **Los cambios por fuera** llegan solos mientras la pestaña está a la vista.
+- **Lo que cambia frente a la ventana:** no hay diálogo del sistema para escoger carpeta, así que la ruta se escribe; el resultado se descarga; y al salir con algo sin guardar pregunta el navegador, con sus palabras.
+- **Sin contenedor**, que estaba en el plan: obligaba a instalar otro programa y a repetirle qué carpetas puede ver, y aquí eso ya lo limita el servidor.
+
+La ventana, el navegador y la terminal pueden estar abiertos a la vez: las preferencias se leen de nuevo en cada petición.
+
+**A futuro:** otros dispositivos y pantallas para teléfono. Falta decidir cómo se protege, porque el código saldría de esta computadora.
 
 ### Idiomas
 

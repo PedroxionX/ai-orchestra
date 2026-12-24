@@ -274,3 +274,16 @@ fn without_a_person_to_answer_it_only_says_what_would_be_updated() {
     assert!(err.contains("Couldn't connect to GitHub"), "{err}");
     assert!(update(home.path(), &["update"], "printf https://example.com/otra").2 == 1);
 }
+
+#[test]
+fn the_browser_is_only_opened_for_a_folder_that_exists() {
+    for (args, says) in [
+        (&["web", "nada"][..], "There is no folder `nada`."),
+        (&["web", ".", "more"], "takes a single argument"),
+        (&["web", "--port", "x"], "--port needs a number"),
+        (&["pieces", "--port", "4180"], "`--port` only works with `web`."),
+    ] {
+        let (out, err, code) = run(args, "");
+        assert!(out.is_empty() && err.contains(says) && code != 0, "{args:?}: {err}");
+    }
+}

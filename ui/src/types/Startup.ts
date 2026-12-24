@@ -6,4 +6,12 @@ export type Startup = { recent: Array<RecentProject>, appearance: Appearance,
 /**
  * The user's home folder, so paths can be shown with `~`.
  */
-home: string, version: string, };
+home: string, version: string, 
+/**
+ * The one to open right away, if it was already chosen.
+ */
+project: string | null, 
+/**
+ * In the browser, the folder that projects must be in.
+ */
+within: string | null, };

@@ -7,6 +7,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
 - De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
 - No manda nada a internet ni muestra archivos con secretos. Solo `ai-orchestra update` se conecta, únicamente a GitHub y cuando una persona lo ejecuta, para buscar y descargar una versión nueva. Nunca busca por su cuenta.
+- En el navegador responde solo a esta computadora, con llave y dentro de la carpeta indicada. Abrirla a otros dispositivos se decide antes.
 - Tipos de archivo, piezas y opciones son configuración, no código.
 - Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.
 - Las instrucciones que están fuera del proyecto, como `~/.claude/CLAUDE.md`, se muestran en solo lectura, marcadas y con un permiso que se da una vez.
