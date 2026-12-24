@@ -2,46 +2,78 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguir las specs de Spec Kit</title><link rel="stylesheet" href="base.css">
 <style>
-/* A. Sección propia: lista, documento y siguiente paso, siempre a la vista. */
-.three { position: absolute; inset: 80px 16px 16px; display: grid; grid-template-columns: 310px minmax(0, 1fr) 410px; gap: 20px; }
-.tree { padding: 6px 8px 12px; } .tree h2 { padding: 12px 10px 4px; font-size: 12.5px; color: var(--soft); }
-.row { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 6px; width: 100%; padding: 8px 10px; border-radius: 10px; } .row:hover { background: var(--surface-2); } .row > code { color: var(--soft); font-size: 12px; line-height: 1.75; } .row b { display: block; } .row small { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; } .row small .warn { color: var(--warning); font-weight: 550; } .row[aria-expanded="true"] { background: var(--brand-soft); }
-.row .phases { height: 5px; } .leaves { padding: 3px 0 8px 40px; } .leaf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 3px 10px; border-radius: 7px; } .leaf .i { width: 14px; height: 14px; color: var(--soft); } .leaf:hover { background: var(--surface-3); } .leaf[aria-current="true"] { background: var(--surface-3); font-weight: 600; } .leaf span { overflow-wrap: anywhere; line-height: 1.35; } .leaf.none { color: var(--soft); } .leaf .count { margin-left: auto; }
-.head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); } .read { padding: 18px 26px 60px; } .read .doc { margin-inline: auto; }
-.next > header { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); } .next > header p { margin-top: 3px; } .next .part { padding: 12px 16px; border-top: 1px solid var(--line); } .next footer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.waiting { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--brand-soft); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; }
-.picked { display: flex; flex-wrap: wrap; gap: 6px; } .picked .tag { height: 26px; padding-right: 3px; color: var(--piece); background: color-mix(in srgb, var(--piece) var(--piece-tint), var(--surface)); } .picked .icon-btn { width: 20px; height: 20px; color: inherit; }
-.adding { max-height: 236px; margin: 8px -8px 0; } details > summary { cursor: pointer; font-weight: 600; } details > ol, details > small { display: block; margin-top: 6px; }
+/* Recorrido: un renglón por spec, una columna por etapa. El siguiente paso es el hueco que falta llenar. */
+.board { position: absolute; inset: 80px 0 0; overflow-y: auto; padding: 0 28px 96px; } .board > * { max-width: 1760px; margin-inline: auto; }
+.cols, .lane { display: grid; grid-template-columns: 252px repeat(4, minmax(0, 1fr)); gap: 30px; } .lane { align-items: center; }
+.cols { position: sticky; top: 0; z-index: 6; padding: 6px 0 10px; background: linear-gradient(var(--canvas) 78%, transparent); } .cols b { display: block; } .cols small { display: block; }
+.shelf { margin: 14px 0 6px; font-weight: 600; color: var(--soft); font-size: 13px; }
+.lane { position: relative; padding: 11px 0; } .lane + .lane { border-top: 1px solid var(--line); } .lane.open { border-top-color: transparent; }
+.who b { display: block; font-size: 14.5px; line-height: 1.3; } .who small { display: block; } .who button b { text-decoration-color: transparent; } .who button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cell { position: relative; min-width: 0; } .cell + .cell::before { content: ""; position: absolute; right: 100%; top: 50%; width: 30px; border-top: 2px solid var(--line-2); } .cell.far::before { border-top-style: dashed; }
+.cell .tile { min-height: 62px; } .cell .tile .phases { margin-top: 7px; } .cell .warn { color: var(--warning); font-weight: 550; }
+.hole { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 62px; padding: 9px 12px; border: 2px dashed var(--brand); border-radius: 10px; background: color-mix(in srgb, var(--brand-soft) 55%, transparent); color: var(--brand); } .hole:hover, .hole[aria-expanded="true"] { background: var(--brand-soft); } .hole[aria-expanded="true"] { border-style: solid; } .hole b { display: block; line-height: 1.25; } .hole small { display: block; color: var(--ink); } .hole .i:last-child { margin-left: auto; transition: transform .16s ease-out; } .hole[aria-expanded="true"] .i:last-child { transform: rotate(90deg); }
+.hole.unknown { border-color: var(--warning); color: var(--warning); background: color-mix(in srgb, var(--warning-soft) 60%, transparent); } .hole.done { border: 1.5px solid color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); background: var(--ok-soft); }
+.nothing { min-height: 62px; border: 1.5px dashed var(--line-2); border-radius: 10px; display: grid; place-items: center; color: var(--soft); font-size: 12.5px; }
+.tray { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.25fr); margin: 3px auto 16px; border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); } .tray > div { padding: 16px 18px; min-width: 0; } .tray > div + div { border-left: 1px solid var(--line); } .tray h3 { margin-bottom: 7px; } .tray .exact { max-height: 268px; overflow-y: auto; } .tray .go { display: flex; gap: 8px; margin-top: 14px; }
+.toggles { display: grid; gap: 2px; margin: 0 -8px; } .toggles button { display: grid; grid-template-columns: 18px auto minmax(0, 1fr); gap: 9px; align-items: center; padding: 6px 8px; border-radius: 8px; } .toggles button:hover { background: var(--surface-3); } .toggles b { color: var(--piece); } .toggles .box { border-color: var(--soft); } .toggles [aria-pressed="true"] .box { background: var(--piece); border-color: var(--piece); color: var(--surface); }
+.reading { position: absolute; inset: 80px 0 0; display: grid; grid-template-rows: auto minmax(0, 1fr); } .reading > .top { padding: 0 28px; max-height: 62vh; overflow-y: auto; } .reading > .top > * { max-width: 1760px; margin-inline: auto; }
+.page { display: grid; grid-template-columns: 252px minmax(0, 780px) minmax(220px, 330px); gap: 30px; padding: 4px 28px 0; min-height: 0; justify-content: center; } .page > * { min-height: 0; } .page .sheet { border-radius: 12px 12px 0 0; border-bottom: 0; }
+.also { padding-bottom: 84px; } .also h3 { font-size: 12.5px; color: var(--soft); margin: 14px 0 3px 8px; } .also button { display: block; width: 100%; padding: 4px 8px; border-radius: 7px; line-height: 1.4; overflow-wrap: anywhere; } .also button:hover { background: var(--surface-3); } .also button[aria-current] { background: var(--brand-soft); font-weight: 600; }
+.paper { padding: 22px 36px 120px; } .margin { position: relative; } .margin .note { position: absolute; left: 0; right: 0; margin: 0; } .margin .fix { position: absolute; left: 0; right: 0; bottom: 84px; z-index: 2; }
+.sheet > .head { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 20px; border-bottom: 1px solid var(--line); }
+@media (max-width: 1240px) { .cols, .lane { grid-template-columns: 190px repeat(4, minmax(0, 1fr)); gap: 20px; } .cell + .cell::before { width: 20px; } .page { grid-template-columns: 170px minmax(0, 1fr) 230px; gap: 20px; } .tray { grid-template-columns: 1fr 1.2fr; } .tray > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--line); } }
 </style></head><body><div class="meta" id="meta"></div><main class="app" id="app"></main>
 <script src="iconos.js"></script><script src="datos.js"></script><script src="comun.js"></script>
 <script>
 "use strict";
-const leaf = (path, note = "") => `<button class="leaf" data-do="doc" data-a="${path}" ${S.doc === path ? 'aria-current="true"' : ""}>${I(path.endsWith(".md") ? "file-text" : "file-code")}<span>${docName(path)}</span>${note}</button>`;
-const comments = (path) => { const n = notesOf(path).length; return n ? `<span class="count" title="Comentarios">${n}</span>` : ""; };
-function tree() {
-  const kit = S.scene === "mirador";
-  return `<aside class="panel col"><div style="display:flex;align-items:center;gap:8px;padding:12px 10px 10px 18px;border-bottom:1px solid var(--line)"><h1 class="title grow">Specs</h1><button class="btn small" data-do="open" data-a="">${I("plus")}Nueva spec</button></div><div class="scroll tree grow" data-keep="tree">
-${kit ? grouped().map(([g, list]) => `<h2>${g}</h2>${list.map((s) => `<button class="row" data-do="open" data-a="${s.id}" aria-expanded="${S.spec === s.id}"><code>${s.id}</code><span><b>${esc(s.name)}</b><small><span class="${s.doubts.length || !s.step ? "warn" : ""}">${s.short}</span><span>${s.moved}</span></small>${phases(s)}</span></button>${S.spec === s.id ? `<div class="leaves">${MAIN.map(([f, n]) => { const p = `${s.folder}/${f}`; return DOCS[p] ? leaf(p, comments(p)) : `<div class="leaf none">${I("circle-dashed")}<span>${n}: todavía no existe</span></div>`; }).join("")}${s.extra.map((p) => leaf(p, comments(p))).join("")}</div>` : ""}`).join("")}`).join("") : '<p style="padding:14px 10px 6px;color:var(--soft)">Todavía no hay ninguna spec.</p>'}
-<h2>De todo el proyecto</h2>${leaf(CONSTITUTION, S.scene === "vacio" ? '<span class="tag warning">Sin llenar</span>' : "")}${kit ? leaf("specs/README.md") + leaf("specs/glosario.md") : ""}</div></aside>`;
+const has = (s, f) => DOCS[`${s.folder}/${f}`];
+/** Un documento, con lo que se puede contar de él. */
+function tile(s, f, name) {
+  const path = `${s.folder}/${f}`, n = (t) => blocks(DOCS[path]).filter(t).length, c = notesOf(path).length;
+  const about = f === "spec.md" ? (s.doubts.length ? `<small class="warn">${plural(s.doubts.length, "duda por aclarar", "dudas por aclarar")}</small>` : `<small>${plural(n((b) => b.t === "h3" && b.text.startsWith("Historia")), "historia", "historias")}, ${plural(n((b) => b.t === "req" && b.id.startsWith("RF")), "requisito", "requisitos")}</small>`)
+    : f === "plan.md" ? `<small>${n((b) => b.t === "li" && b.text.includes("cumple")) ? "Revisado contra la constitución" : "Sin revisar contra la constitución"}</small>` : `<small class="${s.total ? "" : "warn"}">${s.total ? `${s.done} de ${s.total}` : "Sin casillas: es un índice"}</small>${phases(s)}`;
+  return `<button class="tile leaf" style="--tone:var(--blue)" data-do="read" data-a="${path}" ${S.doc === path ? 'aria-current="true"' : ""}><span class="tile-head"><span class="tile-badge">${I(f === "tasks.md" ? "list-checks" : f === "plan.md" ? "route" : "file-text")}</span><span class="grow"><b>${name}${c ? ` <span class="count">${c}</span>` : ""}</b>${about}</span></span></button>`;
 }
-function middle() {
-  if (!S.doc) return `<section class="sheet" style="align-self:start;padding:26px 28px"><h1 class="title" style="font-size:20px">${S.scene === "vacio" ? "Spec Kit está listo. Falta la primera spec" : "Nueva spec"}</h1><p style="max-width:62ch;margin:6px 0 16px">Cuenta qué quieres y para quién. A la derecha se arma el texto; al pegarlo en tu agente, él crea la carpeta y escribe la spec.</p><div style="display:grid;gap:14px;max-width:640px">${S.prep.step === "specify" ? askBox(S.prep) : `<button class="link" data-do="step" data-a="specify">Volver a escribir la spec</button>`}${S.prep.step === "specify" ? emptyConstitution() : ""}</div></section>`;
-  const s = S.spec && look(S.spec);
-  return `<section class="sheet col"><div class="head"><div class="grow"><h1 class="title">${s ? esc(s.name) : docName(S.doc)}</h1><small><code>${S.doc}</code></small></div>${formats()}</div>${S.doc === CONSTITUTION && S.scene === "vacio" ? `<div style="padding:12px 20px 0">${emptyConstitution()}</div>` : ""}<div class="scroll read grow" data-keep="read">${documentHtml(S.doc, { after: (b, p) => notesOf(p).filter((n) => n.line === b.line).map(noteHtml).join("") })}</div></section>`;
+const hole = (s, cls, icon, name, about) => `<button class="hole ${cls}" data-do="tray" data-a="${s.id}" aria-expanded="${S.tray === s.id}">${I(icon)}<span><b>${name}</b><small>${about}</small></span>${I("chevron-right")}</button>`;
+function lane(s) {
+  const wait = '<div class="nothing">Después</div>', next = s.step && PASOS[s.step][0];
+  const cells = [tile(s, "spec.md", "Spec"),
+    s.plan ? tile(s, "plan.md", "Plan") : hole(s, "", "corner-down-right", next, "Antes de hacer el plan"),
+    s.list ? tile(s, "tasks.md", "Tareas") : s.step === "tasks" ? hole(s, "", "corner-down-right", next, "Sale del plan") : wait,
+    s.step === "implement" ? hole(s, "", "corner-down-right", next, `Va en ${s.next.id}, fase ${s.next.phase} de ${s.phases.length}`) : s.step === "converge" ? hole(s, "done", "circle-check-big", "Tareas terminadas", "Comprobar contra el código") : s.step === null ? hole(s, "unknown", "circle-question-mark", "No se sabe qué sigue", "Escoger el paso") : wait];
+  return `<div class="lane ${S.tray === s.id ? "open" : ""}"><div class="who"><button data-do="open" data-a="${s.id}"><small>${s.id}</small><b>${esc(s.name)}</b></button><small>${S.doc ? "" : s.extra.length ? `Y ${plural(s.extra.length, "documento más", "documentos más")} · ` : ""}${s.moved}</small></div>${cells.map((c) => `<div class="cell ${c === wait ? "far" : ""}">${c}</div>`).join("")}</div>${S.tray === s.id ? tray() : ""}`;
 }
-function side() {
-  const p = S.prep, s = p.spec && look(p.spec), waiting = S.doc ? notesOf(S.doc) : [];
-  return `<aside class="panel next col">${waiting.length ? `<div class="waiting">${I("message-square-text")}<b class="grow">${plural(waiting.length, "comentario", "comentarios")} en ${docName(S.doc)}</b><button class="btn primary small" data-do="fix" data-a="${S.doc}">Hacer el prompt</button></div>` : ""}
-<header><div style="display:flex;align-items:center;gap:8px"><h2 class="title grow">${p.step ? PASOS[p.step][0] : "No se sabe qué sigue"}</h2>${otherSteps(p)}</div><p>${s && p.step === s.step ? s.why : p.step ? PASOS[p.step][1] : s.why}</p></header>
-<div class="scroll grow" data-keep="next" style="padding:12px 16px"><b style="display:block;margin-bottom:6px">Lo que recibe el agente</b>${exactHtml(p)}</div>
-<div class="part"><div style="display:flex;align-items:center;gap:8px"><div class="picked grow">${p.pieces.length ? p.pieces.map((n) => { const x = PIEZAS.find((q) => q.name === n); return `<span class="tag" data-purpose="${x.purpose}">${I(ICON[x.purpose])}${n}<button class="icon-btn" data-do="piece" data-a="${n}" aria-label="Quitar ${n}">${I("x")}</button></span>`; }).join("") : "<b>Piezas</b>"}</div><button class="btn small" data-do="menu" data-a="pieces" aria-expanded="${S.menu === "pieces"}">${I("plus")}Agregar</button></div>${S.menu === "pieces" ? `<div class="scroll adding" data-keep="add">${pieceRows(p)}</div>` : ""}</div>
-${s ? `<div class="part"><details ${s.touches.includes("servicios/tarifas") ? "open" : ""}><summary>Además lee estas guías${s.touches.includes("servicios/tarifas") ? ' <span class="tag warning">Una no le llega</span>' : ""}</summary>${guides(s)}</details></div>` : ""}
-<footer>${copyButton(p)}<button class="btn" data-do="toNotebook" ${canCopy(p) ? "" : "disabled"}>${I("book-open")}Abrir en el Cuaderno</button></footer></aside>`;
+/** Se abre bajo el renglón: por qué, con qué piezas y qué texto sale. */
+function tray() {
+  const p = S.prep, s = p.spec && look(p.spec);
+  return `<section class="sheet tray" data-tray><div><div style="display:flex;align-items:center;gap:6px"><h2 class="title grow">${p.step ? PASOS[p.step][0] : "Escoge el paso"}</h2>${otherSteps(p, "left:-90px")}</div><p style="margin:4px 0 12px">${s && p.step === s.step ? s.why : p.step ? PASOS[p.step][1] : ""}</p>${s ? `<h3>Además lee estas guías</h3>${guides(s)}` : askBox(p) || '<button class="link" data-do="step" data-a="specify">Volver a escribir la spec</button>'}${p.step === "specify" && emptyConstitution() ? `<div style="margin-top:12px">${emptyConstitution()}</div>` : ""}</div>
+<div><h3>Piezas</h3><div class="toggles">${PIEZAS.map((x) => { const on = p.pieces.includes(x.name); return `<button data-purpose="${x.purpose}" data-do="piece" data-a="${x.name}" aria-pressed="${on}"><span class="box">${on ? I("check") : ""}</span><b>${x.name}</b><small class="cut">${x.about}</small></button>`; }).join("")}</div></div>
+<div><h3>Lo que recibe el agente</h3>${exactHtml(p)}<div class="go">${copyButton(p)}<button class="btn" data-do="toNotebook" ${canCopy(p) ? "" : "disabled"}>${I("book-open")}Ajustar en el Cuaderno</button></div></div></section>`;
 }
-start({ letter: "A", name: "Sección propia", tab: true, go: "Abrir la spec", isSpecs: () => S.section === "specs", draw: () => `<div class="three">${tree()}${middle()}${side()}</div>`,
-  show(id, doc) {
-    S.section = "specs"; S.menu = null; S.writing = null; if (id === null && S.scene === "mirador" && !doc) id = "002"; S.spec = id || null;
-    S.doc = doc ?? (S.spec ? `${FOLDER[id]}/spec.md` : null); S.prep = prepare(S.spec);
-  },
-  onDoc(path) { const id = IDS.find((x) => path.startsWith(`${FOLDER[x]}/`)) ?? null; if (id !== S.spec) { S.spec = id; S.prep = prepare(id); } } });
+function board() {
+  const some = S.scene === "mirador";
+  return `<div class="board" data-keep="board"><div class="cols"><div style="align-self:center"><button class="btn small" data-do="fresh">${I("plus")}Nueva spec</button> <button class="btn small plain" data-do="read" data-a="${CONSTITUTION}">${I("landmark")}Constitución</button></div>${[["Spec", "Qué se quiere"], ["Plan", "Cómo se va a hacer"], ["Tareas", "En qué orden"], ["Código", "Lo que hace el agente"]].map(([a, b]) => `<div><b>${a}</b><small>${b}</small></div>`).join("")}</div>
+${S.tray === "new" ? `<div class="lane open"><div class="who"><b>${some ? "Nueva spec" : "Tu primera spec"}</b><small>${some ? "" : "Spec Kit ya está listo"}</small></div><div class="cell"><div class="hole">${I("corner-down-right")}<span><b>Escribir la spec</b><small>Cuenta qué quieres</small></span></div></div>${'<div class="cell far"><div class="nothing">Después</div></div>'.repeat(3)}</div>${tray()}` : ""}
+${some ? grouped().map(([g, l]) => `<h2 class="shelf">${g}</h2>${l.map(lane).join("")}`).join("") + `<h2 class="shelf">Documentos sueltos</h2><div style="display:flex;gap:8px;padding-top:4px"><button class="btn small" data-do="read" data-a="specs/README.md">${I("file-text")}README.md</button><button class="btn small" data-do="read" data-a="specs/glosario.md">${I("file-text")}glosario.md</button></div>` : ""}</div>${specsDock()}`;
+}
+function reading() {
+  const s = S.spec && look(S.spec), heads = S.doc.endsWith(".md") ? blocks(read(S.doc)).filter((b) => b.t === "h2") : [], notes = notesOf(S.doc);
+  return `<div class="reading"><div class="top" data-keep="top">${s ? lane(s) : ""}</div><div class="page"><nav class="also scroll" aria-label="Documentos"><button class="link" style="display:flex;align-items:center;gap:7px" data-do="specs">${I("arrow-left")}Todas las specs</button>${s?.extra.length ? `<h3>Más documentos</h3>${s.extra.map((p) => `<button data-do="read" data-a="${p}" ${S.doc === p ? 'aria-current="true"' : ""}>${docName(p)}</button>`).join("")}` : ""}${heads.length > 1 ? `<h3>En este documento</h3>${heads.map((h) => `<button data-do="to" data-a="${h.line}">${esc(h.text)}</button>`).join("")}` : ""}</nav>
+<section class="sheet col"><div class="head"><code class="grow cut" style="color:var(--soft)">${S.doc}</code>${formats()}</div><div class="scroll paper grow" data-keep="read">${S.doc === CONSTITUTION ? emptyConstitution() : ""}${documentHtml(S.doc)}</div></section>
+<div class="margin" aria-label="Comentarios"><div style="position:absolute;inset:0 0 140px;overflow:hidden">${S.exact ? "" : notes.map((n) => noteHtml(n).replace('class="note"', `class="note" data-at="${n.line}"`)).join("")}</div>${notes.length ? `<div class="fix"><button class="btn primary" style="width:100%" data-do="fix" data-a="${S.doc}">${I("book-open")}Hacer el prompt con ${plural(notes.length, "comentario", "comentarios")}</button></div>` : ""}</div></div></div>${specsDock()}`;
+}
+/** Cada comentario, junto a su línea. Si dos chocan, el segundo baja. */
+function align() {
+  const m = $(".margin"); if (!m) return; const top = m.getBoundingClientRect().top; let free = -Infinity;
+  for (const e of $$(".note[data-at]", m)) { const line = $(`[data-line="${e.dataset.at}"] .b`).getBoundingClientRect().top - top, y = Math.max(line, free); e.style.top = `${y}px`; free = y + e.offsetHeight + 8; }
+}
+const showTray = (id) => { S.tray = id; S.prep = prepare(id === "new" ? null : id); };
+Object.assign(DO, {
+  tray(id) { S.menu = null; if (S.tray === id) S.tray = null; else { showTray(id); S.focus = "[data-tray]"; } }, fresh() { showTray("new"); S.focus = "#ask"; },
+  read(path) { P.show(IDS.find((x) => path.startsWith(`${FOLDER[x]}/`)) ?? null, path); }, to(line) { S.focus = `[data-line="${line}"] .b`; },
+});
+start({ view: "recorrido", name: "Recorrido", board: true, isSpecs: () => S.section === "specs", draw: () => (S.doc ? reading() : board()),
+  show(id, doc) { Object.assign(S, { section: "specs", menu: null, writing: null, log: false, spec: id || null, tray: null, doc: doc ?? (id ? `${FOLDER[id]}/spec.md` : null) }); S.prep = prepare(S.spec); if (S.scene === "vacio" && !S.doc) showTray("new"); },
+  onStep() { S.doc = null; showTray("002"); }, after() { align(); $("[data-keep=read]")?.addEventListener("scroll", align, { passive: true }); } });
+addEventListener("resize", align); document.fonts.ready.then(align);
 </script></body></html>

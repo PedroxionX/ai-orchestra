@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specs, Lista</title><link rel="stylesheet" href="base.css">
+<style>
+/* Lista: las specs, documento y siguiente paso, siempre a la vista. */
+.three { position: absolute; inset: 80px 16px 16px; display: grid; grid-template-columns: 310px minmax(0, 1fr) 410px; gap: 20px; } .three > :nth-child(2) { margin-bottom: 64px; }
+.tree { padding: 6px 8px 12px; } .tree h2 { padding: 12px 10px 4px; font-size: 12.5px; color: var(--soft); }
+.row { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 6px; width: 100%; padding: 8px 10px; border-radius: 10px; } .row:hover { background: var(--surface-2); } .row > code { color: var(--soft); font-size: 12px; line-height: 1.75; } .row b { display: block; } .row small { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; } .row small .warn { color: var(--warning); font-weight: 550; } .row[aria-expanded="true"] { background: var(--brand-soft); }
+.row .phases { height: 5px; } .leaves { padding: 3px 0 8px 40px; } .leaf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 3px 10px; border-radius: 7px; } .leaf .i { width: 14px; height: 14px; color: var(--soft); } .leaf:hover { background: var(--surface-3); } .leaf[aria-current="true"] { background: var(--surface-3); font-weight: 600; } .leaf span { overflow-wrap: anywhere; line-height: 1.35; } .leaf.none { color: var(--soft); } .leaf .count { margin-left: auto; }
+.head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); } .read { padding: 18px 26px 60px; } .read .doc { margin-inline: auto; }
+.next > header { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); } .next > header p { margin-top: 3px; } .next .part { padding: 12px 16px; border-top: 1px solid var(--line); } .next footer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.waiting { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--brand-soft); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; }
+.picked { display: flex; flex-wrap: wrap; gap: 6px; } .picked .tag { height: 26px; padding-right: 3px; color: var(--piece); background: color-mix(in srgb, var(--piece) var(--piece-tint), var(--surface)); } .picked .icon-btn { width: 20px; height: 20px; color: inherit; }
+.adding { max-height: 236px; margin: 8px -8px 0; } details > summary { cursor: pointer; font-weight: 600; } details > ol, details > small { display: block; margin-top: 6px; }
+</style></head><body><div class="meta" id="meta"></div><main class="app" id="app"></main>
+<script src="iconos.js"></script><script src="datos.js"></script><script src="comun.js"></script>
+<script>
+"use strict";
+const leaf = (path, note = "") => `<button class="leaf" data-do="doc" data-a="${path}" ${S.doc === path ? 'aria-current="true"' : ""}>${I(path.endsWith(".md") ? "file-text" : "file-code")}<span>${docName(path)}</span>${note}</button>`;
+const comments = (path) => { const n = notesOf(path).length; return n ? `<span class="count" title="Comentarios">${n}</span>` : ""; };
+function tree() {
+  const kit = S.scene === "mirador";
+  return `<aside class="panel col"><div style="display:flex;align-items:center;gap:8px;padding:12px 10px 10px 18px;border-bottom:1px solid var(--line)"><h1 class="title grow">Specs</h1><button class="btn small" data-do="open" data-a="">${I("plus")}Nueva spec</button></div><div class="scroll tree grow" data-keep="tree">
+${kit ? grouped().map(([g, list]) => `<h2>${g}</h2>${list.map((s) => `<button class="row" data-do="open" data-a="${s.id}" aria-expanded="${S.spec === s.id}"><code>${s.id}</code><span><b>${esc(s.name)}</b><small><span class="${s.doubts.length || !s.step ? "warn" : ""}">${s.short}</span><span>${s.moved}</span></small>${phases(s)}</span></button>${S.spec === s.id ? `<div class="leaves">${MAIN.map(([f, n]) => { const p = `${s.folder}/${f}`; return DOCS[p] ? leaf(p, comments(p)) : `<div class="leaf none">${I("circle-dashed")}<span>${n}: todavía no existe</span></div>`; }).join("")}${s.extra.map((p) => leaf(p, comments(p))).join("")}</div>` : ""}`).join("")}`).join("") : '<p style="padding:14px 10px 6px;color:var(--soft)">Todavía no hay ninguna spec.</p>'}
+<h2>De todo el proyecto</h2>${leaf(CONSTITUTION, S.scene === "vacio" ? '<span class="tag warning">Sin llenar</span>' : "")}${kit ? leaf("specs/README.md") + leaf("specs/glosario.md") : ""}</div></aside>`;
+}
+function middle() {
+  if (!S.doc) return `<section class="sheet" style="align-self:start;padding:26px 28px"><h1 class="title" style="font-size:20px">${S.scene === "vacio" ? "Spec Kit está listo. Falta la primera spec" : "Nueva spec"}</h1><p style="max-width:62ch;margin:6px 0 16px">Cuenta qué quieres y para quién. A la derecha se arma el texto; al pegarlo en tu agente, él crea la carpeta y escribe la spec.</p><div style="display:grid;gap:14px;max-width:640px">${S.prep.step === "specify" ? askBox(S.prep) : `<button class="link" data-do="step" data-a="specify">Volver a escribir la spec</button>`}${S.prep.step === "specify" ? emptyConstitution() : ""}</div></section>`;
+  const s = S.spec && look(S.spec);
+  return `<section class="sheet col"><div class="head"><div class="grow"><h1 class="title">${s ? esc(s.name) : docName(S.doc)}</h1><small><code>${S.doc}</code></small></div>${formats()}</div>${S.doc === CONSTITUTION && S.scene === "vacio" ? `<div style="padding:12px 20px 0">${emptyConstitution()}</div>` : ""}<div class="scroll read grow" data-keep="read">${documentHtml(S.doc, { after: (b, p) => notesOf(p).filter((n) => n.line === b.line).map(noteHtml).join("") })}</div></section>`;
+}
+function side() {
+  const p = S.prep, s = p.spec && look(p.spec), waiting = S.doc ? notesOf(S.doc) : [];
+  return `<aside class="panel next col">${waiting.length ? `<div class="waiting">${I("message-square-text")}<b class="grow">${plural(waiting.length, "comentario", "comentarios")} en ${docName(S.doc)}</b><button class="btn primary small" data-do="fix" data-a="${S.doc}">Hacer el prompt</button></div>` : ""}
+<header><div style="display:flex;align-items:center;gap:8px"><h2 class="title grow">${p.step ? PASOS[p.step][0] : "No se sabe qué sigue"}</h2>${otherSteps(p)}</div><p>${s && p.step === s.step ? s.why : p.step ? PASOS[p.step][1] : s.why}</p></header>
+<div class="scroll grow" data-keep="next" style="padding:12px 16px"><b style="display:block;margin-bottom:6px">Lo que recibe el agente</b>${exactHtml(p)}</div>
+<div class="part"><div style="display:flex;align-items:center;gap:8px"><div class="picked grow">${p.pieces.length ? p.pieces.map((n) => { const x = PIEZAS.find((q) => q.name === n); return `<span class="tag" data-purpose="${x.purpose}">${I(ICON[x.purpose])}${n}<button class="icon-btn" data-do="piece" data-a="${n}" aria-label="Quitar ${n}">${I("x")}</button></span>`; }).join("") : "<b>Piezas</b>"}</div><button class="btn small" data-do="menu" data-a="pieces" aria-expanded="${S.menu === "pieces"}">${I("plus")}Agregar</button></div>${S.menu === "pieces" ? `<div class="scroll adding" data-keep="add">${pieceRows(p)}</div>` : ""}</div>
+${s ? `<div class="part"><details ${s.touches.includes("servicios/tarifas") ? "open" : ""}><summary>Además lee estas guías${s.touches.includes("servicios/tarifas") ? ' <span class="tag warning">Una no le llega</span>' : ""}</summary>${guides(s)}</details></div>` : ""}
+<footer>${copyButton(p)}<button class="btn" data-do="toNotebook" ${canCopy(p) ? "" : "disabled"}>${I("book-open")}Abrir en el Cuaderno</button></footer></aside>`;
+}
+start({ view: "lista", name: "Lista", isSpecs: () => S.section === "specs", draw: () => `<div class="three">${tree()}${middle()}${side()}</div>${specsDock()}`,
+  show(id, doc) {
+    S.section = "specs"; S.menu = null; S.writing = null; if (id === null && S.scene === "mirador" && !doc) id = "002"; S.spec = id || null;
+    S.doc = doc ?? (S.spec ? `${FOLDER[id]}/spec.md` : null); S.prep = prepare(S.spec);
+  },
+  onDoc(path) { const id = IDS.find((x) => path.startsWith(`${FOLDER[x]}/`)) ?? null; if (id !== S.spec) { S.spec = id; S.prep = prepare(id); } } });
+</script></body></html>
