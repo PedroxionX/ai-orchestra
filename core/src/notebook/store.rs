@@ -16,13 +16,14 @@ use ts_rs::TS;
 const MAX_SIZE: u64 = 1024 * 1024;
 
 /// What a personal notebook starts with. They are written the first time something is saved in it.
-const INITIAL_PIECES: [(&str, &str); 9] = [
+const INITIAL_PIECES: [(&str, &str); 10] = [
     ("mockups", include_str!("../../../pieces/mockups.md")),
     ("limites", include_str!("../../../pieces/limites.md")),
     ("primer-mensaje", include_str!("../../../pieces/primer-mensaje.md")),
     ("entrega-por-partes", include_str!("../../../pieces/entrega-por-partes.md")),
     ("commit-y-push", include_str!("../../../pieces/commit-y-push.md")),
     ("versionado", include_str!("../../../pieces/versionado.md")),
+    ("mejorar-prompts", include_str!("../../../pieces/mejorar-prompts.md")),
     ("revision-visual", include_str!("../../../pieces/revision-visual.md")),
     ("forma-de-hablar", include_str!("../../../pieces/forma-de-hablar.md")),
     ("terminado-cuando", include_str!("../../../pieces/terminado-cuando.md")),
