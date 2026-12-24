@@ -13,6 +13,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de ver mockups está en la etiqueta `mockup-vitrina-aprobado`. Lee sus muestras de proyectos vecinos, así que se abre aquí mismo: `git archive mockup-vitrina-aprobado mockups | tar -x`, y luego `mockups/visor/index.html`. No lo subas.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Es la misma guía que `init` copia en otros proyectos. Su copia en inglés es `config/CUADERNO.en.md`: se cambian juntas.
 - El de las pantallas para teléfono está en la etiqueta `mockup-telefono-aprobado`: `git show mockup-telefono-aprobado:mockups/telefono.html > /tmp/mockup.html`. Se aprobó «Taller», con el panel de «Mesa». Su código está en `ui/src/phone/`; lo demás se comparte con la ventana.
+- El de seguir specs de Spec Kit está en la etiqueta `mockup-specs-aprobado`. Son tres páginas, una por vista: `git archive mockup-specs-aprobado mockups/specs | tar -x -C /tmp`, y luego `/tmp/mockups/specs/index.html`. Su código está en `core/src/specs.rs` y `ui/src/specs/`.
 - El diseño técnico aprobado está en [docs/diseno.md](docs/diseno.md). Se construye por partes; cada una se muestra antes de seguir.
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.

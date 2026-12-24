@@ -462,7 +462,7 @@ pagina = '<!doctype html><img src="{{archivo}}">'
 
 ### Specs: seguir el trabajo hecho con Spec Kit
 
-**Por aprobar.** El mockup está en `mockups/specs/`.
+Aprobado; el mockup está en la etiqueta `mockup-specs-aprobado`. Ya se pueden ver. Preparar el siguiente paso y comentar todavía no: ver **Partes**.
 
 Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](https://github.com/github/spec-kit). Tiene tres vistas de lo mismo, con la barra de abajo: **Recorrido**, **Lista** y **Lado a lado**. Al cambiar de vista se conservan la spec, el documento y los comentarios. Todo sale de los archivos: la aplicación no ejecuta Spec Kit ni escribe en su carpeta.
 
@@ -472,7 +472,7 @@ Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](ht
 - Apagada, no hay sección ni enlaces hacia ella, y la pantalla no lee las specs. Los comentarios se conservan.
 - `ai-orchestra specs` responde igual con ella apagada, porque solo corre cuando alguien lo pide.
 
-**Qué es una spec.** Una carpeta dentro de `specs/`, a cualquier profundidad, con `spec.md`, `plan.md` o `tasks.md`. También la que diga `.specify/feature.json`, si está en otra parte del proyecto.
+**Qué es una spec.** Una carpeta dentro de `specs/`, a cualquier profundidad, con `spec.md`, `plan.md` o `tasks.md`. Si dentro de una spec hay otra carpeta con plan o tareas, pero sin `spec.md`, son documentos de la de arriba. También la que diga `.specify/feature.json`, si está en otra parte del proyecto.
 
 **El siguiente paso.** Gana el primer renglón que se cumpla, y la pantalla dice la razón:
 
@@ -496,7 +496,7 @@ Siempre se puede escoger otro paso.
 | Falta `feature.json`, o apunta a una carpeta que no existe | No hay spec activa. Lo demás funciona igual. |
 | Documentos sueltos en `specs/` | Se leen aparte. No cuentan como spec. |
 | `tasks.md` es un índice | «Sin avance claro». Nunca 0 % ni terminada. |
-| Marcas propias, títulos en español | Se muestran como están. Se cuentan casillas, no palabras. Las que están en un bloque de código o en un comentario no cuentan. |
+| Marcas propias, títulos en español | Se muestran como están. Se cuentan casillas, no palabras. Las que están en un bloque de código o en un comentario no cuentan. Una marca como `[~]` o `[-]` cuenta como no terminada. |
 | Documentos extra | Se listan todos, con su ruta. |
 | `plan.md` o `tasks.md` es la plantilla sin llenar | Cuenta como que falta, y lo dice. Spec Kit copia la del plan antes de escribirlo. |
 | La constitución es la plantilla | Se avisa y se ofrece preparar ese paso. |
@@ -551,18 +551,10 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
-1. **Ver:** reconocer las specs, `ai-orchestra specs`, Ajustes, Recorrido con sus documentos y cómo llegar desde Proyecto. Ya sirve sola. `examples/` gana un proyecto con los casos raros, y una prueba comprueba que recorrer las specs no cambia ningún archivo.
+1. **Ver** (hecha): reconocer las specs, `ai-orchestra specs`, Ajustes, las tres vistas con sus documentos y cómo llegar desde Proyecto. Los casos raros están en `examples/taller-ronda`, y una prueba comprueba que recorrer las specs no cambia ningún archivo.
 2. **Preparar el siguiente paso:** el comando en un prompt, las piezas, copiar y abrir en el Cuaderno.
-3. **Comentar:** los comentarios, su prompt y Lado a lado.
-4. **Lista**, y llegar desde el Cuaderno, la Bitácora y Arquitectura.
-
-**Por decidir: dónde viven las tres vistas**
-
-| | Una sección con tres vistas (recomendado) | Cada una donde la puso su propuesta |
-|---|---|---|
-| Dónde | Pestaña Specs | Lista en su pestaña, Lado a lado en Cuaderno y Recorrido en Proyecto |
-| A favor | Una sola entrada. El interruptor la quita completa. Proyecto y Cuaderno conservan sus barras. | Cada vista queda junto a lo que se le parece. |
-| Costo | Una pestaña más arriba. | Cambia dos secciones que ya existen, y el interruptor actúa en tres lugares. |
+3. **Comentar:** los comentarios y su prompt.
+4. **Llegar** desde el Cuaderno, la Bitácora y Arquitectura.
 
 **En teléfono** no se agrega nada en esta versión. Lista es la que mejor cabe; las columnas de Recorrido tendrían que volverse renglones.
 
@@ -577,6 +569,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
+| `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

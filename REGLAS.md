@@ -18,12 +18,14 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Un mockup es código ajeno: se abre aislado, sin internet, sin leer nada que no se haya entregado y sin poder pedirle nada a la aplicación. `npm run test:isolation` lo comprueba en Chrome y en la ventana.
 - Un mockup se ve tal como lo hizo el agente; la aplicación solo pone el marco. Si no se puede ver, dice por qué y qué hacer: nunca queda un cuadro vacío.
 - Qué pieza se ve en la vitrina lo dice su encabezado, y qué tipos de archivo se pueden mostrar, `config/vitrina.toml`. El código no busca nombres.
+- Los archivos de Spec Kit y las specs se leen, no se modifican: marcar tareas le toca al agente. Lo que no se pueda saber con ellos se dice así, no se adivina. Sus rutas y nombres están en `config/spec-kit.toml`.
+- La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado` y `mockup-vitrina-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado` y `mockup-specs-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -35,6 +37,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | Revisar una propuesta | Mesa |
 | Ver mockups | Vitrina |
 | Arquitectura | Hilo |
+| Specs de Spec Kit | Recorrido, Lista y Lado a lado |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
