@@ -460,6 +460,112 @@ pagina = '<!doctype html><img src="{{archivo}}">'
 - Sin `pagina`, el archivo se abre tal cual, como una página web. Con ella, se abre esa página y `{{archivo}}` es la dirección del mockup: ahí cabe el código que sepa dibujarlo. Corre igual de aislada.
 - Un proyecto no necesita esperar a que exista su tipo: todo lo que un navegador sepa dibujar, como voxeles o una aplicación exportada a web, se entrega como una carpeta con su `index.html`.
 
+### Specs: seguir el trabajo hecho con Spec Kit
+
+**Por aprobar.** El mockup está en `mockups/specs/`.
+
+Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](https://github.com/github/spec-kit). Tiene tres vistas de lo mismo, con la barra de abajo: **Recorrido**, **Lista** y **Lado a lado**. Al cambiar de vista se conservan la spec, el documento y los comentarios. Todo sale de los archivos: la aplicación no ejecuta Spec Kit ni escribe en su carpeta.
+
+**Prenderla y apagarla.** El menú del proyecto gana **Ajustes**, que reúne lo que ese menú ya tenía, modo y paleta, y «Mostrar las specs».
+
+- Viene prendida, y vale para todos los proyectos. Se guarda en tu carpeta personal, en `state.toml`, junto a la apariencia: no escribe nada en el proyecto.
+- Apagada, no hay sección ni enlaces hacia ella, y la pantalla no lee las specs. Los comentarios se conservan.
+- `ai-orchestra specs` responde igual con ella apagada, porque solo corre cuando alguien lo pide.
+
+**Qué es una spec.** Una carpeta dentro de `specs/`, a cualquier profundidad, con `spec.md`, `plan.md` o `tasks.md`. También la que diga `.specify/feature.json`, si está en otra parte del proyecto.
+
+**El siguiente paso.** Gana el primer renglón que se cumpla, y la pantalla dice la razón:
+
+| Lo que hay | Siguiente paso | Comando |
+|---|---|---|
+| Falta `spec.md` | Escribir la spec | `specify` |
+| Dudas marcadas y todavía sin plan | Aclarar las dudas | `clarify` |
+| Falta `plan.md` | Hacer el plan | `plan` |
+| Falta `tasks.md` | Dividir en tareas | `tasks` |
+| `tasks.md` sin casillas | No se sabe: lo escoge la persona | |
+| Quedan casillas sin marcar | Seguir con las tareas, y en cuál va | `implement` |
+| Todas marcadas | Comprobar contra el código | `converge` |
+
+Siempre se puede escoger otro paso.
+
+**Casos raros**
+
+| Caso | Qué pasa |
+|---|---|
+| `specs/features/F13-nombre/` | Es una spec como las demás, con su clave: `F13`. |
+| Falta `feature.json`, o apunta a una carpeta que no existe | No hay spec activa. Lo demás funciona igual. |
+| Documentos sueltos en `specs/` | Se leen aparte. No cuentan como spec. |
+| `tasks.md` es un índice | «Sin avance claro». Nunca 0 % ni terminada. |
+| Marcas propias, títulos en español | Se muestran como están. Se cuentan casillas, no palabras. Las que están en un bloque de código o en un comentario no cuentan. |
+| Documentos extra | Se listan todos, con su ruta. |
+| `plan.md` o `tasks.md` es la plantilla sin llenar | Cuenta como que falta, y lo dice. Spec Kit copia la del plan antes de escribirlo. |
+| La constitución es la plantilla | Se avisa y se ofrece preparar ese paso. |
+| Hay `.specify/` y ninguna spec | Se ofrece escribir la primera. |
+| Quedan dudas y ya hay plan | Se avisan; no cambian el siguiente paso. |
+| Git ignora `specs/` o `.specify/` | Se leen y se vigilan igual. |
+| La carpeta abierta tiene varios proyectos con Spec Kit | Se agrupan por proyecto, y el texto dice en qué carpeta trabajar. |
+
+**El texto que se copia**
+
+```text
+/speckit-implement <tarea>
+Trabaja en specs/002-apartado-por-telefono. Usa SPECIFY_FEATURE_DIRECTORY=specs/002-apartado-por-telefono, porque Spec Kit tiene activa otra.
+</tarea>
+
+<restricciones pieza="limites">
+Haz lo que pido y nada más.
+</restricciones>
+```
+
+- El comando va primero y sin etiqueta. Es la única excepción a la regla. La primera etiqueta queda en su mismo renglón, para no separar el comando de lo que lleva.
+- La variable es de Spec Kit. Al usarla, sus comandos pueden dejar esa spec como la activa.
+- Cómo se escribe el comando depende del agente: `/speckit-plan`, `/speckit.plan` o `$speckit-plan`. Lo dice `.specify/integration.json`; si no se entiende, se escoge.
+- Un prompt puede llevar `comando = "/speckit-implement"` en su encabezado. Así se guarda y se ajusta en el Cuaderno, y `ai-orchestra build` da el mismo texto. Una versión anterior de la aplicación no lo abre: dice que no conoce esa línea.
+
+**Comentarios.** Se guardan en tu carpeta personal, en `comentarios/`, un archivo por proyecto. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
+
+- **Si el documento cambió**, se busca ese texto exacto. Si se movió, el comentario lo sigue; si hay varios iguales, va al más cercano.
+- **Si ese texto ya no existe**, el comentario pasa a «Su línea cambió», con lo que decía antes. No entra al prompt hasta que lo confirmes o lo quites. Suele ser señal de que el agente ya lo corrigió.
+- **El prompt** cita la línea y tu comentario, y pide avisar si la corrección obliga a cambiar el plan o las tareas.
+
+**Qué guías recibe el agente.** Se toman las rutas que nombran el plan y las tareas, y con ellas la función que ya calcula las instrucciones de Claude Code. Por eso avisa si una guía no le va a llegar. Con las mismas rutas, Arquitectura dice qué specs cambian cada parte.
+
+**Dónde va cada cosa**
+
+| Parte | Nuevo | Se reutiliza |
+|---|---|---|
+| `core/` | `specs.rs`: reconocer, avance y paso. `comments.rs`: comentarios | Escaneo, vigilancia, instrucciones, armado del prompt y bitácora |
+| `config/spec-kit.toml` | Rutas, nombres de documentos, marca de duda, señales de plantilla, pasos y cómo escribe los comandos cada agente | |
+| `requests/` | Pedir las specs, preparar un paso, comentarios y el ajuste | Leer un documento, armar la vista previa y crear un prompt |
+| `cli/` | `ai-orchestra specs` | `build` |
+| `ui/` | `ui/src/specs/` y Ajustes | El editor de Markdown, las piezas y el resultado del Cuaderno |
+
+```bash
+ai-orchestra specs                              # todas, su avance y qué sigue
+ai-orchestra specs 002                          # una: documentos, dudas, tareas, guías y comentarios
+ai-orchestra specs 002 --next --piece limites   # el texto del siguiente paso; con --step, el de otro
+ai-orchestra specs 002 --fix spec.md            # el texto para corregirlo con los comentarios
+```
+
+Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpeta.
+
+**Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
+
+1. **Ver:** reconocer las specs, `ai-orchestra specs`, Ajustes, Recorrido con sus documentos y cómo llegar desde Proyecto. Ya sirve sola. `examples/` gana un proyecto con los casos raros, y una prueba comprueba que recorrer las specs no cambia ningún archivo.
+2. **Preparar el siguiente paso:** el comando en un prompt, las piezas, copiar y abrir en el Cuaderno.
+3. **Comentar:** los comentarios, su prompt y Lado a lado.
+4. **Lista**, y llegar desde el Cuaderno, la Bitácora y Arquitectura.
+
+**Por decidir: dónde viven las tres vistas**
+
+| | Una sección con tres vistas (recomendado) | Cada una donde la puso su propuesta |
+|---|---|---|
+| Dónde | Pestaña Specs | Lista en su pestaña, Lado a lado en Cuaderno y Recorrido en Proyecto |
+| A favor | Una sola entrada. El interruptor la quita completa. Proyecto y Cuaderno conservan sus barras. | Cada vista queda junto a lo que se le parece. |
+| Costo | Una pestaña más arriba. | Cambia dos secciones que ya existen, y el interruptor actúa en tres lugares. |
+
+**En teléfono** no se agrega nada en esta versión. Lista es la que mejor cabe; las columnas de Recorrido tendrían que volverse renglones.
+
 ### Comando para agentes
 
 | Orden | Qué hace |
