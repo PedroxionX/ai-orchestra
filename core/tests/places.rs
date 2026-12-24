@@ -106,7 +106,7 @@ fn before_accepting_the_earlier_folders_keep_working() {
     let n = notebooks(d);
     let p = n.prompt(Origin::Project, "ano-nuevo").unwrap();
     assert!(matches!(n.save_prompt(Origin::Project, "ano-nuevo", "Otro", "x", &p.hash), Ok(SaveResult::Saved(_))));
-    n.create_prompt(Origin::Personal, "Nuevo").unwrap();
+    n.create_prompt(Origin::Personal, "Nuevo", None, "").unwrap();
     assert!(d.join("data/cuaderno/prompts/nuevo.md").exists() && !d.join("data/ai-orchestra").exists());
     assert!(!d.join("p/.ai-orchestra").exists());
     let project = Project::open(&d.join("p")).unwrap();

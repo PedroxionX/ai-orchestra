@@ -14,7 +14,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
-use app_core::specs::{self, SpecGuide, SpecsView};
+use app_core::specs::{self, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, fingerprint};
 use serde::Serialize;
@@ -245,6 +245,7 @@ requests! {
         project_architecture(),
         specs(),
         spec_guides(folder),
+        prepare_step(asked),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -255,9 +256,9 @@ requests! {
         set_mockup_state(id, state),
         approve_notebook(),
         read_prompt(origin, name),
-        create_prompt(origin, title),
+        create_prompt(origin, title, command, body),
         save_prompt(origin, name, title, body, expected),
-        preview_prompt(body),
+        preview_prompt(command, body),
         new_block(piece),
         edit_block(raw, values),
         read_piece(origin, name),
@@ -407,6 +408,11 @@ fn spec_guides(app: &Context, folder: String) -> Reply<Vec<SpecGuide>> {
     specs::guides(app.project()?, &folder, &permissions).map_err(text)
 }
 
+/// The next step of a spec, or another one, as a prompt. Nothing is saved.
+fn prepare_step(app: &Context, asked: StepRequest) -> Reply<PreparedStep> {
+    specs::prepare(app.project()?, &app.notebooks()?.library(), &asked).map_err(text)
+}
+
 fn preparation(app: &Context) -> Reply<Plan> {
     // As it is now: the last change may not have been noticed yet.
     prepare::plan(&Project::open(app.project()?.root()).map_err(text)?, None).map_err(text)
@@ -483,16 +489,16 @@ fn read_prompt(app: &Context, origin: Origin, name: String) -> Reply<PromptDocum
     app.notebooks()?.prompt(origin, &name).map_err(text)
 }
 
-fn create_prompt(app: &Context, origin: Origin, title: String) -> Reply<String> {
-    app.notebooks()?.create_prompt(origin, &title).map_err(text)
+fn create_prompt(app: &Context, origin: Origin, title: String, command: Option<String>, body: String) -> Reply<String> {
+    app.notebooks()?.create_prompt(origin, &title, command.as_deref(), &body).map_err(text)
 }
 
 fn save_prompt(app: &Context, origin: Origin, name: String, title: String, body: String, expected: String) -> Reply<SaveResult> {
     app.notebooks()?.save_prompt(origin, &name, &title, &body, &expected).map_err(text)
 }
 
-fn preview_prompt(app: &Context, body: String) -> Reply<Preview> {
-    Ok(preview(&body, &app.notebooks()?.library()))
+fn preview_prompt(app: &Context, command: Option<String>, body: String) -> Reply<Preview> {
+    Ok(preview(command.as_deref(), &body, &app.notebooks()?.library()))
 }
 
 fn new_block(app: &Context, piece: String) -> Reply<Option<BlockView>> {

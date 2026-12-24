@@ -22,12 +22,14 @@ import type { Origin } from "@/types/Origin";
 import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { Plan } from "@/types/Plan";
 import type { PlannedFile } from "@/types/PlannedFile";
+import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
 import type { ProjectView } from "@/types/ProjectView";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { SaveResult } from "@/types/SaveResult";
 import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
+import type { StepRequest } from "@/types/StepRequest";
 import type { Startup } from "@/types/Startup";
 import type { TrayState } from "@/types/TrayState";
 import type { Update } from "@/types/Update";
@@ -85,6 +87,8 @@ export const core = {
   architecture: () => ask<ArchitectureView>("project_architecture"),
   specs: () => ask<SpecsView>("specs"),
   specGuides: (folder: string) => ask<SpecGuide[]>("spec_guides", { folder }),
+  /** A step as a prompt, just as the terminal gives it. Nothing is saved. */
+  prepareStep: (asked: StepRequest) => ask<PreparedStep>("prepare_step", { asked }),
   preparation: () => ask<Plan>("preparation"),
   acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
   proposals: () => ask<TrayState>("proposals"),
@@ -98,9 +102,9 @@ export const core = {
   mockupAddress: async () => (web ? web.mockupAddress() : convertFileSrc("", "vitrina")),
   approveNotebook: () => ask<void>("approve_notebook"),
   readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
-  createPrompt: (origin: Origin, title: string) => ask<string>("create_prompt", { origin, title }),
+  createPrompt: (origin: Origin, title: string, command: string | null, body: string) => ask<string>("create_prompt", { origin, title, command, body }),
   savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => ask<SaveResult>("save_prompt", { origin, name, title, body, expected }),
-  preview: (body: string) => ask<Preview>("preview_prompt", { body }),
+  preview: (command: string | null, body: string) => ask<Preview>("preview_prompt", { command, body }),
   newBlock: (piece: string) => ask<BlockView | null>("new_block", { piece }),
   editBlock: (raw: string, values: BlockView["values"]) => ask<BlockView | null>("edit_block", { raw, values }),
   readPiece: (origin: Origin, name: string) => ask<Document>("read_piece", { origin, name }),

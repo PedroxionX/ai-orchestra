@@ -14,6 +14,8 @@ export class Draft {
   readonly origin: Origin;
   readonly name: string;
   title: string;
+  /** What the agent runs. It is not changed here. */
+  command: string | null;
   body: string;
   status: DraftStatus = "saved";
   error: unknown = null;
@@ -30,6 +32,7 @@ export class Draft {
     this.origin = origin;
     this.name = name;
     this.title = doc.title;
+    this.command = doc.command;
     this.body = doc.body;
     this.hash = doc.hash;
     this.approved = approved || origin === "personal";
@@ -107,6 +110,7 @@ export class Draft {
     clearTimeout(this.timer);
     this.dirty = false;
     this.title = doc.title;
+    this.command = doc.command;
     this.body = doc.body;
     this.hash = doc.hash;
     this.set("saved");

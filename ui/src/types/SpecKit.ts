@@ -8,6 +8,10 @@ export type SpecKit = {
  */
 folder: string, constitution: SpecDocument | null, 
 /**
+ * How its agent writes the commands. `None` if it isn't known.
+ */
+form: string | null, 
+/**
  * By how far they are, and then by folder.
  */
 specs: Array<Spec>, 

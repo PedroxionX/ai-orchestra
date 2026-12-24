@@ -22,7 +22,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
-- Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona.
+- Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 
 ## Pantallas
 Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado` y `mockup-specs-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.

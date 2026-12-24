@@ -1,15 +1,23 @@
 // The specs, a document and what comes next, always in sight.
-import { CircleDashed } from "lucide-react";
+import { CircleDashed, Plus } from "lucide-react";
 import { Fragment } from "react";
 import { when } from "@/lib/when";
 import type { Spec } from "@/types/Spec";
-import { DocumentIcon, Format, NextStep, NoSpecs, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
-import { changedAt, documentOf, extras, goTo, nameOfDocument, ROLES, shelves, shortly, STAGES, STATES, suggested } from "./specs";
+import type { SpecKit } from "@/types/SpecKit";
+import { DocumentIcon, Facts, Format, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
+import { Ask, PiecePicked, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
+import { changedAt, choiceKey, documentOf, extras, goTo, kitOf, nameOfDocument, NO_CHOICE, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, stepOf, suggested } from "./specs";
 
 export function List(props: ViewProps) {
   const { view, at, project, onAt } = props;
+  const fresh = view.kits.find((k) => k.folder === at.fresh);
   // There is always something to read: here nothing has to be opened first.
-  const spec = props.spec ?? (at.doc === null ? suggested(view) : null);
+  const spec = props.spec ?? (at.doc === null && !fresh ? suggested(view) : null);
+  // Without any spec, what is left to do is the first one.
+  const kit = (spec && kitOf(view, spec)) ?? fresh ?? (at.doc === null ? view.kits[0] : undefined);
+  const choice = (kit && props.choices.all[choiceKey(kit, null)]) ?? NO_CHOICE;
+  const asking = kit !== undefined && !spec && at.doc === null && stepOf(null, choice) === "specify";
+  const start = (k: SpecKit) => onAt({ ...NOWHERE, fresh: k.folder });
   const doc = at.doc ?? spec?.documents[0]?.path ?? null;
   const open = useDocument(doc, project);
   return (
@@ -18,7 +26,7 @@ export function List(props: ViewProps) {
         <div className="spec-tree">
           {view.kits.map((k) => (
             <Fragment key={k.folder}>
-              {view.kits.length > 1 && <h2 className="title">{k.folder || project.view.name}</h2>}
+              <header><h2 className="title">{view.kits.length > 1 ? k.folder || project.view.name : "Specs"}</h2><button type="button" className="btn small" aria-pressed={at.fresh === k.folder} onClick={() => start(k)}><Plus className="size-4" />Nueva spec</button></header>
               {!k.specs.length && <p>Todavía no hay ninguna spec.</p>}
               {shelves(k).map(([stage, list]) => <Fragment key={stage}><h3>{STAGES[stage]}</h3>{list.map((s) => <Row key={s.folder} s={s} doc={doc} on={spec?.folder === s.folder} {...props} />)}</Fragment>)}
               {(k.constitution || k.loose.length > 0) && <h3>De todo el proyecto</h3>}
@@ -34,10 +42,24 @@ export function List(props: ViewProps) {
             <header><div><h1 className="title">{spec?.name ?? nameOfDocument(view, open.path)}</h1><small className="selectable">{open.path}</small></div><Format open={open} /></header>
             <div key={open.path} className="spec-text"><Reader open={open} {...props} /></div>
           </>
-        ) : spec ? <p className="p-5 text-soft">Esta spec todavía no tiene documentos.</p> : <NoSpecs />}
+        ) : spec ? <p className="p-5 text-soft">Esta spec todavía no tiene documentos.</p> : (
+          <div className="spec-none spec-fresh"><h1 className="title">{kit?.specs.length ? "Nueva spec" : "Spec Kit está listo y todavía no hay specs"}</h1><p>Cuenta qué quieres y para quién. A la derecha se arma el texto; al pegarlo en tu agente, él crea la carpeta, escribe la spec y aparece aquí sola.</p>{asking && kit && <Ask rows={12} of={{ choice, change: (next) => props.choices.change(choiceKey(kit, null), next) }} />}</div>
+        )}
       </section>
-      {spec && <aside className="panel spec-next" aria-label="Siguiente paso"><NextStep {...props} spec={spec} /></aside>}
+      {kit && <Next key={spec?.folder ?? `+${kit.folder}`} {...props} spec={spec} kit={kit} asked={asking} />}
     </div>
+  );
+}
+
+function Next({ kit, spec, asked, project, onAt, onOpenFile, ...rest }: ViewProps & { kit: SpecKit; asked: boolean }) {
+  const of = usePreparing({ ...rest, kit, spec });
+  return (
+    <aside className="panel spec-next" aria-label={spec ? "Siguiente paso" : "Nueva spec"}>
+      <StepHead of={of} asked={asked} onAt={onAt} />
+      <div className="spec-parts"><StepText of={of} />{spec && <Facts spec={spec} project={project} onAt={onAt} onOpenFile={onOpenFile} />}</div>
+      <div className="spec-foot"><PiecePicked of={of} /></div>
+      <footer className="spec-foot"><StepButtons of={of} /></footer>
+    </aside>
   );
 }
 

@@ -23,6 +23,8 @@ no_tocar = ["the menu"]
 
 `ai-orchestra build prompt.md` shows the final text.
 
+If the prompt is for one of your agent's commands, put it in the header: `comando = "/speckit-plan"`. It comes out first and without a tag, so the agent recognizes it.
+
 ## When a piece is worth it
 
 - **Reusable:** the same instruction works in several prompts.

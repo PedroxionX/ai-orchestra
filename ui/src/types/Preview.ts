@@ -5,6 +5,10 @@ import type { Part } from "./Part";
 
 export type Preview = { 
 /**
+ * It goes before the parts, in the same line.
+ */
+command: string | null, 
+/**
  * What gets copied. `None` while something is wrong or there is nothing.
  */
 text: string | null, 

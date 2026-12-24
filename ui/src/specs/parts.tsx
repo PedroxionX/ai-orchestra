@@ -1,6 +1,6 @@
 // The pieces that the three views share.
-import { ArrowRight, CircleHelp, EyeOff, FileCode, FileText, TriangleAlert } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { EyeOff, FileCode, FileText, Plus, TriangleAlert } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { decode, isMarkdown } from "@/components/Markdown";
 import { core } from "@/lib/core";
@@ -10,11 +10,15 @@ import type { Project } from "@/lib/project";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { MarkdownText } from "@/markdown/MarkdownText";
 import type { FileContent } from "@/types/FileContent";
+import type { PieceView } from "@/types/PieceView";
+import type { PreparedStep } from "@/types/PreparedStep";
 import type { Spec } from "@/types/Spec";
 import type { SpecDocument } from "@/types/SpecDocument";
+import type { SpecKit } from "@/types/SpecKit";
 import type { SpecsView } from "@/types/SpecsView";
 import type { When } from "@/types/When";
-import { type At, documentOf, isKnown, nameOfDocument, ROLES, specOf, spotsOf, STATES } from "./specs";
+import type { Choices } from "./prepare";
+import { type At, choiceKey, documentOf, isKnown, nameOfDocument, NOWHERE, specOf, spotsOf, STATES } from "./specs";
 
 /** What every view receives. */
 export interface ViewProps {
@@ -27,6 +31,10 @@ export interface ViewProps {
   /** Goes to a file of the project that is not of the specs. */
   onOpenFile: (path: string) => void;
   onNotice: (text: string) => void;
+  choices: Choices;
+  /** The ones of the notebook. */
+  pieces: PieceView[];
+  onNotebook: (made: PreparedStep) => void;
 }
 
 /** How far the tasks are. Each stretch is as long as its phase. */
@@ -68,12 +76,21 @@ const TIPS: Record<Exclude<SpecDocument["state"], "written">, string> = {
   empty: "Este documento está vacío.",
   unreadable: "No se puede leer: es muy grande o no es texto.",
 };
-export const EMPTY_CONSTITUTION = "La constitución sigue siendo la plantilla: tu agente no encuentra ahí ninguna regla de este proyecto.";
+const EMPTY_CONSTITUTION = "La constitución sigue siendo la plantilla: tu agente no encuentra ahí ninguna regla de este proyecto.";
 
 export const Tip = ({ children }: { children: ReactNode }) => <p className="spec-tip"><TriangleAlert aria-hidden /><span>{children}</span></p>;
 
+/** It is prepared in the place of a new spec, because it is of none. */
+export function FillConstitution({ kit, choices, onAt }: { kit: SpecKit } & Pick<ViewProps, "choices" | "onAt">) {
+  const go = () => {
+    choices.change(choiceKey(kit, null), { step: "constitution" });
+    onAt({ ...NOWHERE, fresh: kit.folder });
+  };
+  return <Tip>{EMPTY_CONSTITUTION} <button type="button" className="doc-link" onClick={go}>Preparar ese paso</button></Tip>;
+}
+
 /** The text of a document. It is only read: nothing here can change it. */
-export function Reader({ open, view, at, onAt, onOpenFile, onNotice }: { open: Open } & Omit<ViewProps, "project" | "spec">) {
+export function Reader({ open, view, at, onAt, onOpenFile, onNotice, choices }: { open: Open } & Omit<ViewProps, "project" | "spec">) {
   const { path, exact, file: { data, error } } = open;
   const spec = specOf(view, path);
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
@@ -89,32 +106,19 @@ export function Reader({ open, view, at, onAt, onOpenFile, onNotice }: { open: O
     if (target?.status !== "exists") return undefined;
     return isKnown(view, target.path) ? onAt({ spec: specOf(view, target.path)?.folder ?? null, doc: target.path, line: null }) : onOpenFile(target.path);
   };
-  const constitution = view.kits.map((k) => k.constitution).find((c) => c?.path === path);
+  const kit = view.kits.find((k) => k.constitution?.path === path);
+  const constitution = kit?.constitution;
   const state = (constitution ?? spec?.documents.find((d) => d.path === path))?.state ?? "written";
   return (
     <div className="spec-reader">
-      {state !== "written" && <Tip>{constitution && state === "template" ? EMPTY_CONSTITUTION : TIPS[state]}</Tip>}
+      {state !== "written" && (kit && state === "template" ? <FillConstitution kit={kit} choices={choices} onAt={onAt} /> : <Tip>{TIPS[state]}</Tip>)}
       {error && state !== "unreadable" && <p className="text-soft" role="alert">{error}</p>}
       {text !== null && <MarkdownText value={text} label={nameOfDocument(view, path)} exact={exact || !isMarkdown(path)} spots={spots} onLink={follow} onReady={setEditor} />}
     </div>
   );
 }
 
-const Part = ({ title, count, children }: { title: string; count?: string; children: ReactNode }) => <section className="spec-part"><h3 className="heading">{title}{count && <small>{count}</small>}</h3>{children}</section>;
-
-/** What comes next and why it is said. */
-export function Why({ spec, onAt }: { spec: Spec; onAt: (at: At) => void }) {
-  const Icon = spec.step ? ArrowRight : CircleHelp;
-  const left = ROLES.map(([r]) => documentOf(spec, r)).find((d) => d && d.state !== "written");
-  return (
-    <header className={`spec-why ${spec.step ? "" : "unknown"}`}>
-      <small>Siguiente paso</small>
-      <h2 className="title"><Icon aria-hidden />{spec.step_name}</h2>
-      <p><Code text={spec.reason} /></p>
-      {left && <button type="button" className="spec-link" onClick={() => onAt({ spec: spec.folder, doc: left.path, line: null })}>Ver {left.path.slice(spec.folder.length + 1)}</button>}
-    </header>
-  );
-}
+export const Part = ({ title, count, children }: { title: string; count?: string; children: ReactNode }) => <section className="spec-part"><h3 className="heading">{title}{count && <small>{count}</small>}</h3>{children}</section>;
 
 export function Doubts({ spec, onAt }: { spec: Spec; onAt: (at: At) => void }) {
   if (!spec.doubts.length) return null;
@@ -164,25 +168,19 @@ export function Guides({ spec, project, onOpenFile }: { spec: Spec } & Pick<View
   );
 }
 
-/** All of it, one thing under the other. */
-export function NextStep({ spec, project, onAt, onOpenFile }: { spec: Spec } & Pick<ViewProps, "project" | "onAt" | "onOpenFile">) {
-  const box = useRef<HTMLDivElement>(null);
-  // `scrollTo` may return something, and an effect must not.
-  useEffect(() => void box.current?.scrollTo(0, 0), [spec.folder]);
-  return (
-    <>
-      <Why spec={spec} onAt={onAt} />
-      <div ref={box} className="spec-parts">
-        <Doubts spec={spec} onAt={onAt} />
-        <Tasks spec={spec} onAt={onAt} />
-        <Guides spec={spec} project={project} onOpenFile={onOpenFile} />
-      </div>
-    </>
-  );
-}
+/** What is known of the spec that helps to decide. */
+export const Facts = ({ spec, project, onAt, onOpenFile }: { spec: Spec } & Pick<ViewProps, "project" | "onAt" | "onOpenFile">) => (
+  <>
+    <Doubts spec={spec} onAt={onAt} />
+    <Tasks spec={spec} onAt={onAt} />
+    <Guides spec={spec} project={project} onOpenFile={onOpenFile} />
+  </>
+);
 
 /** What is said when Spec Kit is there and nobody has written a spec. */
-export const NoSpecs = () => <div className="spec-none"><h2 className="title">Spec Kit está listo y todavía no hay specs</h2><p>Cuando tu agente escriba la primera, aparece aquí sola.</p></div>;
+export const NoSpecs = ({ onNew }: { onNew?: () => void }) => (
+  <div className="spec-none"><h2 className="title">Spec Kit está listo y todavía no hay specs</h2><p>Cuando tu agente escriba la primera, aparece aquí sola.</p>{onNew && <button type="button" className="btn mt-3" onClick={onNew}><Plus className="size-4" />Preparar la primera</button>}</div>
+);
 
 /** A document that is of the whole project, and not of a spec. */
 export function Shared({ path, name, state = "written", current, onAt }: { path: string; name: string; state?: SpecDocument["state"]; current: boolean; onAt: (at: At) => void }) {

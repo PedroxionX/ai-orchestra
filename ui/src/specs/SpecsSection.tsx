@@ -1,17 +1,19 @@
 // What was made with Spec Kit, in three views of the same. Everything comes from its files, and nothing is written.
 import { BookOpen, ClipboardCheck, Layers, Route } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { Section } from "@/components/Inspector";
 import { core } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
+import type { PieceView } from "@/types/PieceView";
 import type { SpecsView } from "@/types/SpecsView";
 import { Board } from "./Board";
 import { List } from "./List";
 import { Tip, type ViewProps } from "./parts";
+import type { Choices } from "./prepare";
 import { SideBySide } from "./SideBySide";
-import { allSpecs, type At, goTo, NOWHERE, shelves, specOf, STAGES } from "./specs";
+import { allSpecs, type At, type Choice, goTo, NO_CHOICE, NOWHERE, shelves, specOf, STAGES } from "./specs";
 
 type Look = "board" | "list" | "side";
 const LOOKS: readonly [Look, string, typeof Route][] = [["board", "Recorrido", Route], ["list", "Lista", Layers], ["side", "Lado a lado", BookOpen]];
@@ -26,6 +28,7 @@ export interface Specs {
   onLook: (look: Look) => void;
   /** The folder of the last spec that was opened. */
   last: string | null;
+  choices: Choices;
 }
 
 /** Turned off, nothing is asked for. */
@@ -39,15 +42,23 @@ export function useSpecs(version: unknown, on: boolean, onNotice: (text: string)
     setAt(next);
     if (next.spec !== null) setLast(next.spec);
   }, []);
-  return { view: on && value?.kits.length ? value : null, at, onAt, look, onLook, last };
+  const [all, setAll] = useState<Choices["all"]>({});
+  const change = useCallback((key: string, next: Partial<Choice>) => setAll((a) => ({ ...a, [key]: { ...(a[key] ?? NO_CHOICE), ...next } })), []);
+  return { view: on && value?.kits.length ? value : null, at, onAt, look, onLook, last, choices: { all, change } };
 }
 
-export function SpecsSection({ specs, view, ...rest }: { specs: Specs } & Omit<ViewProps, "spec" | "at" | "onAt">) {
-  const { at, onAt, look, onLook } = specs;
+const NO_PIECES: PieceView[] = [];
+
+/** `version` changes when the notebook may have. */
+export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "pieces">) {
+  const { at, onAt, look, onLook, choices } = specs;
+  const { value: notebook } = useLatest(core.notebook, version, rest.onNotice);
+  // One with mistakes gives no text: it is not offered.
+  const pieces = useMemo(() => notebook?.view.pieces.filter((p) => !p.overridden && !p.errors.length) ?? NO_PIECES, [notebook]);
   const find = (folder: string | null) => allSpecs(view).find((s) => s.folder === folder) ?? null;
   const spec = find(at.spec);
   // It may have been deleted outside the app.
-  const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt };
+  const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt, choices, pieces };
   return (
     <div className="spec-section">
       {look === "board" ? <Board {...props} /> : look === "list" ? <List {...props} /> : <SideBySide {...props} last={find(specs.last)} />}

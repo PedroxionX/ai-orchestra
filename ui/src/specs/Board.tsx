@@ -1,14 +1,16 @@
 // A row for each spec and a column for each stage. What comes next is the gap to fill.
-import { ArrowLeft, ChevronRight, CircleCheckBig, CircleHelp, CornerDownRight, FileText, Landmark, ListChecks, Route } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheckBig, CircleHelp, CornerDownRight, FileText, Landmark, ListChecks, Plus, Route } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { plural, toneStyle } from "@/lib/look";
 import { when } from "@/lib/when";
 import { headingsOf } from "@/markdown/headings";
 import { isMarkdown } from "@/components/Markdown";
 import type { Spec } from "@/types/Spec";
+import type { SpecKit } from "@/types/SpecKit";
 import type { SpecRole } from "@/types/SpecRole";
-import { Doubts, Format, Guides, NoSpecs, Progress, Reader, Shared, Tasks, Tip, EMPTY_CONSTITUTION, useDocument, type ViewProps, Why } from "./parts";
-import { type At, changedAt, documentOf, extras, goTo, nameOfDocument, NOWHERE, ROLES, shelves, STAGES, STATES } from "./specs";
+import { Doubts, FillConstitution, Format, Guides, NoSpecs, Part, Progress, Reader, Shared, Tasks, useDocument, type ViewProps } from "./parts";
+import { PieceToggles, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
+import { type At, changedAt, documentOf, extras, goTo, kitOf, nameOfDocument, NOWHERE, ROLES, shelves, STAGES, STATES } from "./specs";
 
 const ABOUT = { spec: "Qué se quiere", plan: "Cómo se va a hacer", tasks: "En qué orden" };
 const ICONS = { spec: FileText, plan: Route, tasks: ListChecks };
@@ -21,22 +23,34 @@ export function Board(props: ViewProps) {
   const [open, setOpen] = useState<string | null>(null);
   // The document is what was asked for: the next step makes room for it.
   const read = (next: At) => { setOpen(null); onAt(next); };
-  const lane = (s: Spec) => <Lane key={s.folder} {...props} onAt={read} spec={s} open={open === s.folder} onOpen={(on) => setOpen(on ? s.folder : null)} />;
+  const show = (folder: string | null) => {
+    setOpen(folder);
+    if (at.fresh !== undefined) onAt(NOWHERE);
+  };
+  const lane = (s: Spec) => <Lane key={s.folder} {...props} onAt={read} spec={s} open={open === s.folder && at.fresh === undefined} onOpen={(on) => show(on ? s.folder : null)} />;
+  const start = (k: SpecKit) => onAt({ ...NOWHERE, fresh: k.folder });
+  const buttons = (k: SpecKit) => (
+    <>
+      <button type="button" className="btn small" aria-pressed={at.fresh === k.folder} onClick={() => (at.fresh === k.folder ? onAt(NOWHERE) : start(k))}><Plus className="size-4" />Nueva spec</button>
+      {k.constitution && <button type="button" className="btn plain small" onClick={() => onAt({ ...NOWHERE, doc: k.constitution?.path ?? null })}><Landmark className="size-4" />Constitución</button>}
+    </>
+  );
   if (at.doc !== null) return <Reading {...props} doc={at.doc}>{spec && lane(spec)}</Reading>;
   const [first] = view.kits;
   const several = view.kits.length > 1;
   return (
     <div className="spec-board">
-      <div className="spec-cols" aria-hidden={!view.kits.some((k) => k.specs.length) || undefined}>
-        <span>{!several && first?.constitution && <button type="button" className="btn small" onClick={() => onAt({ ...NOWHERE, doc: first.constitution?.path ?? null })}><Landmark className="size-4" />Constitución</button>}</span>
+      <div className="spec-cols">
+        <span className="flex flex-wrap gap-1">{!several && first && buttons(first)}</span>
         {ROLES.map(([r, name]) => <div key={r}><b>{name}</b><small>{ABOUT[r]}</small></div>)}
         <div><b>Código</b><small>Lo que hace el agente</small></div>
       </div>
       {view.kits.map((k) => (
         <Fragment key={k.folder}>
-          {several && <header className="spec-kit"><h2 className="title">{k.folder || props.project.view.name}</h2>{k.constitution && <button type="button" className="btn small" onClick={() => onAt({ ...NOWHERE, doc: k.constitution?.path ?? null })}><Landmark className="size-4" />Constitución</button>}</header>}
-          {k.constitution?.state === "template" && <Tip>{EMPTY_CONSTITUTION}</Tip>}
-          {!k.specs.length && <NoSpecs />}
+          {several && <header className="spec-kit"><h2 className="title">{k.folder || props.project.view.name}</h2>{buttons(k)}</header>}
+          {k.constitution?.state === "template" && at.fresh !== k.folder && <FillConstitution kit={k} choices={props.choices} onAt={onAt} />}
+          {at.fresh === k.folder && <Tray {...props} kit={k} spec={null} />}
+          {!k.specs.length && at.fresh !== k.folder && <NoSpecs onNew={() => start(k)} />}
           {shelves(k).map(([stage, list]) => <Fragment key={stage}><h3 className="spec-shelf">{STAGES[stage]}</h3>{list.map(lane)}</Fragment>)}
           {k.loose.length > 0 && <><h3 className="spec-shelf">Documentos sueltos</h3><div className="spec-loose">{k.loose.map((p) => <Shared key={p} path={p} name={nameOfDocument(view, p)} current={false} onAt={onAt} />)}</div></>}
         </Fragment>
@@ -45,9 +59,9 @@ export function Board(props: ViewProps) {
   );
 }
 
-function Lane({ spec: s, at, open, project, onAt, onOpen, onOpenFile }: ViewProps & { spec: Spec; open: boolean; onOpen: (on: boolean) => void }) {
-  const tray = useRef<HTMLElement>(null);
-  useEffect(() => { if (open) tray.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+function Lane({ open, onOpen, ...props }: ViewProps & { spec: Spec; open: boolean; onOpen: (on: boolean) => void }) {
+  const { spec: s, at, view, onAt } = props;
+  const kit = kitOf(view, s);
   const more = extras(s).length;
   const changed = changedAt(s);
   const gap = (css: string, Icon: typeof FileText, name: string, about: string) => (
@@ -81,14 +95,26 @@ function Lane({ spec: s, at, open, project, onAt, onOpen, onOpenFile }: ViewProp
         </div>
         {cells.map((c, n) => <div key={n} className={`spec-cell ${c ? "" : "far"}`}>{c ?? <div className="spec-later">Después</div>}</div>)}
       </article>
-      {open && (
-        <section ref={tray} className="sheet spec-tray" aria-label={`Siguiente paso de ${s.name}`}>
-          <div><Why spec={s} onAt={onAt} /></div>
-          {(s.doubts.length > 0 || s.tasks) && <div><Doubts spec={s} onAt={onAt} /><Tasks spec={s} onAt={onAt} /></div>}
-          <div><Guides spec={s} project={project} onOpenFile={onOpenFile} /></div>
-        </section>
-      )}
+      {open && kit && <Tray {...props} kit={kit} />}
     </>
+  );
+}
+
+/** Why it is that step, with which pieces and the text that comes out. */
+function Tray({ kit, spec, project, onAt, onOpenFile, ...rest }: Omit<ViewProps, "at"> & { kit: SpecKit }) {
+  const of = usePreparing({ ...rest, kit, spec });
+  const tray = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const it = tray.current;
+    // A tall one shows its beginning.
+    it?.scrollIntoView({ block: it.offsetHeight > innerHeight - 260 ? "start" : "nearest" });
+  }, []);
+  return (
+    <section ref={tray} className="sheet spec-tray" aria-label={spec ? `Siguiente paso de ${spec.name}` : "Nueva spec"}>
+      <div><StepHead of={of} onAt={onAt} />{spec && <><Doubts spec={spec} onAt={onAt} /><Tasks spec={spec} onAt={onAt} /></>}</div>
+      <div><Part title="Piezas"><PieceToggles of={of} /></Part>{spec && <Guides spec={spec} project={project} onOpenFile={onOpenFile} />}</div>
+      <div><StepText of={of} /><StepButtons of={of} /></div>
+    </section>
   );
 }
 

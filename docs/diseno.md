@@ -462,7 +462,7 @@ pagina = '<!doctype html><img src="{{archivo}}">'
 
 ### Specs: seguir el trabajo hecho con Spec Kit
 
-Aprobado; el mockup está en la etiqueta `mockup-specs-aprobado`. Ya se pueden ver. Preparar el siguiente paso y comentar todavía no: ver **Partes**.
+Aprobado; el mockup está en la etiqueta `mockup-specs-aprobado`. Ya se pueden ver y preparar el siguiente paso. Comentar todavía no: ver **Partes**.
 
 Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](https://github.com/github/spec-kit). Tiene tres vistas de lo mismo, con la barra de abajo: **Recorrido**, **Lista** y **Lado a lado**. Al cambiar de vista se conservan la spec, el documento y los comentarios. Todo sale de los archivos: la aplicación no ejecuta Spec Kit ni escribe en su carpeta.
 
@@ -486,7 +486,7 @@ Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](ht
 | Quedan casillas sin marcar | Seguir con las tareas, y en cuál va | `implement` |
 | Todas marcadas | Comprobar contra el código | `converge` |
 
-Siempre se puede escoger otro paso.
+Siempre se puede escoger otro paso; también «Revisar que todo cuadre», que es `analyze`. Lo que es de todo el proyecto, llenar la constitución y escribir una spec nueva, sale en «Nueva spec».
 
 **Casos raros**
 
@@ -517,10 +517,13 @@ Haz lo que pido y nada más.
 </restricciones>
 ```
 
-- El comando va primero y sin etiqueta. Es la única excepción a la regla. La primera etiqueta queda en su mismo renglón, para no separar el comando de lo que lleva.
-- La variable es de Spec Kit. Al usarla, sus comandos pueden dejar esa spec como la activa.
-- Cómo se escribe el comando depende del agente: `/speckit-plan`, `/speckit.plan` o `$speckit-plan`. Lo dice `.specify/integration.json`; si no se entiende, se escoge.
-- Un prompt puede llevar `comando = "/speckit-implement"` en su encabezado. Así se guarda y se ajusta en el Cuaderno, y `ai-orchestra build` da el mismo texto. Una versión anterior de la aplicación no lo abre: dice que no conoce esa línea.
+- El comando va primero y sin etiqueta. Es la única excepción a la regla. La primera etiqueta queda en su mismo renglón, para no separar el comando de lo que lleva. Se comprobó con Claude Code: así reconoce el comando y recibe todo lo demás; dentro de una etiqueta no lo reconoce.
+- La variable es de Spec Kit. Al usarla, sus comandos pueden dejar esa spec como la activa. No se escribe cuando la spec ya es la activa.
+- Las rutas empiezan en la carpeta que tiene `.specify`. Si no es la raíz, el texto dice primero en cuál colocarse.
+- Va en el idioma del proyecto, no en el del programa. Por eso la pantalla y la terminal dan el mismo.
+- Para escribir una spec, la persona dice qué quiere construir. Sin eso no hay texto.
+- Cómo se escribe el comando depende del agente: `/speckit-plan`, `/speckit.plan`, `$speckit-plan` o `/skill:speckit-plan`. Lo dice `.specify/integration.json`: qué agente es y, si Spec Kit lo anotó, con qué signo separa (`invoke_separator`). Si no se entiende, se escoge. La lista de agentes salió de Spec Kit 1.5.1.
+- Un prompt puede llevar `comando = "/speckit-implement"` en su encabezado. Es una sola palabra que empieza con un signo. Así se guarda y se ajusta en el Cuaderno, y `ai-orchestra build` da el mismo texto. Una versión anterior de la aplicación no lo abre: dice que no conoce esa línea.
 
 **Comentarios.** Se guardan en tu carpeta personal, en `comentarios/`, un archivo por proyecto. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
 
@@ -534,8 +537,8 @@ Haz lo que pido y nada más.
 
 | Parte | Nuevo | Se reutiliza |
 |---|---|---|
-| `core/` | `specs.rs`: reconocer, avance y paso. `comments.rs`: comentarios | Escaneo, vigilancia, instrucciones, armado del prompt y bitácora |
-| `config/spec-kit.toml` | Rutas, nombres de documentos, marca de duda, señales de plantilla, pasos y cómo escribe los comandos cada agente | |
+| `core/` | `specs.rs`: reconocer, avance y paso. `specs/prepare.rs`: el texto de cada paso. `comments.rs`: comentarios | Escaneo, vigilancia, instrucciones, armado del prompt y bitácora |
+| `config/spec-kit.toml` | Rutas, nombres de documentos, marca de duda, señales de plantilla y cómo escribe los comandos cada agente | |
 | `requests/` | Pedir las specs, preparar un paso, comentarios y el ajuste | Leer un documento, armar la vista previa y crear un prompt |
 | `cli/` | `ai-orchestra specs` | `build` |
 | `ui/` | `ui/src/specs/` y Ajustes | El editor de Markdown, las piezas y el resultado del Cuaderno |
@@ -544,6 +547,7 @@ Haz lo que pido y nada más.
 ai-orchestra specs                              # todas, su avance y qué sigue
 ai-orchestra specs 002                          # una: documentos, dudas, tareas, guías y comentarios
 ai-orchestra specs 002 --next --piece limites   # el texto del siguiente paso; con --step, el de otro
+ai-orchestra specs --step specify --ask "…"     # el de una spec nueva; con --agent codex, para otro agente
 ai-orchestra specs 002 --fix spec.md            # el texto para corregirlo con los comentarios
 ```
 
@@ -552,7 +556,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
 1. **Ver** (hecha): reconocer las specs, `ai-orchestra specs`, Ajustes, las tres vistas con sus documentos y cómo llegar desde Proyecto. Los casos raros están en `examples/taller-ronda`, y una prueba comprueba que recorrer las specs no cambia ningún archivo.
-2. **Preparar el siguiente paso:** el comando en un prompt, las piezas, copiar y abrir en el Cuaderno.
+2. **Preparar el siguiente paso** (hecha): el comando en un prompt, las piezas, otro paso u otro agente, copiar y abrir en el Cuaderno. Lo escogido se conserva al cambiar de vista, mientras el proyecto está abierto.
 3. **Comentar:** los comentarios y su prompt.
 4. **Llegar** desde el Cuaderno, la Bitácora y Arquitectura.
 
@@ -569,7 +573,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
-| `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. |
+| `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

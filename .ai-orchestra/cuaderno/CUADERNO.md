@@ -21,6 +21,8 @@ no_tocar = ["el menú"]
 
 `ai-orchestra build prompt.md` enseña el texto final.
 
+Si el prompt es para un comando de tu agente, ponlo en el encabezado: `comando = "/speckit-plan"`. Sale primero y sin etiqueta, para que lo reconozca.
+
 ## Cuándo conviene una pieza
 
 - **Reutilizable:** la misma indicación sirve en varios prompts.

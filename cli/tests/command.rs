@@ -122,6 +122,43 @@ fn says_how_far_each_spec_is_and_what_comes_next() {
 }
 
 #[test]
+fn the_text_of_a_step_is_the_one_that_is_copied() {
+    let on = |args: &[&str]| run(&[&["specs"], args, &["--project", "../taller-ronda"]].concat(), "");
+    let (out, err, code) = on(&["004", "--next", "--piece", "limites"]);
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(
+        out.starts_with("/speckit-plan <tarea>\nTrabaja en specs/004-turnos. Usa SPECIFY_FEATURE_DIRECTORY=specs/004-turnos, porque"),
+        "{out}"
+    );
+    assert!(out.ends_with("</restricciones>\n"), "{out}");
+    let data: serde_json::Value = serde_json::from_str(&on(&["004", "--next", "--piece", "limites", "--json"]).0).unwrap();
+    assert_eq!((data["text"].as_str().unwrap(), data["command"].as_str().unwrap()), (out.as_str(), "/speckit-plan"));
+    assert!(on(&["002", "--step", "analyze", "--agent", "codex", "--plain"]).0.starts_with("$speckit-analyze Trabaja en specs/002"));
+    let (out, _, _) = on(&["sitio", "--step", "specify", "--ask", "Una página de horarios.", "--agent", "claude"]);
+    assert!(out.contains("Colócate en la carpeta sitio, donde está Spec Kit.\n\nUna página de horarios.\n"), "{out}");
+    assert_eq!(on(&[".", "--step", "constitution"]).0, "/speckit-constitution\n");
+
+    for (args, said) in [
+        (
+            &["F13", "--next"][..],
+            "What comes next isn't known. `tasks.md` has nothing to check off. That's not enough to know how far it is or what comes next. Choose it with `--step`.",
+        ),
+        (&["--step", "specify", "--ask", "x"], "Spec Kit is in several folders. Write which one:\n  .\n  sitio"),
+        (&["002", "--next", "--piece", "no-hay"], "There is no piece `no-hay`."),
+        (&[".", "--step", "specify"], "What you want to build is missing."),
+        (&["002", "--step", "specify", "--ask", "x"], "That spec is already written."),
+        (&["sitio", "--step", "specify", "--ask", "x"], "isn't known. Say it with `--agent claude`."),
+        (&["002", "--next", "--agent", "otro"], "How `otro` writes the commands isn't known."),
+    ] {
+        let (out, err, code) = on(args);
+        assert!(out.is_empty() && err.contains(said) && code == 1, "{args:?}: {code} {err}");
+    }
+    for args in [&["--next"][..], &["002", "--step", "otro"], &["002", "--piece", "limites"], &["002", "--next", "--step", "plan"]] {
+        assert_eq!(on(args).2, 2, "{args:?}");
+    }
+}
+
+#[test]
 fn two_specs_with_the_same_number_are_told_apart_by_their_folder() {
     let d = tempfile::tempdir().unwrap();
     for f in [".specify/x", "specs/001-a/spec.md", "specs/web/001-b/spec.md"] {

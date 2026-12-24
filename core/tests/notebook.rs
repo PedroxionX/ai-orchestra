@@ -448,7 +448,7 @@ fn values(list: &[(&str, Value)]) -> Values {
 fn the_preview_shows_what_it_can_and_matches_the_final_text() {
     let l = initial();
     let body = "Hola.\n\n```pieza limites\n```\n\nAdiós.\n";
-    let p = preview(body, &l);
+    let p = preview(None, body, &l);
     let a = assembled(body, &l).unwrap();
     assert_eq!((p.text.unwrap(), p.plain.unwrap()), (a.text.clone(), a.plain));
     assert_eq!(p.parts.iter().map(|p| p.block).collect::<Vec<_>>(), [None, Some(0), None]);
@@ -458,13 +458,13 @@ fn the_preview_shows_what_it_can_and_matches_the_final_text() {
     assert_eq!((what(0), what(1)), ((Some("tarea"), None), (Some("restricciones"), Some("limites"))));
 
     let Preview { text, parts, blocks, errors, .. } =
-        preview("Hola.\n\n```pieza mockups 9\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
+        preview(None, "Hola.\n\n```pieza mockups 9\ncapturas = 4\n```\n\n```pieza mal =\nx\n```", &l);
     assert_eq!((text, parts.len(), blocks.len(), errors.len()), (None, 1, 1, 1));
     // What is right is kept, so the form can show it.
     assert_eq!(blocks[0].values["capturas"], Value::Number(4));
     assert!(blocks[0].errors[0].message.contains("`cantidad` no puede ser 9") && blocks[0].errors[0].line == Some(3));
     assert_eq!(errors[0].line, Some(8));
-    assert_eq!(preview("", &l).text, None);
+    assert_eq!(preview(None, "", &l).text, None);
 }
 
 #[test]
@@ -474,7 +474,7 @@ fn the_form_changes_only_what_it_must() {
     assert_eq!((new.raw.as_str(), new.errors.len()), ("```pieza mockups\n```", 0));
     let raw = "```pieza mockups 3\n# para revisar rápido\ncapturas = 6 # pocas\n```";
     let edit = |raw: &str, change: &[(&str, Value)]| {
-        let mut v = preview(raw, &l).blocks[0].values.clone();
+        let mut v = preview(None, raw, &l).blocks[0].values.clone();
         v.extend(values(change));
         l.edit_block(raw, &v).unwrap().raw
     };
@@ -498,8 +498,8 @@ fn a_prompt_is_created_edited_and_kept_whole() {
     let d = tempfile::tempdir().unwrap();
     let n = Notebooks::open(d.path().into(), None);
     let me = Origin::Personal;
-    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí").unwrap(), "redisenar-la-pagina-si");
-    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí").unwrap(), "redisenar-la-pagina-si-2");
+    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí", None, "").unwrap(), "redisenar-la-pagina-si");
+    assert_eq!(n.create_prompt(me, "¿Rediseñar la página? Sí", None, "").unwrap(), "redisenar-la-pagina-si-2");
     assert_eq!(name_from("¡!"), "sin-titulo");
     let name = "redisenar-la-pagina-si";
     let file = d.path().join("prompts").join(format!("{name}.md"));
@@ -535,12 +535,12 @@ fn a_project_is_read_only_until_its_notebook_is_approved() {
     let root = d.path().join("p");
     std::fs::create_dir(&root).unwrap();
     let mut me = Personal::open(d.path().join("yo"));
-    assert!(matches!(me.notebooks(&root).create_prompt(Origin::Project, "x"), Err(Error::NotApproved)));
+    assert!(matches!(me.notebooks(&root).create_prompt(Origin::Project, "x", None, ""), Err(Error::NotApproved)));
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
     me.approve(&root);
     me.save().unwrap();
     let me = Personal::open(d.path().join("yo"));
-    me.notebooks(&root).create_prompt(Origin::Project, "x").unwrap();
+    me.notebooks(&root).create_prompt(Origin::Project, "x", None, "").unwrap();
     assert!(root.join(".ai-orchestra/cuaderno/prompts/x.md").exists());
     assert!(!me.approved(d.path()));
 }
@@ -552,7 +552,7 @@ fn a_piece_of_its_own_carries_its_text_untouched() {
     let code = "````pieza-propia contexto\n```pieza limites\n```\n````";
     let body = format!("Hola.\n\n{own}\n\n{code}\n\n```pieza-propia rol\n```\n");
     assert_eq!(assemble(&body, &l).unwrap(), "Hola.\n\n- `a.gd` {{x}}\n\n  - dos\n\n```pieza limites\n```\n");
-    let p = preview(&body, &l);
+    let p = preview(None, &body, &l);
     assert_eq!(p.blocks.iter().map(|b| (b.raw.as_str(), b.piece.is_none())).collect::<Vec<_>>()[..2], [(own, true), (code, true)]);
     assert_eq!((p.blocks.len(), p.parts.last().unwrap().block), (3, Some(1)));
 
@@ -665,4 +665,37 @@ fn a_notebook_saved_before_is_offered_the_pieces_that_came_later() {
     let read = |name: &str| std::fs::read_to_string(d.path().join("piezas").join(name)).unwrap();
     assert_eq!((read("limites.md").as_str(), read("mejorar-prompts.md").starts_with("+++")), (mine, true));
     assert!(!d.path().join("x.md").exists());
+}
+
+#[test]
+fn a_command_goes_first_and_without_a_tag() {
+    let l = initial();
+    let with = |command: &str, body: &str| {
+        let text = format!("+++\nformato = 1\ntitulo = \"T\"\ncomando = {command}\n+++\n\n{body}");
+        Prompt::parse(&text).and_then(|p| p.assemble(&l)).map_err(|e| e[0].to_string())
+    };
+    let a = with("\"/speckit-plan\"", "Hola.").unwrap();
+    assert_eq!((a.text.as_str(), a.plain.as_str()), ("/speckit-plan <tarea>\nHola.\n</tarea>\n", "/speckit-plan Hola.\n"));
+    assert_eq!(with("\"$x\"", "").unwrap().text, "$x\n");
+    for bad in ["\"plan\"", "\"/plan ya\"", "\"/a\\nb\"", "\"<x\"", "\"/\"", "\"\"", "3"] {
+        assert!(with(bad, "Hola.").unwrap_err().starts_with("Línea 4: El comando debe ser una sola palabra"), "{bad}");
+    }
+    let shown = preview(Some("/speckit-plan"), "Hola.", &l);
+    assert_eq!((shown.command.as_deref(), shown.text), (Some("/speckit-plan"), Some(a.text)));
+
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let name = n.create_prompt(Origin::Personal, "Un \"plan\"", Some("/speckit-plan"), "Hola.\n").unwrap();
+    let file = d.path().join(format!("prompts/{name}.md"));
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "+++\nformato = 1\ntitulo = 'Un \"plan\"'\ncomando = \"/speckit-plan\"\n+++\n\nHola.\n"
+    );
+    let doc = n.prompt(Origin::Personal, &name).unwrap();
+    assert_eq!(doc.command.as_deref(), Some("/speckit-plan"));
+    // Writing in it leaves the command alone.
+    n.save_prompt(Origin::Personal, &name, "Otro", "Adiós.", &doc.hash).unwrap();
+    assert_eq!(n.prompt(Origin::Personal, &name).unwrap().command.as_deref(), Some("/speckit-plan"));
+    assert!(n.create_prompt(Origin::Personal, "Malo", Some("rm -rf"), "x").is_err());
+    assert!(!d.path().join("prompts/malo.md").exists());
 }

@@ -22,6 +22,7 @@ import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
+import type { PreparedStep } from "@/types/PreparedStep";
 import type { RecentProject } from "@/types/RecentProject";
 import { FileReading, useEdits } from "./FileReading";
 import { FolderReading } from "./FolderReading";
@@ -59,6 +60,8 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const [chosen, setSection] = useState<Section>("project");
   const specs = useSpecs(project, showSpecs, onNotice);
   const [settings, setSettings] = useState(false);
+  /** A step to keep in the notebook. */
+  const [made, setMade] = useState<PreparedStep | null>(null);
   // The specs may be turned off, or deleted, while looking at them.
   const section = chosen === "specs" && !specs.view ? "project" : chosen;
   const [notebookOpened, setNotebookOpened] = useState(false);
@@ -310,9 +313,9 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
-      {notebookOpened && <Notebook version={version} active={section === "notebook"} onOpenFile={go} onNotice={onNotice} />}
+      {notebookOpened && <Notebook version={version} active={section === "notebook"} made={made} onMade={() => setSection("notebook")} onOpenFile={go} onNotice={onNotice} />}
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
-      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} onOpenFile={go} onNotice={onNotice} />}
+      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={(p) => { setNotebookOpened(true); setMade({ ...p }); }} onNotice={onNotice} />}
       {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={setCovered} />}
       <div className="contents" inert={covered}>
       <TopBar section={section} specs={specs.view !== null} onSettings={() => setSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />

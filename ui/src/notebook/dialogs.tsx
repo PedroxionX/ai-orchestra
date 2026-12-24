@@ -7,6 +7,7 @@ import { useUnsaved } from "@/lib/unsaved";
 import { MarkdownBox } from "@/markdown/MarkdownText";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Origin } from "@/types/Origin";
+import type { PreparedStep } from "@/types/PreparedStep";
 import type { PieceView } from "@/types/PieceView";
 import type { UsedPrompt } from "@/types/UsedPrompt";
 import { PurposePicker } from "./purpose";
@@ -79,18 +80,19 @@ export function ApproveDialog({ folder, onApprove, onClose }: { folder: string; 
   );
 }
 
-export function NewPromptDialog({ onCreate, onClose }: { onCreate: (origin: Origin, title: string) => Promise<void>; onClose: () => void }) {
-  const [title, setTitle] = useState("");
+/** `made` is one that is already written: it only lacks a place. */
+export function NewPromptDialog({ made, onCreate, onClose }: { made?: PreparedStep; onCreate: (origin: Origin, title: string) => Promise<void>; onClose: () => void }) {
+  const [title, setTitle] = useState(made?.title ?? "");
   const [origin, setOrigin] = useState<Origin>("project");
   const { error, busy, attempt } = useAttempt();
   return (
-    <Frame title="Nuevo prompt" note="El título es para encontrarlo. Quien recibe el texto no lo ve." onClose={onClose}>
+    <Frame title={made ? "Guardar en el Cuaderno" : "Nuevo prompt"} note="El título es para encontrarlo. Quien recibe el texto no lo ve." onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void attempt(() => onCreate(origin, title)); }}>
         <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="title">Título</label>
         <input id="title" autoFocus className="field selectable mb-4" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Por ejemplo: Mejorar la pantalla de inicio" />
         <Place value={origin} onChange={setOrigin} />
         {error}
-        <Buttons label="Crear" disabled={busy || !title.trim()} onClose={onClose} />
+        <Buttons label={made ? "Guardar y abrir" : "Crear"} disabled={busy || !title.trim()} onClose={onClose} />
       </form>
     </Frame>
   );

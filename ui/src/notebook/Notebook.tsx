@@ -18,6 +18,7 @@ import type { LogPlan } from "@/types/LogPlan";
 import type { NotebookState } from "@/types/NotebookState";
 import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
+import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
 import type { UsedPrompt } from "@/types/UsedPrompt";
 import { BigPiece } from "./BigPiece";
@@ -29,19 +30,19 @@ import { Logbook } from "./Logbook";
 import { same } from "./logbook";
 import { Marked, MarkStrip } from "./MarkStrip";
 import { type Panel, PiecePanel } from "./PiecePanel";
-import { purposeName } from "./purpose";
+import { COMMAND, Purpose, purposeName } from "./purpose";
 import { Mistakes, Parts, Result, Summary } from "./Result";
 
 type Layout = "canvas" | "document" | "logbook";
 type Asking =
   | { what: "approve"; then?: () => Promise<void> }
-  | { what: "prompt" }
+  | { what: "prompt"; made?: PreparedStep }
   | { what: "piece"; from: number; to: number; text: string; purpose?: string; title?: string }
   | { what: "edit"; piece: PieceView }
   | { what: "used"; used: UsedPrompt };
 
 const LIST: Panel = { mode: "list" };
-const EMPTY: Preview = { text: null, plain: null, parts: [], blocks: [], errors: [] };
+const EMPTY: Preview = { command: null, text: null, plain: null, parts: [], blocks: [], errors: [] };
 const nothing = () => {};
 const stamp = (d = new Date()) => {
   const two = (n: number) => String(n).padStart(2, "0");
@@ -49,9 +50,13 @@ const stamp = (d = new Date()) => {
 };
 
 /** `version` changes when the project's files do. */
-export function Notebook({ version, active, onOpenFile, onNotice, screen, onScreen }: {
+export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, screen, onScreen }: {
   version: unknown;
   active: boolean;
+  /** A prompt that was prepared somewhere else, to keep it here. Another one each time it is asked for. */
+  made?: PreparedStep | null;
+  /** It was kept, and it is open. */
+  onMade?: () => void;
   onOpenFile: (path: string) => void;
   onNotice: (text: string) => void;
   /** On a phone, which one is in sight, and how to go to another. */
@@ -156,6 +161,8 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
   }, [refresh]);
   useEffect(() => () => void latest.current.draft?.flush(), []);
 
+  useEffect(() => { if (made) setAsking({ what: "prompt", made }); }, [made]);
+
   const startInsert = useCallback(async (name: string, at?: number) => {
     const ed = editor.current;
     if (!ed) return;
@@ -203,6 +210,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
   }, [has]);
   useEffect(() => editor.current?.exact(exact), [exact, has]);
 
+  const command = draft?.command ?? null;
   // The result, also with the piece that is about to be inserted.
   const coming = panel.mode === "insert" ? panel : null;
   const shown = useMemo(() => {
@@ -213,7 +221,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      core.preview(shown).then((p) => {
+      core.preview(command, shown).then((p) => {
         if (!current) return;
         setPreview(p);
         editor.current?.learn(p.blocks);
@@ -224,7 +232,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
       clearTimeout(timer);
     };
     // Another prompt with the same text also has to learn its pieces.
-  }, [shown, state, draft, fail]);
+  }, [command, shown, state, draft, fail]);
 
   // Keeps the form's errors up to date.
   const focus = panel.mode === "list" ? null : repeats(shown, coming ? insertion(body, coming.at, coming.block.raw).start : panel.at);
@@ -232,12 +240,12 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
   const live = lit === undefined ? undefined : preview.blocks[lit];
   const own = panel.mode === "own" ? ownAt(body, panel.at) : null;
   const big = grown === null ? null : ownAt(body, grown);
-  const made = preview.parts.find((p) => p.block !== null && p.block === lit)?.text;
+  const written = preview.parts.find((p) => p.block !== null && p.block === lit)?.text;
   /** The piece becomes what it wrote here, to change it without touching the original. */
-  const makeLocal = panel.mode === "adjust" && made && !live?.errors.length ? () => {
+  const makeLocal = panel.mode === "adjust" && written && !live?.errors.length ? () => {
     const piece = panel.block.piece ?? "";
     const purpose = state?.view.pieces.find((p) => p.name === piece && !p.overridden)?.purpose;
-    editor.current?.setOwn(panel.at, { purpose: purpose ?? "instrucciones", title: piece, text: made });
+    editor.current?.setOwn(panel.at, { purpose: purpose ?? "instrucciones", title: piece, text: written });
     setPanel({ mode: "own", at: panel.at });
   } : null;
 
@@ -405,6 +413,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
   };
   const status = draft && <Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} />;
   const title = draft && <input className="selectable" aria-label="Título" value={draft.title} onChange={(e) => { draft.edit({ title: e.target.value }); redraw(); }} />;
+  const first = command && <p className="prompt-command" data-purpose={COMMAND} title="Va primero y sin etiqueta, para que tu agente lo reconozca"><Purpose of={COMMAND} /><code className="selectable">{command}</code></p>;
   const pieces = (
           <PiecePanel pieces={state?.view.pieces ?? []} offered={state?.offered ?? []} onOffered={(add) => void answerOffer(add)} own={own} panel={panel.mode === "list" || panel.mode === "own" ? panel : { ...panel, block: { ...panel.block, errors: live?.errors ?? panel.block.errors } }} search={search} disabled={!has}
             onPick={(name) => void startInsert(name)} onChange={(v) => void change(v)} onCancel={cancel} onDone={cancel} onDrag={dragged}
@@ -418,12 +427,16 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
     <>
       {asking?.what === "approve" && <ApproveDialog folder={state?.folder ?? ""} onClose={() => setAsking(null)} onApprove={() => approve(asking.then)} />}
       {asking?.what === "prompt" && (
-        <NewPromptDialog onClose={() => setAsking(null)} onCreate={(origin, title) => allowed(origin, async () => {
-          const name = await core.createPrompt(origin, title);
+        <NewPromptDialog made={asking.made} onClose={() => setAsking(null)} onCreate={(origin, title) => allowed(origin, async () => {
+          const name = await core.createPrompt(origin, title, asking.made?.command ?? null, asking.made?.body ?? "");
           const s = await load();
           setAsking(null);
           if (onScreen) return onScreen({ at: "prompt", origin, name });
           await open(origin, name, s.approved);
+          if (asking.made) {
+            setLayout((l) => (l === "logbook" ? "canvas" : l));
+            onMade?.();
+          }
           editor.current?.view.focus();
         })} />
       )}
@@ -461,6 +474,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
           <Seg label="Qué ver" at={tab} names={{ write: "Escribir", result: "Resultado" }} onPick={setTab} />
           <div className="phone-main">
             <div className="phone-body prompt-page" data-covered={panel.mode !== "list" || undefined} style={tab === "write" ? undefined : { visibility: "hidden" }} inert={tab !== "write"}>
+              {first}
               <div ref={holder} className="prompt-text" hidden={!has} />
             </div>
             {tab === "result" && <div className="phone-body result"><p className="mb-2"><Summary preview={preview} /></p><Mistakes preview={preview} /><Parts preview={preview} lit={undefined} /></div>}
@@ -517,6 +531,7 @@ export function Notebook({ version, active, onOpenFile, onNotice, screen, onScre
             </header>
           )}
           {state && !draft && (state.view.prompts.length ? null : <EmptyState onNew={() => setAsking({ what: "prompt" })} />)}
+          {first}
           <div ref={holder} className="prompt-text" hidden={!has} />
         </section>
       </div>

@@ -5,6 +5,7 @@ import type { SpecDocument } from "../types/SpecDocument.ts";
 import type { SpecKit } from "../types/SpecKit.ts";
 import type { SpecRole } from "../types/SpecRole.ts";
 import type { SpecStage } from "../types/SpecStage.ts";
+import type { SpecStep } from "../types/SpecStep.ts";
 import type { SpecsView } from "../types/SpecsView.ts";
 
 export const ROLES: readonly [SpecRole, string][] = [["spec", "Spec"], ["plan", "Plan"], ["tasks", "Tareas"]];
@@ -17,6 +18,8 @@ export interface At {
   spec: string | null;
   doc: string | null;
   line: number | null;
+  /** The folder of the kit where a new spec is being asked for. */
+  fresh?: string;
 }
 export const NOWHERE: At = { spec: null, doc: null, line: null };
 
@@ -27,6 +30,8 @@ const inside = (path: string, folder: string) => path.startsWith(`${folder}/`);
 export function specOf(view: SpecsView, path: string): Spec | null {
   return allSpecs(view).filter((s) => s.folder === path || inside(path, s.folder)).sort((a, b) => b.folder.length - a.folder.length)[0] ?? null;
 }
+
+export const kitOf = (view: SpecsView, spec: Spec): SpecKit | null => view.kits.find((k) => k.specs.includes(spec)) ?? null;
 
 /** Whether it is something that is read in the specs. */
 export const isKnown = (view: SpecsView, path: string) => view.kits.some((k) => k.constitution?.path === path || k.loose.includes(path) || k.specs.some((s) => s.documents.some((d) => d.path === path)));
@@ -93,4 +98,38 @@ export function spotsOf(text: string, spec: Spec | null, path: string): Spot[] {
     spots.push({ from, to: after, css: "md-doubt" });
   }
   return spots;
+}
+
+/** What a person wants to ask an agent for. */
+export interface Choice {
+  /** `null` is the one that comes next. */
+  step: SpecStep | null;
+  ask: string;
+  pieces: readonly string[];
+  /** How its commands start. `null` is what the project says. */
+  agent: string | null;
+}
+export const NO_CHOICE: Choice = { step: null, ask: "", pieces: [], agent: null };
+
+export const choiceKey = (kit: SpecKit, spec: Spec | null) => (spec ? spec.folder : `+${kit.folder}`);
+
+/** A new spec starts by writing it. */
+export const stepOf = (spec: Spec | null, choice: Choice): SpecStep | null => choice.step ?? (spec ? spec.step : "specify");
+
+const isWritten = (spec: Spec) => documentOf(spec, "spec")?.state === "written";
+
+/** A spec that is already written is not written again. */
+export const stepsFor = (view: SpecsView, spec: Spec | null) => view.steps.filter((s) => (spec ? s.of_spec || (s.step === "specify" && !isWritten(spec)) : !s.of_spec));
+
+/** What has to be said before there is a text. */
+export function missing(kit: SpecKit, step: SpecStep | null, choice: Choice): "step" | "agent" | "ask" | null {
+  if (step === null) return "step";
+  if (step === "specify" && !choice.ask.trim()) return "ask";
+  return (choice.agent ?? kit.form) === null ? "agent" : null;
+}
+
+/** «Claude Code y otros»: several agents write the commands alike. */
+export function formName(view: SpecsView, start: string): string {
+  const agents = view.forms.find((f) => f.start === start)?.agents ?? [];
+  return agents.length > 1 ? `${agents[0]} y otros` : (agents[0] ?? start);
 }

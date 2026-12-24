@@ -15,6 +15,8 @@ const TASK: &str = "tarea";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
     pub title: String,
+    /// What the agent runs, such as `/speckit-plan`. It goes first and without a tag, or the agent wouldn't notice it.
+    pub command: Option<String>,
     body: Vec<Segment>,
 }
 
@@ -37,7 +39,7 @@ pub struct Assembled {
 impl Prompt {
     pub fn parse(text: &str) -> Result<Prompt, Vec<Diagnostic>> {
         let source = source::parse(text)?;
-        let mut title = None;
+        let (mut title, mut command) = (None, None);
         let mut errors = vec![];
         for e in &source.header {
             match (e.key.as_str(), &e.value) {
@@ -48,10 +50,22 @@ impl Prompt {
                     say!("El título debe ser un texto entre comillas.", "The title must be a text in quotes."),
                     "",
                 )),
+                ("comando", Raw::Text(t)) if is_command(t) => command = Some(t.clone()),
+                ("comando", _) => errors.push(Diagnostic::error(
+                    e.line,
+                    say!(
+                        "El comando debe ser una sola palabra que empiece con un signo.",
+                        "The command must be a single word that starts with a sign."
+                    ),
+                    say!(
+                        "Escríbelo como se lo pides a tu agente: `comando = \"/speckit-plan\"`.",
+                        "Write it as you ask your agent for it: `comando = \"/speckit-plan\"`."
+                    ),
+                )),
                 (other, _) => errors.push(Diagnostic::error(
                     e.line,
                     say!("No conozco `{other}` en un prompt.", "Unknown key in a prompt: `{other}`."),
-                    say!("Puedes usar: formato y titulo.", "You can use: formato and titulo."),
+                    say!("Puedes usar: formato, titulo y comando.", "You can use: formato, titulo and comando."),
                 )),
             }
         }
@@ -63,7 +77,7 @@ impl Prompt {
             ));
         }
         match title {
-            Some(title) if errors.is_empty() => Ok(Prompt { title, body: source.body }),
+            Some(title) if errors.is_empty() => Ok(Prompt { title, command, body: source.body }),
             _ => Err(errors),
         }
     }
@@ -76,7 +90,7 @@ impl Prompt {
         let mut work = Work::new(library);
         let parts: Vec<Written> = self.body.iter().map(|s| work.expand(s, None)).collect();
         let Written { plain, tagged } = Written::join(&parts);
-        if work.errors.is_empty() && plain.is_empty() {
+        if work.errors.is_empty() && plain.is_empty() && self.command.is_none() {
             work.errors.push(Diagnostic::error(
                 1,
                 say!("El prompt está vacío.", "The prompt is empty."),
@@ -86,7 +100,26 @@ impl Prompt {
         if !work.errors.is_empty() {
             return Err(work.errors);
         }
-        Ok(Assembled { text: tagged + "\n", plain: plain + "\n", pieces: work.used })
+        let command = self.command.as_deref();
+        Ok(Assembled { text: after(command, tagged), plain: after(command, plain), pieces: work.used })
+    }
+}
+
+/// One word, as a person writes it to an agent. A letter would make it look like part of the text, and `<` like a tag.
+pub(super) fn is_command(text: &str) -> bool {
+    let sign = |c: char| c.is_ascii_punctuation();
+    text.len() <= 100
+        && text.starts_with(sign)
+        && text.len() > 1
+        && !text.contains(|c: char| c.is_whitespace() || c.is_control() || "<>`".contains(c))
+}
+
+/// In the same line: what follows is what the command receives.
+fn after(command: Option<&str>, text: String) -> String {
+    match command {
+        Some(c) if text.is_empty() => format!("{c}\n"),
+        Some(c) => format!("{c} {text}\n"),
+        None => text + "\n",
     }
 }
 
@@ -132,7 +165,7 @@ fn escaped(value: &str) -> String {
 
 /// The result while writing: it shows what can be shown and says what is missing.
 /// Lines count from the start of the body.
-pub fn preview(body: &str, library: &Library) -> Preview {
+pub fn preview(command: Option<&str>, body: &str, library: &Library) -> Preview {
     let (segments, errors) = source::segments(&source::clean(body), 1);
     let mut work = Work::new(library);
     let mut blocks = vec![];
@@ -161,13 +194,15 @@ pub fn preview(body: &str, library: &Library) -> Preview {
     let complete = errors.is_empty() && blocks.iter().all(|b| b.errors.is_empty());
     let Written { plain, tagged } = Written::join(&written);
     parts.retain(|p| !p.text.is_empty());
-    let ready = |text: String| (complete && !text.is_empty()).then(|| text + "\n");
-    Preview { text: ready(tagged), plain: ready(plain), parts, blocks, errors }
+    let ready = |text: String| (complete && (command.is_some() || !text.is_empty())).then(|| after(command, text));
+    Preview { command: command.map(String::from), text: ready(tagged), plain: ready(plain), parts, blocks, errors }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct Preview {
+    /// It goes before the parts, in the same line.
+    pub command: Option<String>,
     /// What gets copied. `None` while something is wrong or there is nothing.
     pub text: Option<String>,
     /// The same without tags.

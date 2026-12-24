@@ -1,5 +1,5 @@
 // What each piece is. The known ones have their icon and color; anyone can make up others.
-import { CircleCheckBig, ListChecks, type LucideIcon, Map as MapIcon, MessageSquareText, Package, Puzzle, Shield, Tag, Target, UserRound, Wrench } from "lucide-react";
+import { CircleCheckBig, ListChecks, type LucideIcon, Map as MapIcon, MessageSquareText, Package, Puzzle, Shield, Tag, Target, Terminal, UserRound, Wrench } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { purposeFrom } from "./blocks";
 
@@ -8,8 +8,10 @@ const KNOWN: Record<string, LucideIcon> = {
 };
 /** What the user writes outside any piece. */
 export const TASK = "tarea";
+/** What the agent runs. */
+export const COMMAND = "comando";
 export const PURPOSE_ICONS: LucideIcon[] = [...Object.values(KNOWN), MessageSquareText, Puzzle, Tag];
-export const purposeIcon = (p: string | null): LucideIcon => (p === null ? Puzzle : p === TASK ? MessageSquareText : (KNOWN[p] ?? Tag));
+export const purposeIcon = (p: string | null): LucideIcon => (p === null ? Puzzle : p === TASK ? MessageSquareText : p === COMMAND ? Terminal : (KNOWN[p] ?? Tag));
 export const purposeName = (p: string) => p.charAt(0).toUpperCase() + p.slice(1).replaceAll("-", " ");
 /** For grouping: the known ones first, then the made up ones, and last those that do not say. */
 export const purposeOrder = (p: string | null) => {

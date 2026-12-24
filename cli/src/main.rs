@@ -12,7 +12,7 @@ use app_core::notebook::{
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
-use app_core::specs::{self, DocumentState, Spec, SpecGuide, SpecKit, SpecRole, SpecStage};
+use app_core::specs::{self, DocumentState, Spec, SpecGuide, SpecKit, SpecRole, SpecStage, SpecStep, StepRequest};
 use app_core::structure::Symbol;
 use app_core::{Project, outline, update};
 use serde_json::{Value, json};
@@ -38,17 +38,23 @@ Nothing is changed unless a person accepts it.
   ai-orchestra structure file       What a code file declares, with its line and who can use it
   ai-orchestra architecture         The parts of the project and how they talk; if there is no diagram, how to make it
   ai-orchestra specs [spec]         What was made with Spec Kit: each spec, how far it is and what comes next. With one, its details
+  ai-orchestra specs spec --next    The text that asks an agent for what comes next, the same that the window copies. With
+                                    --step, for another step. A new one: `specs --step specify --ask \"…\"`
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
 
-  --plain                           For build: without tags
+  --plain                           For build and specs: without tags
   --author \"name\"                 For propose and mockup: who does it
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --about, --option, --with, --run  For mockup: run it alone to see what they are for
+  --piece name                      For specs: a piece that the text also carries. Once for each one
+  --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
+  --ask \"…\"                       For specs: what you want, in your words
+  --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
   --port number                     For web: 4180 if not given
   --devices                         For web: also from your other devices, through Tailscale; you accept each one here, once
@@ -138,6 +144,11 @@ struct Args {
     project: Option<PathBuf>,
     language: Option<Language>,
     port: Option<u16>,
+    next: bool,
+    step: Option<SpecStep>,
+    pieces: Vec<String>,
+    ask: Option<String>,
+    agent: Option<String>,
     devices: bool,
     title: Option<String>,
     about: Option<String>,
@@ -206,6 +217,16 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--option" => args.options.push(list.next().ok_or("--option needs a name.")?),
             "--with" => args.with.push(list.next().ok_or("--with needs a file.")?.into()),
             "--run" => args.run = Some(list.next().ok_or("--run needs a command.")?),
+            "--next" => args.next = true,
+            "--piece" => args.pieces.push(list.next().ok_or("--piece needs a name.")?),
+            "--ask" => args.ask = Some(list.next().ok_or("--ask needs a text.")?),
+            "--agent" => args.agent = Some(list.next().ok_or("--agent needs a name, such as claude or codex.")?),
+            "--step" => {
+                let step = SpecStep::parse(&list.next().unwrap_or_default());
+                args.step = Some(
+                    step.ok_or("--step needs one of these: constitution, specify, clarify, plan, tasks, analyze, implement, converge.")?,
+                );
+            }
             "--devices" => args.devices = true,
             "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
             "-V" | "--version" => args.order = vec!["version".into()],
@@ -219,8 +240,18 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
 
 fn run(args: &Args) -> Result<Answer, Failure> {
     let order: Vec<&str> = args.order.iter().map(String::as_str).collect();
-    if args.only_text && order.first() != Some(&"build") {
-        return Err(Failure::Usage("`--plain` only works with `build`.".into()));
+    let preparing = args.next || args.step.is_some();
+    if args.only_text && order.first() != Some(&"build") && !preparing {
+        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs` to prepare a step.".into()));
+    }
+    if (preparing || !args.pieces.is_empty() || args.ask.is_some() || args.agent.is_some()) && order.first() != Some(&"specs") {
+        return Err(Failure::Usage("`--next`, `--step`, `--piece`, `--ask` and `--agent` only work with `specs`.".into()));
+    }
+    if (!args.pieces.is_empty() || args.ask.is_some() || args.agent.is_some()) && !preparing {
+        return Err(Failure::Usage("`--piece`, `--ask` and `--agent` need `--next` or `--step`.".into()));
+    }
+    if args.next && args.step.is_some() {
+        return Err(Failure::Usage("Use `--next` or `--step`, not both.".into()));
     }
     if (args.reason.is_some() || args.target.is_some()) && order.first() != Some(&"propose") {
         return Err(Failure::Usage("`--reason` and `--target` only work with `propose`.".into()));
@@ -260,6 +291,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["map", folder] => map(args, Some(folder)),
         ["structure", file] => show_structure(args, file),
         ["architecture"] => show_architecture(args),
+        ["specs"] if preparing => prepare_step(args, None),
+        ["specs", asked] if preparing => prepare_step(args, Some(asked)),
         ["specs"] => list_specs(args),
         ["specs", spec] => show_spec(args, spec),
         ["web"] => serve(args, None),
@@ -898,8 +931,8 @@ fn list_specs(args: &Args) -> Result<Answer, Failure> {
     Ok(Answer { text, data: json!({ "kits": kits }), ok: true })
 }
 
-fn show_spec(args: &Args, asked: &str) -> Result<Answer, Failure> {
-    let (project, kits) = specs_of(args)?;
+/// By its number, its name or its folder.
+fn find_spec<'a>(kits: &'a [SpecKit], asked: &str) -> Result<&'a Spec, Failure> {
     let all: Vec<&Spec> = kits.iter().flat_map(|k| &k.specs).collect();
     let folder = asked.trim_end_matches('/');
     let named = |s: &&&Spec| s.key.eq_ignore_ascii_case(asked) || s.folder.rsplit('/').next() == Some(folder);
@@ -907,19 +940,74 @@ fn show_spec(args: &Args, asked: &str) -> Result<Answer, Failure> {
         Some(s) => vec![s],
         None => all.iter().filter(named).copied().collect(),
     };
-    let s = match found[..] {
-        [s] => s,
-        [] => return Err(Failure::Other(format!("There is no spec `{asked}`. To see them: `ai-orchestra specs`."))),
+    match found[..] {
+        [s] => Ok(s),
+        [] => Err(Failure::Other(format!("There is no spec `{asked}`. To see them: `ai-orchestra specs`."))),
         _ => {
             let folders: Vec<_> = found.iter().map(|s| format!("  {}", s.folder)).collect();
-            return Err(Failure::Other(format!("There are several called `{asked}`. Write the folder:\n{}", folders.join("\n"))));
+            Err(Failure::Other(format!("There are several called `{asked}`. Write the folder:\n{}", folders.join("\n"))))
         }
-    };
+    }
+}
+
+fn show_spec(args: &Args, asked: &str) -> Result<Answer, Failure> {
+    let (project, kits) = specs_of(args)?;
+    let s = find_spec(&kits, asked)?;
     let permissions = Personal::open(personal_folder()?).permissions();
     let guides = specs::guides(&project, &s.folder, &permissions)?;
     let mut data = serde_json::to_value(s)?;
     data["guides"] = json!(guides);
     Ok(Answer { text: spec_text(s, &guides), data, ok: true })
+}
+
+/// The same text that the window copies. Nothing is saved.
+fn prepare_step(args: &Args, asked: Option<&str>) -> Result<Answer, Failure> {
+    let (project, kits) = specs_of(args)?;
+    let of_project = matches!(args.step, Some(SpecStep::Constitution | SpecStep::Specify));
+    // The root is written as a dot.
+    let kit = asked.and_then(|a| kits.iter().find(|k| k.folder == a.trim_end_matches(['/', '.'])));
+    let (kit, spec) = match (asked, kit) {
+        (_, Some(k)) if of_project => (k, None),
+        (Some(a), _) => {
+            let s = find_spec(&kits, a)?;
+            (kits.iter().find(|k| k.specs.contains(s)).expect("it was found there"), Some(s))
+        }
+        (None, _) if !of_project => {
+            return Err(Failure::Usage("Say which spec: `ai-orchestra specs 001 --next`. To see them: `ai-orchestra specs`.".into()));
+        }
+        (None, _) => match &kits[..] {
+            [k] => (k, None),
+            [] => return Err(Failure::Other("This project doesn't use Spec Kit: it has no `.specify/` folder.".into())),
+            _ => {
+                let folders: Vec<_> = kits.iter().map(|k| if k.folder.is_empty() { "." } else { &k.folder }).collect();
+                return Err(Failure::Other(format!("Spec Kit is in several folders. Write which one:\n  {}", folders.join("\n  "))));
+            }
+        },
+    };
+    let step = args.step.or(spec.and_then(|s| s.step)).ok_or_else(|| {
+        let why = spec.map(|s| s.reason.as_str()).unwrap_or_default();
+        Failure::Other(format!("What comes next isn't known. {why} Choose it with `--step`."))
+    })?;
+    let request = StepRequest {
+        kit: kit.folder.clone(),
+        spec: spec.map(|s| s.folder.clone()),
+        step,
+        ask: args.ask.clone().unwrap_or_default(),
+        pieces: args.pieces.clone(),
+        agent: args.agent.clone(),
+    };
+    let made = specs::prepare(&project, &notebooks(args)?.library(), &request)?;
+    let errors: Vec<Diagnostic> = made.preview.errors.iter().chain(made.preview.blocks.iter().flat_map(|b| &b.errors)).cloned().collect();
+    let text = if args.only_text { made.preview.plain } else { made.preview.text };
+    let Some(text) = text else {
+        // As in `build`: what is saved to a file is only the text.
+        if !args.json {
+            eprint!("{}", lines(&errors, ""));
+        }
+        return Ok(Answer { text: String::new(), ..rejected(&errors) });
+    };
+    let data = json!({ "valid": true, "step": step, "title": made.title, "command": made.command, "text": text, "pieces": args.pieces });
+    Ok(Answer { data, text, ok: true })
 }
 
 fn spec_text(s: &Spec, guides: &[SpecGuide]) -> String {

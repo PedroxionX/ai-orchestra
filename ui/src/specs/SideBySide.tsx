@@ -1,31 +1,58 @@
 // Reading on the left, what comes next on the right.
-import { ArrowLeft, CircleDashed } from "lucide-react";
-import { Fragment } from "react";
+import { ArrowLeft, CircleDashed, Plus } from "lucide-react";
+import { Fragment, useState } from "react";
 import { when } from "@/lib/when";
+import { Parts } from "@/notebook/Result";
 import type { Spec } from "@/types/Spec";
-import { DocumentIcon, Format, NextStep, NoSpecs, type Open, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
-import { changedAt, documentOf, extras, goTo, nameOfDocument, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, suggested } from "./specs";
+import type { SpecKit } from "@/types/SpecKit";
+import { DocumentIcon, Facts, Format, NoSpecs, type Open, Part, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
+import { PieceChips, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
+import { changedAt, documentOf, extras, goTo, kitOf, nameOfDocument, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, suggested } from "./specs";
 
 export function SideBySide(props: ViewProps & { last: Spec | null }) {
   const { view, at, project } = props;
   const open = useDocument(at.doc, project);
+  // It stays when going from one spec to another.
+  const [exact, setExact] = useState(false);
   // The constitution is of no spec: then there is no step to tell.
-  const spec = props.spec ?? (at.doc === null ? (props.last ?? suggested(view)) : null);
+  const fresh = view.kits.find((k) => k.folder === at.fresh);
+  const spec = props.spec ?? (at.doc === null && !fresh ? (props.last ?? suggested(view)) : null);
+  const kit = (spec && kitOf(view, spec)) ?? fresh ?? (at.doc === null ? view.kits[0] : undefined);
   return (
-    <div className={`spec-desk ${spec ? "" : "alone"}`}>
+    <div className={`spec-desk ${kit ? "" : "alone"}`}>
       {open ? <Document {...props} open={open} /> : <Index {...props} about={spec} />}
-      {spec && <section className="sheet spec-next" aria-label={`Siguiente paso de ${spec.name}`}>{!open && <p className="spec-about">{spec.key} {spec.name}</p>}<NextStep {...props} spec={spec} /></section>}
+      {kit && <Make key={spec?.folder ?? `+${kit.folder}`} {...props} spec={spec} kit={kit} named={!open} exact={exact} onExact={setExact} />}
     </div>
   );
 }
 
-function Index({ view, project, about, onAt }: ViewProps & { about: Spec | null }) {
+/** The prompt that is being made. `named` says which spec it is of, when it is not in sight. */
+function Make({ kit, spec, project, named, exact, onExact, onAt, onOpenFile, ...rest }: ViewProps & { kit: SpecKit; named: boolean; exact: boolean; onExact: (on: boolean) => void }) {
+  const of = usePreparing({ ...rest, kit, spec });
+  return (
+    <section className="sheet spec-next" aria-label={spec ? `Siguiente paso de ${spec.name}` : "Nueva spec"}>
+      {named && spec && <p className="spec-about">{spec.key} {spec.name}</p>}
+      <StepHead of={of} onAt={onAt} />
+      <div className="spec-parts">
+        <StepText of={of}>{exact ? undefined : (made) => <Parts preview={made.preview} />}</StepText>
+        <Part title="Agregar piezas"><PieceChips of={of} /></Part>
+        {spec && <Facts spec={spec} project={project} onAt={onAt} onOpenFile={onOpenFile} />}
+      </div>
+      <footer className="spec-foot">
+        <StepButtons of={of} />
+        <div className="seg" role="group" aria-label="Cómo ver el texto"><button type="button" aria-pressed={!exact} onClick={() => onExact(false)}>Secciones</button><button type="button" aria-pressed={exact} onClick={() => onExact(true)}>Texto exacto</button></div>
+      </footer>
+    </section>
+  );
+}
+
+function Index({ view, project, at, about, onAt }: ViewProps & { about: Spec | null }) {
   return (
     <section className="sheet spec-sheet" aria-label="Specs">
       <div className="spec-index">
         {view.kits.map((k) => (
           <Fragment key={k.folder}>
-            {view.kits.length > 1 && <h2 className="title">{k.folder || project.view.name}</h2>}
+            <header><h2 className="title">{view.kits.length > 1 ? k.folder || project.view.name : "Specs"}</h2><button type="button" className="btn small" aria-pressed={at.fresh === k.folder} onClick={() => onAt({ ...NOWHERE, fresh: k.folder })}><Plus className="size-4" />Nueva spec</button></header>
             {!k.specs.length && <NoSpecs />}
             {shelves(k).map(([stage, list]) => (
               <Fragment key={stage}>

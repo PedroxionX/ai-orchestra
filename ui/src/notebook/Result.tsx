@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { plural } from "@/lib/look";
 import type { Part } from "@/types/Part";
 import type { Preview } from "@/types/Preview";
-import { Purpose } from "./purpose";
+import { COMMAND, Purpose } from "./purpose";
 
 const NO_TARGETS = {};
 const nothing = () => {};
@@ -24,15 +24,31 @@ export function Summary({ preview }: { preview: Preview }) {
 
 export const Mistakes = ({ preview }: { preview: Preview }) => preview.errors.map((e, i) => <p key={`e${i}`} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error">{e.message} {e.fix}</p>);
 
-export function Parts({ preview, lit }: { preview: Preview; lit: number | undefined }) {
-  if (!preview.parts.length && !countOf(preview).problems) return <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>;
-  return preview.parts.map((p, i) => (
-    <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p, lit)}`}>
-      <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
-      <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
-    </div>
-  ));
+export function Parts({ preview, lit }: { preview: Preview; lit?: number }) {
+  if (!preview.parts.length && !preview.command && !countOf(preview).problems) return <p className="text-soft">Aquí aparece el texto completo mientras escribes.</p>;
+  return (
+    <>
+      {preview.command && <div className="result-part" data-purpose={COMMAND}><Purpose of={COMMAND} /><p><code>{preview.command}</code></p></div>}
+      {preview.parts.map((p, i) => (
+        <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p, lit)}`}>
+          <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
+          <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
+        </div>
+      ))}
+    </>
+  );
 }
+
+/** The text that gets copied. The line break between two parts leaves the blank line that goes there. */
+export function ExactText({ preview: { command, parts }, lit }: { preview: Preview; lit?: number }) {
+  return (
+    <div className="exact">
+      {!parts.length && command && <div><Command of={command} /></div>}
+      {parts.map((p, i) => [i > 0 && "\n", <Exact key={i} part={p} className={light(p, lit)} before={i === 0 && command ? <><Command of={command} />{" "}</> : null} />])}
+    </div>
+  );
+}
+const Command = ({ of }: { of: string }) => <span className="command">{of}</span>;
 
 const light = (p: Part, lit: number | undefined) => (p.block !== null && p.block === lit ? "lit" : "");
 
@@ -67,10 +83,7 @@ export function Result({ preview, lit, ready, used, strip, asking, onCopy, onExp
       </header>
       <div className="result min-h-0 flex-1 overflow-y-auto px-4 py-2" tabIndex={0} aria-label="Texto final">
         <Mistakes preview={preview} />
-        {exact && parts.length > 0 ? (
-          // The line break between two parts leaves the blank line that goes there.
-          <div className="exact">{parts.map((p, i) => [i > 0 && "\n", <Exact key={i} part={p} className={light(p, lit)} />])}</div>
-        ) : <Parts preview={preview} lit={lit} />}
+        {exact && (parts.length > 0 || preview.command) ? <ExactText preview={preview} lit={lit} /> : <Parts preview={preview} lit={lit} />}
       </div>
       {strip}
       <footer className={`flex flex-wrap items-center gap-2 px-4 py-3 ${asking ? "[@media(max-height:760px)]:hidden" : ""}`}>
@@ -96,12 +109,12 @@ const CopyItem = ({ name, about, onSelect }: { name: string; about: string; onSe
 );
 
 /** Its tag is always its first line and its last one. */
-function Exact({ part: { exact, purpose }, className }: { part: Part; className: string }) {
+function Exact({ part: { exact, purpose }, className, before }: { part: Part; className: string; before: ReactNode }) {
   const start = exact.indexOf("\n");
   const end = exact.lastIndexOf("\n");
   return (
     <div data-purpose={purpose ?? ""} className={className}>
-      <b>{exact.slice(0, start)}</b>{exact.slice(start, end + 1)}<b>{exact.slice(end + 1)}</b>
+      {before}<b>{exact.slice(0, start)}</b>{exact.slice(start, end + 1)}<b>{exact.slice(end + 1)}</b>
     </div>
   );
 }

@@ -198,6 +198,7 @@ pub enum Error {
     Proposal(String),
     Logbook(String),
     Document(String),
+    Step(String),
     Notebook(String),
     BadName(String),
     NotApproved,
@@ -235,7 +236,7 @@ impl fmt::Display for Error {
                     "`{x}` changed outside while you were editing it. It wasn't touched."
                 )
             }
-            Self::Move(x) | Self::Prepare(x) | Self::Proposal(x) | Self::Logbook(x) | Self::Document(x) => x.clone(),
+            Self::Move(x) | Self::Prepare(x) | Self::Proposal(x) | Self::Logbook(x) | Self::Document(x) | Self::Step(x) => x.clone(),
             Self::Invalid(list) => list.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
         };
         f.write_str(&text)

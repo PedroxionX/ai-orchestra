@@ -1,9 +1,13 @@
 //! What was made with Spec Kit: its specs, how far each one is and what comes next. Everything comes from its files and
 //! nothing is written. What the files don't say is left unsaid.
 
+mod prepare;
+
+pub use prepare::{CommandForm, PreparedStep, StepChoice, StepRequest, prepare};
+
 use crate::claude::{self, Permissions, When};
 use crate::config::pattern;
-use crate::language::say;
+use crate::language::{say, spoken};
 use crate::links;
 use crate::model::Error;
 use crate::paths;
@@ -34,6 +38,17 @@ struct Settings {
     templates: String,
     #[serde(rename = "duda")]
     doubt: String,
+    #[serde(rename = "agente")]
+    agent: String,
+    /// The first one that is there.
+    #[serde(rename = "agente_en")]
+    agent_key: Vec<String>,
+    #[serde(rename = "agente_ajustes")]
+    agent_settings: String,
+    #[serde(rename = "agente_separador")]
+    separator_key: String,
+    #[serde(rename = "formas")]
+    forms: Vec<prepare::Form>,
     #[serde(rename = "documentos")]
     documents: Documents,
 }
@@ -74,6 +89,10 @@ static SETTINGS: LazyLock<Settings> = LazyLock::new(|| {
 pub struct SpecsView {
     /// One for each folder prepared with Spec Kit. None if the project doesn't use it.
     pub kits: Vec<SpecKit>,
+    /// The ones to choose from, in order.
+    pub steps: Vec<StepChoice>,
+    /// The ways that agents write a command.
+    pub forms: Vec<CommandForm>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -82,6 +101,8 @@ pub struct SpecKit {
     /// The project's root is the empty string.
     pub folder: String,
     pub constitution: Option<SpecDocument>,
+    /// How its agent writes the commands. `None` if it isn't known.
+    pub form: Option<String>,
     /// By how far they are, and then by folder.
     pub specs: Vec<Spec>,
     /// Next to the specs, but of none of them.
@@ -124,14 +145,17 @@ pub enum SpecStage {
     Finished,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+/// The commands of Spec Kit that take the work forward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SpecStep {
+    Constitution,
     Specify,
     Clarify,
     Plan,
     Tasks,
+    Analyze,
     Implement,
     Converge,
 }
@@ -234,22 +258,9 @@ impl SpecRole {
     }
 }
 
-impl SpecStep {
-    fn name(self) -> String {
-        match self {
-            SpecStep::Specify => say!("Escribir la spec", "Write the spec"),
-            SpecStep::Clarify => say!("Aclarar las dudas", "Clear up the doubts"),
-            SpecStep::Plan => say!("Hacer el plan", "Make the plan"),
-            SpecStep::Tasks => say!("Dividir en tareas", "Split it into tasks"),
-            SpecStep::Implement => say!("Seguir con las tareas", "Go on with the tasks"),
-            SpecStep::Converge => say!("Comprobar contra el código", "Check it against the code"),
-        }
-    }
-}
-
 /// The project as it is now: what Git ignores also counts, and the texts are read again.
 pub fn view(p: &Project) -> SpecsView {
-    SpecsView { kits: kits(p).iter().map(|k| kit(p, k)).collect() }
+    SpecsView { kits: kits(p).iter().map(|k| kit(p, k)).collect(), steps: prepare::choices(), forms: prepare::forms() }
 }
 
 /// The guides an agent gets when it starts next to the specs and works on what this one names.
@@ -385,7 +396,7 @@ fn kit(p: &Project, kit: &str) -> SpecKit {
         let state = read(p, kit, &path, &SETTINGS.documents.constitution).0;
         SpecDocument { path, role: None, state, modified: modified(&m) }
     });
-    SpecKit { folder: kit.into(), constitution, specs, loose }
+    SpecKit { folder: kit.into(), constitution, form: prepare::form_of(p, kit), specs, loose }
 }
 
 fn spec(p: &Project, kit: &str, folder: &str, files: &[(&String, u64)], active: bool) -> Spec {
@@ -427,7 +438,7 @@ fn spec(p: &Project, kit: &str, folder: &str, files: &[(&String, u64)], active: 
         active,
         stage,
         step,
-        step_name: step.map_or_else(|| say!("No se sabe qué sigue", "What comes next isn't known"), SpecStep::name),
+        step_name: step.map_or_else(|| say!("No se sabe qué sigue", "What comes next isn't known"), |s| s.name(spoken()).into()),
         reason,
         documents,
         doubts,

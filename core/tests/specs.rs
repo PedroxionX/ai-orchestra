@@ -1,7 +1,10 @@
 //! The specs of Spec Kit, as their files say.
 mod common;
 use app_core::claude::{Permissions, When};
-use app_core::specs::{DocumentState, Spec, SpecKit, SpecRole, SpecStage, SpecStep, SpecsView, guides, view};
+use app_core::notebook::{Notebooks, Origin, Prompt};
+use app_core::specs::{
+    DocumentState, PreparedStep, Spec, SpecKit, SpecRole, SpecStage, SpecStep, SpecsView, StepRequest, guides, prepare, view,
+};
 use app_core::{Project, watch};
 use common::*;
 use std::sync::mpsc::channel;
@@ -292,4 +295,147 @@ fn going_through_the_specs_changes_no_file() {
         }
     }
     assert_eq!(contents(d.path()), before);
+}
+
+fn step(p: &Project, spec: Option<&str>, step: SpecStep, change: impl FnOnce(&mut StepRequest)) -> Result<PreparedStep, String> {
+    let nowhere = tempfile::tempdir().unwrap();
+    let library = Notebooks::open(nowhere.path().join("nada"), None).library();
+    let mut asked = StepRequest { kit: String::new(), spec: spec.map(Into::into), step, ask: String::new(), pieces: vec![], agent: None };
+    change(&mut asked);
+    prepare(p, &library, &asked).map_err(|e| e.to_string())
+}
+
+fn text(made: Result<PreparedStep, String>) -> String {
+    let made = made.unwrap();
+    made.preview.text.unwrap_or_else(|| panic!("{:?}", made.preview.errors))
+}
+
+#[test]
+fn the_next_step_is_a_command_followed_by_what_the_agent_needs() {
+    let p = sample("taller-ronda");
+    let made = step(&p, Some("specs/004-turnos"), SpecStep::Plan, |a| a.pieces = vec!["limites".into(), "limites".into()]).unwrap();
+    assert_eq!((made.title.as_str(), made.command.as_str()), ("Hacer el plan: Turnos del taller", "/speckit-plan"));
+    let text = made.preview.text.clone().unwrap();
+    let start = "/speckit-plan <tarea>\nTrabaja en specs/004-turnos. Usa SPECIFY_FEATURE_DIRECTORY=specs/004-turnos, porque Spec Kit tiene activa otra.\n</tarea>\n\n<restricciones pieza=\"limites\">\n";
+    assert!(text.starts_with(start) && text.ends_with("</restricciones>\n") && text.matches("<restricciones").count() == 1, "{text}");
+    let plain = made.preview.plain.clone().unwrap();
+    assert!(plain.starts_with("/speckit-plan Trabaja en specs/004-turnos. Usa") && !plain.contains('<'), "{plain}");
+
+    // The active one needs no more explanation.
+    let active = text_of_active(&p);
+    assert_eq!(active, "/speckit-implement <tarea>\nTrabaja en specs/002-avisos-de-entrega.\n</tarea>\n");
+
+    // Saved in the notebook, it still gives the same.
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().join("cuaderno"), None);
+    let name = n.create_prompt(Origin::Personal, &made.title, Some(&made.command), &made.body).unwrap();
+    let saved = std::fs::read_to_string(d.path().join(format!("cuaderno/prompts/{name}.md"))).unwrap();
+    assert_eq!(Prompt::parse(&saved).unwrap().assemble(&n.library()).unwrap().text, text);
+}
+
+fn text_of_active(p: &Project) -> String {
+    text(step(p, Some("specs/002-avisos-de-entrega"), SpecStep::Implement, |_| {}))
+}
+
+#[test]
+fn says_which_spec_when_spec_kit_would_not_know() {
+    let d = temp_project(&[
+        (".specify/integration.json", r#"{"integration": "claude"}"#),
+        ("specs/001 a/spec.md", "# A\n"),
+        ("specs/002-b/checklists/x.md", "x"),
+        ("specs/002-b/plan.md", "# B\n"),
+        ("web/.specify/integration.json", r#"{"default_integration": "claude"}"#),
+        ("web/.specify/feature.json", r#"{"feature_directory": "specs/001-w"}"#),
+        ("web/specs/001-w/spec.md", "# W\n"),
+        ("web/specs/002-v/spec.md", "# V\n"),
+    ]);
+    let p = open(&d);
+    assert_eq!(
+        text(step(&p, Some("specs/001 a"), SpecStep::Plan, |_| {})),
+        "/speckit-plan <tarea>\nTrabaja en specs/001 a. Usa SPECIFY_FEATURE_DIRECTORY=\"specs/001 a\", porque Spec Kit no tiene ninguna activa.\n</tarea>\n"
+    );
+    // Its paths start where Spec Kit is.
+    assert_eq!(
+        text(step(&p, Some("web/specs/001-w"), SpecStep::Plan, |a| a.kit = "web".into())),
+        "/speckit-plan <tarea>\nColócate en la carpeta web, donde está Spec Kit. Trabaja en specs/001-w.\n</tarea>\n"
+    );
+    assert!(text(step(&p, Some("web/specs/002-v"), SpecStep::Plan, |a| a.kit = "web".into())).contains("DIRECTORY=specs/002-v, porque"));
+    // A folder that is already there gets its spec, instead of another folder.
+    let made = step(&p, Some("specs/002-b"), SpecStep::Specify, |a| a.ask = "Que avise.".into());
+    assert_eq!(
+        text(made),
+        "/speckit-specify <tarea>\nTrabaja en specs/002-b. Usa SPECIFY_FEATURE_DIRECTORY=specs/002-b, para no crear otra carpeta.\n\nQue avise.\n</tarea>\n"
+    );
+    assert_eq!(step(&p, Some("specs/001 a"), SpecStep::Specify, |a| a.ask = "x".into()).unwrap_err(), "Esa spec ya está escrita.");
+    assert!(step(&p, Some("specs/no"), SpecStep::Plan, |_| {}).is_err());
+    assert_eq!(step(&p, None, SpecStep::Plan, |_| {}).unwrap_err(), "Ese paso necesita una spec.");
+}
+
+#[test]
+fn a_new_spec_starts_from_what_the_person_wants() {
+    let p = sample("taller-ronda");
+    let ask = "Que el mostrador vea qué bicicletas llevan más de una semana sin recogerse.\n\nSin tocar los avisos.";
+    let made = step(&p, None, SpecStep::Specify, |a| a.ask = format!("\n{ask}\n")).unwrap();
+    assert_eq!(made.preview.text.unwrap(), format!("/speckit-specify <tarea>\n{ask}\n</tarea>\n"));
+    assert_eq!(made.title, "Escribir la spec: Que el mostrador vea qué bicicletas llevan más de…");
+    let nothing = step(&p, None, SpecStep::Specify, |a| a.pieces = vec!["limites".into()]).unwrap().preview;
+    assert_eq!((nothing.text, nothing.errors[0].message.as_str()), (None, "Falta decir qué quieres construir."));
+    // The command alone is enough when there is nothing to say.
+    assert_eq!(text(step(&p, None, SpecStep::Constitution, |_| {})), "/speckit-constitution\n");
+    assert!(
+        text(step(&p, None, SpecStep::Constitution, |a| a.pieces = vec!["limites".into()]))
+            .starts_with("/speckit-constitution <restricciones")
+    );
+
+    let open = step(&p, None, SpecStep::Specify, |a| (a.ask, a.pieces) = ("Así:\n```\nx".into(), vec!["limites".into()])).unwrap().preview;
+    assert!(open.text.is_none() && open.errors[0].message.contains("abierto un bloque"), "{open:?}");
+    let missing = step(&p, None, SpecStep::Constitution, |a| a.pieces = vec!["no-hay".into()]).unwrap().preview;
+    assert!(missing.text.is_none() && missing.blocks[0].errors[0].message.contains("No existe la pieza `no-hay`"), "{missing:?}");
+}
+
+#[test]
+fn each_agent_gets_the_command_as_it_writes_them() {
+    let form = |json: &str| {
+        let d = temp_project(&[(".specify/integration.json", json)]);
+        only(view(&open(&d))).form
+    };
+    for (json, start) in [
+        (r#"{"default_integration": "claude", "installed_integrations": ["claude", "codex"]}"#, Some("/speckit-")),
+        (r#"{"default_integration": "codex"}"#, Some("$speckit-")),
+        (r#"{"default_integration": "kimi"}"#, Some("/skill:speckit-")),
+        (r#"{"integration": "gemini"}"#, Some("/speckit.")),
+        // Spec Kit says which sign it used: the same agent may have two.
+        (r#"{"default_integration": "bob", "integration_settings": {"bob": {"invoke_separator": "."}}}"#, Some("/speckit.")),
+        (r#"{"default_integration": "generic", "integration_settings": {"generic": {"invoke_separator": "-"}}}"#, Some("/speckit-")),
+        (r#"{"default_integration": "claude", "integration_settings": {"claude": {"invoke_separator": "; rm"}}}"#, Some("/speckit-")),
+        (r#"{"default_integration": "otro"}"#, None),
+        ("no es json", None),
+    ] {
+        assert_eq!(form(json).as_deref(), start, "{json}");
+    }
+
+    let d = temp_project(&[(".specify/x", ""), ("specs/001-a/spec.md", "# A\n")]);
+    let p = open(&d);
+    let plan = |agent: Option<&str>| step(&p, Some("specs/001-a"), SpecStep::Plan, |a| a.agent = agent.map(Into::into)).map(|m| m.command);
+    assert!(plan(None).unwrap_err().contains("Escoge cómo escribe los comandos"));
+    assert_eq!(plan(Some("codex")).unwrap(), "$speckit-plan");
+    assert_eq!(plan(Some("/speckit.")).unwrap(), "/speckit.plan");
+    assert!(plan(Some("otro")).is_err());
+}
+
+#[test]
+fn what_is_prepared_goes_in_the_language_of_the_project() {
+    let d = temp_project(&[
+        (".ai-orchestra/ajustes.toml", "formato = 1\nidioma = \"en\"\n"),
+        (".specify/integration.json", r#"{"default_integration": "claude"}"#),
+        ("specs/001-a/spec.md", "# A\n"),
+    ]);
+    let made = step(&open(&d), Some("specs/001-a"), SpecStep::Plan, |_| {}).unwrap();
+    assert_eq!(made.title, "Make the plan: A");
+    assert!(
+        made.preview
+            .text
+            .unwrap()
+            .contains("Work on specs/001-a. Use SPECIFY_FEATURE_DIRECTORY=specs/001-a, because Spec Kit has none active.")
+    );
 }

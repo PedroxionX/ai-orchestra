@@ -15,6 +15,75 @@ plantillas = "templates"
 # Así empieza una duda por aclarar. Termina en su `]`.
 duda = "[NEEDS CLARIFICATION:"
 
+# Qué agente usa Spec Kit y con qué signo separa sus comandos. Lo segundo solo está si Spec Kit lo anotó.
+agente = "integration.json"
+agente_en = ["default_integration", "integration"]
+agente_ajustes = "integration_settings"
+agente_separador = "invoke_separator"
+
+# Cómo se escribe un comando según el agente: lo que va antes del nombre del paso. El último signo es el separador.
+[[formas]]
+empieza = "/speckit-"
+agentes = [
+  ["claude", "Claude Code"],
+  ["copilot", "GitHub Copilot"],
+  ["cursor-agent", "Cursor"],
+  ["agy", "Antigravity"],
+  ["alquimia", "Alquimia AI"],
+  ["bob", "IBM Bob"],
+  ["cline", "Cline"],
+  ["devin", "Devin"],
+  ["docker-agent", "Docker Agent"],
+  ["droid", "Factory Droid"],
+  ["dsh", "DeepSeek Harness"],
+  ["forge", "Forge"],
+  ["grok", "Grok Build"],
+  ["hermes", "Hermes Agent"],
+  ["junie", "Junie"],
+  ["lingma", "Lingma"],
+  ["mcode", "MiniMax Code"],
+  ["muse", "Muse Code"],
+  ["qodercli", "Qoder CLI"],
+  ["rovodev", "RovoDev"],
+  ["trae", "Trae"],
+  ["vibe", "Mistral Vibe"],
+  ["zed", "Zed"],
+]
+
+[[formas]]
+empieza = "/speckit."
+agentes = [
+  ["gemini", "Gemini CLI"],
+  ["amp", "Amp"],
+  ["auggie", "Auggie CLI"],
+  ["codebuddy", "CodeBuddy"],
+  ["firebender", "Firebender"],
+  ["generic", "Otro agente"],
+  ["goose", "Goose"],
+  ["kilocode", "Kilo Code"],
+  ["kiro-cli", "Kiro CLI"],
+  ["omp", "Oh My Pi"],
+  ["opencode", "opencode"],
+  ["pi", "Pi"],
+  ["qwen", "Qwen Code"],
+  ["shai", "SHAI"],
+  ["tabnine", "Tabnine CLI"],
+]
+
+[[formas]]
+empieza = "$speckit-"
+agentes = [
+  ["codex", "Codex"],
+  ["command-code", "Command Code"],
+  ["zcode", "ZCode"],
+]
+
+[[formas]]
+empieza = "/skill:speckit-"
+agentes = [
+  ["kimi", "Kimi Code"],
+]
+
 # `sin_llenar`: si están todas, el documento sigue siendo la plantilla.
 # `titulos`: lo que va antes del nombre en el título.
 [documentos.spec]

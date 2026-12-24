@@ -32,7 +32,7 @@ Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a m
 - **Armar prompts con piezas.** Límites, entregas o condiciones que se escriben una vez y se ajustan en cada encargo.
 - **Recibir propuestas de un agente.** Propone cambios a piezas, prompts o al índice; tú los comparas y decides.
 - **Ver sus mockups.** Lo que diseña un agente se abre dentro de la aplicación, tal como lo hizo, aislado y sin internet.
-- **Seguir sus specs.** Si el proyecto usa [Spec Kit](https://github.com/github/spec-kit), se ve cada spec, cuánto va y qué sigue. Se apaga en Ajustes.
+- **Seguir sus specs.** Si el proyecto usa [Spec Kit](https://github.com/github/spec-kit), se ve cada spec, cuánto va y qué sigue, y se prepara el siguiente paso como prompt para tu agente. Se apaga en Ajustes.
 - **Preparar un proyecto.** Una guía de entrada y un índice que le dicen a un agente dónde trabajar.
 - **Ver la arquitectura.** Un diagrama que escribe tu agente; la aplicación lo dibuja y avisa si una de sus fuentes cambió.
 

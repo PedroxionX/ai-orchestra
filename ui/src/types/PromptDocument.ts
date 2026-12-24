@@ -3,4 +3,4 @@
 /**
  * A prompt open for editing. The header stays in the file; only its title is shown.
  */
-export type PromptDocument = { title: string, body: string, hash: string, };
+export type PromptDocument = { title: string, command: string | null, body: string, hash: string, };

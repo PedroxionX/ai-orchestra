@@ -55,7 +55,7 @@ impl From<&Notebooks> for NotebookView {
         let prompts = n.prompts().into_iter().map(|s| {
             // One with mistakes in its text still has a title.
             let doc = n.prompt(s.origin, &s.name).ok();
-            let result = doc.as_ref().map(|d| super::preview(&d.body, &library));
+            let result = doc.as_ref().map(|d| super::preview(d.command.as_deref(), &d.body, &library));
             PromptView {
                 title: doc.map_or_else(|| s.name.clone(), |d| d.title),
                 name: s.name,

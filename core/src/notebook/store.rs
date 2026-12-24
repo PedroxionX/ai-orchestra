@@ -77,6 +77,7 @@ pub struct Document {
 #[ts(export)]
 pub struct PromptDocument {
     pub title: String,
+    pub command: Option<String>,
     pub body: String,
     pub hash: String,
 }
@@ -211,16 +212,27 @@ impl Notebooks {
         // The body may still have mistakes: they are fixed while editing.
         let text = source::clean(&text);
         let (header, body) = source::split(&text).map_err(Error::Invalid)?;
-        let title = Prompt::parse(&format!("+++\n{header}\n+++\n")).map_err(Error::Invalid)?.title;
-        Ok(PromptDocument { title, body: body.trim_start_matches('\n').into(), hash })
+        let Prompt { title, command, .. } = Prompt::parse(&format!("+++\n{header}\n+++\n")).map_err(Error::Invalid)?;
+        Ok(PromptDocument { title, command, body: body.trim_start_matches('\n').into(), hash })
     }
 
-    /// Creates an empty prompt and returns its name, which comes from the title.
-    pub fn create_prompt(&self, origin: Origin, title: &str) -> Result<String, Error> {
+    /// Creates a prompt and returns its name, which comes from the title.
+    pub fn create_prompt(&self, origin: Origin, title: &str, command: Option<&str>, body: &str) -> Result<String, Error> {
+        let mut header = toml_edit::DocumentMut::new();
+        header["formato"] = toml_edit::value(FORMAT);
+        // Here, so the command goes after it.
+        header["titulo"] = toml_edit::value("");
+        if let Some(c) = command {
+            header["comando"] = toml_edit::value(c);
+        }
+        let text = prompt_text(&header.to_string(), title, body)?;
+        if command.is_some() {
+            Prompt::parse(&text).map_err(Error::Invalid)?;
+        }
         let base = name_from(title);
         for n in 1.. {
             let name = if n == 1 { base.clone() } else { format!("{base}-{n}") };
-            match self.save(origin, Kind::Prompt, &name, &prompt_text(&format!("formato = {FORMAT}\n"), title, "")?, None) {
+            match self.save(origin, Kind::Prompt, &name, &text, None) {
                 Err(Error::Exists(_)) => {}
                 other => return other.map(|_| name),
             }
