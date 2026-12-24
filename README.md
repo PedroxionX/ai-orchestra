@@ -1,0 +1,142 @@
+<div align="center">
+
+# AI Orchestra
+
+**Mira qué contexto recibe un agente de IA en tu proyecto y arma prompts con piezas reutilizables.**
+
+[![Versión](https://img.shields.io/github/v/release/PedroxionX/ai-orchestra?label=versi%C3%B3n&color=00756f)](https://github.com/PedroxionX/ai-orchestra/releases)
+[![Licencia](https://img.shields.io/badge/licencia-Apache%202.0-00756f)](LICENSE)
+![Sistema](https://img.shields.io/badge/sistema-Linux-00756f)
+
+[Instalar](#instalar) · [Primeros pasos](#primeros-pasos) · [Comando](#el-comando) · [Desarrollo](#desarrollo) · [Versiones](VERSIONADO.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/explorador-oscuro.png">
+  <img src="docs/imagenes/explorador-claro.png" alt="Un proyecto en el lienzo: sus archivos conectados y, a la derecha, las instrucciones que recibe un agente, en orden, y los problemas encontrados">
+</picture>
+
+</div>
+
+Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por el proyecto: `CLAUDE.md`, `AGENTS.md`, reglas por carpeta. Es difícil saber cuáles lee, en qué orden y cuáles ignora. AI Orchestra lo muestra, avisa de lo que está roto y te ayuda a escribir mejores encargos.
+
+Todo ocurre en tu computadora. La aplicación **no ejecuta agentes, no llama a modelos de IA y no manda nada a internet**.
+
+> [!NOTE]
+> Es una versión temprana. Está probada solo en Linux (Fedora, x86_64) y la aplicación está en español.
+
+## Qué puedes hacer
+
+- **Ver el contexto real.** Qué instrucciones recibe Claude Code en cada carpeta, en qué orden y cuáles entran después.
+- **Encontrar problemas.** Enlaces rotos, guías que nadie menciona o que el agente ignora, con la línea y cómo resolverlo.
+- **Recorrer el proyecto.** Archivos y conexiones en un lienzo, con la estructura del código en quince lenguajes.
+- **Armar prompts con piezas.** Límites, entregas o condiciones que se escriben una vez y se ajustan en cada encargo.
+- **Recibir propuestas de un agente.** Propone cambios a piezas, prompts o al índice; tú los comparas y decides.
+- **Preparar un proyecto.** Una guía de entrada y un índice que le dicen a un agente dónde trabajar.
+- **Ver la arquitectura.** Un diagrama que escribe tu agente; la aplicación lo dibuja y avisa si una de sus fuentes cambió.
+
+| Cuaderno | Arquitectura |
+|---|---|
+| ![Un prompt armado con piezas y, al lado, el texto que recibe el agente](docs/imagenes/cuaderno.png) | ![Diagrama de las partes de un proyecto, con sus tecnologías](docs/imagenes/arquitectura.png) |
+
+## Instalar
+
+En Linux x86_64, descarga el archivo `.tar.gz` de la [última versión](https://github.com/PedroxionX/ai-orchestra/releases) y, en la carpeta donde quedó:
+
+```sh
+tar -xzf ai-orchestra-*.tar.gz
+cd ai-orchestra-*/
+./instalar.sh
+```
+
+Se instala en tu carpeta de usuario, sin contraseña, y no necesita Rust ni Node. Pide glibc 2.34 o más nueva y, para la ventana, WebKitGTK 4.1; si falta, el instalador te dice cómo agregarlo.
+
+Para quitarlo: `./instalar.sh --quitar`. Tus prompts y piezas se quedan.
+
+En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
+
+## Primeros pasos
+
+1. Abre **AI Orchestra** desde el menú de aplicaciones, o con `ai-orchestra-ventana`.
+2. Elige la carpeta de un proyecto. Se abre en solo lectura.
+3. A la derecha verás lo que recibe un agente y los problemas encontrados.
+4. En **Cuaderno**, escribe tu encargo, agrega piezas y copia el resultado para tu agente.
+
+¿No tienes un proyecto a la mano? Clona este repositorio y abre `examples/central-reservas-mirador`. Sus errores son a propósito.
+
+## El comando
+
+`ai-orchestra` hace casi todo lo mismo desde la terminal, para ti y para los agentes. Estos son los más usados; `ai-orchestra ayuda` muestra todos.
+
+| Orden | Qué hace |
+|---|---|
+| `ai-orchestra mapa` | Qué hay en una carpeta y qué instrucciones recibe ahí un agente |
+| `ai-orchestra init` | Prepara el proyecto, si aceptas lo que te muestra |
+| `ai-orchestra piezas` | Las piezas que hay y sus opciones |
+| `ai-orchestra armar prompt.md` | El texto final de un prompt |
+| `ai-orchestra proponer pieza.md --motivo "…"` | Deja un cambio en la bandeja para que una persona decida |
+| `ai-orchestra estructura archivo` | Lo que declara un archivo de código, con su línea |
+
+Un prompt es un archivo Markdown con bloques de pieza:
+
+````markdown
++++
+formato = 1
+titulo = "Ordenar la página de inicio"
++++
+
+Ordena la página de inicio.
+
+```pieza limites
+no_tocar = ["el menú"]
+```
+````
+
+Cómo usar, diseñar y proponer piezas: [guía del cuaderno](.ai-orchestra/cuaderno/CUADERNO.md).
+
+## Privacidad y seguridad
+
+- Nada se escribe en un proyecto sin que lo apruebes, y antes ves qué cambia.
+- Los archivos con secretos, como `.env` o llaves, no se leen ni se muestran.
+- El contenido de un proyecto se muestra como texto: no se ejecuta su código ni se cargan imágenes remotas.
+- Las instrucciones de fuera del proyecto, como `~/.claude/CLAUDE.md`, se leen solo si das permiso.
+
+## Desarrollo
+
+Hacen falta Rust, Node con npm y las bibliotecas de desarrollo de WebKitGTK 4.1. Se ha compilado con Rust 1.100 y Node 26; no se han probado versiones anteriores.
+
+```sh
+git clone https://github.com/PedroxionX/ai-orchestra.git
+cd ai-orchestra
+./run.sh
+```
+
+Pruebas:
+
+```sh
+cargo test
+cd ui && npm test
+```
+
+| Carpeta | Qué contiene |
+|---|---|
+| `core/` | El núcleo, en Rust: todas las reglas |
+| `desktop/` | La ventana, con Tauri 2 |
+| `cli/` | El comando `ai-orchestra` |
+| `ui/` | La pantalla, con React y TypeScript |
+| `config/` | Tipos de archivo, lenguajes y tecnologías que se reconocen |
+| `pieces/` | Las piezas iniciales |
+| `examples/` | Proyectos inventados para las pruebas |
+
+Para saber más: [diseño técnico](docs/diseno.md), [reglas y decisiones](REGLAS.md) y [bitácora](BITACORA.md) de cómo se ha construido con agentes.
+
+## Contribuir
+
+Los errores y las ideas van en [Issues](https://github.com/PedroxionX/ai-orchestra/issues). Si es un error, di qué versión usas (está en el nombre del archivo que descargaste), tu sistema y cómo repetirlo, sin incluir secretos.
+
+Para cambiar código, abre primero un issue y lee [REGLAS.md](REGLAS.md). El código va en inglés; los textos y documentos, en español. Las pruebas tienen que pasar.
+
+Lo que falta: probar en Windows y Mac, y la versión web.
+
+## Licencia
+
+[Apache 2.0](LICENSE). Puedes usarla, cambiarla y compartirla conservando los avisos.

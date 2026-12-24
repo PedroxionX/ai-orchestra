@@ -4,6 +4,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 
 - Antes de cambiar algo, lee [REGLAS.md](REGLAS.md): decisiones tomadas y forma de trabajar.
 - Al terminar un encargo, agrega una fila a [BITACORA.md](BITACORA.md).
+- Al terminar un encargo, propón si sube la versión y espera la respuesta. Las reglas están en [VERSIONADO.md](VERSIONADO.md).
 - La referencia visual es el mockup aprobado. Está en la etiqueta `mockup-aprobado`; para abrirlo: `git show mockup-aprobado:mockups/combinado.html > /tmp/mockup.html`.
 - Lo nuevo de piezas, índice y preparar el proyecto está en la etiqueta `mockup-piezas-aprobado`: `git show mockup-piezas-aprobado:mockups/piezas-e-indice.html > /tmp/mockup.html`.
 - El de la bitácora está en la etiqueta `mockup-bitacora-aprobado`: `git show mockup-bitacora-aprobado:mockups/bitacora.html > /tmp/mockup.html`.

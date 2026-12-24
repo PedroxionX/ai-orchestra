@@ -2,17 +2,11 @@
 
 **Probado solo en Linux (Fedora, x86_64). En Windows y Mac está preparado, pero nadie lo ha compilado ni abierto ahí.**
 
-Todavía no hay una versión publicada para descargar: el instalador se arma desde este repositorio.
+El instalador para Linux se descarga de [Releases](https://github.com/PedroxionX/ai-orchestra/releases). Para Windows y Mac todavía no hay: se compila desde este repositorio.
 
 ## Linux
 
-Armar el instalador, en una computadora con Rust, Node y las bibliotecas de desarrollo de WebKitGTK 4.1:
-
-```sh
-installer/linux/pack.sh
-```
-
-Queda en `target/instalador/ai-orchestra-<versión>-linux-<procesador>.tar.gz`. Instalarlo no pide Node, Rust ni contraseña:
+Con el archivo `ai-orchestra-<versión>-linux-<procesador>.tar.gz` descargado. No pide Node, Rust ni contraseña:
 
 ```sh
 tar -xzf ai-orchestra-*.tar.gz
@@ -29,7 +23,17 @@ cd ai-orchestra-*/
 - **Actualizar:** se ejecuta `./instalar.sh` de la versión nueva.
 - **Quitar:** `./instalar.sh --quitar`. Tus prompts y piezas se quedan.
 - **Requisitos:** glibc 2.34 o más nueva (Ubuntu 22.04, Debian 12, Fedora 35 en adelante). La ventana usa además WebKitGTK 4.1; si falta, el instalador dice cómo agregarlo. El comando funciona sin él.
-- El instalador sirve para el mismo tipo de procesador en el que se armó.
+- El instalador sirve para el mismo tipo de procesador en el que se armó. El publicado es para x86_64.
+
+### Armar el instalador
+
+En una computadora con Rust, Node y las bibliotecas de desarrollo de WebKitGTK 4.1:
+
+```sh
+installer/linux/pack.sh
+```
+
+Queda en `target/instalador/`.
 
 ## Windows y Mac, sin probar
 
