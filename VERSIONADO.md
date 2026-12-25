@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.4.0**, del 2026-12-24.
+**Versión actual: 0.5.0**, del 2026-12-25.
 
 ## Cómo se numera
 
@@ -20,6 +20,12 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.5.0 (2026-12-25)
+
+- **Soltar archivos:** arrastra un archivo de texto de tu computadora y suéltalo en un prompt, en una pieza, en un `.md` que estés editando o en «Lee antes» del índice. En el Cuaderno queda como un bloque aparte, marcado como externo, y «Descomprimir» lo vuelve texto. Los que pueden tener secretos no entran. Probado solo en Linux.
+- **Comentar las specs:** se comenta cualquier línea de un documento, y con esos comentarios se arma un prompt para corregirlo. En la terminal, `ai-orchestra specs 002 --fix spec.md`.
+- **Una versión anterior no reconoce los archivos de un prompt:** lo abre, pero los trata como código escrito por ti.
 
 ### 0.4.0 (2026-12-24)
 
