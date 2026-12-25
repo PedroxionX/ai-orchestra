@@ -3,14 +3,15 @@
    Cada prueba dice qué salió en cada corrida: p pasó, f falló, s se saltó. */
 const R = "servicios/reservas", T = "servicios/tarifas", W = "web";
 const ORDEN = { [R]: "./gradlew test", [T]: "pytest", [W]: "npm test", scripts: "" };
-const SALE = { [R]: "el XML que deja Gradle", [T]: "la salida de pytest", [W]: "la salida de Node" };
+const SALE = { [R]: "el XML que deja Gradle", [T]: "el XML que deja pytest", [W]: "el XML que deja Node" };
 
 const CORRIDAS = [
   { id: 0, day: "Ayer", time: "16:10", date: "2026-12-24", folder: R, changed: ["ReservaServiceTest.java"] },
   { id: 1, day: "Ayer", time: "16:24", date: "2026-12-24", folder: R, changed: ["ReservaService.java"] },
   { id: 2, day: "Ayer", time: "16:52", date: "2026-12-24", folder: T, changed: [] },
   { id: 3, day: "Ayer", time: "17:08", date: "2026-12-24", folder: W, changed: [] },
-  { id: 4, day: "Hoy", time: "9:05", date: "2026-12-25", folder: R, changed: ["ReservaService.java", "ReservaServiceTest.java"] },
+  { id: 3.5, day: "Hoy", time: "8:57", date: "2026-12-25", folder: R, changed: ["ReservaServiceTest.java"], broken: "ReservaServiceTest.java:31: error: cannot find symbol\n    assertEquals(1, r.nochesCobradas());\n                     ^\n  symbol: method nochesCobradas()" },
+  { id: 4, day: "Hoy", time: "9:05", date: "2026-12-25", folder: R, changed: ["ReservaService.java"] },
   { id: 5, day: "Hoy", time: "9:21", date: "2026-12-25", folder: R, changed: ["PoliticaDeCancelacion.java"] },
   { id: 6, day: "Hoy", time: "9:48", date: "2026-12-25", folder: T, changed: ["test_calculadora_de_tarifas.py"] },
   { id: 7, day: "Hoy", time: "10:02", date: "2026-12-25", folder: W, changed: ["disponibilidad.test.ts"] },
@@ -21,7 +22,7 @@ const ARCHIVOS = [
   { path: `${T}/test_calculadora_de_tarifas.py`, folder: T, lang: "Py", tone: "blue", covers: ["calculadora_de_tarifas.py"], tests: [
     { name: "test_cobra_por_noche", res: { 2: "p", 6: "p", 8: "f" }, line: 12, said: "E  assert 0.0 == 2400.0\nE   +  where 0.0 = calcular(3)", code: [[10, "def test_cobra_por_noche():"], [11, '    media = CalculadoraDeTarifas("media")'], [12, "    assert media.calcular(3) == 2400.0"]] },
     { name: "test_sube_30_por_ciento_en_temporada_alta", res: { 6: "f", 8: "f" }, line: 18, said: "E  assert 0.0 == 1040.0\nE   +  where 0.0 = calcular(1)", code: [[16, "def test_sube_30_por_ciento_en_temporada_alta():"], [17, '    alta = CalculadoraDeTarifas("alta")'], [18, "    assert alta.calcular(1) == 1040.0"]] },
-    { name: "test_redondea", res: { 2: "p", 6: "p", 8: "p" }, line: 5, code: [[4, "def test_redondea():"], [5, "    assert True"]] },
+    { name: "test_redondea", res: { 6: "p", 8: "p" }, line: 5, code: [[4, "def test_redondea():"], [5, "    assert True"]] },
     { name: "test_el_impuesto_va_al_final", res: { 2: "p", 6: "p", 8: "p" }, line: 23, code: [[22, "def test_el_impuesto_va_al_final():"], [23, "    assert CalculadoraDeTarifas.impuesto == 0.16"]] },
   ] },
   { path: `${W}/src/disponibilidad.test.ts`, folder: W, lang: "TS", tone: "blue", covers: ["disponibilidad.ts"], tests: [
@@ -58,7 +59,7 @@ const CAMBIOS = [
 const CAMBIADOS = { [T]: ["calculadora_de_tarifas.py", "modelos.py"], [R]: ["ReservaService.java"] };
 
 const PIEZAS = {
-  tdd: { purpose: "instrucciones", about: "Construir y depurar con pruebas primero", text: "Trabaja con pruebas primero, un cambio a la vez:\n1. Escribe una prueba que diga qué debe pasar. Córrela y comprueba que falla por eso, no por un error al escribirla.\n2. Haz lo mínimo para que pase, sin cambiar la prueba.\n3. Ordena el código sin cambiar lo que hace. Las pruebas siguen pasando.\n\nPara depurar, la primera prueba repite la falla. No corrijas nada antes de verla fallar.\nCada vez que corras las pruebas, deja el reporte con `ai-orchestra tests`." },
+  tdd: { purpose: "instrucciones", about: "Construir y depurar con pruebas primero", text: "Trabaja con pruebas primero, un cambio a la vez:\n1. Escribe una prueba que diga qué debe pasar. Córrela y comprueba que falla por eso, no por un error al escribirla.\n2. Haz lo mínimo para que pase, sin cambiar la prueba.\n3. Ordena el código sin cambiar lo que hace. Las pruebas siguen pasando.\n\nPara depurar, la primera prueba repite la falla. No corrijas nada antes de verla fallar.\nCada vez que corras las pruebas, guarda el reporte. `ai-orchestra tests` dice cómo." },
   sdd: { purpose: "instrucciones", about: "Construir y depurar con la spec por delante", text: "La spec manda. Antes de cambiar código, lee qué dice sobre esto.\n- Para construir, haz solo lo que la spec pide. Si falta algo, pregúntame y anótalo ahí primero.\n- Para depurar, compara lo que pasa con lo que dice la spec. Si el código no la cumple, corrige el código. Si la spec está mal o no lo dice, corrígela conmigo antes." },
   limites: { purpose: "restricciones", about: "Qué no se toca y qué hacer con las ideas extra", text: "Haz lo que pido y nada más. Si se te ocurre algo extra, proponlo aparte.\n\nSi dudas entre dos caminos, muéstrame ambos con su costo y tu recomendación." },
 };
@@ -66,6 +67,7 @@ const PIEZAS = {
 const ESCENAS = {
   fallas: ["Con fallas", "central-reservas-mirador"],
   bien: ["Todo pasa, con 322 pruebas", "ai-orchestra"],
+  primera: ["La primera vez que se corren", "central-reservas-mirador"],
   viejo: ["El reporte ya es viejo", "central-reservas-mirador"],
   falta: ["Sin reporte todavía", "central-reservas-mirador"],
   nada: ["Sin pruebas", "faro-de-niebla"],

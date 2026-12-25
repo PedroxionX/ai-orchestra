@@ -654,6 +654,148 @@ Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro car
 2. **La columna** (hecha): abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
 3. **Lo pendiente y volver** (hecha): los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador, donde cada pestaña recuerda los suyos al recargarla.
 
+### Pruebas y TDD
+
+**Por aprobar.** El mockup está en `mockups/pruebas/`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
+
+Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
+
+| Vista | Qué contesta | De dónde viene |
+|---|---|---|
+| **Corridas** | Qué falla, desde cuándo y qué cambió justo antes | Propuesta A |
+| **Código** | Qué archivo está cuidado, y cuál no tiene pruebas | Propuesta B |
+| **TDD** | Qué cambio sigue y en qué paso va. La lista muestra la historia de cada uno; al abrirlo, sus tres pasos | La lista es de la A y los pasos, de la B |
+
+- Entre Corridas y Código se conserva lo elegido, y el panel de la derecha es el mismo: qué pasó, desde cuándo y el texto listo para copiar.
+- Con una sola corrida por carpeta, la sección abre en Código, porque todavía no hay historia que ver. Después abre en la última vista que usaste.
+- Sale en los proyectos con código. Se apaga en Ajustes, como Specs; apagada, la pantalla no lee los reportes, y se conservan.
+
+**AI Orchestra no corre las pruebas.** Las corre el agente o la persona, y la aplicación lee el reporte que queda. También se pensó en una orden que las corriera y guardara el reporte en un solo paso. Sería más cómoda, pero la aplicación ejecutaría código del proyecto. Queda fuera.
+
+**De dónde sale un reporte**
+
+| Herramienta | Qué se hace | Comprobado |
+|---|---|---|
+| Gradle y Maven | Nada: dejan su XML en `build/test-results/` o `target/surefire-reports/` | En internet |
+| pytest y Vitest | Se corren con la opción que deja el XML | En internet |
+| Node | `NODE_OPTIONS=--test-reporter=junit` | Aquí, con las 94 pruebas de `ui/` |
+| `cargo test` | No deja ninguno: se lee lo que escribe en la terminal | Aquí |
+| Otra que deje un XML de JUnit | Se lee igual | |
+| Las demás | Se guarda la salida tal cual y se dice que no se entendió. No se adivina | |
+
+Son dos lectores: el XML de JUnit y el texto de `cargo test`. Con qué orden se corre cada herramienta y dónde deja su reporte va en `config/tecnologias.toml`, junto a la orden que ya está ahí. La persona y el agente nunca tienen que saberlo: el texto que se copia trae las órdenes exactas.
+
+```bash
+cd servicios/tarifas
+pytest --junitxml=../../.ai-orchestra/pruebas/nuevo.xml
+ai-orchestra tests --save
+```
+
+**Qué guarda cada corrida.** `ai-orchestra tests --save` escribe en `.ai-orchestra/pruebas/`, con un `.gitignore`, como ya hace `propose` con la bandeja. Si el proyecto no tiene cuaderno, va a la carpeta personal.
+
+- **Un `.md` para leer:** cuándo, con qué orden, sobre qué versión del código, qué archivos cambiaron desde la corrida anterior, cuántas pasaron y, de cada falla, dónde está y qué dijo la herramienta.
+- **Un `.json` con lo mismo**, que es el que lee la aplicación. Así, cambiar el `.md` a mano no altera lo que se ve.
+- **La huella de los archivos** de esa carpeta, solo la última. Con ella se sabe qué cambió entre dos corridas y si el reporte ya es viejo, aunque el proyecto no use Git.
+- Se conservan las últimas 100 corridas de cada carpeta. Al guardar otra, se borra la más antigua.
+- Lo que dice una herramienta puede traer datos privados. Por eso no se sube a Git, y al agente solo va el mensaje de la prueba que falla.
+
+**Qué quiere decir cada señal**
+
+| Señal | Cuándo sale |
+|---|---|
+| Se rompió | Falla, y en una corrida anterior pasaba |
+| Falla | Falla y nunca ha pasado. Es normal si todavía se construye |
+| Pasa | Pasó la última vez que se corrió |
+| Se salta | La herramienta la omitió. No cuenta como que pasa |
+| No compiló | La corrida entera: no se corrió ninguna prueba |
+| No se sabe | No hay reporte |
+
+Si el código cambió después de la última corrida, las señales se dicen en pasado: «Fallaba», «Pasaba».
+
+**El siguiente paso de un cambio.** Gana el primer renglón que se cumpla, y la pantalla dice la razón:
+
+| Lo que hay | Siguiente paso |
+|---|---|
+| No tiene prueba | Escribir la prueba. Si es una falla, una que la repita |
+| No hay reporte, o el código de su carpeta cambió después | Correr las pruebas |
+| La última corrida no compiló | Arreglar lo que no compila. No cuenta como que la prueba falló |
+| Su prueba falla | Hacer que pase |
+| Pasó desde la primera vez, y ya había corridas sin ella | Revisar la prueba: puede no estar comprobando nada |
+| Pasa, y no se sabe si antes falló | Ordenar el código, y lo dice |
+| Falló y después pasó | Ordenar el código |
+| La persona dijo «Así se queda» | Terminado. Si vuelve a fallar, sale en «Se rompió» |
+
+**Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en tu carpeta personal, en `cambios/`, un archivo por proyecto, como los comentarios de las specs. Para unir un cambio con su prueba, el texto termina con `ai-orchestra tests --save --change 7`: la prueba que no estaba en la corrida anterior es la suya. Si no aparece ninguna, o hay varias, la pantalla pide escogerla.
+
+**Qué prueba cuida cada archivo.** Se usa la relación «Lo prueba» que el explorador ya calcula, por nombre y por lo que importa. En Rust cuentan también las pruebas escritas dentro del archivo. Si no encuentra ninguna, dice «Ninguna prueba lo nombra», no que falte: otra puede usarlo sin decirlo. Las pruebas que no se pueden unir a un archivo salen en su propio grupo.
+
+**Casos raros**
+
+| Caso | Qué pasa |
+|---|---|
+| Hay un XML más nuevo que la última corrida guardada | Sale como última columna, «Sin guardar». Así se ve aunque al agente se le olvide guardarlo. |
+| El XML es de antes del último cambio en el código | Se guarda, y se dice que ya es viejo. |
+| Se corrió solo una parte | Las demás quedan en blanco en esa columna, con lo último que se supo de ellas. |
+| Falló y pasó sin que cambiara ningún archivo | Lo dice: puede ser una prueba que falla a veces. |
+| Dos pruebas con el mismo nombre | Se distinguen por su archivo. |
+| Una prueba cambió de nombre | Es otra. Si era de un cambio, se pide escogerla de nuevo. |
+| Varias herramientas en el proyecto | Cada columna dice de qué carpeta es. Las corridas se comparan solo con las de su carpeta. |
+| La salida de `cargo test` llega cortada, o con `-q` | Sin los nombres no se sabe cuál es cuál: se guarda la cuenta, y se dice. |
+| Dos agentes guardan a la vez | Cada corrida es su propio archivo; ninguna pisa a otra. |
+| Reportes en carpetas que Git ignora | Se buscan igual, solo donde dice la configuración. |
+| No hay pruebas, o se llaman de otra forma | Lo dice, y el texto pide al agente proponer cómo empezar. Los nombres se agregan en `ajustes.toml`. |
+| Un reporte enorme o mal hecho | Hay un límite de tamaño, y dice qué no pudo leer. Lo de adentro se muestra como texto, nunca se ejecuta. |
+
+**Las piezas.** `tdd` y `sdd` vienen con la aplicación y sirven en cualquier proyecto, también sin Spec Kit. `tdd` viene escogida en el texto de estas vistas, y se puede quitar. La sección Specs no cambia: ahí `sdd` sale en la lista de piezas, como cualquier otra.
+
+```text
+tdd
+Trabaja con pruebas primero, un cambio a la vez:
+1. Escribe una prueba que diga qué debe pasar. Córrela y comprueba que falla por eso, no por un error al escribirla.
+2. Haz lo mínimo para que pase, sin cambiar la prueba.
+3. Ordena el código sin cambiar lo que hace. Las pruebas siguen pasando.
+
+Para depurar, la primera prueba repite la falla. No corrijas nada antes de verla fallar.
+Cada vez que corras las pruebas, guarda el reporte. `ai-orchestra tests` dice cómo.
+
+sdd
+La spec manda. Antes de cambiar código, lee qué dice sobre esto.
+- Para construir, haz solo lo que la spec pide. Si falta algo, pregúntame y anótalo ahí primero.
+- Para depurar, compara lo que pasa con lo que dice la spec. Si el código no la cumple, corrige el código. Si la spec está mal o no lo dice, corrígela conmigo antes.
+```
+
+**En la terminal**, lo mismo que en la pantalla:
+
+```bash
+ai-orchestra tests                          # cómo salieron, desde cuándo falla cada una y cómo guardar otra corrida
+ai-orchestra tests cobra_por_noche --fix    # el texto para corregirla
+ai-orchestra tests --save [ruta]            # guarda la corrida que se acaba de hacer; con -, la lee de la entrada
+ai-orchestra tdd                            # los cambios y qué sigue en cada uno
+ai-orchestra tdd 7 --next --piece limites   # el texto del siguiente paso
+```
+
+Todas aceptan `--json`. `--save` escribe sin preguntar, igual que `propose`, y solo en su carpeta.
+
+**Dónde va cada cosa**
+
+| Parte | Nuevo | Se reutiliza |
+|---|---|---|
+| `core/` | `runs.rs`: leer, guardar y comparar corridas. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
+| `config/tecnologias.toml` | Cómo pedirle su reporte a cada herramienta y dónde lo deja | Las órdenes que ya están |
+| `pieces/` | `tdd.md` y `sdd.md` | |
+| `requests/` y `cli/` | Las corridas, los cambios y el ajuste. `tests` y `tdd` | Armar la vista previa y crear un prompt |
+| `ui/` | `ui/src/tests/` | El panel del texto y las piezas de Specs, y Ajustes |
+
+Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana. La terminal todavía no lo lleva.
+
+**Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
+
+1. **Reportes y piezas:** `ai-orchestra tests`, guardar corridas, el `.md`, y las piezas `tdd` y `sdd`. Se comprueba con las pruebas de este mismo repositorio, que usan `cargo test` y Node.
+2. **Corridas y Código:** las dos vistas, el panel, el texto para corregir y Ajustes.
+3. **TDD:** los cambios, sus pasos y `ai-orchestra tdd`.
+
+**Falta comprobar al construir:** Gradle, Maven, pytest y Vitest con corridas reales; aquí no están instalados. En Windows, la orden de Node se escribe distinto. **En teléfono** no se agrega nada en esta versión.
+
 ### Comando para agentes
 
 | Orden | Qué hace |
