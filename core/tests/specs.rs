@@ -314,7 +314,7 @@ fn text(made: Result<PreparedStep, String>) -> String {
 fn the_next_step_is_a_command_followed_by_what_the_agent_needs() {
     let p = sample("taller-ronda");
     let made = step(&p, Some("specs/004-turnos"), SpecStep::Plan, |a| a.pieces = vec!["limites".into(), "limites".into()]).unwrap();
-    assert_eq!((made.title.as_str(), made.command.as_str()), ("Hacer el plan: Turnos del taller", "/speckit-plan"));
+    assert_eq!((made.title.as_str(), made.command.as_deref()), ("Hacer el plan: Turnos del taller", Some("/speckit-plan")));
     let text = made.preview.text.clone().unwrap();
     let start = "/speckit-plan <tarea>\nTrabaja en specs/004-turnos. Usa SPECIFY_FEATURE_DIRECTORY=specs/004-turnos, porque Spec Kit tiene activa otra.\n</tarea>\n\n<restricciones pieza=\"limites\">\n";
     assert!(text.starts_with(start) && text.ends_with("</restricciones>\n") && text.matches("<restricciones").count() == 1, "{text}");
@@ -328,7 +328,7 @@ fn the_next_step_is_a_command_followed_by_what_the_agent_needs() {
     // Saved in the notebook, it still gives the same.
     let d = tempfile::tempdir().unwrap();
     let n = Notebooks::open(d.path().join("cuaderno"), None);
-    let name = n.create_prompt(Origin::Personal, &made.title, Some(&made.command), &made.body).unwrap();
+    let name = n.create_prompt(Origin::Personal, &made.title, made.command.as_deref(), &made.body).unwrap();
     let saved = std::fs::read_to_string(d.path().join(format!("cuaderno/prompts/{name}.md"))).unwrap();
     assert_eq!(Prompt::parse(&saved).unwrap().assemble(&n.library()).unwrap().text, text);
 }
@@ -418,8 +418,8 @@ fn each_agent_gets_the_command_as_it_writes_them() {
     let p = open(&d);
     let plan = |agent: Option<&str>| step(&p, Some("specs/001-a"), SpecStep::Plan, |a| a.agent = agent.map(Into::into)).map(|m| m.command);
     assert!(plan(None).unwrap_err().contains("Escoge cómo escribe los comandos"));
-    assert_eq!(plan(Some("codex")).unwrap(), "$speckit-plan");
-    assert_eq!(plan(Some("/speckit.")).unwrap(), "/speckit.plan");
+    assert_eq!(plan(Some("codex")).unwrap().unwrap(), "$speckit-plan");
+    assert_eq!(plan(Some("/speckit.")).unwrap().unwrap(), "/speckit.plan");
     assert!(plan(Some("otro")).is_err());
 }
 

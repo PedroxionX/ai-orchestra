@@ -14,7 +14,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
-use app_core::specs::{self, PreparedStep, SpecGuide, SpecsView, StepRequest};
+use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, fingerprint};
 use serde::Serialize;
@@ -246,6 +246,10 @@ requests! {
         specs(),
         spec_guides(folder),
         prepare_step(asked),
+        comments(),
+        add_comment(asked),
+        change_comment(id, change),
+        prepare_fix(asked),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -411,6 +415,29 @@ fn spec_guides(app: &Context, folder: String) -> Reply<Vec<SpecGuide>> {
 /// The next step of a spec, or another one, as a prompt. Nothing is saved.
 fn prepare_step(app: &Context, asked: StepRequest) -> Reply<PreparedStep> {
     specs::prepare(app.project()?, &app.notebooks()?.library(), &asked).map_err(text)
+}
+
+/// What the user said about the documents of the specs. It is saved in their folder, not in the project.
+fn comments(app: &Context) -> Reply<Vec<Comment>> {
+    let personal = app.personal();
+    specs::comments(app.project()?, personal.folder()).map_err(text)
+}
+
+fn add_comment(app: &Context, asked: NewComment) -> Reply<()> {
+    let personal = app.personal();
+    specs::add_comment(app.project()?, personal.folder(), &asked).map_err(text)
+}
+
+fn change_comment(app: &Context, id: String, change: CommentChange) -> Reply<()> {
+    let personal = app.personal();
+    specs::change_comment(app.project()?, personal.folder(), &id, &change).map_err(text)
+}
+
+/// A document to correct with its comments, as a prompt. Nothing is saved.
+fn prepare_fix(app: &Context, asked: FixRequest) -> Reply<PreparedStep> {
+    let library = app.notebooks()?.library();
+    let personal = app.personal();
+    specs::prepare_fix(app.project()?, personal.folder(), &library, &asked).map_err(text)
 }
 
 fn preparation(app: &Context) -> Reply<Plan> {

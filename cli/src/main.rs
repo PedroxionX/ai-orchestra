@@ -12,7 +12,10 @@ use app_core::notebook::{
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, PlannedFile};
-use app_core::specs::{self, DocumentState, Spec, SpecGuide, SpecKit, SpecRole, SpecStage, SpecStep, StepRequest};
+use app_core::specs::{
+    self, Comment, CommentState, DocumentState, FixRequest, PreparedStep, Spec, SpecGuide, SpecKit, SpecRole, SpecStage, SpecStep,
+    StepRequest,
+};
 use app_core::structure::Symbol;
 use app_core::{Project, outline, update};
 use serde_json::{Value, json};
@@ -40,6 +43,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra specs [spec]         What was made with Spec Kit: each spec, how far it is and what comes next. With one, its details
   ai-orchestra specs spec --next    The text that asks an agent for what comes next, the same that the window copies. With
                                     --step, for another step. A new one: `specs --step specify --ask \"…\"`
+  ai-orchestra specs spec --fix spec.md
+                                    The text that asks to correct a document with what the person said about it in the window
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
@@ -146,6 +151,7 @@ struct Args {
     port: Option<u16>,
     next: bool,
     step: Option<SpecStep>,
+    fix: Option<String>,
     pieces: Vec<String>,
     ask: Option<String>,
     agent: Option<String>,
@@ -218,6 +224,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--with" => args.with.push(list.next().ok_or("--with needs a file.")?.into()),
             "--run" => args.run = Some(list.next().ok_or("--run needs a command.")?),
             "--next" => args.next = true,
+            "--fix" => args.fix = Some(list.next().ok_or("--fix needs a document of the spec, such as spec.md.")?),
             "--piece" => args.pieces.push(list.next().ok_or("--piece needs a name.")?),
             "--ask" => args.ask = Some(list.next().ok_or("--ask needs a text.")?),
             "--agent" => args.agent = Some(list.next().ok_or("--agent needs a name, such as claude or codex.")?),
@@ -240,18 +247,22 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
 
 fn run(args: &Args) -> Result<Answer, Failure> {
     let order: Vec<&str> = args.order.iter().map(String::as_str).collect();
-    let preparing = args.next || args.step.is_some();
+    let step = args.next || args.step.is_some();
+    let preparing = step || args.fix.is_some();
     if args.only_text && order.first() != Some(&"build") && !preparing {
-        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs` to prepare a step.".into()));
+        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs` to prepare a text.".into()));
     }
     if (preparing || !args.pieces.is_empty() || args.ask.is_some() || args.agent.is_some()) && order.first() != Some(&"specs") {
-        return Err(Failure::Usage("`--next`, `--step`, `--piece`, `--ask` and `--agent` only work with `specs`.".into()));
+        return Err(Failure::Usage("`--next`, `--step`, `--fix`, `--piece`, `--ask` and `--agent` only work with `specs`.".into()));
     }
-    if (!args.pieces.is_empty() || args.ask.is_some() || args.agent.is_some()) && !preparing {
-        return Err(Failure::Usage("`--piece`, `--ask` and `--agent` need `--next` or `--step`.".into()));
+    if !args.pieces.is_empty() && !preparing {
+        return Err(Failure::Usage("`--piece` needs `--next`, `--step` or `--fix`.".into()));
     }
-    if args.next && args.step.is_some() {
-        return Err(Failure::Usage("Use `--next` or `--step`, not both.".into()));
+    if (args.ask.is_some() || args.agent.is_some()) && !step {
+        return Err(Failure::Usage("`--ask` and `--agent` need `--next` or `--step`.".into()));
+    }
+    if [args.next, args.step.is_some(), args.fix.is_some()].iter().filter(|x| **x).count() > 1 {
+        return Err(Failure::Usage("Use only one of `--next`, `--step` and `--fix`.".into()));
     }
     if (args.reason.is_some() || args.target.is_some()) && order.first() != Some(&"propose") {
         return Err(Failure::Usage("`--reason` and `--target` only work with `propose`.".into()));
@@ -291,6 +302,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["map", folder] => map(args, Some(folder)),
         ["structure", file] => show_structure(args, file),
         ["architecture"] => show_architecture(args),
+        ["specs"] if args.fix.is_some() => {
+            Err(Failure::Usage("Say which spec: `ai-orchestra specs 001 --fix spec.md`. To see them: `ai-orchestra specs`.".into()))
+        }
+        ["specs", asked] if args.fix.is_some() => prepare_fix(args, asked),
         ["specs"] if preparing => prepare_step(args, None),
         ["specs", asked] if preparing => prepare_step(args, Some(asked)),
         ["specs"] => list_specs(args),
@@ -953,11 +968,14 @@ fn find_spec<'a>(kits: &'a [SpecKit], asked: &str) -> Result<&'a Spec, Failure> 
 fn show_spec(args: &Args, asked: &str) -> Result<Answer, Failure> {
     let (project, kits) = specs_of(args)?;
     let s = find_spec(&kits, asked)?;
-    let permissions = Personal::open(personal_folder()?).permissions();
-    let guides = specs::guides(&project, &s.folder, &permissions)?;
+    let personal = Personal::open(personal_folder()?);
+    let guides = specs::guides(&project, &s.folder, &personal.permissions())?;
+    let inside = |c: &Comment| c.path.strip_prefix(&s.folder).is_some_and(|rest| rest.starts_with('/'));
+    let comments: Vec<_> = specs::comments(&project, personal.folder())?.into_iter().filter(inside).collect();
     let mut data = serde_json::to_value(s)?;
     data["guides"] = json!(guides);
-    Ok(Answer { text: spec_text(s, &guides), data, ok: true })
+    data["comments"] = json!(comments);
+    Ok(Answer { text: spec_text(s, &guides, &comments), data, ok: true })
 }
 
 /// The same text that the window copies. Nothing is saved.
@@ -997,6 +1015,34 @@ fn prepare_step(args: &Args, asked: Option<&str>) -> Result<Answer, Failure> {
         agent: args.agent.clone(),
     };
     let made = specs::prepare(&project, &notebooks(args)?.library(), &request)?;
+    made_text(args, made, json!({ "step": step }))
+}
+
+/// A document with its comments, as the window copies it. The ones whose line changed wait there for the person.
+fn prepare_fix(args: &Args, asked: &str) -> Result<Answer, Failure> {
+    let (project, kits) = specs_of(args)?;
+    let s = find_spec(&kits, asked)?;
+    let name = args.fix.as_deref().unwrap_or_default().trim_start_matches("./");
+    let short = |path: &str| path.strip_prefix(&s.folder).unwrap_or(path).trim_start_matches('/').to_string();
+    let path = s.documents.iter().map(|d| &d.path).find(|p| *p == name || short(p) == name).ok_or_else(|| {
+        let all: Vec<_> = s.documents.iter().map(|d| format!("  {}", short(&d.path))).collect();
+        Failure::Other(format!("That spec has no document `{name}`. It has:\n{}", all.join("\n")))
+    })?;
+    let personal = Personal::open(personal_folder()?);
+    let request = FixRequest { path: path.clone(), pieces: args.pieces.clone() };
+    let made = specs::prepare_fix(&project, personal.folder(), &notebooks(args)?.library(), &request)?;
+    let comments = specs::comments(&project, personal.folder())?;
+    let (sent, waiting): (Vec<_>, Vec<_>) = comments.iter().filter(|c| c.path == *path).partition(|c| c.counts());
+    if !waiting.is_empty() && !args.json {
+        let them = if waiting.len() == 1 { "1 comment is" } else { &format!("{} comments are", waiting.len()) };
+        eprintln!(
+            "{them} left out, because the line changed. To see which: `ai-orchestra specs {asked}`. Decide about them in the window."
+        );
+    }
+    made_text(args, made, json!({ "document": path, "comments": sent.len(), "waiting": waiting.len() }))
+}
+
+fn made_text(args: &Args, made: PreparedStep, about: Value) -> Result<Answer, Failure> {
     let errors: Vec<Diagnostic> = made.preview.errors.iter().chain(made.preview.blocks.iter().flat_map(|b| &b.errors)).cloned().collect();
     let text = if args.only_text { made.preview.plain } else { made.preview.text };
     let Some(text) = text else {
@@ -1006,11 +1052,14 @@ fn prepare_step(args: &Args, asked: Option<&str>) -> Result<Answer, Failure> {
         }
         return Ok(Answer { text: String::new(), ..rejected(&errors) });
     };
-    let data = json!({ "valid": true, "step": step, "title": made.title, "command": made.command, "text": text, "pieces": args.pieces });
+    let mut data = json!({ "valid": true, "title": made.title, "command": made.command, "text": text, "pieces": args.pieces });
+    if let (Value::Object(all), Value::Object(more)) = (&mut data, about) {
+        all.extend(more);
+    }
     Ok(Answer { data, text, ok: true })
 }
 
-fn spec_text(s: &Spec, guides: &[SpecGuide]) -> String {
+fn spec_text(s: &Spec, guides: &[SpecGuide], comments: &[Comment]) -> String {
     let mut text = format!("{}  {}{}\n{}\n\n", s.key, s.name, if s.active { " (active)" } else { "" }, s.folder);
     text += &format!("{}\n  {}\n\nDocuments\n", next_name(s), s.reason);
     for d in &s.documents {
@@ -1035,6 +1084,23 @@ fn spec_text(s: &Spec, guides: &[SpecGuide]) -> String {
                 n.id.as_ref().map(|i| format!("{i} ")).unwrap_or_default(),
                 n.text
             );
+        }
+    }
+    if !comments.is_empty() {
+        text += "\nWhat the person said about it\n";
+        for c in comments {
+            let line = c.line.map(|n| format!(":{n}")).unwrap_or_default();
+            let note = match c.state {
+                CommentState::Placed => String::new(),
+                CommentState::Changed => format!(" (its line changed, so it waits; it used to say: {})", c.quote.trim()),
+                CommentState::Kept => format!(" (its line changed and it still applies; it used to say: {})", c.quote.trim()),
+                CommentState::Gone => " (the document isn't there now)".into(),
+            };
+            text += &format!("  {}{line}{note}\n    {}\n", c.path, c.text.replace('\n', "\n    "));
+        }
+        if let Some(c) = comments.iter().find(|c| c.counts()) {
+            let name = c.path.strip_prefix(&s.folder).unwrap_or(&c.path).trim_start_matches('/');
+            text += &format!("  The text that asks for it: `ai-orchestra specs {} --fix {name}`\n", s.key);
         }
     }
     text += "\nGuides that Claude Code gets while it works on this\n";

@@ -1,8 +1,10 @@
 //! What was made with Spec Kit: its specs, how far each one is and what comes next. Everything comes from its files and
-//! nothing is written. What the files don't say is left unsaid.
+//! nothing is written in the project. What the files don't say is left unsaid.
 
+mod comments;
 mod prepare;
 
+pub use comments::{Comment, CommentChange, CommentState, FixRequest, NewComment, add_comment, change_comment, comments, prepare_fix};
 pub use prepare::{CommandForm, PreparedStep, StepChoice, StepRequest, prepare};
 
 use crate::claude::{self, Permissions, When};

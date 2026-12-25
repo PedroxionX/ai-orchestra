@@ -159,6 +159,56 @@ fn the_text_of_a_step_is_the_one_that_is_copied() {
 }
 
 #[test]
+fn what_was_said_about_a_document_is_a_text_too() {
+    use app_core::specs::{NewComment, add_comment};
+    let (d, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(d.path().join(path).parent().unwrap()).unwrap();
+        std::fs::write(d.path().join(path), text).unwrap();
+    };
+    write(".specify/x", "");
+    write("specs/001-a/spec.md", "# A\n\n## Uno\n\ndos\n\ntres\n");
+    write("specs/001-a/plan.md", "# Plan\n");
+    let on = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.arg("specs").args(args).current_dir(d.path()).env("XDG_DATA_HOME", home.path()).env("HOME", home.path());
+        let o = c.output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    assert_eq!(on(&["001", "--fix", "spec.md"]), (String::new(), "There are no comments on `specs/001-a/spec.md` yet.\n".into(), 1));
+    let project = app_core::Project::open(d.path()).unwrap();
+    for (line, quote, text) in [(5, "dos", "Que sean cuatro."), (7, "tres", "Sobra.\nQuítalo.")] {
+        let new = NewComment { path: "specs/001-a/spec.md".into(), line, quote: quote.into(), text: text.into() };
+        add_comment(&project, &home.path().join("ai-orchestra"), &new).unwrap();
+    }
+    let (out, err, code) = on(&["001", "--fix", "spec.md", "--piece", "limites"]);
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(
+        out.starts_with("<tarea>\nCorrige `specs/001-a/spec.md`") && out.contains("1. Línea 5, en «Uno»:\n   > dos\n\n   Que sean cuatro."),
+        "{out}"
+    );
+    assert!(out.ends_with("</restricciones>\n"), "{out}");
+    // Its line changed: it waits.
+    write("specs/001-a/spec.md", "# A\n\n## Uno\n\ndos\n\n3\n");
+    let (out, err, code) = on(&["001", "--fix", "specs/001-a/spec.md"]);
+    assert!(!out.contains("Sobra") && err.starts_with("1 comment is left out, because the line changed.") && code == 0, "{out}{err}");
+    let data: serde_json::Value = serde_json::from_str(&on(&["001", "--fix", "spec.md", "--json"]).0).unwrap();
+    assert_eq!((data["text"].as_str().unwrap(), &data["comments"], &data["waiting"]), (out.as_str(), &1.into(), &1.into()));
+    let all: serde_json::Value = serde_json::from_str(&on(&["001", "--json"]).0).unwrap();
+    assert_eq!((&all["comments"][0]["line"], &all["comments"][1]["state"]), (&5.into(), &"changed".into()));
+    let (out, _, _) = on(&["001"]);
+    let said = "\nWhat the person said about it\n  specs/001-a/spec.md:5\n    Que sean cuatro.\n  specs/001-a/spec.md (its line changed, so it waits; it used to say: tres)\n    Sobra.\n    Quítalo.\n  The text that asks for it: `ai-orchestra specs 001 --fix spec.md`\n";
+    assert!(out.contains(said), "{out}");
+
+    assert!(on(&["001", "--fix", "otro.md"]).1.contains("has no document `otro.md`. It has:\n  spec.md\n  plan.md"));
+    for args in
+        [&["--fix", "spec.md"][..], &["001", "--fix", "spec.md", "--next"], &["001", "--fix", "spec.md", "--ask", "x"], &["001", "--fix"]]
+    {
+        assert_eq!(on(args).2, 2, "{args:?}");
+    }
+}
+
+#[test]
 fn two_specs_with_the_same_number_are_told_apart_by_their_folder() {
     let d = tempfile::tempdir().unwrap();
     for f in [".specify/x", "specs/001-a/spec.md", "specs/web/001-b/spec.md"] {

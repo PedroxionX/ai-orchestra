@@ -4,4 +4,8 @@ import type { Preview } from "./Preview";
 /**
  * A prompt that isn't saved anywhere yet.
  */
-export type PreparedStep = { title: string, command: string, body: string, preview: Preview, };
+export type PreparedStep = { title: string, 
+/**
+ * `None` if Spec Kit has none for it.
+ */
+command: string | null, body: string, preview: Preview, };

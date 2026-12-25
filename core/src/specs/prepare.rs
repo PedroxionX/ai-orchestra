@@ -67,7 +67,8 @@ pub struct StepRequest {
 #[ts(export)]
 pub struct PreparedStep {
     pub title: String,
-    pub command: String,
+    /// `None` if Spec Kit has none for it.
+    pub command: Option<String>,
     pub body: String,
     pub preview: Preview,
 }
@@ -191,9 +192,6 @@ pub fn prepare(p: &Project, library: &Library, asked: &StepRequest) -> Result<Pr
     if asked.step == SpecStep::Specify && spec.as_ref().is_some_and(written) {
         return Err(Error::Step(say!("Esa spec ya está escrita.", "That spec is already written.")));
     }
-    if let Some(bad) = asked.pieces.iter().find(|n| !is_name(n)) {
-        return Err(Error::BadName(bad.clone()));
-    }
     let start = match &asked.agent {
         Some(a) => SETTINGS.forms.iter().find(|f| f.start == *a || f.is_of(a)).map(|f| f.start.clone()),
         None => kit.form.clone(),
@@ -209,9 +207,31 @@ pub fn prepare(p: &Project, library: &Library, asked: &StepRequest) -> Result<Pr
 
     let l = p.language();
     let ask = asked.ask.trim();
-    let mut parts: Vec<String> = [where_to_work(kit, spec, asked.step, l), ask.into()].into_iter().filter(|t| !t.is_empty()).collect();
+    let parts = [where_to_work(kit, spec, asked.step, l), ask.into()].into_iter().filter(|t| !t.is_empty()).collect();
+    let (body, mut preview) = with_pieces(Some(&command), parts, 0, &asked.pieces, library)?;
+    if asked.step == SpecStep::Specify && ask.is_empty() {
+        stop(&mut preview, say!("Falta decir qué quieres construir.", "What you want to build is missing."), String::new());
+    }
+
+    let about = spec.map_or_else(|| shortened(ask), |s| s.name.clone());
+    let name = asked.step.name(l);
+    let title = if about.is_empty() { name.into() } else { format!("{name}: {about}") };
+    Ok(PreparedStep { title, command: Some(command), body, preview })
+}
+
+/// What goes first and then the pieces, with how it would be copied. `own` says how many blocks the first parts already have.
+pub(super) fn with_pieces(
+    command: Option<&str>,
+    mut parts: Vec<String>,
+    own: usize,
+    names: &[String],
+    library: &Library,
+) -> Result<(String, Preview), Error> {
+    if let Some(bad) = names.iter().find(|n| !is_name(n)) {
+        return Err(Error::BadName(bad.clone()));
+    }
     let mut pieces: Vec<&String> = vec![];
-    for name in &asked.pieces {
+    for name in names {
         if !pieces.contains(&name) {
             pieces.push(name);
             // One that is broken or missing stays, so the preview explains it.
@@ -219,17 +239,11 @@ pub fn prepare(p: &Project, library: &Library, asked: &StepRequest) -> Result<Pr
         }
     }
     let body = parts.join("\n\n");
-    let mut preview = preview(Some(&command), &body, library);
+    let mut preview = preview(command, &body, library);
     // Something before them was never closed.
-    let swallowed = preview.blocks.len() < pieces.len() && preview.errors.is_empty();
-    let mut stop = |message: String, fix: String| {
-        (preview.text, preview.plain) = (None, None);
-        preview.errors.push(Diagnostic::error(1, message, fix));
-    };
-    if asked.step == SpecStep::Specify && ask.is_empty() {
-        stop(say!("Falta decir qué quieres construir.", "What you want to build is missing."), String::new());
-    } else if swallowed {
+    if preview.blocks.len() < own + pieces.len() && preview.errors.is_empty() {
         stop(
+            &mut preview,
             say!(
                 "Tu texto deja abierto un bloque de código y se traga las piezas.",
                 "Your text leaves a code block open and it swallows the pieces."
@@ -237,19 +251,18 @@ pub fn prepare(p: &Project, library: &Library, asked: &StepRequest) -> Result<Pr
             say!("Ciérralo con otro renglón de tres acentos graves.", "Close it with another line of three backticks."),
         );
     }
+    Ok((body, preview))
+}
 
-    let about = spec.map_or_else(|| shortened(ask), |s| s.name.clone());
-    let name = asked.step.name(l);
-    let title = if about.is_empty() { name.into() } else { format!("{name}: {about}") };
-    Ok(PreparedStep { title, command, body, preview })
+/// Nothing can be copied until it is fixed.
+fn stop(preview: &mut Preview, message: String, fix: String) {
+    (preview.text, preview.plain) = (None, None);
+    preview.errors.push(Diagnostic::error(1, message, fix));
 }
 
 /// Which spec it is about. Spec Kit works on the active one unless it is told another, and its paths start at its own folder.
 fn where_to_work(kit: &SpecKit, spec: Option<&Spec>, step: SpecStep, l: Language) -> String {
-    let mut said = vec![];
-    if !kit.folder.is_empty() {
-        said.push(write_in!(l, "Colócate en la carpeta {}, donde está Spec Kit.", "Go to the folder {}, where Spec Kit is.", kit.folder));
-    }
+    let mut said: Vec<String> = Some(folder_of_kit(kit, l)).into_iter().filter(|t| !t.is_empty()).collect();
     if let Some(spec) = spec {
         let path = from(&kit.folder, &spec.folder);
         said.push(write_in!(l, "Trabaja en {}.", "Work on {}.", path));
@@ -265,10 +278,18 @@ fn where_to_work(kit: &SpecKit, spec: Option<&Spec>, step: SpecStep, l: Language
     said.join(" ")
 }
 
+/// Empty if it is where the agent already is.
+pub(super) fn folder_of_kit(kit: &SpecKit, l: Language) -> String {
+    if kit.folder.is_empty() {
+        return String::new();
+    }
+    write_in!(l, "Colócate en la carpeta {}, donde está Spec Kit.", "Go to the folder {}, where Spec Kit is.", kit.folder)
+}
+
 const VARIABLE: &str = "SPECIFY_FEATURE_DIRECTORY";
 
 /// A path of the project as it is written from one of its folders.
-fn from(folder: &str, path: &str) -> String {
+pub(super) fn from(folder: &str, path: &str) -> String {
     if folder.is_empty() {
         return path.into();
     }

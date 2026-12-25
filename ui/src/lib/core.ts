@@ -5,9 +5,12 @@ import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
 import type { BlockView } from "@/types/BlockView";
 import type { CanvasLayout } from "@/types/CanvasLayout";
+import type { Comment } from "@/types/Comment";
+import type { CommentChange } from "@/types/CommentChange";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
+import type { FixRequest } from "@/types/FixRequest";
 import type { IndexView } from "@/types/IndexView";
 import type { Instructions } from "@/types/Instructions";
 import type { LogbookView } from "@/types/LogbookView";
@@ -16,6 +19,7 @@ import type { LogPlan } from "@/types/LogPlan";
 import type { Mockup } from "@/types/Mockup";
 import type { MockupState } from "@/types/MockupState";
 import type { Move } from "@/types/Move";
+import type { NewComment } from "@/types/NewComment";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Origin } from "@/types/Origin";
@@ -89,6 +93,12 @@ export const core = {
   specGuides: (folder: string) => ask<SpecGuide[]>("spec_guides", { folder }),
   /** A step as a prompt, just as the terminal gives it. Nothing is saved. */
   prepareStep: (asked: StepRequest) => ask<PreparedStep>("prepare_step", { asked }),
+  /** What the user said about the documents of the specs. It is saved in their folder, not in the project. */
+  comments: () => ask<Comment[]>("comments"),
+  addComment: (asked: NewComment) => ask<void>("add_comment", { asked }),
+  changeComment: (id: string, change: CommentChange) => ask<void>("change_comment", { id, change }),
+  /** A document to correct with its comments, just as the terminal gives it. */
+  prepareFix: (asked: FixRequest) => ask<PreparedStep>("prepare_fix", { asked }),
   preparation: () => ask<Plan>("preparation"),
   acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
   proposals: () => ask<TrayState>("proposals"),

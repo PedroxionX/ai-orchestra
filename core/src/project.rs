@@ -506,7 +506,7 @@ fn link_target(d: &str) -> Option<String> {
     Some(percent_decode(d))
 }
 
-fn is_markdown(path: &str) -> bool {
+pub(crate) fn is_markdown(path: &str) -> bool {
     matches!(extension(path), Some("md" | "mdx" | "mdc" | "markdown"))
 }
 
