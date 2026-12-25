@@ -232,9 +232,7 @@ impl<'a> Tray<'a> {
         let mut list = vec![];
         let mut elsewhere = 0;
         for tray in [Origin::Project, Origin::Personal] {
-            let Some(folder) = self.folder(tray) else { continue };
-            for e in fs::read_dir(folder).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
-                let Ok(id) = e.file_name().into_string() else { continue };
+            for id in self.ids(tray) {
                 match self.view(tray, &id) {
                     Some(p) => list.push(p),
                     None => elsewhere += 1,
@@ -243,6 +241,24 @@ impl<'a> Tray<'a> {
         }
         list.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.id.cmp(&b.id)));
         (list, elsewhere)
+    }
+
+    fn ids(&self, tray: Origin) -> Vec<String> {
+        let entries = self.folder(tray).and_then(|f| fs::read_dir(f).ok()).into_iter().flatten().flatten();
+        entries.filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).filter_map(|e| e.file_name().into_string().ok()).collect()
+    }
+
+    /// How many are for this project, without looking at what they change.
+    pub fn waiting(&self) -> usize {
+        let mine = |id: &String| {
+            let about = self.about(Origin::Personal, id).and_then(|a| a.project);
+            about.is_some_and(|p| self.project.is_some_and(|mine| mine.root() == Path::new(&p)))
+        };
+        self.ids(Origin::Project).len() + self.ids(Origin::Personal).iter().filter(|id| mine(id)).count()
+    }
+
+    fn about(&self, tray: Origin, id: &str) -> Option<About> {
+        toml::from_str(&read_text(&self.inside(tray, id).ok()?.join(ABOUT))?.text).ok()
     }
 
     /// Writes exactly what the user saw, over the version they saw, and removes the proposal.
@@ -403,14 +419,13 @@ impl<'a> Tray<'a> {
 
     /// `None` if it is for another project.
     fn view(&self, tray: Origin, id: &str) -> Option<Proposal> {
-        let read = |file: &str| read_text(&self.inside(tray, id).ok()?.join(file)).map(|l| l.text);
-        let about = read(ABOUT).and_then(|t| toml::from_str::<About>(&t).ok());
+        let about = self.about(tray, id);
         if let (Origin::Personal, Some(p)) = (tray, about.as_ref().and_then(|a| a.project.as_ref()))
             && self.project.is_none_or(|mine| mine.root() != Path::new(p))
         {
             return None;
         }
-        let text = read(FILE).unwrap_or_default();
+        let text = self.inside(tray, id).ok().and_then(|f| read_text(&f.join(FILE))).map(|l| l.text).unwrap_or_default();
         let found = about.as_ref().and_then(|a| self.found(tray, a.clone(), text.clone()));
         let (author, reason, created_at) = about.map(|a| (a.author, a.reason, a.created)).unwrap_or_default();
         let broken = |errors| Proposal {

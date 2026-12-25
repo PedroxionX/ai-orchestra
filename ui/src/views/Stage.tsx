@@ -31,7 +31,7 @@ function OneProject({ opened, shown, phone, width, onNotify, onCover, onFocus, .
   return (
     <RoomContext value={room}>
       <InProjectProvider value={coreOf(root)}>
-        {phone ? <Phone {...common} />
+        {phone ? <div style={{ display: shown ? "contents" : "none" }}><Phone {...common} /></div>
           : <div className="stage" id={shown ? "project" : undefined} inert={!shown} {...roomProps(room.width)} onFocus={(e) => { if (e.currentTarget.contains(e.target)) onFocus(e.target); }}><Explorer {...common} saved={opened.canvas} onCover={cover} /></div>}
       </InProjectProvider>
     </RoomContext>

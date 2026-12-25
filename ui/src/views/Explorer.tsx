@@ -57,9 +57,11 @@ export interface Props {
   wanted: Place | null;
   /** One mockup takes the whole window, or not anymore. */
   onCover: (covered: boolean) => void;
+  /** Its proposals were read again: what waits in it may be other. */
+  onLooked: (root: string) => void;
 }
 
-export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover }: Props) {
+export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked }: Props) {
   const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -78,6 +80,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const [architectureOpened, setArchitectureOpened] = useState(false);
   const { tray, reload } = useTray(project, onNotice);
   const mockups = useMockups(project, onNotice);
+  useEffect(() => { if (tray && mockups.list) onLooked(core.root); }, [core, tray, mockups.list, onLooked]);
   /** A mockup takes the whole window. */
   const [covered, setCovered] = useState(false);
   const cover = useCallback((on: boolean) => { setCovered(on); onCover(on); }, [onCover]);

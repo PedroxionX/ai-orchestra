@@ -587,17 +587,17 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 ### Varios proyectos en una columna
 
-**Aprobado, con el camino A. Hechas la base y la columna (partes 1 y 2); falta lo pendiente en cada renglón y volver con los mismos.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
+**Aprobado, con el camino A, y hecho en tres partes.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
 
 Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos. Con uno solo no hay columna y todo se ve como hoy. Abrir otro proyecto ya no cierra el que tenías.
 
 **Qué hace**
 
-- **Cada renglón** dice el nombre y lo pendiente en palabras: propuestas, problemas y «Sin guardar». Si no hay nada, «Al día». Si dos se llaman igual, dice de qué carpeta es cada uno. Por ahora solo dice «Sin guardar» y la carpeta; lo demás llega en la tercera parte.
+- **Cada renglón** dice el nombre y lo pendiente en palabras: propuestas, problemas y «Sin guardar». Si no hay nada, «Al día». Si dos se llaman igual, dice de qué carpeta es cada uno. Los problemas salen en rojo si alguno es un error. Llega solo, también de los que no estás viendo.
 - **Al volver a un proyecto** todo sigue como estaba: la sección, el lugar, lo escrito a medias y hasta lo que se puede deshacer.
 - **El mismo proyecto no se abre dos veces:** te lleva al que ya está.
 - **Cerrar** es con su botón o con el de en medio del ratón. Si hay algo sin guardar, pregunta junto a la columna, sin sacarte de donde estás. Al cerrar la aplicación hay una sola pregunta, con lo de todos los proyectos.
-- **Al volver a abrir la aplicación** (tercera parte) regresan los mismos y quedas en el último. Primero se lee ese; los demás dicen «Leyendo» y se leen uno por uno.
+- **Al volver a abrir la aplicación** regresan los mismos, en su orden, y quedas en el último. Primero se lee ese; los demás dicen «Leyendo» y se leen uno por uno. Si entras a uno que falta, se lee ya. Volver no cuenta como abrir: «Recientes» conserva su orden.
 - **Angosta, con siglas:** así empieza en ventanas de menos de 1180. Se cambia con el botón de abajo, y se recuerda.
 - **Teclado:** Ctrl T abre otro, Ctrl W cierra, Ctrl Tab cambia y Ctrl 1 a 9 va directo. En la columna, flechas y Supr. En el navegador, los tres primeros son del navegador y no se tocan. Con un diálogo abierto no hacen nada.
 
@@ -614,7 +614,10 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 
 | Caso | Qué pasa |
 |---|---|
-| La carpeta ya no está | El renglón se queda y lo dice. Adentro se puede buscar otra vez o decir dónde está. No se quita solo. |
+| La carpeta ya no está | El renglón se queda y lo dice, también si desaparece con la aplicación abierta. Adentro se puede buscar otra vez o decir dónde está, y queda en su mismo lugar. No se quita solo. Al volver a la ventana se busca de nuevo. |
+| La carpeta desaparece y tenías algo a medias | No se pierde: en esa página, «Ver lo que se leyó» te regresa a él. |
+| No está y es el único abierto | Como no hay columna, la página también tiene «Cerrarlo». |
+| Se cierra uno que todavía se está leyendo | Se cierra, y no regresa cuando termina de leerse. |
 | Una carpeta que está dentro de otra ya abierta | Son dos proyectos distintos, cada uno con lo suyo. |
 | Se abre por un acceso directo | Cuenta como la carpeta a la que lleva. |
 | Un proyecto no se puede vigilar | Se avisa como hoy, y se lee de nuevo cada vez que entras a él. |
@@ -626,8 +629,9 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 **Cómo funciona**
 
 - **Cada petición dice de qué proyecto es.** Así, algo que se guarda tarde llega al suyo aunque ya estés viendo otro. Los proyectos abiertos están en `requests/src/open.rs`, y la ventana y el servidor usan lo mismo. En la pantalla, lo que pide un proyecto sale de `useCore()`; lo común a todos, de `core`.
-- **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y, desde la tercera parte, qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
-- **Lo pendiente** se cuenta con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría.
+- **Un cambio por fuera** manda un aviso corto: qué proyecto cambió, qué tiene pendiente y si su carpeta ya no está. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
+- **Lo pendiente** se cuenta en `core/src/pending.rs`, con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría. Una propuesta que espera en tu carpeta personal no avisa sola: se cuenta al volver a la ventana, con la petición `news`.
+- **Cada renglón** es una entrada de `ui/src/lib/entries.ts`: por leer, leído o con un problema. Un proyecto se arma en la pantalla la primera vez que entras a él, no al leerlo.
 - **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Cada uno vive en `ui/src/views/Stage.tsx`. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
 - **El ancho** se mide en el espacio que deja la columna, no en la ventana. La pantalla lo calcula una vez y se lo dice a los estilos con `data-under`, que reemplaza a `@media`, y con `--vw`, que reemplaza a `vw`. El código lo toma de `useRoom()`. Lo que ocupa toda la ventana, como los diálogos, sigue midiendo la ventana.
 - **Dónde se guarda:** qué proyectos están abiertos y si la columna está angosta, en `state.toml`, en tu carpeta personal. En el navegador, en su propia pestaña. En los proyectos no se escribe nada.
@@ -648,7 +652,7 @@ Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro car
 
 1. **La base** (hecha): varios proyectos abiertos por dentro, y cada petición con el suyo. En la pantalla no cambia nada. `requests/tests/two_projects.rs` abre dos proyectos iguales y comprueba que lo que se guarda en uno nunca llega al otro.
 2. **La columna** (hecha): abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
-3. **Lo pendiente y volver:** los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador.
+3. **Lo pendiente y volver** (hecha): los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador, donde cada pestaña recuerda los suyos al recargarla.
 
 ### Comando para agentes
 

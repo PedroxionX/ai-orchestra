@@ -1,7 +1,7 @@
 //! The projects that are open, each one watched. The window and the browser keep them the same way.
 
 use crate::{Reply, lock, text};
-use app_core::{Project, ProjectWatcher, watch};
+use app_core::{Pending, Project, ProjectWatcher, watch};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,12 +15,15 @@ const IDLE: Duration = Duration::from_secs(60);
 /// One that can't be watched is read again if what is known of it is older than this.
 const STALE: Duration = Duration::from_secs(5);
 
-/// Something changed outside. It doesn't say what: whoever is looking at that project asks for it.
+/// Something changed outside. It only says what waits there: whoever is looking at that project asks for the rest.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct ProjectChange {
     pub root: String,
     pub version: u64,
+    pub pending: Pending,
+    /// Its folder is not there anymore. What was known of it is still good.
+    pub gone: bool,
 }
 
 pub type OnChange = Arc<dyn Fn(ProjectChange) + Send + Sync>;
@@ -31,18 +34,26 @@ pub struct Version {
     pub project: Arc<Project>,
     /// The later, the higher.
     pub number: u64,
+    gone: bool,
 }
 
 impl Version {
     /// Never repeated, not even after starting again: a page may have been left open.
-    fn new(project: Project) -> Self {
+    fn new(project: Arc<Project>, gone: bool) -> Self {
         static LAST: AtomicU64 = AtomicU64::new(0);
         LAST.fetch_max(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64), Ordering::Relaxed);
-        Self { number: LAST.fetch_add(1, Ordering::Relaxed), project: Arc::new(project) }
+        Self { number: LAST.fetch_add(1, Ordering::Relaxed), project, gone }
     }
 
-    fn change(&self) -> ProjectChange {
-        ProjectChange { root: self.project.root().display().to_string(), version: self.number }
+    /// Nobody may have noticed yet that its folder is not there.
+    pub fn change(&self, personal: &Path) -> ProjectChange {
+        let root = self.project.root();
+        ProjectChange {
+            root: root.display().to_string(),
+            version: self.number,
+            pending: Pending::of(&self.project, personal),
+            gone: self.gone || !root.is_dir(),
+        }
     }
 }
 
@@ -68,6 +79,8 @@ struct Entry {
 pub struct OpenProjects {
     /// By its real folder. Never locked while waiting for one of them.
     open: Mutex<HashMap<PathBuf, Entry>>,
+    /// The user's own folder, where some of what waits for a project is.
+    personal: PathBuf,
     on_change: OnChange,
 }
 
@@ -77,8 +90,8 @@ fn real(path: &Path) -> PathBuf {
 }
 
 impl OpenProjects {
-    pub fn new(on_change: OnChange) -> Self {
-        Self { open: Mutex::default(), on_change }
+    pub fn new(personal: PathBuf, on_change: OnChange) -> Self {
+        Self { open: Mutex::default(), personal, on_change }
     }
 
     /// Reads it, even if it was open, and starts watching it. Also says why it can't be watched, if it can't.
@@ -106,7 +119,7 @@ impl OpenProjects {
             let known = lock(&self.slot(root, false)).as_ref().map(|l| l.now.clone());
             known.or_else(|| self.now(root).ok())
         };
-        seen.iter().filter_map(|(root, had)| now(root).filter(|v| v.number != *had)).map(|v| v.change()).collect()
+        seen.iter().filter_map(|(root, had)| now(root).filter(|v| v.number != *had)).map(|v| v.change(&self.personal)).collect()
     }
 
     pub fn close(&self, path: &Path) {
@@ -125,7 +138,7 @@ impl OpenProjects {
 
     fn read(&self, root: &Path, slot: &Arc<Slot>, mut live: MutexGuard<Option<Live>>) -> Reply<(Version, Option<String>)> {
         let now = match Project::open(root) {
-            Ok(p) => Version::new(p),
+            Ok(p) => Version::new(Arc::new(p), false),
             Err(e) => {
                 if live.is_none() {
                     lock(&self.open).remove(root);
@@ -134,16 +147,22 @@ impl OpenProjects {
             }
         };
         let born = now.number;
-        let (tell, slot) = (self.on_change.clone(), Arc::downgrade(slot));
+        let (tell, personal, slot) = (self.on_change.clone(), self.personal.clone(), Arc::downgrade(slot));
         let watcher = watch(&now.project, move |p| {
             // It may have been closed meanwhile.
             let Some(slot) = slot.upgrade() else { return };
             let mut live = lock(&slot);
             let Some(l) = live.as_mut().filter(|l| l.born == born) else { return };
-            (l.now, l.read) = (Version::new(p), Instant::now());
-            let change = l.now.change();
+            l.now = match p {
+                Ok(p) => Version::new(Arc::new(p), false),
+                // It is said once.
+                Err(_) if l.now.gone => return,
+                Err(_) => Version::new(l.now.project.clone(), true),
+            };
+            l.read = Instant::now();
+            let now = l.now.clone();
             drop(live);
-            tell(change);
+            tell(now.change(&personal));
         });
         let (watcher, watch_error) = match watcher {
             Ok(w) => (Some(w), None),
@@ -152,7 +171,7 @@ impl OpenProjects {
         let before = live.replace(Live { now: now.clone(), read: Instant::now(), born, watcher });
         drop(live);
         if before.is_some() {
-            (self.on_change)(now.change());
+            (self.on_change)(now.change(&self.personal));
         }
         Ok((now, watch_error))
     }
@@ -173,7 +192,7 @@ mod tests {
     fn open() -> (OpenProjects, Receiver<ProjectChange>) {
         let (tell, told) = channel();
         let tell = Mutex::new(tell);
-        (OpenProjects::new(Arc::new(move |c| drop(lock(&tell).send(c)))), told)
+        (OpenProjects::new(PathBuf::from("/nobody"), Arc::new(move |c| drop(lock(&tell).send(c)))), told)
     }
 
     const SOON: Duration = Duration::from_secs(20);
@@ -191,6 +210,29 @@ mod tests {
         assert_eq!(all.changed(&seen).iter().map(|c| &c.root).collect::<Vec<_>>(), [&change.root]);
         assert_eq!(all.now(&roots[1]).unwrap().project.files.len(), 1);
         assert_eq!(all.now(&roots[0]).unwrap().number, one, "the other one was not read again");
+    }
+
+    #[test]
+    fn it_says_when_its_folder_goes_and_when_it_is_back() {
+        let (dir, roots) = projects(&["one", "two"]);
+        let (all, told) = open();
+        std::fs::write(roots[0].join("CLAUDE.md"), "[a](a.md)\n").unwrap();
+        let first = all.open(&roots[0], true).unwrap().0.number;
+        assert_eq!(all.now(&roots[0]).unwrap().change(dir.path()).pending, Pending { proposals: 0, issues: 1, errors: true });
+        std::fs::rename(&roots[0], dir.path().join("away")).unwrap();
+        // The window may ask before it is told.
+        assert!(all.now(&roots[0]).unwrap().change(dir.path()).gone);
+        let change = told.recv_timeout(SOON).unwrap();
+        assert!(change.gone && change.version > first && change.pending.issues == 1);
+        assert!(told.recv_timeout(Duration::from_millis(600)).is_err(), "it is said once");
+        assert!(all.open(&roots[0], true).is_err());
+        assert_eq!(all.now(&roots[0]).unwrap().project.files.len(), 1, "what was known is still good");
+
+        std::fs::rename(dir.path().join("away"), &roots[0]).unwrap();
+        all.open(&roots[0], true).unwrap();
+        assert!(!told.recv_timeout(SOON).unwrap().gone);
+        std::fs::write(roots[0].join("a.md"), "Ya está\n").unwrap();
+        assert_eq!(told.recv_timeout(SOON).unwrap().pending, Pending::default());
     }
 
     #[test]

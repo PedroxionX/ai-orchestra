@@ -297,6 +297,12 @@ pub fn list(personal: &Path, project: &Project) -> Vec<Mockup> {
     list
 }
 
+/// How many of those are still to be reviewed.
+pub fn waiting(personal: &Path, project: &Project) -> usize {
+    let pending = |d: Delivery| MockupState::read(&d.state) == MockupState::Pending;
+    everywhere(personal, project).iter().filter(|p| p.read().is_some_and(pending)).count()
+}
+
 /// Only says how far its review is: the agent's files are never touched.
 pub fn set_state(place: &Place, state: MockupState) -> Result<(), Error> {
     let delivery = place.read().ok_or_else(|| {

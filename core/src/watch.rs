@@ -30,9 +30,9 @@ impl Drop for ProjectWatcher {
     }
 }
 
-/// Calls `on_change` with the updated project every time something changes.
+/// Calls `on_change` with the updated project every time something changes, or with why it can't be read anymore.
 /// Only watches folders the project shows: neither ignored nor outside ones, except for the trays and the specs.
-pub fn watch(project: &Project, on_change: impl Fn(Project) + Send + 'static) -> Result<ProjectWatcher, Error> {
+pub fn watch(project: &Project, on_change: impl Fn(Result<Project, Error>) + Send + 'static) -> Result<ProjectWatcher, Error> {
     let fail = |e: notify::Error| Error::Watch(e.to_string());
     let (tx, rx) = channel();
     let from_os = tx.clone();
@@ -49,15 +49,19 @@ pub fn watch(project: &Project, on_change: impl Fn(Project) + Send + 'static) ->
     let mut cache = project.cache();
     std::thread::spawn(move || {
         while wait_for_change(&rx) {
-            while let Ok(p) = Project::open_with_cache(&root, &cache) {
+            let now = loop {
+                let p = match Project::open_with_cache(&root, &cache) {
+                    Ok(p) => p,
+                    Err(e) => break Err(e),
+                };
                 cache = p.cache();
                 // Whatever was created inside a new folder before it was watched
                 // raised no event: read again.
                 if !watch_new(&mut os_watcher, &root, &mut watched, &p) {
-                    on_change(p);
-                    break;
+                    break Ok(p);
                 }
-            }
+            };
+            on_change(now);
         }
     });
     Ok(ProjectWatcher(tx))

@@ -16,7 +16,11 @@ narrow_column: boolean,
  */
 home: string, version: string, 
 /**
- * The one to open right away, if it was already chosen.
+ * The folders of the ones that were open. In the browser, each tab remembers its own.
+ */
+open: Array<string>, 
+/**
+ * The one to show right away, if it was already chosen.
  */
 project: string | null, 
 /**

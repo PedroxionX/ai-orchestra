@@ -1,8 +1,8 @@
 //! What an agent proposes reaches the person whole, and nothing changes until they accept.
 
-use app_core::Project;
 use app_core::index;
 use app_core::notebook::{Accepted, Kind, NewProposal, Notebooks, Origin, Proposal, Tray};
+use app_core::{Pending, Project};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
@@ -93,6 +93,29 @@ fn a_change_waits_in_the_tray_until_it_is_accepted() {
     assert_eq!(c.read(original), LIMITS.replace("tres", "cinco"));
     assert_eq!(c.list(), []);
     assert!(!everything(c.dir.path()).iter().any(|(_, text)| text.contains("de tres")), "the earlier version is gone");
+}
+
+#[test]
+fn what_waits_for_a_project_is_counted_without_the_ones_of_everybody() {
+    // Without a notebook, everything goes to the personal tray: this one's, another one's and the personal notebook's.
+    let c = Case::new(false, &[("other/a.md", ""), ("mine/piezas/tope.md", LIMITS)]);
+    let waiting = |c: &Case| c.with(|t, project| (t.waiting(), Pending::of(project, &c.path("mine")).proposals));
+    c.propose("INDICE.md", None, INDEX).unwrap();
+    let about = fs::read_dir(c.path("mine/propuestas")).unwrap().flatten().find(|e| e.path().is_dir()).unwrap().path();
+    let other = c.path("other").canonicalize().unwrap().display().to_string();
+    let mine = c.path("p").canonicalize().unwrap().display().to_string();
+    let text = fs::read_to_string(about.join("propuesta.toml")).unwrap();
+    c.write("mine/propuestas/ajena/propuesta.toml", &text.replace(&mine, &other));
+    assert_eq!(waiting(&c), (1, 1));
+    c.propose("tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    assert_eq!((c.list().len(), waiting(&c)), (2, (1, 1)), "the personal one is listed, but it is not of this project");
+
+    let c = Case::new(true, &[]);
+    assert_eq!(waiting(&c), (0, 0));
+    let p = c.propose("tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    assert_eq!(waiting(&c), (1, 1));
+    c.accept(&p).unwrap();
+    assert_eq!(waiting(&c), (0, 0));
 }
 
 #[test]

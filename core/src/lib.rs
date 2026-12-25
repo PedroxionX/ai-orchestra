@@ -17,6 +17,7 @@ pub mod model;
 pub mod notebook;
 pub mod outline;
 mod paths;
+mod pending;
 pub mod personal;
 pub mod places;
 pub mod prepare;
@@ -30,6 +31,7 @@ mod watch;
 
 pub use compare::Stretch;
 pub use files::fingerprint;
+pub use pending::Pending;
 pub use project::{FileContent, FileText, LinkTarget, Project};
 pub use view::ProjectView;
 pub use watch::{ProjectWatcher, watch};

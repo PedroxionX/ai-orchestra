@@ -19,7 +19,7 @@ use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::received::{self, DroppedFiles, ReceivedFile};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
-use app_core::{FileContent, Project, ProjectView, fingerprint};
+use app_core::{FileContent, Pending, Project, ProjectView, fingerprint};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -47,7 +47,9 @@ pub struct Startup {
     /// The user's home folder, so paths can be shown with `~`.
     pub home: String,
     pub version: String,
-    /// The one to open right away, if it was already chosen.
+    /// The folders of the ones that were open. In the browser, each tab remembers its own.
+    pub open: Vec<String>,
+    /// The one to show right away, if it was already chosen.
     pub project: Option<String>,
     /// In the browser, the folder that projects must be in.
     pub within: Option<String>,
@@ -60,6 +62,7 @@ pub struct OpenedProject {
     /// Which state of the project this is.
     version: u64,
     canvas: CanvasLayout,
+    pending: Pending,
     /// Why the project could not be watched, if it could not.
     watch_error: Option<String>,
 }
@@ -70,7 +73,10 @@ pub struct OpenedProject {
 pub struct CurrentView {
     view: ProjectView,
     version: u64,
+    pending: Pending,
 }
+
+const NOTHING_OPEN: &str = "No hay ningún proyecto abierto.";
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -107,11 +113,11 @@ impl App {
     pub fn new(data: PathBuf, says_when_it_closes: bool, on_change: OnChange) -> Self {
         let mut secret = [0; 32];
         getrandom::fill(&mut secret).expect("the system gives random numbers");
-        let projects = OpenProjects::new(on_change);
+        let folder = places::personal(&data);
         Self {
-            projects,
+            projects: OpenProjects::new(folder.clone(), on_change),
             says_when_it_closes,
-            personal: Mutex::new(Personal::open(places::personal(&data))),
+            personal: Mutex::new(Personal::open(folder)),
             data,
             shown: Mutex::default(),
             secret,
@@ -134,27 +140,34 @@ impl App {
             narrow_column: p.state.narrow_column,
             home: home().map(|c| c.display().to_string()).unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION").into(),
-            project: None,
+            open: p.state.open_projects.clone(),
+            project: p.state.current_project.clone(),
             within: None,
         }
     }
 
-    /// What the UI needs of a project that it opens. It becomes the most recent one.
-    pub fn open(&self, path: &Path) -> Reply<OpenedProject> {
-        let (Version { project, number }, watch_error) = self.projects.open(path, self.says_when_it_closes)?;
+    /// What the UI needs of a project that it opens. It becomes the most recent one, unless it was open and is only read `again`.
+    pub fn open(&self, path: &Path, again: bool) -> Reply<OpenedProject> {
+        let (Version { project, number, .. }, watch_error) = self.projects.open(path, self.says_when_it_closes)?;
         let view = ProjectView::from(&*project);
         let mut personal = self.personal();
-        personal.remember(RecentProject {
+        let pending = Pending::of(&project, personal.folder());
+        let recent = RecentProject {
             path: view.root.clone(),
             name: view.name.clone(),
             files: view.files.len(),
             issues: view.issues.len(),
             opened_at: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
             exists: true,
-        });
+        };
+        if again {
+            personal.refresh(recent)
+        } else {
+            personal.remember(recent)
+        }
         // Failing to remember it must not prevent opening it.
         let _ = personal.save();
-        Ok(OpenedProject { view, version: number, canvas: personal.canvas(project.root()), watch_error })
+        Ok(OpenedProject { view, version: number, canvas: personal.canvas(project.root()), pending, watch_error })
     }
 
     /// The projects that are not as they were seen, with the state that was seen of each one.
@@ -217,7 +230,9 @@ impl App {
         let mut args = Args(args);
         match (name, project) {
             ("startup", _) => json(&self.startup()),
-            ("open", _) => json(&self.open(&path_of(&args.take::<String>("path")?))?),
+            ("open", _) => {
+                json(&self.open(&path_of(&args.take::<String>("path")?), args.take::<Option<bool>>("again")?.unwrap_or_default())?)
+            }
             // Another page of the browser may be looking at it.
             ("close", Some(root)) if self.says_when_it_closes => json(&self.projects.close(root)),
             _ => {
@@ -239,7 +254,7 @@ impl Context<'_> {
     }
 
     fn project(&self) -> Reply<&Project> {
-        self.project.as_ref().map(|v| &*v.project).ok_or("No hay ningún proyecto abierto.".into())
+        self.project.as_ref().map(|v| &*v.project).ok_or(NOTHING_OPEN.into())
     }
 
     fn notebooks(&self) -> Reply<Notebooks> {
@@ -285,6 +300,7 @@ macro_rules! requests {
 
 requests! {
         view(),
+        news(),
         read(path),
         review_document(path, content, expected),
         save_document(path, content, expected),
@@ -297,6 +313,7 @@ requests! {
         save_appearance(appearance),
         save_show_specs(show),
         save_narrow_column(narrow),
+        save_open_projects(open, current),
         save_canvas(canvas),
         notebook(),
         add_pieces(names),
@@ -343,8 +360,14 @@ requests! {
 }
 
 fn view(app: &Context) -> Reply<CurrentView> {
-    let view = ProjectView::from(app.project()?);
-    Ok(CurrentView { view, version: app.project.as_ref().map_or(0, |v| v.number) })
+    let ProjectChange { version, pending, .. } = news(app)?;
+    Ok(CurrentView { view: ProjectView::from(app.project()?), version, pending })
+}
+
+/// The little that is told of a project that is not on screen.
+fn news(app: &Context) -> Reply<ProjectChange> {
+    let folder = app.personal().folder().to_path_buf();
+    app.project.as_ref().map(|v| v.change(&folder)).ok_or(NOTHING_OPEN.into())
 }
 
 fn read(app: &Context, path: String) -> Reply<FileContent> {
@@ -404,6 +427,13 @@ fn save_show_specs(app: &Context, show: bool) -> Reply<()> {
 fn save_narrow_column(app: &Context, narrow: bool) -> Reply<()> {
     let mut p = app.personal();
     p.state.narrow_column = narrow;
+    p.save().map_err(text)
+}
+
+/// So that the window comes back with the same ones.
+fn save_open_projects(app: &Context, open: Vec<String>, current: Option<String>) -> Reply<()> {
+    let mut p = app.personal();
+    (p.state.open_projects, p.state.current_project) = (open, current);
     p.save().map_err(text)
 }
 
@@ -697,6 +727,39 @@ mod tests {
             new().call(None, "save_narrow_column", serde_json::json!({ "narrow": narrow })).unwrap();
             assert_eq!(new().startup().narrow_column, narrow);
         }
+    }
+
+    #[test]
+    fn the_window_comes_back_with_the_same_projects() {
+        let d = tempfile::tempdir().unwrap();
+        let roots = ["one", "two", "three"].map(|n| d.path().join(n)).map(|r| {
+            std::fs::create_dir(&r).unwrap();
+            r.canonicalize().unwrap().display().to_string()
+        });
+        let new = || App::new(d.path().join("data"), true, std::sync::Arc::new(|_| {}));
+        let app = new();
+        assert!(app.startup().open.is_empty() && app.startup().project.is_none());
+        for r in &roots {
+            app.call(None, "open", serde_json::json!({ "path": r, "again": false })).unwrap();
+        }
+        app.call(None, "save_open_projects", serde_json::json!({ "open": &roots[..2], "current": roots[0] })).unwrap();
+        let recent = |app: &App| app.startup().recent.into_iter().map(|r| (r.path, r.opened_at)).collect::<Vec<_>>();
+        let before = recent(&app);
+
+        let back = new();
+        assert_eq!((back.startup().open, back.startup().project), (roots[..2].to_vec(), Some(roots[0].clone())));
+        back.call(None, "open", serde_json::json!({ "path": roots[0], "again": true })).unwrap();
+        assert_eq!(recent(&back), before, "nobody opened it now");
+        // The UI knows by its first words that the folder is not there.
+        std::fs::remove_dir(&roots[1]).unwrap();
+        let error = back.call(None, "open", serde_json::json!({ "path": roots[1], "again": true })).unwrap_err();
+        let words = "No encuentro la carpeta";
+        assert!(
+            error.starts_with(words) && include_str!("../../ui/src/lib/entries.ts").contains(&format!("startsWith(\"{words}\")")),
+            "{error}"
+        );
+        back.call(None, "save_open_projects", serde_json::json!({ "open": [], "current": null })).unwrap();
+        assert!(new().startup().open.is_empty() && new().startup().project.is_none());
     }
 
     /// The UI writes the names by hand. Whatever is not here is answered by the window or by the server.

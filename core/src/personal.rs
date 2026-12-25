@@ -27,6 +27,10 @@ pub struct PersonalState {
     pub hide_specs: bool,
     /// With several projects open, the user prefers to see only their initials.
     pub narrow_column: bool,
+    /// The folders of the projects that are open in the window, in their order.
+    pub open_projects: Vec<String>,
+    /// The one of them on screen.
+    pub current_project: Option<String>,
     pub permissions: GrantedPermissions,
     /// Projects whose notebook the user allowed to be written.
     pub notebooks: Vec<String>,
@@ -137,6 +141,13 @@ impl Personal {
         self.state.recent.retain(|x| x.path != r.path);
         self.state.recent.insert(0, r);
         self.state.recent.truncate(MAX_RECENT);
+    }
+
+    /// It comes back with the window: nobody opened it now, so it keeps its place.
+    pub fn refresh(&mut self, r: RecentProject) {
+        if let Some(old) = self.state.recent.iter_mut().find(|x| x.path == r.path) {
+            *old = RecentProject { opened_at: old.opened_at, ..r };
+        }
     }
 
     pub fn recent(&self) -> Vec<RecentProject> {

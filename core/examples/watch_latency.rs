@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let notice = rx.recv_timeout(Duration::from_secs(20));
     let took = start.elapsed().as_millis();
     std::fs::remove_file(&probe)?;
-    notice?;
+    notice??;
     println!("notar un cambio: {took} ms, con 250 de espera a propósito");
     Ok(())
 }

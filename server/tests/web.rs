@@ -138,6 +138,25 @@ fn a_page_finds_out_what_changed() {
 }
 
 #[test]
+fn a_page_finds_out_that_a_folder_is_gone() {
+    let s = site();
+    let one = s.dir.path().join("projects/one").canonicalize().unwrap();
+    let opened = s.open(&one).body;
+    assert_eq!(opened["pending"], json!({ "proposals": 0, "issues": 0, "errors": false }));
+    std::fs::rename(&one, s.dir.path().join("projects/moved")).unwrap();
+    let got = s.ask(None, "changes", json!({ "seen": { one.to_str().unwrap(): opened["version"] } }));
+    assert_eq!((&got.body[0]["root"], &got.body[0]["gone"]), (&json!(one), &json!(true)));
+    // Nothing is said of what this page never had open.
+    let never = s.dir.path().canonicalize().unwrap().join("projects/../secret2");
+    let got = s.ask(
+        None,
+        "changes",
+        json!({ "seen": { never.to_str().unwrap(): 1, one.join("x").to_str().unwrap(): 1, one.to_str().unwrap(): 1 } }),
+    );
+    assert_eq!(got.body.as_array().unwrap().len(), 1);
+}
+
+#[test]
 fn it_does_not_say_what_changes_outside_the_folder() {
     let s = site();
     let one = s.dir.path().join("projects/one").canonicalize().unwrap();

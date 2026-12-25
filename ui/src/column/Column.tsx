@@ -1,20 +1,16 @@
 // The projects that are open, when there is more than one. The same one is never here twice.
-import { Lock, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from "lucide-react";
+import { CircleDashed, Inbox, Lock, PanelLeftClose, PanelLeftOpen, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { type Entry, type Word, wordsOf } from "@/lib/entries";
 import { withTilde } from "@/lib/look";
 import { initialsOf, placesOf } from "@/lib/names";
 import { useUnsavedList } from "@/lib/unsaved";
 import { Opener, type OpenerProps } from "./Opener";
 
-export interface InColumn {
-  root: string;
-  name: string;
-}
-
 interface Props extends OpenerProps {
-  projects: readonly InColumn[];
+  projects: readonly Entry[];
   current: string;
   /** With names. Otherwise, only their initials. */
   wide: boolean;
@@ -78,25 +74,41 @@ export function Column(props: Props) {
       <div className="column-in">
         <Tooltip.Provider delayDuration={TIP_DELAY} skipDelayDuration={200} disableHoverableContent>
           <div ref={list} className="column-list" role="tablist" aria-orientation="vertical" aria-label="Proyectos abiertos" onKeyDown={keys}>
-            {projects.map(({ root, name }) => {
+            {projects.map((one) => {
+              const { root, name } = one;
               const on = root === current;
               const place = places.get(root);
               const lost = unsaved.some((u) => u.project === root);
               const full = place ? `${name}, de ${place}` : name;
+              const words = wordsOf(one);
+              const spoken = [full, ...(lost ? ["sin guardar"] : []), ...words.map((w) => w.text.toLowerCase())].join(", ");
               return (
                 <Popover key={root} open={asking === root && !hidden} onOpenChange={(open) => !open && props.onKeep()}>
                   <PopoverAnchor asChild>
-                    <div className="column-item" data-on={on} role="presentation" onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }} onAuxClick={(e) => { if (e.button === 1) onClose(root); }}>
+                    <div className="column-item" data-on={on} data-gone={one.trouble !== null} role="presentation" onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }} onAuxClick={(e) => { if (e.button === 1) onClose(root); }}>
                       <Tooltip.Root open={tip === root && asking === null && !opening} onOpenChange={(open) => setTip((now) => (open ? root : now === root ? null : now))}>
                         <Tooltip.Trigger asChild>
-                          <button type="button" role="tab" data-root={root} aria-selected={on} aria-controls="project" aria-label={lost ? `${full}, sin guardar` : full} tabIndex={on ? 0 : -1} onClick={(e) => onGo(root, e.detail > 0)}
+                          <button type="button" role="tab" data-root={root} aria-selected={on} aria-controls="project" aria-label={spoken} tabIndex={on ? 0 : -1} onClick={(e) => onGo(root, e.detail > 0)}
                             onFocus={(e) => { e.preventDefault(); tell(e.currentTarget.matches(":focus-visible") ? root : null); }} onBlur={() => tell(null)}>
-                            {wide ? <><b>{name}</b><small>{place && <span>De {place}</span>}{lost && <span className="lost"><i />Sin guardar</span>}</small></> : <><b>{initials.get(root)}</b>{lost && <i className="lost" />}</>}
+                            {wide ? (
+                              <><b>{name}</b><small>
+                                {place && <span>De {place}</span>}
+                                {lost && <span className="lost"><i />Sin guardar</span>}
+                                {words.map((w) => <span key={w.kind} className="word" data-kind={w.kind}><Sign kind={w.kind} />{w.text}</span>)}
+                                {!place && !words.length && <span className="calm">Al día</span>}
+                              </small></>
+                            ) : (
+                              <><b>{one.trouble !== null || !one.project ? <Sign kind={one.trouble !== null ? "gone" : "reading"} /> : initials.get(root)}</b>
+                                {lost && <i className="lost" />}
+                                {words.map((w) => w.count !== undefined && <span key={w.kind} className="mark" data-kind={w.kind}>{w.kind === "proposals" ? w.count : <Sign kind={w.kind} />}</span>)}</>
+                            )}
                           </button>
                         </Tooltip.Trigger>
                         <Tooltip.Portal>
                           <Tooltip.Content className="column-tip" side="right" align="start" sideOffset={over ? 40 : 6} collisionPadding={12}>
-                            <b>{full}</b><code>{withTilde(root, startup.home)}</code><span><Lock />Solo lectura</span>
+                            <b>{full}</b><code>{withTilde(root, startup.home)}</code>
+                            {!wide && words.map((w) => <span key={w.kind} className="word" data-kind={w.kind}><Sign kind={w.kind} />{w.text}</span>)}
+                            {one.trouble === null && <span><Lock />Solo lectura</span>}
                           </Tooltip.Content>
                         </Tooltip.Portal>
                       </Tooltip.Root>
@@ -120,6 +132,13 @@ export function Column(props: Props) {
       </div>
     </aside>
   );
+}
+
+const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, issues: TriangleAlert, errors: TriangleAlert };
+
+function Sign({ kind }: { kind: Word["kind"] }) {
+  const Icon = SIGNS[kind];
+  return <Icon className={kind === "reading" ? "spin" : ""} aria-hidden />;
 }
 
 /** Next to its project, without going to it. */

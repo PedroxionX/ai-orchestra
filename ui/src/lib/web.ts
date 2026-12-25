@@ -5,7 +5,8 @@ import type { Startup } from "@/types/Startup";
 
 /** The browser keeps it for this address only, port included. A cookie would reach every other server of the computer. */
 const KEY = "ai-orchestra-key";
-/** Each tab remembers its own, so reloading the page stays in it. */
+/** Each tab remembers its own: the ones that are open and, of those, the one on screen. */
+const OPEN = "ai-orchestra-open";
 const PROJECT = "ai-orchestra-project";
 const NARROW = "ai-orchestra-narrow-column";
 
@@ -100,7 +101,9 @@ export function connect() {
         const startup = body as Startup;
         const last = sessionStorage.getItem(PROJECT);
         // It may have been started again for another folder.
-        if (last && isInside(last, startup.within ?? "")) startup.project = last;
+        const mine = (path: string | null) => path !== null && isInside(path, startup.within ?? "");
+        startup.open = (JSON.parse(sessionStorage.getItem(OPEN) ?? "[]") as string[]).filter(mine);
+        if (mine(last)) startup.project = last;
         startup.narrow_column = sessionStorage.getItem(NARROW) !== null;
       }
       return body as T;
@@ -108,8 +111,8 @@ export function connect() {
     mockupAddress: async () => {
       return `${location.origin}${await send<string>(null, "mockup_address", {})}`;
     },
-    open: async (path: string): Promise<OpenedProject> => {
-      const project = (await send<OpenedProject>(null, "open", { path })) as OpenedProject;
+    open: async (path: string, again: boolean): Promise<OpenedProject> => {
+      const project = (await send<OpenedProject>(null, "open", { path, again })) as OpenedProject;
       seen.set(project.view.root, project.version);
       void follow();
       return project;
@@ -119,7 +122,11 @@ export function connect() {
       seen.delete(project);
       void follow();
     },
-    show: (project: string | null) => (project === null ? sessionStorage.removeItem(PROJECT) : sessionStorage.setItem(PROJECT, project)),
+    saveOpenProjects: (open: readonly string[], current: string | null) => {
+      sessionStorage.setItem(OPEN, JSON.stringify(open));
+      if (current === null) sessionStorage.removeItem(PROJECT);
+      else sessionStorage.setItem(PROJECT, current);
+    },
     saveNarrowColumn: (narrow: boolean) => (narrow ? sessionStorage.setItem(NARROW, "") : sessionStorage.removeItem(NARROW)),
     onProjectChanged: (listener: (change: ProjectChange) => void) => {
       changed = listener;

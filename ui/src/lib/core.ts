@@ -76,7 +76,8 @@ export const core = {
   installUpdate: (version: string) => invoke<void>("install_update", { version }),
   reopen: () => invoke<void>("reopen"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
-  open: (path: string) => (web ? web.open(path) : ask<OpenedProject>("open", { path })),
+  /** `again`: it was open, and nobody chose it now. */
+  open: (path: string, again = false) => (web ? web.open(path, again) : ask<OpenedProject>("open", { path, again })),
   /** Nobody looks at it anymore. */
   close: async (project: string) => (web ? web.close(project) : ask<void>("close", {}, project)),
   /** Only the window says it: a browser finds it out by itself. */
@@ -86,14 +87,14 @@ export const core = {
   saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
   /** Each tab of the browser has its own. */
   saveNarrowColumn: async (narrow: boolean) => (web ? web.saveNarrowColumn(narrow) : ask<void>("save_narrow_column", { narrow })),
-  /** The one on screen now, for a page that is loaded again. */
-  show: (project: string | null) => web?.show(project),
+  /** Which ones are open, and the one on screen, to come back to them. Each tab of the browser has its own. */
+  saveOpenProjects: async (open: readonly string[], current: string | null) => (web ? web.saveOpenProjects(open, current) : ask<void>("save_open_projects", { open, current })),
   /** Folders with their earlier name: the user's and, if there is one open, its project's. */
   pendingMoves: (project: string | null) => ask<Move[]>("pending_moves", {}, project),
   acceptMove: (project: string | null, seen: Move) => ask<void>("accept_move", { seen }, project),
   /** The person tried to close the window with something unsaved. */
   onCloseAsked: async (listener: () => void) => (web ? () => {} : listen("close-asked", listener)),
-  /** It only says which one changed: whoever has it on screen asks for the rest. */
+  /** It only says which one changed and what waits there: whoever has it on screen asks for the rest. */
   onProjectChanged: async (listener: (change: ProjectChange) => void) => (web ? web.onProjectChanged(listener) : listen<ProjectChange>("project-changed", (e) => listener(e.payload))),
 };
 
@@ -104,6 +105,8 @@ const requestsOf = (root: string) => {
     /** Its folder. */
     root,
     view: () => ask<CurrentView>("view"),
+    /** The little that the column says of it. */
+    news: () => ask<ProjectChange>("news"),
     read: (path: string) => ask<FileContent>("read", { path }),
     /** What would change in a document of the project. `expected` is the fingerprint of what was being edited. */
     reviewDocument: (path: string, content: string, expected: string) => ask<DocumentReview>("review_document", { path, content, expected }),

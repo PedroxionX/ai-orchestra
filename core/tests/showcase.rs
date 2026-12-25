@@ -2,9 +2,9 @@
 
 mod common;
 
-use app_core::Project;
 use app_core::notebook::showcase::{Delivered, Mockup, MockupProblem, MockupState, NewMockup, deliver, list, rules, serve, set_state};
 use app_core::notebook::{Library, Notebooks, Piece, Prompt};
+use app_core::{Pending, Project};
 use common::{contents, write_files};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -187,7 +187,11 @@ fn from_the_folder_that_has_them_all_the_projects_are_seen() {
     };
     assert_eq!(projects("work"), ["clinic", "shop"]);
     assert_eq!((projects("work/shop"), projects("work/clinic")), (vec!["shop".to_string()], vec!["clinic".into()]));
+    let waiting = |folder: &str| Pending::of(&Project::open(&c.path(folder)).unwrap(), &c.path("mine")).proposals;
+    assert_eq!((waiting("work"), waiting("work/shop"), waiting("work/clinic")), (2, 1, 1));
     let clinic = c.list("work").into_iter().find(|m| m.project == "clinic").unwrap();
+    set_state(&clinic.place, MockupState::Reviewed).unwrap();
+    assert_eq!((waiting("work"), waiting("work/clinic")), (1, 0), "only the ones to review");
     assert!(get(&clinic, "agenda/index.html").is_some() && get(&clinic, "drafts/home/index.html").is_none());
 }
 

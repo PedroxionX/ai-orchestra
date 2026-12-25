@@ -237,7 +237,7 @@ fn what_git_ignores_is_read_and_watched() {
     assert_eq!(k.specs[0].documents.len(), 1, "a secret isn't told");
 
     let (tx, rx) = channel();
-    let _watcher = watch(&p, move |p| tx.send(p).unwrap()).unwrap();
+    let _watcher = watch(&p, move |p| tx.send(p.unwrap()).unwrap()).unwrap();
     write_files(d.path(), &[("specs/001-a/plan.md", "Con Rust.")]);
     let changed = rx.recv_timeout(Duration::from_secs(8)).unwrap();
     assert_eq!(only(view(&changed)).specs[0].step, Some(SpecStep::Tasks));

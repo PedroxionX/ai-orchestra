@@ -231,7 +231,7 @@ fn invalid_settings_do_not_prevent_opening() {
 fn changing_a_file_updates_its_classes_and_keeps_the_rest() {
     let d = temp_project(&[("A.java", "class A { int uno; }"), ("B.java", "class B { A a; }")]);
     let (tx, rx) = std::sync::mpsc::channel();
-    let _watcher = app_core::watch(&open(&d), move |p| drop(tx.send(p))).unwrap();
+    let _watcher = app_core::watch(&open(&d), move |p| drop(tx.send(p.unwrap()))).unwrap();
     write_files(d.path(), &[("A.java", "class A { int uno; int dos; }")]);
     let p = rx.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!(p.classes["A.java"][0].fields.len(), 2);
@@ -244,7 +244,7 @@ fn notifies_when_something_changes() {
     let d = temp_project(&[("CLAUDE.md", "[a](a.md)")]);
     let p = open(&d);
     let (tx, rx) = std::sync::mpsc::channel();
-    let watcher = app_core::watch(&p, move |p| drop(tx.send(p))).unwrap();
+    let watcher = app_core::watch(&p, move |p| drop(tx.send(p.unwrap()))).unwrap();
     let wait = || rx.recv_timeout(Duration::from_secs(10)).expect("no avisó del cambio");
 
     write_files(d.path(), &[("a.md", "")]);

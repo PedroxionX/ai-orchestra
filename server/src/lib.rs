@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, TcpListener};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
@@ -234,21 +234,26 @@ impl Web {
             let mut s = self.app.startup();
             s.recent.retain(|r| Path::new(&r.path).starts_with(&self.within));
             let within = self.within.display().to_string();
+            // What the window has open is not of any page.
+            s.open = vec![];
             s.project = self.is_project.then(|| within.clone());
             s.within = Some(within);
             return to_json(&s);
         }
         if name == "open" {
             let root = self.allowed(&path_of(asked.args["path"].as_str().unwrap_or_default()))?;
-            return to_json(&self.app.open(&root)?);
+            return to_json(&self.app.open(&root, asked.args["again"] == true)?);
         }
         let project = asked.project.map(|p| self.allowed(&p)).transpose()?;
         self.app.call(project.as_deref(), name, asked.args)
     }
 
-    /// The projects of a page that are not as it has them. One that is no longer there says nothing.
+    /// The projects of a page that are not as it has them.
     fn changes(&self, seen: &HashMap<PathBuf, u64>) -> Vec<ProjectChange> {
-        let seen = seen.iter().filter_map(|(path, had)| Some((self.allowed(path).ok()?, *had))).collect();
+        // One that is no longer there can't be checked. It says so if it was open, and nothing if it wasn't.
+        let gone = |path: &Path| path.starts_with(&self.within) && !path.exists() && path.components().all(|c| c != Component::ParentDir);
+        let root = |path: &PathBuf| self.allowed(path).ok().or_else(|| gone(path).then(|| path.clone()));
+        let seen = seen.iter().filter_map(|(path, had)| Some((root(path)?, *had))).collect();
         self.app.changed(&seen)
     }
 }
