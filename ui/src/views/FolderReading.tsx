@@ -28,7 +28,7 @@ export function FolderReading({ project, node, instructions, onOpen, onAllow, on
   };
   return (
     <div className="absolute inset-0 overflow-y-auto">
-      <div className="mx-auto max-w-[1360px] px-[clamp(20px,4vw,56px)] pt-[92px] pb-24">
+      <div className="mx-auto max-w-[1360px] px-[clamp(20px,4*var(--vw),56px)] pt-[92px] pb-24">
         <nav className="mb-6 grid grid-flow-col auto-cols-fr items-stretch gap-3.5 pt-2" aria-label="Carpetas cercanas">
           {parent && <button type="button" className="relative text-left" onClick={() => onOpen(parent.path)}><FolderTile project={project} node={parent} open note="Carpeta de arriba" /><ChevronRight className="absolute top-5 -right-3.5 size-3.5 text-soft" aria-hidden /></button>}
           {siblings.slice(start, start + 4).map((s) => <button type="button" key={s.path} className="text-left" onClick={() => onOpen(s.path)}><FolderTile project={project} node={s} selected={s.path === node.path} /></button>)}
@@ -43,7 +43,7 @@ export function FolderReading({ project, node, instructions, onOpen, onAllow, on
           const file = project.files.get(i.path);
           const issues = i.outside_project ? [] : (project.issues.get(i.path) ?? []);
           return (
-            <section key={i.path} className="grid grid-cols-[minmax(180px,250px)_minmax(0,660px)_minmax(0,1fr)] items-start gap-x-[clamp(20px,3vw,44px)] pb-4">
+            <section key={i.path} className="grid grid-cols-[minmax(180px,250px)_minmax(0,660px)_minmax(0,1fr)] items-start gap-x-[clamp(20px,3*var(--vw),44px)] pb-4">
               {file && !i.outside_project ? <button type="button" className="mt-0.5 ml-3 text-left" onClick={() => onOpen(i.path)}><FileTile project={project} file={file} order={n + 1} note={reason(i, node.path)} /></button>
                 : <div className="mt-0.5 ml-3"><OutsideTile path={i.path} order={n + 1} note="Fuera del proyecto" /></div>}
               <div className="sheet px-5 py-3">

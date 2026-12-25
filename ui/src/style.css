@@ -12,6 +12,8 @@
   --shadow-1: 0 1px 2px rgb(16 32 30 / 0.07), 0 2px 6px rgb(16 32 30 / 0.05);
   --shadow-2: 0 2px 4px rgb(16 32 30 / 0.06), 0 12px 32px rgb(16 32 30 / 0.13);
   color-scheme: light;
+  /* One hundredth of the room there is: next to the column, a project has less than the window. */
+  --vw: 1vw;
 }
 .dark {
   --canvas: #101514; --dot: #27302e; --surface: #1a2120; --surface-2: #212928; --surface-3: #2a3432; --line: #303b39; --line-2: #46534f;
@@ -190,7 +192,7 @@
 
   /* ===== Notebook: the same three columns, floating or as a book ===== */
   .notebook { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(250px, 332fr) minmax(0, 474fr) minmax(280px, 470fr); }
-  .notebook.canvas { padding: 0 16px; column-gap: clamp(20px, 3.8vw, 56px); background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+  .notebook.canvas { padding: 0 16px; column-gap: clamp(20px, 3.8 * var(--vw), 56px); background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
   .notebook-side, .notebook-result { min-height: 0; padding: 80px 0 16px; display: flex; flex-direction: column; align-items: stretch; }
   .notebook-main { min-height: 0; overflow-y: auto; padding: 0 4px 84px; margin: 80px -4px 0; }
   /* The window already has thin ones that hide by themselves. */
@@ -205,7 +207,7 @@
   .notebook.document { background: var(--surface); grid-template-columns: minmax(250px, 364fr) minmax(0, 606fr) minmax(290px, 470fr); }
   .notebook.document .notebook-side { padding-inline: 16px; background: var(--surface-2); border-right: 1px solid var(--line); }
   .notebook.document .notebook-side .panel { box-shadow: var(--shadow-1); }
-  .notebook.document .notebook-main { margin-inline: 0; padding-inline: clamp(6px, 2vw, 34px); }
+  .notebook.document .notebook-main { margin-inline: 0; padding-inline: clamp(6px, 2 * var(--vw), 34px); }
   .notebook.document .notebook-result { background: var(--surface-2); border-left: 1px solid var(--line); padding-inline: 12px; }
   /* Always in sight: it says whether the prompt is saved. */
   .notebook-title { position: sticky; top: 0; z-index: 3; padding: 16px 0 8px 24px; background: var(--surface); border-radius: 12px 12px 0 0; }
@@ -258,7 +260,7 @@
   .exact .command { background: var(--brand-soft); color: var(--brand); font-weight: 650; border-radius: 4px; padding: 1px 4px; margin: 0 -1px; }
 
   /* ===== Index and preparation: a list to the left, the exact file to the right ===== */
-  .wide { --side: clamp(320px, 33vw, 470px); position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: clamp(16px, 2.4vw, 36px); padding: 80px 16px 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+  .wide { --side: clamp(320px, 33 * var(--vw), 470px); position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: clamp(16px, 2.4 * var(--vw), 36px); padding: 80px 16px 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
   .wide.alone { grid-template-columns: minmax(0, 1fr); }
   .wide-list { min-height: 0; overflow-y: auto; scroll-padding-bottom: 88px; padding: 0 4px 88px; margin: 0 -4px; }
   .wide-list > .sheet { max-width: 900px; margin-inline: auto; overflow: hidden; }
@@ -308,7 +310,7 @@
   .exact ins, .exact del { display: block; margin: 0 -16px; padding: 0 16px; }
   .exact ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
   .exact del { background: var(--error-soft); color: var(--error); }
-  @media (max-width: 1180px) {
+  :where([data-under~="1180"]) {
     .zone > button { grid-template-columns: minmax(0, 1fr) auto; }
     .zone > button > dl { grid-column: 1 / -1; grid-row: 2; }
     .zone form { grid-template-columns: 1fr; }
@@ -377,7 +379,7 @@
   .tray > .panel > nav small { display: block; }
   .tray > .panel > nav .tag { margin-top: 7px; }
   .tray-page { position: relative; min-height: 0; overflow-y: auto; padding: 2px 2px 92px; margin: -2px -2px 0; }
-  .tray-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 3vw, 48px); align-items: start; }
+  .tray-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 3 * var(--vw), 48px); align-items: start; }
   .tray-pair > .sheet { position: relative; overflow: clip; }
   .tray-pair > .proposed { outline: 2px solid var(--brand); }
   .tray-pair > .sheet > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line); min-height: 48px; position: sticky; top: 0; z-index: 1; background: var(--surface); }
@@ -389,7 +391,7 @@
   .tray-pair .nothing { margin: 18px; padding: 14px; border: 1.5px dashed var(--line-2); border-radius: 11px; color: var(--soft); }
   .tray-decide { position: absolute; left: calc(50% + 143px); bottom: 20px; transform: translateX(-50%); z-index: 6; height: 56px; padding: 0 10px; gap: 8px; }
   .tray-decide > span { padding: 0 8px; color: var(--soft); }
-  @media (max-width: 1100px) {
+  :where([data-under~="1100"]) {
     .tray { display: flex; flex-direction: column; gap: 12px; }
     .tray-page { flex: 1; }
     /* With only one, the sheets already say everything. */
@@ -434,8 +436,8 @@
   .doc-link.broken { color: var(--error); text-decoration-style: wavy; }
   .doc-link.idle { color: inherit; font-weight: inherit; text-decoration-style: dotted; }
   /* ===== The architecture ===== */
-  .arch { position: absolute; inset: 0; overflow-y: auto; padding: 84px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 28vw, 394px); gap: 28px; align-items: start; }
-  @media (min-width: 1180px) { .arch { padding-inline: 56px 40px; gap: 44px; } }
+  .arch { position: absolute; inset: 0; overflow-y: auto; padding: 84px 40px 24px 56px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 28 * var(--vw), 394px); gap: 44px; align-items: start; }
+  :where([data-under~="1180"]) { .arch { padding-inline: 24px; gap: 28px; } }
   .arch-map { position: relative; }
   .arch-band { position: absolute; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 45%, transparent); }
   .arch-band > div { width: var(--label); padding: 15px 10px 15px 19px; }
@@ -587,7 +589,7 @@
 .view-row .seg button { padding-inline: 14px; }
 .tray-pair .md-host { padding: 16px 20px 24px; }
 .tray-pair.one { grid-template-columns: minmax(0, 780px); justify-content: center; }
-.tray-pair.one .md-host { padding: 26px clamp(20px, 5vw, 60px) 44px; }
+.tray-pair.one .md-host { padding: 26px clamp(20px, 5 * var(--vw), 60px) 44px; }
 .tray-pair.one .cm-editor.md:not(.md-exact) { font-size: 16px; }
 
 /* ===== The whole screen for one text ===== */
@@ -695,7 +697,7 @@
 /* ===== Settings ===== */
 .settings > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 7px 0; }
 .settings > h3 + div { margin-top: 2px; }
-.settings > div + h3 { margin-top: 14px; }
+.settings > * + h3 { margin-top: 14px; }
 .settings small { display: block; max-width: 48ch; }
 .settings .seg button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .settings .seg i { width: 11px; height: 11px; border-radius: 50%; }
@@ -720,7 +722,7 @@
 .spec-sheet > header { display: flex; align-items: center; gap: 12px; padding: 11px 14px 11px 20px; border-bottom: 1px solid var(--line); }
 .spec-sheet > header > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .spec-sheet > header > code { color: var(--soft); font-size: 12.5px; }
-.spec-text { flex: 1; min-height: 0; overflow-y: auto; padding: 20px clamp(18px, 3vw, 40px) 40px; }
+.spec-text { flex: 1; min-height: 0; overflow-y: auto; padding: 20px clamp(18px, 3 * var(--vw), 40px) 40px; }
 .spec-reader { max-width: 760px; margin-inline: auto; }
 .spec-why > small { color: var(--soft); }
 .spec-why .title { display: flex; align-items: center; gap: 8px; color: var(--brand); }
@@ -890,7 +892,7 @@ button.spec-leaf:hover { background: var(--surface-3); }
 .spec-page .spec-text { padding-bottom: 100px; }
 
 /* ===== Specs: Lista ===== */
-.spec-three { position: absolute; inset: 80px 16px 16px; display: grid; grid-template-columns: 310px minmax(0, 1fr) clamp(320px, 27vw, 410px); grid-template-rows: minmax(0, 1fr); gap: 20px; }
+.spec-three { position: absolute; inset: 80px 16px 16px; display: grid; grid-template-columns: 310px minmax(0, 1fr) clamp(320px, 27 * var(--vw), 410px); grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .spec-three > .spec-sheet { margin-bottom: 64px; }
 .spec-three > aside { min-height: 0; overflow: hidden; }
 .spec-tree { height: 100%; overflow-y: auto; padding: 8px 8px 12px; }
@@ -939,7 +941,7 @@ div.spec-foot { display: block; }
 .spec-tabs button.main { font-weight: 600; font-size: 13.5px; }
 .spec-tabs button[aria-current] { background: var(--brand-soft); color: var(--ink); }
 
-@media (max-width: 1240px) {
+:where([data-under~="1240"]) {
   .spec-cols, .spec-lane { --gap: 18px; grid-template-columns: 180px repeat(4, minmax(0, 1fr)); }
   .spec-page { grid-template-columns: 180px minmax(0, 900px); gap: 20px; }
   .spec-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
@@ -947,7 +949,7 @@ div.spec-foot { display: block; }
   .spec-tray > div:nth-child(2) .spec-toggles { grid-template-columns: 1fr 1fr; }
 }
 /* What comes next goes under the list: three columns would leave no room to read. */
-@media (max-width: 1179px) {
+:where([data-under~="1180"]) {
   .spec-three { bottom: 80px; grid-template-columns: 310px minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
   .spec-three > .spec-next { display: block; overflow-y: auto; }
   .spec-three .spec-parts { overflow: visible; }

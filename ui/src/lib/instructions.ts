@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { messageOf, useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { isInside, nameOf, parentOf, type Project } from "@/lib/project";
+import { useRoom } from "@/lib/room";
 import type { Instruction } from "@/types/Instruction";
 import type { Issue } from "@/types/Issue";
 import type { OutsidePlace } from "@/types/OutsidePlace";
@@ -41,7 +42,12 @@ export function splitIssues(project: Project, folder: string, items: Instruction
 export function useInstructions(project: Project, folder: string, onNotice: (text: string) => void) {
   const core = useCore();
   const [permissions, setPermissions] = useState(0);
-  const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
+  const { visits } = useRoom();
+  const loaded = useLoaded(() => core.instructions(folder), folder, [project, permissions, visits]);
+  // Asked again on every visit, and almost always the same: then the canvas has nothing to arrange again.
+  const kept = useRef(loaded);
+  if (loaded !== kept.current && JSON.stringify(loaded) !== JSON.stringify(kept.current)) kept.current = loaded;
+  const instructions = kept.current;
   const allow = useCallback(async (place: OutsidePlace) => {
     try {
       await core.setPermission(place, true);

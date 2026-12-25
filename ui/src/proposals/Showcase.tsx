@@ -6,6 +6,7 @@ import { copy } from "@/lib/hooks";
 import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
+import { useShown } from "@/lib/room";
 import { when } from "@/lib/when";
 import { lit, wordsOf } from "@/lib/words";
 import { Head, Row, Screen } from "@/phone/parts";
@@ -74,7 +75,7 @@ export function ProposalsSection({ tray, mockups, home, hidden, reload, onNotice
   );
 }
 
-function Showcase({ mockups, hidden, shown, children, onNotice, onNotebook, onCover }: {
+function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook, onCover }: {
   mockups: Mockups;
   hidden: boolean;
   shown: boolean;
@@ -84,6 +85,8 @@ function Showcase({ mockups, hidden, shown, children, onNotice, onNotebook, onCo
   onCover: (covered: boolean) => void;
 }) {
   const { list, address, move } = mockups;
+  const onScreen = useShown();
+  const hidden = away || !onScreen;
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
   /** The arrows go through what was in sight when it was opened, although one changes shelf meanwhile. */
@@ -106,7 +109,7 @@ function Showcase({ mockups, hidden, shown, children, onNotice, onNotebook, onCo
   const covered = !!current && !hidden && shown;
   const resting = hidden || !shown || (covered && settled);
 
-  useEffect(() => onCover(covered), [covered, onCover]);
+  useLayoutEffect(() => onCover(covered), [covered, onCover]);
   // Hidden for real, so the mockups in it stop. Some browsers forget where it was.
   useLayoutEffect(() => {
     if (!resting && wall.current) wall.current.scrollTop = left.current;
@@ -128,6 +131,8 @@ function Showcase({ mockups, hidden, shown, children, onNotice, onNotebook, onCo
   };
   const show = (id: string, from: DOMRect) => {
     setSettled(false);
+    // Now and not after: it grows to the room that it will have.
+    onCover(true);
     setOpen({ id, from, order: shelves.flatMap((s) => s.visible.map((m) => m.id)) });
   };
   const back = useCallback(() => {
@@ -194,7 +199,7 @@ function Showcase({ mockups, hidden, shown, children, onNotice, onNotebook, onCo
       </div>
 
       {covered && (
-        <Full mockup={current} address={address} many={many} from={open.from} at={at} of={order.length} onGo={go} onBack={back} onChange={change} onNotice={onNotice} onSettled={() => setSettled(true)} />
+        <Full mockup={current} address={address} many={many} from={open.from} at={at} of={order.length} onGo={go} onBack={back} onChange={change} onNotice={onNotice} onSettled={() => { setSettled(true); setOpen((o) => o && { ...o, from: null }); }} />
       )}
       {undo && shown && <p className="mock-undo" role="status">{undo.text}<button type="button" onClick={undo.back}>Deshacer</button></p>}
     </div>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { messageOf } from "./core";
+import { useShown } from "./room";
 
-/** Agents write while the app is open: it reads again when `version` changes and when the user comes back. */
+/** Agents write while the app is open: it reads again when `version` changes and when the user comes back, to the window or to the project. */
 export function useLatest<T>(read: () => Promise<T>, version: unknown, onNotice: (text: string) => void) {
   const [value, setValue] = useState<T | null>(null);
   const turn = useRef(0);
@@ -21,11 +22,13 @@ export function useLatest<T>(read: () => Promise<T>, version: unknown, onNotice:
     last.current = reading;
     return reading;
   }, [read, onNotice]);
-  useEffect(() => void reload(), [version, reload]);
+  const shown = useShown();
   useEffect(() => {
+    if (!shown) return;
     const again = () => void reload();
+    again();
     addEventListener("focus", again);
     return () => removeEventListener("focus", again);
-  }, [reload]);
+  }, [version, shown, reload]);
   return { value, setValue, reload };
 }

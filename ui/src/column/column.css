@@ -1,0 +1,78 @@
+/* The open projects, at the left. It is behind them: the one on screen has the color of its canvas. */
+:root { --column: color-mix(in srgb, var(--canvas) 89%, var(--ink)); --column-ink: color-mix(in srgb, var(--soft) 87%, #000); }
+.dark { --column: color-mix(in srgb, var(--canvas) 45%, #000); --column-ink: var(--soft); }
+
+.frame { display: flex; height: 100%; }
+.stages { position: relative; flex: 1; min-width: 0; }
+.stage { position: absolute; inset: 0; outline: none; }
+.stage[inert] { visibility: hidden; content-visibility: hidden; }
+
+.column { position: relative; z-index: 8; flex: none; width: 64px; color: var(--column-ink); background: var(--column);
+  &[data-wide="true"]:not([data-over="true"]) { width: 240px; }
+  &[hidden] { display: none; }
+  & svg { width: 16px; height: 16px; flex: none; }
+  & :focus-visible { outline-offset: -3px; }
+}
+.column-in { position: absolute; inset: 0 auto 0 0; width: 100%; display: flex; flex-direction: column; padding: 12px 0 10px 8px; background: inherit;
+  & > footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 6px 8px 0 0; }
+  & > footer > .column-btn:last-child { margin-inline: auto 0; }
+  & > .column-btn { margin: 6px 8px 0 0; }
+}
+[data-wide="true"] > .column-in { padding: 14px 0 10px 10px; }
+[data-over="true"] > .column-in { width: 270px; box-shadow: var(--shadow-2); }
+.column-btn { display: flex; flex: none; align-items: center; justify-content: center; gap: 9px; min-width: 36px; height: 36px; padding: 0 10px; border-radius: 10px; font-weight: 550;
+  &:hover, &[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+  [data-wide="true"] > .column-in > & { justify-content: flex-start; padding: 0 12px; }
+}
+
+.column-list { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.column-item { position: relative; border-radius: 10px 0 0 10px;
+  &[data-on="false"]:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  &[data-on="true"] { background: var(--canvas); color: var(--ink); }
+  & > [role="tab"] { position: relative; display: block; width: 100%; height: 50px; padding-right: 8px; border-radius: inherit; }
+  & b { font-size: 14px; font-weight: 650; letter-spacing: 0.01em; }
+  & small { display: flex; flex-wrap: wrap; gap: 0 10px; min-height: 17px; margin-top: 2px; color: inherit; overflow-wrap: anywhere; }
+}
+[data-wide="true"] .column-item {
+  & > [role="tab"] { height: auto; padding: 9px 34px 10px 12px; text-align: left; }
+  & b { display: block; font-size: 13.5px; font-weight: 550; line-height: 1.32; letter-spacing: 0; overflow-wrap: anywhere; }
+  &[data-on="true"] b { font-weight: 650; }
+}
+/* What saves itself is saved in a moment: it only shows if it takes longer. */
+.lost { animation: lost 0s 1.2s backwards; }
+@keyframes lost { from { visibility: hidden; } }
+span.lost { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+i.lost, .lost > i, .ask-beside li > i, .leave-list li > i { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+i.lost { position: absolute; left: 2px; top: 21px; }
+
+.column-close { position: absolute; right: 7px; top: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; opacity: 0;
+  &::before { content: ""; width: 10px; height: 10px; background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat, linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat; transform: rotate(45deg); }
+  .column-item:is([data-on="true"], :hover) > & { opacity: 1; }
+  &:hover { background: var(--surface-3); color: var(--ink); }
+}
+
+.column-tip { z-index: 50; display: grid; gap: 3px; max-width: 330px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-2); font-size: 13px; overflow-wrap: anywhere;
+  & code { font-size: 12px; color: var(--soft); }
+  & > span:not([role]) { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; color: var(--soft); }
+  & svg { width: 13px; height: 13px; }
+}
+
+.ask-beside[data-slot] { width: 330px; padding: 16px; border-radius: 14px; box-shadow: var(--shadow-2); overflow-wrap: anywhere;
+  & > p { margin-top: 4px; color: var(--soft); }
+  & > ul { margin: 8px 0 14px; }
+  & > div { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+:is(.ask-beside, .leave-list) li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+
+.opener[data-slot] { display: flex; flex-direction: column; gap: 10px; width: 420px; max-width: calc(100vw - 24px); max-height: var(--radix-popover-content-available-height); padding: 16px; border-radius: 14px; box-shadow: var(--shadow-2);
+  & form { flex: none; height: 46px; padding: 0 9px 0 14px; }
+  & input { flex: 1; min-width: 0; height: 100%; background: transparent; outline: none; }
+  & ul { min-height: 0; overflow-y: auto; }
+  & li + li { border-top: 1px solid var(--line-2); }
+  & li > button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 6px; border-radius: 8px; text-align: left; }
+  & li > button:enabled:hover { background: var(--surface-3); }
+  & li > button:disabled { opacity: 0.75; }
+  & li > button > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  & li :is(b, small) { display: block; line-height: 1.35; }
+  & :focus-visible:not(input) { outline-offset: -2px; }
+}

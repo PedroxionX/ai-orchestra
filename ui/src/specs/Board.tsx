@@ -1,8 +1,8 @@
 // A row for each spec and a column for each stage. What comes next is the gap to fill.
 import { ArrowLeft, ChevronRight, CircleCheckBig, CircleHelp, CornerDownRight, FileText, Landmark, ListChecks, MessageSquareText, Plus, Route } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useWindowWidth } from "@/lib/hooks";
 import { plural, toneStyle } from "@/lib/look";
+import { useRoom } from "@/lib/room";
 import { when } from "@/lib/when";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { headingsOf } from "@/markdown/headings";
@@ -136,7 +136,7 @@ function Tray({ kit, spec, project, onAt, onOpenFile, fix = null, ...rest }: Omi
 function Reading({ children, doc, fixing, onFix, ...props }: ViewProps & { doc: string; fixing: boolean; onFix: () => void; children: ReactNode }) {
   const { view, spec, project, onAt, comments } = props;
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
-  const wide = useWindowWidth() > 1240;
+  const wide = useRoom().width >= 1240;
   const ready = commentsOn(comments.all, doc).filter(goes).length;
   const open = useDocument(doc, project);
   const text = open?.file.data?.text;

@@ -6,6 +6,7 @@ import { messageOf, useCore } from "@/lib/core";
 import { type DropZone, useDrop } from "@/lib/drop";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
+import { useShown } from "@/lib/room";
 import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
 import type { Target } from "@/markdown/editor";
@@ -152,16 +153,16 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     const d = latest.current.draft;
     d?.reload().then((changed) => changed && latest.current.draft === d && show(d), nothing);
   }, [load, fail, show]);
-  const seen = useRef(version);
+  const visible = useShown();
+  const seen = useRef({ version, visible });
   useEffect(() => {
-    if (seen.current === version) return;
-    seen.current = version;
-    refresh();
-  }, [version, refresh]);
-  useEffect(() => {
+    const before = seen.current;
+    seen.current = { version, visible };
+    if (!visible) return;
+    if (before.version !== version || !before.visible) refresh();
     addEventListener("focus", refresh);
     return () => removeEventListener("focus", refresh);
-  }, [refresh]);
+  }, [version, visible, refresh]);
   useEffect(() => () => void latest.current.draft?.flush(), []);
 
   useEffect(() => { if (made) setAsking({ what: "prompt", made }); }, [made]);
@@ -406,7 +407,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
       fail(e);
     }
   };
-  useUnsaved(draft && draft.status !== "saved" ? `El prompt «${draft.title}»` : null);
+  useUnsaved(draft && draft.status !== "saved" ? `El prompt «${draft.title}»` : null, "notebook");
   const uses = draft ? (log?.table?.rows.filter((r) => r.prompts.some((p) => same(p, draft))) ?? []) : [];
   const just = marked?.from === draft && marked?.body === body ? marked : null;
   const strip = marking && marking.from === draft && log
@@ -569,7 +570,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     {log && <Logbook log={log} used={state?.view.used ?? []} prompts={state?.view.prompts ?? []} hidden={!active || layout !== "logbook"} selected={row} onSelect={setRow} onOpenFile={onOpenFile} onNotice={onNotice}
       onOpenPrompt={(p) => { setLayout("canvas"); void open(p.origin, p.name); }} onLog={(l, raw) => { setLog(l); setRow(raw); }} />}
     {/* Over the list, never over the buttons of the row next to it. */}
-    <div className="pointer-events-none absolute bottom-4 left-4 z-[6] flex justify-center" style={{ right: layout === "logbook" && log?.table?.rows.length ? "calc(clamp(320px, 33vw, 470px) + 32px)" : 16, visibility: active ? undefined : "hidden" }} inert={!active}>
+    <div className="pointer-events-none absolute bottom-4 left-4 z-[6] flex justify-center" style={{ right: layout === "logbook" && log?.table?.rows.length ? "calc(clamp(320px, 33 * var(--vw), 470px) + 32px)" : 16, visibility: active ? undefined : "hidden" }} inert={!active}>
       <nav className="glass bar pointer-events-auto" aria-label="Vista">
         <button type="button" className="nav" aria-pressed={layout === "canvas"} onClick={() => setLayout("canvas")}><Network className="size-4" />Lienzo</button>
         <button type="button" className="nav" aria-pressed={layout === "document"} onClick={() => setLayout("document")}><FileText className="size-4" />Documento</button>

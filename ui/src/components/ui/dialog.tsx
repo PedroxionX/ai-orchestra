@@ -6,13 +6,16 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { useShown } from "@/lib/room"
 import { useBackCloses, useOnPhone } from "@/phone/screens"
 
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   useBackCloses(useOnPhone() && props.open === true, () => props.onOpenChange?.(false))
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  // One that opens late, in a project that is no longer on screen, waits until it is.
+  const shown = useShown()
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...(props.open !== undefined && { open: props.open && shown })} />
 }
 
 function DialogTrigger({

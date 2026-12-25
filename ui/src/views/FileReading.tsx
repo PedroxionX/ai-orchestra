@@ -33,7 +33,7 @@ export function useEdits() {
   const [edits] = useState(() => new Map<string, Edit>());
   const [unsaved, setUnsaved] = useState<readonly string[]>([]);
   const markUnsaved = useCallback((path: string, on: boolean) => setUnsaved((l) => (l.includes(path) === on ? l : on ? [...l, path] : l.filter((p) => p !== path))), []);
-  useUnsaved(unsaved.length ? unsaved.join(", ") : null);
+  useUnsaved(unsaved.length ? unsaved.join(", ") : null, "reading", unsaved[0]);
   return { edits, markUnsaved };
 }
 
@@ -144,7 +144,7 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
   return (
     <>
     <div className="absolute inset-0 overflow-y-auto">
-      <div ref={host} className="relative mx-auto grid min-h-full max-w-[1360px] grid-cols-[minmax(170px,1fr)_minmax(0,660px)_minmax(180px,1.15fr)] items-start gap-x-[clamp(28px,6vw,100px)] px-[clamp(20px,4vw,56px)] pt-[88px] pb-24">
+      <div ref={host} className="relative mx-auto grid min-h-full max-w-[1360px] grid-cols-[minmax(170px,1fr)_minmax(0,660px)_minmax(180px,1.15fr)] items-start gap-x-[clamp(28px,6*var(--vw),100px)] px-[clamp(20px,4*var(--vw),56px)] pt-[88px] pb-24">
         <Wires host={host} links={links} />
         <div className="relative space-y-4 pt-12">
           {incoming.length > 0 && <h2 className="heading text-soft">Llega desde</h2>}
@@ -155,7 +155,7 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
             <p className="mt-1 text-[13px] text-soft">{file.reason.level === "no_rule" ? "Ninguna regla lo reconoce." : <>Coincide con <code className="[overflow-wrap:anywhere]">{file.reason.rule}</code>, de {file.reason.level === "project" ? "los ajustes de este proyecto" : "las reglas generales"}.</>}</p>
           </div>
         </div>
-        <article data-wire="sheet" data-no-files={data?.editable && !edit ? "Para poner aquí un archivo, primero toca «Editar»." : undefined} className="sheet relative min-w-0 px-[clamp(24px,3vw,44px)] pt-7 pb-8">
+        <article data-wire="sheet" data-no-files={data?.editable && !edit ? "Para poner aquí un archivo, primero toca «Editar»." : undefined} className="sheet relative min-w-0 px-[clamp(24px,3*var(--vw),44px)] pt-7 pb-8">
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>
             <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>

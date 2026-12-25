@@ -7,6 +7,7 @@ import { FormatBar } from "@/markdown/FormatBar";
 import { titles } from "@/markdown/format";
 import { MarkdownText } from "@/markdown/MarkdownText";
 import { plural } from "@/lib/look";
+import { useShown } from "@/lib/room";
 import { useBackCloses, useOnPhone } from "@/phone/screens";
 
 interface Props {
@@ -33,7 +34,7 @@ export function BigPiece({ title, of, text, status, onChange, onClose }: Props) 
     editor?.view.focus();
   };
   return (
-    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+    <DialogPrimitive.Root open={useShown()} onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content className="big" aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); editor?.view.focus(); }} onCloseAutoFocus={(e) => e.preventDefault()}>
           <header>

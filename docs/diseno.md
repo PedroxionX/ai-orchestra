@@ -587,17 +587,17 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 ### Varios proyectos en una columna
 
-**Aprobado, con el camino A. Hecha la base (parte 1); en la pantalla todavía hay un proyecto a la vez.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
+**Aprobado, con el camino A. Hechas la base y la columna (partes 1 y 2); falta lo pendiente en cada renglón y volver con los mismos.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
 
 Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos. Con uno solo no hay columna y todo se ve como hoy. Abrir otro proyecto ya no cierra el que tenías.
 
 **Qué hace**
 
-- **Cada renglón** dice el nombre y lo pendiente en palabras: propuestas, problemas y «Sin guardar». Si no hay nada, «Al día». Si dos se llaman igual, dice de qué carpeta es cada uno.
+- **Cada renglón** dice el nombre y lo pendiente en palabras: propuestas, problemas y «Sin guardar». Si no hay nada, «Al día». Si dos se llaman igual, dice de qué carpeta es cada uno. Por ahora solo dice «Sin guardar» y la carpeta; lo demás llega en la tercera parte.
 - **Al volver a un proyecto** todo sigue como estaba: la sección, el lugar, lo escrito a medias y hasta lo que se puede deshacer.
 - **El mismo proyecto no se abre dos veces:** te lleva al que ya está.
 - **Cerrar** es con su botón o con el de en medio del ratón. Si hay algo sin guardar, pregunta junto a la columna, sin sacarte de donde estás. Al cerrar la aplicación hay una sola pregunta, con lo de todos los proyectos.
-- **Al volver a abrir la aplicación** regresan los mismos y quedas en el último. Primero se lee ese; los demás dicen «Leyendo» y se leen uno por uno.
+- **Al volver a abrir la aplicación** (tercera parte) regresan los mismos y quedas en el último. Primero se lee ese; los demás dicen «Leyendo» y se leen uno por uno.
 - **Angosta, con siglas:** así empieza en ventanas de menos de 1180. Se cambia con el botón de abajo, y se recuerda.
 - **Teclado:** Ctrl T abre otro, Ctrl W cierra, Ctrl Tab cambia y Ctrl 1 a 9 va directo. En la columna, flechas y Supr. En el navegador, los tres primeros son del navegador y no se tocan. Con un diálogo abierto no hacen nada.
 
@@ -620,14 +620,16 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 | Un proyecto no se puede vigilar | Se avisa como hoy, y se lee de nuevo cada vez que entras a él. |
 | La ventana y el navegador a la vez | Cada uno tiene sus proyectos abiertos. En el navegador, cada pestaña suya también. |
 | Teléfono | Igual que hoy: un proyecto a la vez. |
+| Un aviso llega de un proyecto que no se ve | Sale igual, y dice de cuál es. |
+| Se abre un diálogo de un proyecto que ya no se ve | Espera ahí. Sale cuando vuelves a él, no encima de otro. |
 
 **Cómo funciona**
 
 - **Cada petición dice de qué proyecto es.** Así, algo que se guarda tarde llega al suyo aunque ya estés viendo otro. Los proyectos abiertos están en `requests/src/open.rs`, y la ventana y el servidor usan lo mismo. En la pantalla, lo que pide un proyecto sale de `useCore()`; lo común a todos, de `core`.
 - **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y, desde la tercera parte, qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
 - **Lo pendiente** se cuenta con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría.
-- **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
-- **El ancho** se mide en el espacio que deja la columna, no en la ventana. Hoy miran la ventana seis reglas de estilo, tres pantallas y varias medidas sueltas.
+- **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Cada uno vive en `ui/src/views/Stage.tsx`. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
+- **El ancho** se mide en el espacio que deja la columna, no en la ventana. La pantalla lo calcula una vez y se lo dice a los estilos con `data-under`, que reemplaza a `@media`, y con `--vw`, que reemplaza a `vw`. El código lo toma de `useRoom()`. Lo que ocupa toda la ventana, como los diálogos, sigue midiendo la ventana.
 - **Dónde se guarda:** qué proyectos están abiertos y si la columna está angosta, en `state.toml`, en tu carpeta personal. En el navegador, en su propia pestaña. En los proyectos no se escribe nada.
 - **Para agentes** no cambia nada: lo pendiente de cada proyecto ya sale con `ai-orchestra proposals`, `mockups` y `map`.
 
@@ -638,12 +640,14 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 | **A. Dejarlo armado** (recomendado) | Al volver no se vuelve a leer nada, y no se pierde ni lo que se podía deshacer. | Memoria por cada proyecto que visitas. |
 | **B. Guardar el lugar y armarlo otra vez** | Menos memoria. | Cada pantalla tendría que anotar y recuperar lo suyo, y se pierde lo que se podía deshacer. Es más trabajo y más fácil que algo falte. |
 
-Con ocho carpetas reales abiertas a la vez, de hasta 4,400 archivos, el programa ocupó 99 MB. La que más tardó abrió en 1.2 segundos. Falta medir la memoria de la pantalla: se hace en la segunda parte y, si pesa demasiado, los que lleven más tiempo sin verse pasan al camino B.
+Con ocho carpetas reales abiertas a la vez, de hasta 4,400 archivos, el programa ocupó 99 MB. La que más tardó abrió en 1.2 segundos. Con la columna ya hecha, la ventana entera con esas ocho pasó de 361 a 515 MB, contando el programa: unos 22 MB más por cada proyecto, con todas sus secciones visitadas. No hace falta el camino B.
+
+Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro carpetas grandes, medido en una pantalla sin tarjeta gráfica. Casi todo es el motor acomodando lo que se vuelve a ver, así que nada más debe medir ni animar en ese momento: por eso el lienzo no se mueve si ya está en su lugar, se ajusta de una vez cuando cambia su espacio, las instrucciones que llegan iguales no lo rehacen, y el recuadro con la ruta espera también cuando se llega con el teclado.
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
 1. **La base** (hecha): varios proyectos abiertos por dentro, y cada petición con el suyo. En la pantalla no cambia nada. `requests/tests/two_projects.rs` abre dos proyectos iguales y comprueba que lo que se guarda en uno nunca llega al otro.
-2. **La columna:** abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
+2. **La columna** (hecha): abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
 3. **Lo pendiente y volver:** los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador.
 
 ### Comando para agentes
@@ -710,7 +714,7 @@ Lo que la aplicación **dice** y lo que **escribe** en un proyecto van aparte. L
 
 ### Actualizar
 
-La lógica está en `core/src/update.rs`, y la usan la terminal, con `ai-orchestra update`, y la ventana, con «Actualizar AI Orchestra» en la pantalla de inicio y en el menú del proyecto. Es lo único de la aplicación que se conecta a internet, y solo cuando una persona lo pide.
+La lógica está en `core/src/update.rs`, y la usan la terminal, con `ai-orchestra update`, y la ventana, con «Actualizar AI Orchestra» en la pantalla de inicio, en el menú del proyecto y en Ajustes. Es lo único de la aplicación que se conecta a internet, y solo cuando una persona lo pide.
 
 - **Cuál es la última:** la dirección a la que lleva `releases/latest` termina en la versión. Se compara número por número y nunca se baja.
 - **Qué cambia:** sale del historial de `VERSIONADO.md` de la versión nueva, solo lo posterior a la instalada. Si no se puede leer, se da la página.

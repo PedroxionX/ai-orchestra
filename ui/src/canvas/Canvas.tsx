@@ -152,8 +152,10 @@ export function Canvas(props: Props) {
   const glideTo = (target: Viewport) => {
     const s = live.current;
     cancelAnimationFrame(s.glide);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !s.placed) {
+    const there = Math.abs(target.x - s.view.x) < 0.5 && Math.abs(target.y - s.view.y) < 0.5 && Math.abs(target.zoom / s.view.zoom - 1) < 1e-3;
+    if (there || matchMedia("(prefers-reduced-motion: reduce)").matches || !s.placed) {
       s.view = target;
+      s.goal = null;
       s.placed = true;
       request();
       return;
@@ -236,6 +238,8 @@ export function Canvas(props: Props) {
     const s = live.current;
     const measure = new ResizeObserver(() => {
       s.size = { w: el.clientWidth, h: el.clientHeight };
+      // Until the user moves the view, it keeps showing everything: here at once, because the room has already changed.
+      if (!s.touched) s.placed = false;
       if (s.placed) request();
       else frame(latest.current.scene.bounds, 1);
     });

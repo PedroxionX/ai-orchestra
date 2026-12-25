@@ -26,7 +26,7 @@ export function ProjectIndex({ project, hidden, onNotice }: { project: Project; 
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState(false);
 
-  useUnsaved(draft ? "El índice" : null);
+  useUnsaved(draft ? "El índice" : null, "index");
   const index = draft?.base ?? data;
   const zones = draft?.zones ?? index?.zones ?? [];
   const checked = useLoaded(async () => ({ zones: draft?.zones, reviews: draft ? await core.reviewIndex(draft.zones) : [] }), "review", [draft, project]).data;

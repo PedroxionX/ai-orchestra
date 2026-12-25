@@ -1,4 +1,4 @@
-import { ClipboardCheck, EyeOff } from "lucide-react";
+import { CircleArrowUp, ClipboardCheck, EyeOff } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { plural } from "@/lib/look";
 import { Frame } from "@/notebook/dialogs";
@@ -8,7 +8,7 @@ import type { ThemeMode } from "@/types/ThemeMode";
 import { MODES, PALETTES } from "./TopBar";
 
 /** What is of the person and not of a project. Each thing is saved as it is chosen. */
-export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpecs, name, specs, onClose }: {
+export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpecs, name, specs, version, onUpdate, onClose }: {
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
   showSpecs: boolean;
@@ -16,6 +16,9 @@ export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpec
   /** The open project, and how many specs it has: `null` if it does not use Spec Kit or it is not known. */
   name: string;
   specs: number | null;
+  version: string;
+  /** Not in the browser. */
+  onUpdate?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -42,6 +45,11 @@ export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpec
             : specs === null ? <><EyeOff />{name} no usa Spec Kit.</>
             : <><ClipboardCheck />{name} usa Spec Kit: {specs ? plural(specs, "spec") : "todavía sin specs"}.</>}
         </p>
+        <h3 className="heading">Versión</h3>
+        <div>
+          <span className="tabular-nums">AI Orchestra {version}</span>
+          {onUpdate && <button type="button" className="btn" onClick={onUpdate}><CircleArrowUp className="size-4" />Actualizar AI Orchestra</button>}
+        </div>
       </section>
     </Frame>
   );

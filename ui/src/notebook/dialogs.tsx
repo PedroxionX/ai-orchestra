@@ -145,7 +145,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
   const [found, setFound] = useState<Diagnostic[]>([]);
   const { error, busy, attempt } = useAttempt();
   const content = text ?? data?.text ?? "";
-  useUnsaved(text !== null && text !== data?.text ? `La pieza ${piece.name}` : null);
+  useUnsaved(text !== null && text !== data?.text ? `La pieza ${piece.name}` : null, "notebook");
   useEffect(() => {
     if (!content) return;
     let current = true;

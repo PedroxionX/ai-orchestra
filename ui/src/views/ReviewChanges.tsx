@@ -7,6 +7,7 @@ import { messageOf, useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import { nameOf } from "@/lib/project";
+import { useShown } from "@/lib/room";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { MarkdownText, useSides } from "@/markdown/MarkdownText";
 import { Changes } from "@/markdown/Changes";
@@ -43,12 +44,13 @@ export function ReviewChanges({ path, edit, onClose, onSaved }: { path: string; 
   };
   const wrong = error ?? unread;
   const phone = useOnPhone();
+  const shown = useShown();
   useBackCloses(phone, onClose);
   const accept = <button type="button" className="btn primary" disabled={busy || !data?.changes} onClick={() => void save()}><Check className="size-4" />Guardar en el proyecto</button>;
   const note = data?.changes === 0 ? "No cambiaste nada" : data && data.path !== path ? `${path} lleva a este archivo. Se escribe solo en él, y solo si aceptas` : "Se escribe solo en este archivo, y solo si aceptas";
   if (phone) {
     return (
-      <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+      <DialogPrimitive.Root open={shown} onOpenChange={(open) => !open && onClose()}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content className="phone-over" aria-describedby={undefined}>
             <Head title={<DialogPrimitive.Title className="ellipsis">Qué cambia en {nameOf(data?.path ?? path)}</DialogPrimitive.Title>} sub={note} />
@@ -61,7 +63,7 @@ export function ReviewChanges({ path, edit, onClose, onSaved }: { path: string; 
     );
   }
   return (
-    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+    <DialogPrimitive.Root open={shown} onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content className="big review" aria-describedby={undefined}>
           <header>

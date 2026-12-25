@@ -7,6 +7,7 @@ import type { Startup } from "@/types/Startup";
 const KEY = "ai-orchestra-key";
 /** Each tab remembers its own, so reloading the page stays in it. */
 const PROJECT = "ai-orchestra-project";
+const NARROW = "ai-orchestra-narrow-column";
 
 /** Another device of the same person, which came through Tailscale. */
 export const isDevice = location.hostname !== "127.0.0.1";
@@ -100,6 +101,7 @@ export function connect() {
         const last = sessionStorage.getItem(PROJECT);
         // It may have been started again for another folder.
         if (last && isInside(last, startup.within ?? "")) startup.project = last;
+        startup.narrow_column = sessionStorage.getItem(NARROW) !== null;
       }
       return body as T;
     },
@@ -109,16 +111,16 @@ export function connect() {
     open: async (path: string): Promise<OpenedProject> => {
       const project = (await send<OpenedProject>(null, "open", { path })) as OpenedProject;
       seen.set(project.view.root, project.version);
-      sessionStorage.setItem(PROJECT, project.view.root);
       void follow();
       return project;
     },
     /** Only this page leaves it: another one may be looking at it. */
     close: (project: string) => {
       seen.delete(project);
-      if (sessionStorage.getItem(PROJECT) === project) sessionStorage.removeItem(PROJECT);
       void follow();
     },
+    show: (project: string | null) => (project === null ? sessionStorage.removeItem(PROJECT) : sessionStorage.setItem(PROJECT, project)),
+    saveNarrowColumn: (narrow: boolean) => (narrow ? sessionStorage.setItem(NARROW, "") : sessionStorage.removeItem(NARROW)),
     onProjectChanged: (listener: (change: ProjectChange) => void) => {
       changed = listener;
       return () => void (changed = () => {});

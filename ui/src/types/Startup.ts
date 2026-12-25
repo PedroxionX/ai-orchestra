@@ -8,6 +8,10 @@ export type Startup = { recent: Array<RecentProject>, appearance: Appearance,
  */
 show_specs: boolean, 
 /**
+ * The column with the open projects shows only their initials.
+ */
+narrow_column: boolean, 
+/**
  * The user's home folder, so paths can be shown with `~`.
  */
 home: string, version: string, 

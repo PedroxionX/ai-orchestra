@@ -1,5 +1,5 @@
 import { ChevronLeft, Folder, Pencil, PencilLine, Plus, Puzzle, Search, TriangleAlert, User } from "lucide-react";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useId, useState } from "react";
 import { plural } from "@/lib/look";
 import { plain, wordsOf } from "@/lib/words";
 import { Sheet } from "@/phone/parts";
@@ -78,7 +78,6 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
     const what = (
       <>
           <div>
-            <label htmlFor="own-title" className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-semibold">Título<small className="font-normal">opcional</small></label>
             <TitleField key={panel.at} value={own.title} onChange={(title) => onOwn({ ...own, title })} />
           </div>
           <PurposePicker key={panel.at} value={own.purpose} onChange={(purpose) => onOwn({ ...own, purpose })} />
@@ -242,13 +241,17 @@ function Errors({ block }: { block: BlockView }) {
 
 /** What is written keeps the space at the end while typing; the file does not have it. */
 function TitleField({ value, onChange }: { value: string; onChange: (title: string) => void }) {
+  const id = useId();
   const [typed, setTyped] = useState(value);
   return (
-    <input id="own-title" className="field selectable" value={typed.trim() === value ? typed : value} placeholder="Por ejemplo: Lo que ya intenté"
-      onChange={(e) => {
-        const text = e.target.value.replaceAll("`", "");
-        setTyped(text);
-        onChange(text);
-      }} />
+    <>
+      <label htmlFor={id} className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-semibold">Título<small className="font-normal">opcional</small></label>
+      <input id={id} className="field selectable" value={typed.trim() === value ? typed : value} placeholder="Por ejemplo: Lo que ya intenté"
+        onChange={(e) => {
+          const text = e.target.value.replaceAll("`", "");
+          setTyped(text);
+          onChange(text);
+        }} />
+    </>
   );
 }

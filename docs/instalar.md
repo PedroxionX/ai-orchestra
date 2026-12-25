@@ -20,7 +20,7 @@ cd ai-orchestra-*/
 | Ventana, `ai-orchestra-window` | `~/.local/bin/` y el menú de aplicaciones |
 | Tus prompts, piezas y preferencias | `~/.local/share/ai-orchestra/`, cuando guardas algo |
 
-- **Actualizar:** en la ventana, **Actualizar AI Orchestra**, en la pantalla de inicio o en el menú del proyecto; en la terminal, `ai-orchestra update`. Dice qué cambia, pregunta, comprueba que la descarga llegó completa e instala. Usa `curl`. Con una versión que todavía no tiene esa orden, se ejecuta el instalador de la nueva.
+- **Actualizar:** en la ventana, **Actualizar AI Orchestra**, en la pantalla de inicio, en el menú del proyecto o en Ajustes; en la terminal, `ai-orchestra update`. Dice qué cambia, pregunta, comprueba que la descarga llegó completa e instala. Usa `curl`. Con una versión que todavía no tiene esa orden, se ejecuta el instalador de la nueva.
 - **Desde el repositorio:** el `install.sh` de la raíz descarga la última versión publicada, comprueba la descarga y ejecuta el instalador que trae dentro. No compila nada.
 - **Quitar:** `./install.sh --uninstall`. Tus prompts y piezas se quedan.
 - **Requisitos:** glibc 2.34 o más nueva (Ubuntu 22.04, Debian 12, Fedora 35 en adelante). La ventana usa además WebKitGTK 4.1; si falta, el instalador dice cómo agregarlo. El comando funciona sin él.

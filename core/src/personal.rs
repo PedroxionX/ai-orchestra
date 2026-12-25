@@ -25,6 +25,8 @@ pub struct PersonalState {
     pub appearance: Appearance,
     /// The user doesn't want to see what was made with Spec Kit.
     pub hide_specs: bool,
+    /// With several projects open, the user prefers to see only their initials.
+    pub narrow_column: bool,
     pub permissions: GrantedPermissions,
     /// Projects whose notebook the user allowed to be written.
     pub notebooks: Vec<String>,

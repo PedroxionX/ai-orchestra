@@ -62,7 +62,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
   const shown = p && keyOf(p);
   const editing = draft !== null && draft.of === shown ? draft : null;
   const corrected = list.find((x) => keyOf(x) === draft?.of);
-  useUnsaved(draft && corrected && draft.text !== corrected.text ? `Tu corrección de la propuesta «${corrected.title}»` : null);
+  useUnsaved(draft && corrected && draft.text !== corrected.text ? `Tu corrección de la propuesta «${corrected.title}»` : null, "proposals");
   const sides = useSides(p?.before ?? null, p?.after ?? null);
   const reading = mode === "read";
   const links = useMemo<Link[]>(

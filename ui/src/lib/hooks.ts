@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { type DependencyList, useEffect, useState } from "react";
 import type { Appearance } from "@/types/Appearance";
 import { messageOf } from "./core";
@@ -44,6 +45,16 @@ export function useWindowWidth(): number {
     return () => removeEventListener("resize", update);
   }, []);
   return width;
+}
+
+/** Goes back to where the person was. `false` if it is no longer there. */
+export function focusAgain(el: Element): boolean {
+  if (!el.isConnected || el.closest("[inert]")) return false;
+  // An editor also knows in which letter.
+  const editor = el instanceof HTMLElement && el.closest(".cm-editor") ? EditorView.findFromDOM(el) : null;
+  if (editor) editor.focus();
+  else (el as HTMLElement).focus({ preventScroll: true });
+  return document.activeElement === el;
 }
 
 export async function copy(text: string): Promise<boolean> {

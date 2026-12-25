@@ -5,6 +5,7 @@ import { Entrance } from "./views/Entrance";
 import "./style.css";
 import "./phone/phone.css";
 import "./proposals/showcase.css";
+import "./column/column.css";
 
 const root = document.getElementById("root");
 if (root) createRoot(root).render(<StrictMode><Entrance><App /></Entrance></StrictMode>);

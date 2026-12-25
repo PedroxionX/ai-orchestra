@@ -1,28 +1,20 @@
 import { Check, CircleArrowUp, FolderOpen, Lock, Search, TriangleAlert, Unlink } from "lucide-react";
-import { useState } from "react";
 import { plural, withTilde } from "@/lib/look";
+import { useChooser } from "@/lib/recents";
 import { when } from "@/lib/when";
 import type { RecentProject } from "@/types/RecentProject";
 import type { Startup } from "@/types/Startup";
 
-function Status({ project }: { project: RecentProject }) {
+export function ProjectStatus({ project }: { project: RecentProject }) {
   if (!project.exists) return <span className="tag error"><Unlink />No se encuentra</span>;
   if (project.issues) return <span className="tag warning"><TriangleAlert />{plural(project.issues, "problema")}</span>;
   return <span className="tag ok"><Check />Sin problemas</span>;
 }
 
 export function StartScreen({ startup, busy, onOpen, onChoose, onUpdate }: { startup: Startup; busy: boolean; onOpen: (path: string) => void; onChoose: () => void; onUpdate?: () => void }) {
-  const [text, setText] = useState("");
+  const { text, setText, query, isPath, shown, first, chosen } = useChooser(startup.recent);
   const { within } = startup;
-  const query = text.trim().toLowerCase();
-  const isPath = /^(~?\/|[a-z]:\\)/i.test(text.trim());
-  const shown = isPath ? [] : startup.recent.filter((r) => `${r.name} ${r.path}`.toLowerCase().includes(query));
-  const first = shown.find((r) => r.exists);
-  const submit = () => {
-    if (busy) return;
-    if (isPath) onOpen(text.trim());
-    else if (first) onOpen(first.path);
-  };
+  const submit = () => { if (!busy && chosen !== undefined) onOpen(chosen); };
   return (
     <main className="h-full overflow-y-auto">
       <div className="mx-auto w-[min(760px,100%-48px)] pt-[12vh] pb-12">
@@ -49,7 +41,7 @@ export function StartScreen({ startup, busy, onOpen, onChoose, onUpdate }: { sta
                   <small className="ellipsis block font-mono">{withTilde(r.path, startup.home)}</small>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="mb-[3px] flex justify-end"><Status project={r} /></span>
+                  <span className="mb-[3px] flex justify-end"><ProjectStatus project={r} /></span>
                   <small className="tabular-nums">{r.exists ? `${plural(r.files, "archivo")}, ${when(r.opened_at)}` : "Quizá el disco no está conectado"}</small>
                 </span>
               </button>

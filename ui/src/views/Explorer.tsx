@@ -7,17 +7,18 @@ import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/com
 import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
-import { type Section, TopBar } from "@/components/TopBar";
+import { type Menu, type Section, TopBar } from "@/components/TopBar";
 import { messageOf, useCore } from "@/lib/core";
-import { useWindowWidth } from "@/lib/hooks";
 import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
+import { useRoom } from "@/lib/room";
+import type { Place } from "@/lib/unsaved";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
 import { useTray } from "@/proposals/Proposals";
 import { ProposalsSection, useMockups } from "@/proposals/Showcase";
-import { allSpecs, type At } from "@/specs/specs";
+import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
@@ -39,6 +40,7 @@ export interface Props {
   saved: CanvasLayout;
   home: string;
   recent: RecentProject[];
+  menu: Menu;
   theme: string;
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
@@ -48,19 +50,25 @@ export interface Props {
   onChoose: () => void;
   onUpdate?: () => void;
   onNotice: (text: string) => void;
+  settings: boolean;
+  onSettings: (open: boolean) => void;
+  version: string;
+  /** Something that is not saved, to go and see it. Another one each time. */
+  wanted: Place | null;
+  /** One mockup takes the whole window, or not anymore. */
+  onCover: (covered: boolean) => void;
 }
 
-export function Explorer({ project, saved, home, recent, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate }: Props) {
+export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover }: Props) {
   const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
-  const width = useWindowWidth();
+  const { width, shown } = useRoom();
   const narrow = width < 1180;
   const panel = narrow ? 304 : 360;
 
   const [chosen, setSection] = useState<Section>("project");
   const specs = useSpecs(project, showSpecs, onNotice);
-  const [settings, setSettings] = useState(false);
   /** A step to keep in the notebook. */
   const [made, setMade] = useState<PreparedStep | null>(null);
   // The specs may be turned off, or deleted, while looking at them.
@@ -72,6 +80,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   const mockups = useMockups(project, onNotice);
   /** A mockup takes the whole window. */
   const [covered, setCovered] = useState(false);
+  const cover = useCallback((on: boolean) => { setCovered(on); onCover(on); }, [onCover]);
   /** Another one each time the project or a notebook may have changed. */
   const version = useMemo(() => ({ project, tray }), [project, tray]);
   const [indexOpened, setIndexOpened] = useState(false);
@@ -179,6 +188,21 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   };
 
   useEffect(() => {
+    if (!wanted) return;
+    const { at, path } = wanted;
+    if (at === "index") {
+      setSection("project");
+      show("index");
+    } else if (at === "reading" && path !== undefined) {
+      go(path);
+      setView("reading");
+    } else if (at === "specs" && path !== undefined && specs.view) goToSpec({ spec: specOf(specs.view, path)?.folder ?? null, doc: path, line: null });
+    else if (at !== "reading") goTo(at);
+    // Only when it is asked for.
+  }, [wanted]);
+
+  useEffect(() => {
+    if (!shown) return;
     const keys = (e: KeyboardEvent) => {
       // While writing, the same keys make a link.
       if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -188,7 +212,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     };
     addEventListener("keydown", keys);
     return () => removeEventListener("keydown", keys);
-  }, []);
+  }, [shown]);
 
   const options = useMemo<LayoutOptions>(() => ({
     open, moved, uml, outside: steps.filter((s) => s.outside_project).map((s) => s.path),
@@ -280,7 +304,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       )}
 
       {/* One row that wraps upwards when the window is narrow or there are many kinds. */}
-      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : shownView === "index" ? "calc(clamp(320px, 33vw, 470px) + 32px)" : 16 }}>
+      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : shownView === "index" ? "calc(clamp(320px, 33 * var(--vw), 470px) + 32px)" : 16 }}>
         {shownView === "canvas" && (
           <div className={`glass flex min-w-0 flex-wrap gap-0 p-1.5 ${legend ? "max-w-[560px]" : ""}`} role="group" aria-label="Filtrar por tipo">
             {kindList.map(([id, kind]) => {
@@ -324,12 +348,12 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={(p) => { setNotebookOpened(true); setMade({ ...p }); }} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
-      {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={setCovered} />}
+      {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
       </div>
       <div className="contents" inert={covered}>
-      <TopBar section={section} specs={specs.view !== null} onSettings={() => setSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar section={section} specs={specs.view !== null} onSettings={() => onSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
-      {settings && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} onClose={() => setSettings(false)} />}
+      {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

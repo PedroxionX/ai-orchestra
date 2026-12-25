@@ -42,6 +42,8 @@ pub struct Startup {
     pub appearance: Appearance,
     /// Whether what was made with Spec Kit is shown.
     pub show_specs: bool,
+    /// The column with the open projects shows only their initials.
+    pub narrow_column: bool,
     /// The user's home folder, so paths can be shown with `~`.
     pub home: String,
     pub version: String,
@@ -129,6 +131,7 @@ impl App {
             recent: p.recent(),
             appearance: p.state.appearance.clone(),
             show_specs: !p.state.hide_specs,
+            narrow_column: p.state.narrow_column,
             home: home().map(|c| c.display().to_string()).unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION").into(),
             project: None,
@@ -293,6 +296,7 @@ requests! {
         set_permission(place, allowed),
         save_appearance(appearance),
         save_show_specs(show),
+        save_narrow_column(narrow),
         save_canvas(canvas),
         notebook(),
         add_pieces(names),
@@ -394,6 +398,12 @@ fn save_appearance(app: &Context, appearance: Appearance) -> Reply<()> {
 fn save_show_specs(app: &Context, show: bool) -> Reply<()> {
     let mut p = app.personal();
     p.state.hide_specs = !show;
+    p.save().map_err(text)
+}
+
+fn save_narrow_column(app: &Context, narrow: bool) -> Reply<()> {
+    let mut p = app.personal();
+    p.state.narrow_column = narrow;
     p.save().map_err(text)
 }
 
@@ -675,6 +685,17 @@ mod tests {
         for show in [false, true] {
             app.call(None, "save_show_specs", serde_json::json!({ "show": show })).unwrap();
             assert_eq!(new().startup().show_specs, show);
+        }
+    }
+
+    #[test]
+    fn the_column_stays_as_it_was_left() {
+        let d = tempfile::tempdir().unwrap();
+        let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
+        assert!(!new().startup().narrow_column);
+        for narrow in [true, false] {
+            new().call(None, "save_narrow_column", serde_json::json!({ "narrow": narrow })).unwrap();
+            assert_eq!(new().startup().narrow_column, narrow);
         }
     }
 

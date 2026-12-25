@@ -48,7 +48,7 @@ export function useComments(version: unknown, on: boolean, onNotice: (text: stri
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const asked = useRef<Draft | null>(null);
   const [half, more] = drafts.filter((d) => !untouched(d));
-  useUnsaved(half ? (more ? "Tus comentarios a medias en las specs" : `Tu comentario a medias en «${half.path}»`) : null);
+  useUnsaved(half ? (more ? "Tus comentarios a medias en las specs" : `Tu comentario a medias en «${half.path}»`) : null, "specs", half?.path);
   return useMemo(() => {
     const drop = (draft: Draft) => setDrafts((all) => all.filter((d) => !same(d, draft)));
     const change = async (id: string, next: CommentChange) => {

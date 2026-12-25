@@ -2,9 +2,10 @@
 import { Bot, Check, Copy, RefreshCw, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCore } from "@/lib/core";
-import { copy, useLoaded, useWindowWidth } from "@/lib/hooks";
+import { copy, useLoaded } from "@/lib/hooks";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { nameOf, type Project } from "@/lib/project";
+import { useRoom } from "@/lib/room";
 import { when } from "@/lib/when";
 import type { Architecture } from "@/types/Architecture";
 import type { ArchitecturePart } from "@/types/ArchitecturePart";
@@ -50,7 +51,7 @@ export function ArchitectureSection({ project, version, hidden, onOpen, onNotice
 }
 
 function Drawn({ a, project, onOpen, onAsk }: { a: Architecture; project: Project; onOpen: (path: string) => void; onAsk: () => void }) {
-  const narrow = useWindowWidth() < 1180;
+  const narrow = useRoom().width < 1180;
   const [chosen, setChosen] = useState<string | null>(null);
   const part = a.parts.find((p) => p.id === chosen);
   const checked = a.date ? Date.parse(a.date) : Number.NaN;

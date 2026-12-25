@@ -1,5 +1,5 @@
 import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, ClipboardCheck, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert, Workflow } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { withTilde } from "@/lib/look";
@@ -13,13 +13,16 @@ import { IssueRow } from "./IssueList";
 
 export const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
+/** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
+export type Menu = "all" | "own" | "none";
 export type Section = "project" | "notebook" | "architecture" | "specs" | "proposals";
 const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow], ["specs", "Specs", ClipboardCheck]] as const;
 
-export function TopBar({ project, home, recent, appearance, narrow, section, proposals, specs, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, menu, appearance, narrow, section, proposals, specs, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
+  menu: Menu;
   appearance: Appearance;
   narrow: boolean;
   section: Section;
@@ -41,10 +44,10 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
   const errors = issues.some((i) => i.severity === "error");
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
-      <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} appearance={appearance} onAppearance={onAppearance} onSettings={onSettings} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
+      {menu === "none" ? <span /> : <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} alone={menu === "all"} appearance={appearance} onAppearance={onAppearance} onSettings={onSettings} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
         <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
         {!narrow && <span className="tag"><Lock />Solo lectura</span>}
-      </ProjectMenu>
+      </ProjectMenu>}
 
       <nav className="glass bar" aria-label="Secciones">
         {SECTIONS.filter(([id]) => id !== "specs" || specs).map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
@@ -69,10 +72,12 @@ export function TopBar({ project, home, recent, appearance, narrow, section, pro
 }
 
 /** The other projects and the settings. Without `onSettings`, as on a phone, how the app looks is chosen right here. */
-export function ProjectMenu({ project, home, recent, appearance, className, children, onAppearance, onSettings, onOpen, onChoose, onUpdate }: {
+export function ProjectMenu({ project, home, recent, alone = true, appearance, className, children, onAppearance, onSettings, onOpen, onChoose, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
+  /** There is no column to open another. */
+  alone?: boolean;
   appearance: Appearance;
   className: string;
   children: ReactNode;
@@ -85,13 +90,18 @@ export function ProjectMenu({ project, home, recent, appearance, className, chil
 }) {
   const { root } = project.view;
   const others = recent.filter((r) => r.path !== root && r.exists).slice(0, 6);
+  /** Another panel opens instead: the keyboard stays there. */
+  const away = useRef(false);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={className} title={withTilde(root, home)}>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[280px]">
-        {others.length > 0 && <DropdownMenuLabel>Otros proyectos</DropdownMenuLabel>}
-        {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
-        <DropdownMenuItem onSelect={onChoose}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
+      <DropdownMenuContent align="start" className="w-[280px]" onCloseAutoFocus={(e) => { if (away.current) e.preventDefault(); away.current = false; }}>
+        {alone ? <>
+          {/* On a phone there is only one at a time. */}
+          {others.length > 0 && <DropdownMenuLabel>{onSettings ? "Abrir otro, sin cerrar este" : "Otros proyectos"}</DropdownMenuLabel>}
+          {others.map((r) => <DropdownMenuItem key={r.path} title={r.path} onSelect={() => onOpen(r.path)}><span className="ellipsis">{r.name}</span></DropdownMenuItem>)}
+          <DropdownMenuItem onSelect={() => { away.current = true; onChoose(); }}><FolderOpen />Abrir otra carpeta</DropdownMenuItem>
+        </> : <DropdownMenuLabel className="[overflow-wrap:anywhere]"><b className="block text-ink">{project.view.name}</b>{withTilde(root, home)}</DropdownMenuLabel>}
         <DropdownMenuSeparator />
         {onSettings ? <DropdownMenuItem onSelect={onSettings}><Settings2 />Ajustes</DropdownMenuItem> : <>
         <DropdownMenuLabel>Modo</DropdownMenuLabel>

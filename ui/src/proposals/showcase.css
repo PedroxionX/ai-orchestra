@@ -71,5 +71,5 @@
 .mock-undo button { margin-left: 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .mock-phone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-@media (max-width: 1180px) { .mock-full > header small.ellipsis { display: none; } }
+:where([data-under~="1180"]) .mock-full > header small.ellipsis { display: none; }
 @media (prefers-reduced-motion: reduce) { .mock-thumb { transition: none; } }

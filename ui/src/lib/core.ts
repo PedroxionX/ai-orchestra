@@ -68,6 +68,8 @@ export const core = {
   closeWindow: () => invoke<void>("close_window"),
   /** Only the window can show the system's dialog. */
   picksFolders: !web,
+  /** Ctrl T, Ctrl W and Ctrl Tab. A browser has them for its own tabs. */
+  ownsTabKeys: !web,
   /** Only the window installs a new version of itself. */
   updates: !web,
   lookForUpdate: () => invoke<Update>("look_for_update"),
@@ -82,6 +84,10 @@ export const core = {
   onFilesDragged: (listener: (what: DraggedFiles) => void) => listen<DraggedFiles>("files-dragged", (e) => listener(e.payload)),
   saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
   saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
+  /** Each tab of the browser has its own. */
+  saveNarrowColumn: async (narrow: boolean) => (web ? web.saveNarrowColumn(narrow) : ask<void>("save_narrow_column", { narrow })),
+  /** The one on screen now, for a page that is loaded again. */
+  show: (project: string | null) => web?.show(project),
   /** Folders with their earlier name: the user's and, if there is one open, its project's. */
   pendingMoves: (project: string | null) => ask<Move[]>("pending_moves", {}, project),
   acceptMove: (project: string | null, seen: Move) => ask<void>("accept_move", { seen }, project),
