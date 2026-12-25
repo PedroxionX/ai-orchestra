@@ -2,7 +2,11 @@
 import type { CanvasLayout } from "./CanvasLayout";
 import type { ProjectView } from "./ProjectView";
 
-export type OpenedProject = { view: ProjectView, canvas: CanvasLayout, 
+export type OpenedProject = { view: ProjectView, 
+/**
+ * Which state of the project this is.
+ */
+version: number, canvas: CanvasLayout, 
 /**
  * Why the project could not be watched, if it could not.
  */

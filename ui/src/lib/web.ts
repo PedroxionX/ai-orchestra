@@ -1,6 +1,6 @@
 // How requests travel when the UI is in a browser: over HTTP, to the program that also served the page.
 import type { OpenedProject } from "@/types/OpenedProject";
-import type { ProjectView } from "@/types/ProjectView";
+import type { ProjectChange } from "@/types/ProjectChange";
 import type { Startup } from "@/types/Startup";
 
 /** The browser keeps it for this address only, port included. A cookie would reach every other server of the computer. */
@@ -28,39 +28,40 @@ export function connect() {
     localStorage.setItem(KEY, given);
     history.replaceState(null, "", location.pathname);
   }
-  let root: string | null = null;
-  /** Which state of the project is on screen. */
-  let version = "";
-  let changed = (_: ProjectView) => {};
+  /** The projects that are open in this page, and the last state it knows of each one. */
+  const seen = new Map<string, number>();
+  let changed = (_: ProjectChange) => {};
   let following: AbortController | null = null;
 
-  const send = async <T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<{ body: T | null; version: string }> => {
+  /** `null` if there was nothing to say. */
+  const send = async <T>(project: string | null, name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T | null> => {
     const headers = { authorization: `Bearer ${localStorage.getItem(KEY) ?? ""}`, "content-type": "application/json" };
-    const answer = await fetch(`/api/${name}`, { method: "POST", headers, body: JSON.stringify({ project: root, args }), signal: signal ?? null }).catch(() => {
+    const answer = await fetch(`/api/${name}`, { method: "POST", headers, body: JSON.stringify({ project, args }), signal: signal ?? null }).catch(() => {
       throw new Error("AI Orchestra no responde. Revisa que siga abierto en la terminal: `ai-orchestra web`.");
     });
     if (answer.status === 502) throw new Error("AI Orchestra no está abierto en la computadora. Ábrelo con `ai-orchestra web --devices` y recarga la página.");
     if (answer.status === 403) throw new Error("Desde aquí no se puede entrar. Revisa que este dispositivo use tu cuenta de Tailscale.");
     if (answer.status === 401 && isDevice) throw new Error("Este dispositivo ya no tiene permiso. Recarga la página para pedirlo otra vez.");
     if (answer.status === 401) throw new Error("Esta página no tiene la llave. Abre el enlace que da `ai-orchestra web` en la terminal.");
-    if (answer.status === 204) return { body: null, version };
+    if (answer.status === 204) return null;
     if (!answer.ok && answer.status !== 422) throw new Error(`AI Orchestra no entendió la petición (${answer.status}).`);
     const body = await answer.json();
     if (!answer.ok) throw body;
-    return { body, version: answer.headers.get("x-version") ?? "" };
+    return body;
   };
 
-  /** Waits for changes only while the page is on screen: a browser allows few open requests for all its tabs. */
+  /** Waits for the changes of all of them at once, and only while the page is on screen: a browser allows few open requests for all its tabs. */
   const follow = async () => {
     following?.abort();
-    if (!root || document.hidden) return;
+    if (!seen.size || document.hidden) return;
     const { signal } = (following = new AbortController());
     while (!signal.aborted) {
       try {
-        const next = await send<ProjectView>("changes", { version }, signal);
-        if (signal.aborted || !next.body) continue;
-        version = next.version;
-        changed(next.body);
+        for (const change of (await send<ProjectChange[]>(null, "changes", { seen: Object.fromEntries(seen) }, signal)) ?? []) {
+          if (signal.aborted) return;
+          seen.set(change.root, change.version);
+          changed(change);
+        }
       } catch {
         await rest();
       }
@@ -74,7 +75,7 @@ export function connect() {
       let asked = false;
       while (isDevice && !signal.aborted) {
         try {
-          const { body } = await send<Entry & { key?: string }>("enter", { name: deviceName() }, signal);
+          const body = await send<Entry & { key?: string }>(null, "enter", { name: deviceName() }, signal);
           if (body?.key) localStorage.setItem(KEY, body.key);
           if (!body || body.state === "in") return true;
           tell(body);
@@ -92,8 +93,8 @@ export function connect() {
       localStorage.removeItem(KEY);
       location.reload();
     },
-    ask: async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
-      const { body } = await send<T>(name, args);
+    ask: async <T>(project: string | null, name: string, args: Record<string, unknown>): Promise<T> => {
+      const body = await send<T>(project, name, args);
       if (name === "startup") {
         const startup = body as Startup;
         const last = sessionStorage.getItem(PROJECT);
@@ -103,24 +104,22 @@ export function connect() {
       return body as T;
     },
     mockupAddress: async () => {
-      const { body } = await send<string>("mockup_address", {});
-      return `${location.origin}${body}`;
+      return `${location.origin}${await send<string>(null, "mockup_address", {})}`;
     },
     open: async (path: string): Promise<OpenedProject> => {
-      const opened = await send<OpenedProject>("open", { path });
-      const project = opened.body as OpenedProject;
-      root = project.view.root;
-      version = opened.version;
-      sessionStorage.setItem(PROJECT, root);
+      const project = (await send<OpenedProject>(null, "open", { path })) as OpenedProject;
+      seen.set(project.view.root, project.version);
+      sessionStorage.setItem(PROJECT, project.view.root);
       void follow();
       return project;
     },
-    leave: () => {
-      root = null;
-      sessionStorage.removeItem(PROJECT);
-      following?.abort();
+    /** Only this page leaves it: another one may be looking at it. */
+    close: (project: string) => {
+      seen.delete(project);
+      if (sessionStorage.getItem(PROJECT) === project) sessionStorage.removeItem(PROJECT);
+      void follow();
     },
-    onProjectChanged: (listener: (view: ProjectView) => void) => {
+    onProjectChanged: (listener: (change: ProjectChange) => void) => {
       changed = listener;
       return () => void (changed = () => {});
     },

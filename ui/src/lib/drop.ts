@@ -2,7 +2,7 @@
 // The original is only read: what a place does with its content is up to it.
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { ReceivedFile } from "@/types/ReceivedFile";
-import { core, messageOf } from "./core";
+import { core as common, messageOf, type ProjectCore, useCore } from "./core";
 
 export interface DropZone {
   /** What happens if it is dropped here. */
@@ -14,15 +14,22 @@ export interface DropZone {
   drop: (x: number, y: number) => (files: ReceivedFile[]) => string | null;
 }
 
-/** `null` if it doesn't take files at this moment. */
-const zones = new WeakMap<Element, () => DropZone | null>();
-export const takesFiles = (el: Element, zone: () => DropZone | null) => void zones.set(el, zone);
+/** A place of some project: that one says whether the file can be read, and whether it already has it. */
+interface Found {
+  el: Element;
+  core: ProjectCore;
+  zone: DropZone;
+}
+const zones = new WeakMap<Element, { core: ProjectCore; now: () => DropZone | null }>();
+/** `now` answers `null` if it doesn't take files at this moment. */
+export const takesFiles = (el: Element, core: ProjectCore, now: () => DropZone | null) => void zones.set(el, { core, now });
 
 /** Goes in the `ref` of the place. */
 export function useDrop(zone: DropZone | null) {
+  const core = useCore();
   const latest = useRef(zone);
   latest.current = zone;
-  return useCallback((el: HTMLElement | null) => { if (el) takesFiles(el, () => latest.current); }, []);
+  return useCallback((el: HTMLElement | null) => { if (el) takesFiles(el, core, () => latest.current); }, [core]);
 }
 
 /** While something is being dragged: whether it can be left here, and what to know. */
@@ -42,10 +49,11 @@ export const useDragging = () => useSyncExternalStore((l) => { listeners.add(l);
 const NOWHERE = "Aquí no se puede soltar un archivo.";
 
 /** The closest place that takes it. Something closer may say why it does not. */
-function find(target: EventTarget | null): { el: Element; zone: DropZone } | string {
+function find(target: EventTarget | null): Found | string {
   for (let el = target instanceof Element ? target : null; el; el = el.parentElement) {
-    const zone = zones.get(el)?.();
-    if (zone) return { el, zone };
+    const place = zones.get(el);
+    const zone = place?.now();
+    if (place && zone) return { el, core: place.core, zone };
     const why = el.getAttribute("data-no-files");
     if (why) return why;
   }
@@ -53,7 +61,7 @@ function find(target: EventTarget | null): { el: Element; zone: DropZone } | str
 }
 
 /** It never changes a file: it reads it once, and only if its name and its size allow it. */
-async function receive(file: File): Promise<ReceivedFile> {
+async function receive(core: ProjectCore, file: File): Promise<ReceivedFile> {
   await core.checkFile(file.name, file.size);
   let text: string;
   try {
@@ -66,7 +74,7 @@ async function receive(file: File): Promise<ReceivedFile> {
 
 /** Listens in the whole window. `tell` says what could not be done. */
 export function listenForFiles(tell: (text: string) => void): () => void {
-  let over: { el: Element; zone: DropZone } | null = null;
+  let over: Found | null = null;
   const leave = () => {
     over?.zone.leave?.();
     over?.el.removeAttribute("data-drop");
@@ -90,19 +98,25 @@ export function listenForFiles(tell: (text: string) => void): () => void {
     return next !== null;
   };
   /** The place is the one it had when it was dropped, even if reading takes a while. */
-  const drop = (target: EventTarget | null, x: number, y: number) => {
+  const drop: Drop = (target, x, y) => {
     const found = find(target);
     const put = typeof found === "string" ? null : found.zone.drop(x, y);
     end();
-    if (!put) tell(found as string);
-    return put && ((files: ReceivedFile[], problems: string[]) => {
-      const more = files.length ? put(files) : null;
-      const all = [...problems, ...(more ? [more] : [])];
-      if (!files.length && !all.length) all.push("No pude leer lo que soltaste.");
-      if (all.length) tell(all.join(" "));
-    });
+    if (typeof found === "string" || !put) {
+      if (typeof found === "string") tell(found);
+      return null;
+    }
+    return {
+      core: found.core,
+      put: (files, problems) => {
+        const more = files.length ? put(files) : null;
+        const all = [...problems, ...(more ? [more] : [])];
+        if (!files.length && !all.length) all.push("No pude leer lo que soltaste.");
+        if (all.length) tell(all.join(" "));
+      },
+    };
   };
-  const stop = core.tellsOfFiles ? inWindow(move, drop, end) : inBrowser(move, drop, end);
+  const stop = common.tellsOfFiles ? inWindow(move, drop, end) : inBrowser(move, drop, end);
   return () => {
     stop();
     end();
@@ -110,15 +124,16 @@ export function listenForFiles(tell: (text: string) => void): () => void {
 }
 
 type Move = (target: EventTarget | null, x: number, y: number) => boolean;
-type Drop = (target: EventTarget | null, x: number, y: number) => ((files: ReceivedFile[], problems: string[]) => void) | null;
+type Drop = (target: EventTarget | null, x: number, y: number) => { core: ProjectCore; put: (files: ReceivedFile[], problems: string[]) => void } | null;
 
 /** The window reads them, and says where they are. */
 function inWindow(move: Move, drop: Drop, end: () => void): () => void {
-  const listening = core.onFilesDragged((what) => {
+  const listening = common.onFilesDragged((what) => {
     if (what.type === "left") return end();
     const target = document.elementFromPoint(what.x, what.y);
-    if (what.type === "over") move(target, what.x, what.y);
-    else drop(target, what.x, what.y)?.(what.files, what.problems);
+    if (what.type === "over") return void move(target, what.x, what.y);
+    const place = drop(target, what.x, what.y);
+    place?.core.takeDropped().then(({ files, problems }) => place.put(files, problems), (e) => place.put([], [messageOf(e)]));
   });
   listening.catch(() => {});
   return () => void listening.then((stop) => stop(), () => {});
@@ -143,19 +158,19 @@ function inBrowser(move: Move, drop: Drop, end: () => void): () => void {
       const file = i.kind === "file" ? i.getAsFile() : null;
       return file ? [{ file, folder: i.webkitGetAsEntry?.()?.isDirectory ?? false }] : [];
     });
-    const put = drop(e.target, e.clientX, e.clientY);
-    if (!put) return;
+    const place = drop(e.target, e.clientX, e.clientY);
+    if (!place) return;
     const problems: string[] = [];
     const files: ReceivedFile[] = [];
     for (const { file, folder } of list) {
       try {
         if (folder) throw new Error(`«${file.name}» es una carpeta. Suelta sus archivos.`);
-        files.push(await receive(file));
+        files.push(await receive(place.core, file));
       } catch (e) {
         problems.push(messageOf(e));
       }
     }
-    put(files, problems);
+    place.put(files, problems);
   });
   const events = { dragenter: moved, dragover: moved, dragleave: left, drop: dropped };
   for (const [name, listener] of Object.entries(events)) addEventListener(name as "drop", listener, { capture: true });

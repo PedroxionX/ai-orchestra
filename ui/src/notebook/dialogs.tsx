@@ -1,7 +1,7 @@
 import { Copy, FolderLock, Puzzle } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import { useUnsaved } from "@/lib/unsaved";
 import { MarkdownBox } from "@/markdown/MarkdownText";
@@ -139,6 +139,7 @@ export function NewPieceDialog({ from, onCreate, onClose }: { from: { text: stri
 
 /** The piece as it is in its file: text and options. It says who it affects before saving. */
 export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView; onSaved: () => void; onClose: () => void }) {
+  const core = useCore();
   const { data, error: unread } = useLoaded(() => core.readPiece(piece.origin, piece.name), `${piece.origin}/${piece.name}`, []);
   const [text, setText] = useState<string | null>(null);
   const [found, setFound] = useState<Diagnostic[]>([]);
@@ -153,7 +154,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
       current = false;
       clearTimeout(timer);
     };
-  }, [content]);
+  }, [core, content]);
   const purpose = /^proposito\s*=\s*"([^"]*)"/m.exec(content.split("\n+++")[0] ?? "")?.[1] ?? null;
   const broken = found.some((d) => d.severity === "error");
   const save = async () => {
@@ -179,6 +180,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
 }
 
 export function UsedDialog({ used, onNotice, onClose }: { used: UsedPrompt; onNotice: (text: string) => void; onClose: () => void }) {
+  const core = useCore();
   const { data, error } = useLoaded(() => core.readUsed(used.origin, used.file), used.file, []);
   return (
     <Frame wide title={used.file} note="Es el texto exacto que usaste. No cambia aunque cambien sus piezas." onClose={onClose}>

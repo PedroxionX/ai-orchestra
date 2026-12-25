@@ -3,7 +3,7 @@ import { BookOpen, ClipboardCheck, Layers, Route } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { Section } from "@/components/Inspector";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
 import type { PieceView } from "@/types/PieceView";
@@ -35,7 +35,8 @@ export interface Specs {
 
 /** Turned off, nothing is asked for. */
 export function useSpecs(version: unknown, on: boolean, onNotice: (text: string) => void): Specs {
-  const read = useCallback(async () => (on ? core.specs() : null), [on]);
+  const core = useCore();
+  const read = useCallback(async () => (on ? core.specs() : null), [core, on]);
   const { value } = useLatest(read, version, onNotice);
   const [at, setAt] = useState<At>(NOWHERE);
   const [look, onLook] = useState<Look>("board");
@@ -55,6 +56,7 @@ const NO_PIECES: PieceView[] = [];
 
 /** `version` changes when the notebook may have. */
 export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "comments" | "pieces">) {
+  const core = useCore();
   const { at, onAt, look, onLook, choices, comments } = specs;
   const { value: notebook } = useLatest(core.notebook, version, rest.onNotice);
   // One with mistakes gives no text: it is not offered.

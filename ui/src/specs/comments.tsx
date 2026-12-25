@@ -2,7 +2,7 @@
 import { Check, MessageSquarePlus, MessageSquareText, Pencil, X } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
@@ -42,7 +42,8 @@ export interface Comments {
 const NONE: Comment[] = [];
 
 export function useComments(version: unknown, on: boolean, onNotice: (text: string) => void): Comments {
-  const read = useCallback(async () => (on ? core.comments() : NONE), [on]);
+  const core = useCore();
+  const read = useCallback(async () => (on ? core.comments() : NONE), [core, on]);
   const { value, reload } = useLatest(read, version, onNotice);
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const asked = useRef<Draft | null>(null);
@@ -76,7 +77,7 @@ export function useComments(version: unknown, on: boolean, onNotice: (text: stri
         drop(draft);
       },
     };
-  }, [value, drafts, reload, onNotice]);
+  }, [core, value, drafts, reload, onNotice]);
 }
 
 /** Where what was said is seen: under its line, at the side of the page, or only a number that leads to it. */

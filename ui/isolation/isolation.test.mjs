@@ -146,7 +146,7 @@ test("in the window it reaches nothing", { skip: noWindow }, async () => {
     judge(seen, world.arrived);
     assert.equal(await b.windows(), 1);
     // What it asked for from its frame was fine: from the screen, which has the key of the window, it works.
-    await b.run(`window.__TAURI_INTERNALS__.invoke("request", { name: "mockups", args: {} }).then((all) => window.__TAURI_INTERNALS__.invoke("request", { name: "set_mockup_state", args: { id: all.find((m) => m.title === "Hostile").id, state: "reviewed" } })).then(() => { window.decided = true; })`);
+    await b.run(`const project = ${JSON.stringify(root)}; window.__TAURI_INTERNALS__.invoke("request", { project, name: "mockups", args: {} }).then((all) => window.__TAURI_INTERNALS__.invoke("request", { project, name: "set_mockup_state", args: { id: all.find((m) => m.title === "Hostile").id, state: "reviewed" } })).then(() => { window.decided = true; })`);
     await until("the screen decides", () => b.run("return window.decided === true"));
   } finally {
     await b.close();

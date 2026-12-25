@@ -1,10 +1,10 @@
 import { X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DropGuide } from "@/components/DropGuide";
 import { LeaveDialog } from "@/components/LeaveDialog";
 import { MoveDialog } from "@/components/MoveDialog";
 import { UpdateDialog } from "@/components/UpdateDialog";
-import { core, messageOf } from "@/lib/core";
+import { core, coreOf, InProjectProvider, messageOf } from "@/lib/core";
 import { useTheme } from "@/lib/hooks";
 import { Project } from "@/lib/project";
 import { Phone } from "@/phone/Phone";
@@ -22,6 +22,10 @@ const DEFAULT: Appearance = { mode: "system", palette: "lagoon" };
 export function App() {
   const [startup, setStartup] = useState<Startup | null>(null);
   const [opened, setOpened] = useState<OpenedProject | null>(null);
+  /** The one that was opened last. */
+  const current = useRef<string | null>(null);
+  /** The last state known of each project. */
+  const [versions, setVersions] = useState<ReadonlyMap<string, number>>(new Map());
   const [opening, setOpening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   /** Why there is nothing to show at all. */
@@ -48,17 +52,39 @@ export function App() {
       return null;
     }
   }, []);
-  const root = opened?.view.root;
-  const findMoves = useCallback(() => core.pendingMoves().then(setMoves, fail), [fail]);
-  useEffect(() => void findMoves(), [root, findMoves]);
+  const root = opened?.view.root ?? null;
+  const findMoves = useCallback(() => core.pendingMoves(root).then(setMoves, fail), [root, fail]);
+  useEffect(() => void findMoves(), [findMoves]);
   const keyOf = (m: Move) => `${m.base} ${m.blocked ?? ""}`;
   const move = moves.find((m) => !later.includes(keyOf(m)));
 
   useEffect(() => {
-    const listening = core.onProjectChanged((view) => setOpened((o) => o && { ...o, view }));
+    const listening = core.onProjectChanged((c) => setVersions((all) => new Map(all).set(c.root, c.version)));
     listening.catch(fail);
     return () => void listening.then((stop) => stop(), () => {});
   }, [fail]);
+  // Only the one on screen is read again.
+  const newest = root === null ? 0 : (versions.get(root) ?? 0);
+  const stale = opened !== null && opened.version < newest;
+  useEffect(() => {
+    if (root === null || !stale) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const read = async () => {
+      try {
+        const now = await coreOf(root).view();
+        setOpened((o) => (o?.view.root === root && o.version < now.version ? { ...o, ...now } : o));
+      } catch {
+        // A phone loses the connection each time its screen goes off.
+        if (!left) timer = setTimeout(read, 2000);
+      }
+    };
+    void read();
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [root, stale, newest]);
 
   useEffect(() => {
     if (!notice) return;
@@ -77,7 +103,10 @@ export function App() {
     setNotice(null);
     try {
       const project = await core.open(path);
+      const before = current.current;
+      current.current = project.view.root;
       setOpened(project);
+      if (before !== null && before !== project.view.root) core.close(before).catch(fail);
       if (project.watch_error) setNotice(`${project.watch_error} Los cambios no se verán solos.`);
       await refresh();
     } catch (e) {
@@ -99,7 +128,11 @@ export function App() {
   const open = useCallback(async (path: string) => asking("Abrir el otro", () => void openNow(path)), [asking, openNow]);
 
   const choose = useCallback(async () => {
-    if (!core.picksFolders) return asking("Salir", () => { core.leave(); setOpened(null); });
+    if (!core.picksFolders) return asking("Salir", () => {
+      if (current.current !== null) core.close(current.current).catch(fail);
+      current.current = null;
+      setOpened(null);
+    });
     try {
       const path = await core.chooseFolder();
       if (path) await open(path);
@@ -124,7 +157,9 @@ export function App() {
   return (
     <OnPhone value={phone}>
       {project && opened ? (
-        phone ? <Phone key={project.view.root} {...common} project={project} /> : <Explorer key={project.view.root} {...common} project={project} saved={opened.canvas} theme={theme} showSpecs={startup?.show_specs ?? false} onShowSpecs={setShowSpecs} />
+        <InProjectProvider key={project.view.root} value={coreOf(project.view.root)}>
+          {phone ? <Phone {...common} project={project} /> : <Explorer {...common} project={project} saved={opened.canvas} theme={theme} showSpecs={startup?.show_specs ?? false} onShowSpecs={setShowSpecs} />}
+        </InProjectProvider>
       ) : (
         startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} onUpdate={onUpdate} />
           : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>
@@ -135,7 +170,7 @@ export function App() {
       {move && !opening && (
         <MoveDialog key={keyOf(move)} move={move} onClose={() => setLater((l) => [...l, keyOf(move)])}
           onAccept={async () => {
-            await core.acceptMove(move);
+            await core.acceptMove(root, move);
             await Promise.all([findMoves(), refresh()]);
             setNotice("Listo. Quedó todo en su lugar.");
           }} />

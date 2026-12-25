@@ -3,7 +3,7 @@
 import { AppWindow, ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, EyeOff, RotateCcw, Search, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { copy } from "@/lib/hooks";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
 import { when } from "@/lib/when";
@@ -30,9 +30,9 @@ export interface Mockups {
   reload: () => Promise<void>;
 }
 
-const read = async () => ({ list: await core.mockups(), address: await core.mockupAddress() });
-
 export function useMockups(version: unknown, onNotice: (text: string) => void): Mockups {
+  const core = useCore();
+  const read = useCallback(async () => ({ list: await core.mockups(), address: await core.mockupAddress() }), [core]);
   const { value, setValue, reload } = useLatest(read, version, onNotice);
   const move = useCallback(async (m: Mockup, to: MockupState) => {
     setValue((v) => v && { ...v, list: v.list.flatMap((x) => (x.id !== m.id ? [x] : to === "removed" ? [] : [{ ...x, state: to }])) });
@@ -42,7 +42,7 @@ export function useMockups(version: unknown, onNotice: (text: string) => void): 
       onNotice(messageOf(e));
     }
     await reload();
-  }, [setValue, reload, onNotice]);
+  }, [core, setValue, reload, onNotice]);
   const list = value?.list ?? null;
   return { list, waiting: list?.filter((m) => m.state === "pending").length ?? 0, address: value?.address ?? "", move, reload };
 }

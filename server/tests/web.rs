@@ -21,12 +21,6 @@ struct Got {
     body: Value,
 }
 
-impl Got {
-    fn version(&self) -> &str {
-        self.head.lines().find_map(|l| l.strip_prefix("x-version: ")).unwrap()
-    }
-}
-
 /// `projects/{one,two}` can be opened; `secret` is next to them.
 fn site() -> Site {
     site_with(None)
@@ -121,19 +115,37 @@ fn each_page_has_its_own_project() {
 #[test]
 fn a_page_finds_out_what_changed() {
     let s = site();
-    let one = s.dir.path().join("projects/one").canonicalize().unwrap();
-    let opened = s.open(&one);
-    let files = |g: &Got| g.body["files"].as_array().unwrap().len();
-    // Whoever has an earlier state gets the current one right away.
-    assert_eq!(files(&s.ask(Some(&one), "changes", json!({ "version": "1" }))), 1);
+    let [one, two] = ["one", "two"].map(|n| s.dir.path().join("projects").join(n).canonicalize().unwrap());
+    let [had, other] = [&one, &two].map(|p| s.open(p).body["version"].as_u64().unwrap());
+    let changes =
+        |one_had: u64| s.ask(None, "changes", json!({ "seen": { one.to_str().unwrap(): one_had, two.to_str().unwrap(): other } }));
+    let roots = |g: &Got| g.body.as_array().unwrap().iter().map(|c| c["root"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    // Whoever has an earlier state finds out right away.
+    let got = changes(1);
+    assert_eq!((roots(&got), &got.body[0]["version"]), (vec![one.display().to_string()], &json!(had)));
     std::thread::scope(|t| {
-        let waiting = t.spawn(|| s.ask(Some(&one), "changes", json!({ "version": opened.version() })));
+        let waiting = t.spawn(|| changes(had));
         std::thread::sleep(Duration::from_millis(300));
         assert!(!waiting.is_finished(), "nothing changed yet");
         std::fs::write(one.join("new.md"), "Nuevo\n").unwrap();
         let got = waiting.join().unwrap();
-        assert!(files(&got) == 2 && got.version() != opened.version());
+        assert_eq!(roots(&got), [one.display().to_string()], "only the one that changed");
+        let now = s.ask(Some(&one), "view", json!({})).body;
+        assert!(now["view"]["files"].as_array().unwrap().len() == 2 && now["version"] == got.body[0]["version"]);
     });
+    let files = |g: Got| g.body["view"]["files"].as_array().unwrap().len();
+    assert_eq!(files(s.ask(Some(&two), "view", json!({}))), 2, "the other one stays as it was");
+}
+
+#[test]
+fn it_does_not_say_what_changes_outside_the_folder() {
+    let s = site();
+    let one = s.dir.path().join("projects/one").canonicalize().unwrap();
+    let secret = s.dir.path().join("secret").canonicalize().unwrap();
+    let got = s.ask(None, "changes", json!({ "seen": { one.to_str().unwrap(): 1, secret.to_str().unwrap(): 1 } }));
+    assert_eq!(got.body.as_array().unwrap().len(), 1);
+    assert_eq!(s.ask(None, "changes", json!({ "version": "1" })).status, 400);
+    assert_eq!(s.ask(Some(&secret), "view", json!({})).status, 422);
 }
 
 #[test]

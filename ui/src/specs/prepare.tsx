@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, Copy, MessageSqua
 import { type ReactNode, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { copy, type Loaded, useLoaded } from "@/lib/hooks";
 import { purposeIcon, purposeOrder } from "@/notebook/purpose";
 import { ExactText } from "@/notebook/Result";
@@ -45,6 +45,7 @@ export interface Preparing {
 
 /** What was written for a new spec goes only with that step: in the others it is not in sight. */
 export function usePreparing({ view, kit, spec, choices, comments, fix = null, ...rest }: Pick<Preparing, "view" | "kit" | "spec" | "pieces" | "onNotebook" | "onNotice"> & { choices: Choices; comments: Comments; fix?: string | null }): Preparing {
+  const core = useCore();
   const key = choiceKey(kit, spec);
   const choice = choices.all[key] ?? NO_CHOICE;
   const step = stepOf(spec, choice);

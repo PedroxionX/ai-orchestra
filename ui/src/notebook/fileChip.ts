@@ -1,7 +1,7 @@
 // A file inside a text. It looks like one, so nobody takes it for a piece nor for something the user wrote.
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { ChevronRight, PackageOpen, X } from "lucide-react";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, type ProjectCore } from "@/lib/core";
 import { plural } from "@/lib/look";
 import { type FileBlock, readFile, removal, spans, unpacked, writeFile } from "./blocks";
 import { icon } from "./drawn";
@@ -9,9 +9,11 @@ import { OUTSIDE_FILE, PROJECT_FILE, purposeIcon } from "./purpose";
 
 export class FileChip extends WidgetType {
   readonly file: FileBlock;
-  constructor(file: FileBlock) {
+  private readonly core: ProjectCore;
+  constructor(file: FileBlock, core: ProjectCore) {
     super();
     this.file = file;
+    this.core = core;
   }
   override eq(o: FileChip) {
     return o.file.name === this.file.name && o.file.text === this.file.text;
@@ -29,7 +31,7 @@ export class FileChip extends WidgetType {
     const [look, unpack, content] = [find<HTMLButtonElement>(".file-look"), find<HTMLButtonElement>(".file-unpack"), find(".file-text")];
     content.ariaLabel = `Contenido de ${name}`;
     /** As it is now, if it belongs to the project. */
-    const read = async () => text ?? (await core.read(name)).text;
+    const read = async () => text ?? (await this.core.read(name)).text;
     look.onclick = async () => {
       const open = content.hidden;
       if (open) content.textContent = await read().catch(messageOf);

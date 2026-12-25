@@ -3,7 +3,7 @@ import { EyeOff, FileCode, FileText, Plus, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { decode, isMarkdown } from "@/components/Markdown";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { type Loaded, useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import type { Project } from "@/lib/project";
@@ -57,6 +57,7 @@ export interface Open {
 }
 
 export function useDocument(path: string | null, project: Project): Open | null {
+  const core = useCore();
   const [exact, setExact] = useState(false);
   const file = useLoaded(async () => (path === null ? null : core.read(path)), path ?? "", [project]);
   return path === null ? null : { path, file: file as Loaded<FileContent>, exact, setExact };
@@ -158,6 +159,7 @@ const whenText = (w: When) => (w === "at_start" ? "Al empezar" : "on_enter" in w
 
 /** The guides that Claude Code gets while it works on this spec. */
 export function Guides({ spec, project, onOpenFile }: { spec: Spec } & Pick<ViewProps, "project" | "onOpenFile">) {
+  const core = useCore();
   const { data, error } = useLoaded(() => core.specGuides(spec.folder), spec.folder, [spec]);
   const read = data?.filter((g) => !g.unread_because) ?? [];
   const row = (g: { path: string; outside_project: boolean }) => (g.outside_project || !project.files.has(g.path) ? <code>{g.path}</code> : <button type="button" className="plain-link" onClick={() => onOpenFile(g.path)}><code>{g.path}</code></button>);

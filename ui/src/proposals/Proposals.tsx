@@ -3,7 +3,7 @@ import { Check, Inbox, Pencil, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { type Link, Wires } from "@/components/Wires";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural, withTilde } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
@@ -26,6 +26,7 @@ const MODES: [Mode, string][] = [["compare", "Comparar"], ["read", "Leer"], ["ex
 const keyOf = (p: Proposal) => `${p.tray}/${p.id}`;
 
 export function useTray(version: unknown, onNotice: (text: string) => void) {
+  const core = useCore();
   const { value: tray, reload } = useLatest<TrayState>(core.proposals, version, onNotice);
   return { tray, reload };
 }
@@ -43,6 +44,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
   /** What goes after them in the list of a phone. */
   more?: ReactNode;
 }) {
+  const core = useCore();
   const [picked, setChosen] = useState<string | null>(null);
   const chosen = screen?.at === "proposal" ? screen.key : picked;
   const [tab, setTab] = useState<"changes" | "why">("changes");

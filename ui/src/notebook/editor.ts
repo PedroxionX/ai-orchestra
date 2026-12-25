@@ -3,6 +3,7 @@ import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/c
 import { EditorState, type Extension, Prec, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, placeholder, showTooltip, type Tooltip, WidgetType } from "@codemirror/view";
 import { ChevronRight, GripVertical, Maximize2, Plus, Puzzle, SlidersHorizontal } from "lucide-react";
+import type { ProjectCore } from "@/lib/core";
 import { MarkdownEditor, settle, type Target, writing } from "@/markdown/editor";
 import { change, looking } from "@/markdown/look";
 import type { BlockView } from "@/types/BlockView";
@@ -22,6 +23,8 @@ const ADJUST = icon(SlidersHorizontal);
 const GROW = icon(Maximize2);
 
 export interface EditorEvents {
+  /** What its files ask for goes to the project it belongs to. */
+  core: ProjectCore;
   onChange: (text: string) => void;
   /** The selected chip, or `null`. */
   onSelect: (at: number | null) => void;
@@ -133,6 +136,7 @@ function purposeLabel(purpose: string) {
 
 /** What a piece of this prompt only needs from the editor it is in. */
 interface Home {
+  core: ProjectCore;
   edit: (el: HTMLElement, own: Own, caret: number, typed: boolean) => void;
   steps: Pick<Target, "undo" | "redo">;
   exact: () => boolean;
@@ -162,13 +166,13 @@ class OwnChip extends WidgetType {
     el.className = "chip-line";
     el.innerHTML = `<div class="chip own"><div class="chip-name"><span class="chip-icon"></span><span class="chip-title"><b></b><span class="purpose"></span></span><button type="button" aria-label="Abrir en grande" title="Abrir en grande">${GROW}</button><button type="button" aria-label="Decir qué es, cambiar el título o guardarla" title="Ajustar">${ADJUST}</button></div><div class="own-text"></div></div>`;
     const editor = new MarkdownEditor(el.querySelector(".own-text") as HTMLElement, {
-      text: own.text, label: own.title || purposeName(own.purpose), placeholder: "Escribe lo que el agente debe saber.", look: { editable: true, exact: home.exact(), files: true }, steps: home.steps, extensions: fileBlocks,
+      text: own.text, label: own.title || purposeName(own.purpose), placeholder: "Escribe lo que el agente debe saber.", look: { editable: true, exact: home.exact(), files: true }, steps: home.steps, extensions: fileBlocks(home.core),
       // Whoever edits now is the last widget painted here, not this one.
       onChange: (text, caret, typed) => home.edit(el, { ...(shown.get(el)?.own ?? own), text }, caret, typed),
       onFocus: home.enter,
     });
     editors.set(el, editor);
-    receivesFiles(editor.view.dom.parentElement as HTMLElement, editor.view, { as: "block", into: () => { const o = shown.get(el)?.own ?? own; return `la pieza «${o.title || purposeName(o.purpose)}»`; } });
+    receivesFiles(editor.view.dom.parentElement as HTMLElement, editor.view, home.core, { as: "block", into: () => { const o = shown.get(el)?.own ?? own; return `la pieza «${o.title || purposeName(o.purpose)}»`; } });
     home.join(editor);
     const [grow, adjust] = el.querySelectorAll("button");
     if (grow) grow.onclick = () => home.grow(view.posAtDOM(el));
@@ -487,6 +491,7 @@ export class PromptEditor implements Target {
 
   private chips(): StateField<Chips> {
     const home: Home = {
+      core: this.events.core,
       edit: (el, own, caret, typed) => this.writeOwn(this.view.posAtDOM(el), own, caret, typed),
       steps: this,
       exact: () => this.exactly,
@@ -509,7 +514,7 @@ export class PromptEditor implements Target {
         const block = s.kind === "piece" && base.known.get(raw);
         const file = s.kind === "file" && readFile(raw);
         // Until it can be read, a block shows as it is written, so it can be fixed.
-        const widget = file ? new FileChip(file) : own ? new OwnChip(own, chosen, home) : block ? new Chip(block, chosen, this.events) : null;
+        const widget = file ? new FileChip(file, this.events.core) : own ? new OwnChip(own, chosen, home) : block ? new Chip(block, chosen, this.events) : null;
         if (!widget) continue;
         if (chosen) selected = s.from;
         ranges.push(Decoration.replace({ widget, block: true }).range(s.from, s.to));

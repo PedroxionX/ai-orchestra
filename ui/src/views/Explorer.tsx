@@ -8,7 +8,7 @@ import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { type Section, TopBar } from "@/components/TopBar";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useWindowWidth } from "@/lib/hooks";
 import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
@@ -51,6 +51,7 @@ export interface Props {
 }
 
 export function Explorer({ project, saved, home, recent, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate }: Props) {
+  const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
   const width = useWindowWidth();
@@ -109,7 +110,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
     }
     const timer = setTimeout(() => core.saveCanvas({ open_folders: [...open], moved }).catch((e) => onNotice(messageOf(e))), 500);
     return () => clearTimeout(timer);
-  }, [open, moved, onNotice]);
+  }, [core, open, moved, onNotice]);
 
   const toggle = useCallback((id: string, on?: boolean) => {
     setOpen((s) => {

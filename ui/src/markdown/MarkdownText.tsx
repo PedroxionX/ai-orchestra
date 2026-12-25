@@ -1,5 +1,6 @@
 // The editor inside React. What it says is up to whoever uses it.
 import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCore } from "@/lib/core";
 import { fileBlocks, type Receives, receivesFiles } from "@/notebook/files";
 import type { Stretch } from "@/types/Stretch";
 import { MarkdownEditor, type Target } from "./editor.ts";
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function MarkdownText({ value, label, editable = false, exact = false, marked, side, bars = false, spots = NONE, below = NONE, onLink, placeholder, files, autoFocus, onChange, onReady }: Props) {
+  const core = useCore();
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<MarkdownEditor | null>(null);
   const latest = useRef({ onChange, onReady, files });
@@ -41,11 +43,11 @@ export function MarkdownText({ value, label, editable = false, exact = false, ma
   useLayoutEffect(() => {
     if (!host.current) return;
     const ed = new MarkdownEditor(host.current, {
-      text: value, label, look: { editable, exact, bars, side: side ?? null, spots, below, files: files?.as === "block" }, ...(files?.as === "block" ? { extensions: fileBlocks } : {}), ...(placeholder ? { placeholder } : {}),
+      text: value, label, look: { editable, exact, bars, side: side ?? null, spots, below, files: files?.as === "block" }, ...(files?.as === "block" ? { extensions: fileBlocks(core) } : {}), ...(placeholder ? { placeholder } : {}),
       onChange: (...now) => latest.current.onChange?.(...now),
     });
     editor.current = ed;
-    receivesFiles(host.current, ed.view, () => latest.current.files);
+    receivesFiles(host.current, ed.view, core, () => latest.current.files);
     latest.current.onReady?.(ed);
     return () => {
       latest.current.onReady?.(null);

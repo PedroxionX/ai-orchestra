@@ -1,7 +1,7 @@
 // The architecture an agent wrote: the app only arranges it and says if it may be out of date.
 import { Bot, Check, Copy, RefreshCw, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { copy, useLoaded, useWindowWidth } from "@/lib/hooks";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { nameOf, type Project } from "@/lib/project";
@@ -26,6 +26,7 @@ interface Props {
 
 /** It stays mounted while hidden: coming back finds the same part selected. */
 export function ArchitectureSection({ project, version, hidden, onOpen, onNotice }: Props) {
+  const core = useCore();
   const { data, error } = useLoaded(core.architecture, "architecture", [version]);
   const frame = { style: hidden ? { visibility: "hidden" as const } : undefined, inert: hidden };
   const ask = async () => onNotice((await copy(data?.assignment ?? "")) ? "Copié el encargo. Pégalo a tu agente." : "No pude copiar el texto.");

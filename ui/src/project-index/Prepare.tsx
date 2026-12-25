@@ -2,12 +2,13 @@
 import { Copy, FileDiff, FilePlus2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Code } from "@/components/IssueList";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import type { Project } from "@/lib/project";
 import type { PlannedFile } from "@/types/PlannedFile";
 
 export function Prepare({ project, onClose, onDone, onNotice }: { project: Project; onClose: () => void; onDone: () => void; onNotice: (text: string) => void }) {
+  const core = useCore();
   const [tries, setTries] = useState(0);
   const { data: plan, error } = useLoaded(() => core.preparation(), "plan", [project, tries]);
   const [shown, setShown] = useState(0);

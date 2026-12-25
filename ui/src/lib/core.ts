@@ -1,6 +1,7 @@
 // The only door to the core. The requests are the same in the window and in the browser; only how they travel changes.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { createContext, useContext } from "react";
 import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
 import type { BlockView } from "@/types/BlockView";
@@ -8,7 +9,9 @@ import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Comment } from "@/types/Comment";
 import type { CommentChange } from "@/types/CommentChange";
 import type { Diagnostic } from "@/types/Diagnostic";
+import type { CurrentView } from "@/types/CurrentView";
 import type { DraggedFiles } from "@/types/DraggedFiles";
+import type { DroppedFiles } from "@/types/DroppedFiles";
 import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
 import type { FixRequest } from "@/types/FixRequest";
@@ -29,7 +32,7 @@ import type { Plan } from "@/types/Plan";
 import type { PlannedFile } from "@/types/PlannedFile";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
-import type { ProjectView } from "@/types/ProjectView";
+import type { ProjectChange } from "@/types/ProjectChange";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
@@ -49,8 +52,11 @@ import { connect, isDevice as cameFromOutside, type Entry } from "./web";
 const web = isTauri() ? null : connect();
 const isDevice = !!web && cameFromOutside;
 
-const ask = <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => (web ? web.ask<T>(name, args) : invoke<T>("request", { name, args }));
+/** `project` is the folder of the one it is about. Each request says its own, so one that arrives late never ends up in another. */
+const askOf = <T>(project: string | null, name: string, args: Record<string, unknown>): Promise<T> => (web ? web.ask<T>(project, name, args) : invoke<T>("request", { project, name, args }));
+const ask = <T>(name: string, args: Record<string, unknown> = {}, project: string | null = null) => askOf<T>(project, name, args);
 
+/** What is common to every project. */
 export const core = {
   startup: () => ask<Startup>("startup"),
   /** Whether something would be lost by closing the window now. */
@@ -69,77 +75,111 @@ export const core = {
   reopen: () => invoke<void>("reopen"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   open: (path: string) => (web ? web.open(path) : ask<OpenedProject>("open", { path })),
-  /** The person goes back to choose a project. */
-  leave: () => web?.leave(),
-  read: (path: string) => ask<FileContent>("read", { path }),
-  /** What would change in a document of the project. `expected` is the fingerprint of what was being edited. */
-  reviewDocument: (path: string, content: string, expected: string) => ask<DocumentReview>("review_document", { path, content, expected }),
-  saveDocument: (path: string, content: string, expected: string) => ask<void>("save_document", { path, content, expected }),
-  structure: (path: string) => ask<Structure>("structure", { path }),
-  /** Whether a file that was dropped can be read, before reading it. */
-  checkFile: (name: string, size: number) => ask<void>("check_file", { name, size }),
-  receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
+  /** Nobody looks at it anymore. */
+  close: async (project: string) => (web ? web.close(project) : ask<void>("close", {}, project)),
   /** Only the window says it: a browser finds it out by itself. */
   tellsOfFiles: !web,
   onFilesDragged: (listener: (what: DraggedFiles) => void) => listen<DraggedFiles>("files-dragged", (e) => listener(e.payload)),
-  instructions: (folder: string) => ask<Instructions>("received_instructions", { folder }),
-  outline: (folder: string) => ask<string>("outline", { folder }),
-  setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),
   saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
   saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
-  saveCanvas: (canvas: CanvasLayout) => ask<void>("save_canvas", { canvas }),
-  notebook: () => ask<NotebookState>("notebook"),
-  addPieces: (names: string[]) => ask<void>("add_pieces", { names }),
-  declinePieces: (names: string[]) => ask<void>("decline_pieces", { names }),
-  pendingMoves: () => ask<Move[]>("pending_moves"),
-  acceptMove: (seen: Move) => ask<void>("accept_move", { seen }),
-  index: () => ask<IndexView | null>("project_index"),
-  reviewIndex: (zones: Zone[]) => ask<ZoneReview[]>("review_index", { zones }),
-  saveIndex: (zones: Zone[], expected: string) => ask<SaveResult>("save_index", { zones, expected }),
-  architecture: () => ask<ArchitectureView>("project_architecture"),
-  specs: () => ask<SpecsView>("specs"),
-  specGuides: (folder: string) => ask<SpecGuide[]>("spec_guides", { folder }),
-  /** A step as a prompt, just as the terminal gives it. Nothing is saved. */
-  prepareStep: (asked: StepRequest) => ask<PreparedStep>("prepare_step", { asked }),
-  /** What the user said about the documents of the specs. It is saved in their folder, not in the project. */
-  comments: () => ask<Comment[]>("comments"),
-  addComment: (asked: NewComment) => ask<void>("add_comment", { asked }),
-  changeComment: (id: string, change: CommentChange) => ask<void>("change_comment", { id, change }),
-  /** A document to correct with its comments, just as the terminal gives it. */
-  prepareFix: (asked: FixRequest) => ask<PreparedStep>("prepare_fix", { asked }),
-  preparation: () => ask<Plan>("preparation"),
-  acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
-  proposals: () => ask<TrayState>("proposals"),
-  /** Says whether an earlier version was replaced. */
-  acceptProposal: (tray: Origin, id: string, seen: string) => ask<boolean>("accept_proposal", { tray, id, seen }),
-  rejectProposal: (tray: Origin, id: string) => ask<void>("reject_proposal", { tray, id }),
-  editProposal: (tray: Origin, id: string, content: string, seen: string) => ask<void>("edit_proposal", { tray, id, content, seen }),
-  mockups: () => ask<Mockup[]>("mockups"),
-  setMockupState: (id: string, state: MockupState) => ask<void>("set_mockup_state", { id, state }),
-  /** Where the frame of a mockup starts. Each one has its own address after this. */
-  mockupAddress: async () => (web ? web.mockupAddress() : convertFileSrc("", "vitrina")),
-  approveNotebook: () => ask<void>("approve_notebook"),
-  readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
-  createPrompt: (origin: Origin, title: string, command: string | null, body: string) => ask<string>("create_prompt", { origin, title, command, body }),
-  savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => ask<SaveResult>("save_prompt", { origin, name, title, body, expected }),
-  preview: (command: string | null, body: string) => ask<Preview>("preview_prompt", { command, body }),
-  newBlock: (piece: string) => ask<BlockView | null>("new_block", { piece }),
-  editBlock: (raw: string, values: BlockView["values"]) => ask<BlockView | null>("edit_block", { raw, values }),
-  readPiece: (origin: Origin, name: string) => ask<Document>("read_piece", { origin, name }),
-  checkPiece: (content: string) => ask<Diagnostic[]>("check_piece_text", { content }),
-  savePiece: (origin: Origin, name: string, content: string, expected: string | null) => ask<SaveResult>("save_piece", { origin, name, content, expected }),
-  createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => ask<SaveResult>("create_piece", { origin, name, description, purpose, content }),
-  setPurpose: (content: string, purpose: string) => ask<string | null>("set_purpose", { content, purpose }),
-  markUsed: (origin: Origin, name: string, content: string, when: string) => ask<string>("mark_used", { origin, name, content, when }),
-  logbook: () => ask<LogbookView>("logbook"),
-  planLog: (change: LogChange) => ask<LogPlan>("plan_log", { change }),
-  saveLog: (change: LogChange, seen: LogPlan) => ask<void>("save_log", { change, seen }),
-  markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => ask<void>("mark_in_log", { change, seen, content, when }),
-  readUsed: (origin: Origin, file: string) => ask<string>("read_used", { origin, file }),
-  exportText: (name: string, content: string) => (web ? web.download(name, content) : invoke<boolean>("export_text", { name, content })),
+  /** Folders with their earlier name: the user's and, if there is one open, its project's. */
+  pendingMoves: (project: string | null) => ask<Move[]>("pending_moves", {}, project),
+  acceptMove: (project: string | null, seen: Move) => ask<void>("accept_move", { seen }, project),
   /** The person tried to close the window with something unsaved. */
   onCloseAsked: async (listener: () => void) => (web ? () => {} : listen("close-asked", listener)),
-  onProjectChanged: async (listener: (view: ProjectView) => void) => (web ? web.onProjectChanged(listener) : listen<ProjectView>("project-changed", (e) => listener(e.payload))),
+  /** It only says which one changed: whoever has it on screen asks for the rest. */
+  onProjectChanged: async (listener: (change: ProjectChange) => void) => (web ? web.onProjectChanged(listener) : listen<ProjectChange>("project-changed", (e) => listener(e.payload))),
 };
+
+/** What a project's screen asks for. Everything goes to that project, whichever is on screen by then. */
+const requestsOf = (root: string) => {
+  const ask = <T>(name: string, args: Record<string, unknown> = {}) => askOf<T>(root, name, args);
+  return {
+    /** Its folder. */
+    root,
+    view: () => ask<CurrentView>("view"),
+    read: (path: string) => ask<FileContent>("read", { path }),
+    /** What would change in a document of the project. `expected` is the fingerprint of what was being edited. */
+    reviewDocument: (path: string, content: string, expected: string) => ask<DocumentReview>("review_document", { path, content, expected }),
+    saveDocument: (path: string, content: string, expected: string) => ask<void>("save_document", { path, content, expected }),
+    structure: (path: string) => ask<Structure>("structure", { path }),
+    /** Whether a file that was dropped can be read, before reading it. */
+    checkFile: (name: string, size: number) => ask<void>("check_file", { name, size }),
+    receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
+    /** In the window: the files that were just dropped. Only it knows where they are. */
+    takeDropped: () => invoke<DroppedFiles>("take_dropped", { project: root }),
+    instructions: (folder: string) => ask<Instructions>("received_instructions", { folder }),
+    outline: (folder: string) => ask<string>("outline", { folder }),
+    setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),
+    saveCanvas: (canvas: CanvasLayout) => ask<void>("save_canvas", { canvas }),
+    notebook: () => ask<NotebookState>("notebook"),
+    addPieces: (names: string[]) => ask<void>("add_pieces", { names }),
+    declinePieces: (names: string[]) => ask<void>("decline_pieces", { names }),
+    index: () => ask<IndexView | null>("project_index"),
+    reviewIndex: (zones: Zone[]) => ask<ZoneReview[]>("review_index", { zones }),
+    saveIndex: (zones: Zone[], expected: string) => ask<SaveResult>("save_index", { zones, expected }),
+    architecture: () => ask<ArchitectureView>("project_architecture"),
+    specs: () => ask<SpecsView>("specs"),
+    specGuides: (folder: string) => ask<SpecGuide[]>("spec_guides", { folder }),
+    /** A step as a prompt, just as the terminal gives it. Nothing is saved. */
+    prepareStep: (asked: StepRequest) => ask<PreparedStep>("prepare_step", { asked }),
+    /** What the user said about the documents of the specs. It is saved in their folder, not in the project. */
+    comments: () => ask<Comment[]>("comments"),
+    addComment: (asked: NewComment) => ask<void>("add_comment", { asked }),
+    changeComment: (id: string, change: CommentChange) => ask<void>("change_comment", { id, change }),
+    /** A document to correct with its comments, just as the terminal gives it. */
+    prepareFix: (asked: FixRequest) => ask<PreparedStep>("prepare_fix", { asked }),
+    preparation: () => ask<Plan>("preparation"),
+    acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
+    proposals: () => ask<TrayState>("proposals"),
+    /** Says whether an earlier version was replaced. */
+    acceptProposal: (tray: Origin, id: string, seen: string) => ask<boolean>("accept_proposal", { tray, id, seen }),
+    rejectProposal: (tray: Origin, id: string) => ask<void>("reject_proposal", { tray, id }),
+    editProposal: (tray: Origin, id: string, content: string, seen: string) => ask<void>("edit_proposal", { tray, id, content, seen }),
+    mockups: () => ask<Mockup[]>("mockups"),
+    setMockupState: (id: string, state: MockupState) => ask<void>("set_mockup_state", { id, state }),
+    /** Where the frame of a mockup starts. Each one has its own address after this. */
+    mockupAddress: async () => (web ? web.mockupAddress() : convertFileSrc("", "vitrina")),
+    approveNotebook: () => ask<void>("approve_notebook"),
+    readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
+    createPrompt: (origin: Origin, title: string, command: string | null, body: string) => ask<string>("create_prompt", { origin, title, command, body }),
+    savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => ask<SaveResult>("save_prompt", { origin, name, title, body, expected }),
+    preview: (command: string | null, body: string) => ask<Preview>("preview_prompt", { command, body }),
+    newBlock: (piece: string) => ask<BlockView | null>("new_block", { piece }),
+    editBlock: (raw: string, values: BlockView["values"]) => ask<BlockView | null>("edit_block", { raw, values }),
+    readPiece: (origin: Origin, name: string) => ask<Document>("read_piece", { origin, name }),
+    checkPiece: (content: string) => ask<Diagnostic[]>("check_piece_text", { content }),
+    savePiece: (origin: Origin, name: string, content: string, expected: string | null) => ask<SaveResult>("save_piece", { origin, name, content, expected }),
+    createPiece: (origin: Origin, name: string, description: string, purpose: string, content: string) => ask<SaveResult>("create_piece", { origin, name, description, purpose, content }),
+    setPurpose: (content: string, purpose: string) => ask<string | null>("set_purpose", { content, purpose }),
+    markUsed: (origin: Origin, name: string, content: string, when: string) => ask<string>("mark_used", { origin, name, content, when }),
+    logbook: () => ask<LogbookView>("logbook"),
+    planLog: (change: LogChange) => ask<LogPlan>("plan_log", { change }),
+    saveLog: (change: LogChange, seen: LogPlan) => ask<void>("save_log", { change, seen }),
+    markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => ask<void>("mark_in_log", { change, seen, content, when }),
+    readUsed: (origin: Origin, file: string) => ask<string>("read_used", { origin, file }),
+    exportText: (name: string, content: string) => (web ? web.download(name, content) : invoke<boolean>("export_text", { name, content })),
+  };
+};
+
+export type ProjectCore = ReturnType<typeof requestsOf>;
+
+const cores = new Map<string, ProjectCore>();
+/** Always the same one for the same project. */
+export function coreOf(root: string): ProjectCore {
+  const known = cores.get(root) ?? requestsOf(root);
+  cores.set(root, known);
+  return known;
+}
+
+const InProject = createContext<ProjectCore | null>(null);
+export const InProjectProvider = InProject.Provider;
+
+/** The one of the project that this screen belongs to. */
+export function useCore(): ProjectCore {
+  const core = useContext(InProject);
+  if (!core) throw new Error("This is outside of a project.");
+  return core;
+}
 
 export const messageOf = (error: unknown) => (typeof error === "string" ? error : error instanceof Error ? error.message : "Algo salió mal.");

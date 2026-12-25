@@ -1,5 +1,7 @@
 //! What the UI can ask for, the same from the window and from the browser. It has no rules of its own.
 
+mod open;
+
 use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::documents::{self, DocumentReview};
@@ -14,7 +16,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
-use app_core::received::{self, ReceivedFile};
+use app_core::received::{self, DroppedFiles, ReceivedFile};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, fingerprint};
@@ -22,10 +24,13 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
+
+pub use open::{OnChange, ProjectChange};
+use open::{OpenProjects, Version};
 
 /// Errors reach the UI as text that can be shown as is.
 pub type Reply<T> = Result<T, String>;
@@ -50,9 +55,19 @@ pub struct Startup {
 #[ts(export)]
 pub struct OpenedProject {
     pub view: ProjectView,
+    /// Which state of the project this is.
+    version: u64,
     canvas: CanvasLayout,
     /// Why the project could not be watched, if it could not.
     watch_error: Option<String>,
+}
+
+/// The project as it is now.
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct CurrentView {
+    view: ProjectView,
+    version: u64,
 }
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -71,8 +86,11 @@ pub fn path_of(written: &str) -> PathBuf {
     }
 }
 
-/// What is common to every project.
+/// What is common to every project, and the ones that are open.
 pub struct App {
+    projects: OpenProjects,
+    /// The window says when it closes one. A browser may just leave.
+    says_when_it_closes: bool,
     /// Where the system keeps what programs save for this user.
     data: PathBuf,
     personal: Mutex<Personal>,
@@ -83,10 +101,19 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(data: PathBuf) -> Self {
+    /// `on_change` is told each time an open project changes outside.
+    pub fn new(data: PathBuf, says_when_it_closes: bool, on_change: OnChange) -> Self {
         let mut secret = [0; 32];
         getrandom::fill(&mut secret).expect("the system gives random numbers");
-        Self { personal: Mutex::new(Personal::open(places::personal(&data))), data, shown: Mutex::default(), secret }
+        let projects = OpenProjects::new(on_change);
+        Self {
+            projects,
+            says_when_it_closes,
+            personal: Mutex::new(Personal::open(places::personal(&data))),
+            data,
+            shown: Mutex::default(),
+            secret,
+        }
     }
 
     /// Read again each time: the window, the browser and the terminal may be open at once, and none must undo what another saved.
@@ -109,9 +136,10 @@ impl App {
         }
     }
 
-    /// What the UI needs of a project that was just opened. It becomes the most recent one.
-    pub fn opened(&self, project: &Project, watch_error: Option<String>) -> OpenedProject {
-        let view = ProjectView::from(project);
+    /// What the UI needs of a project that it opens. It becomes the most recent one.
+    pub fn open(&self, path: &Path) -> Reply<OpenedProject> {
+        let (Version { project, number }, watch_error) = self.projects.open(path, self.says_when_it_closes)?;
+        let view = ProjectView::from(&*project);
         let mut personal = self.personal();
         personal.remember(RecentProject {
             path: view.root.clone(),
@@ -123,7 +151,25 @@ impl App {
         });
         // Failing to remember it must not prevent opening it.
         let _ = personal.save();
-        OpenedProject { view, canvas: personal.canvas(project.root()), watch_error }
+        Ok(OpenedProject { view, version: number, canvas: personal.canvas(project.root()), watch_error })
+    }
+
+    /// The projects that are not as they were seen, with the state that was seen of each one.
+    pub fn changed(&self, seen: &HashMap<PathBuf, u64>) -> Vec<ProjectChange> {
+        self.projects.changed(seen)
+    }
+
+    /// Files that a person dropped on the screen of a project. The original is only read.
+    pub fn dropped(&self, project: &Path, paths: &[PathBuf]) -> Reply<DroppedFiles> {
+        let project = self.projects.now(project)?.project;
+        let mut all = DroppedFiles::default();
+        for path in paths {
+            match received::read(&project, path) {
+                Ok(f) => all.files.push(f),
+                Err(e) => all.problems.push(text(e)),
+            }
+        }
+        Ok(all)
     }
 
     /// A name for its address, the same while the program is open.
@@ -163,15 +209,25 @@ impl App {
         p.save().map_err(text)
     }
 
-    /// Answers with JSON. `project` is the one that is open where it was asked.
-    pub fn call(&self, project: Option<Arc<Project>>, name: &str, args: Value) -> Reply<String> {
-        answer(&Context { app: self, project }, name, Args(args))
+    /// Answers with JSON. `project` is the folder of the one it is about: each request says its own.
+    pub fn call(&self, project: Option<&Path>, name: &str, args: Value) -> Reply<String> {
+        let mut args = Args(args);
+        match (name, project) {
+            ("startup", _) => json(&self.startup()),
+            ("open", _) => json(&self.open(&path_of(&args.take::<String>("path")?))?),
+            // Another page of the browser may be looking at it.
+            ("close", Some(root)) if self.says_when_it_closes => json(&self.projects.close(root)),
+            _ => {
+                let project = project.map(|p| self.projects.now(p)).transpose()?;
+                answer(&Context { app: self, project }, name, args)
+            }
+        }
     }
 }
 
 struct Context<'a> {
     app: &'a App,
-    project: Option<Arc<Project>>,
+    project: Option<Version>,
 }
 
 impl Context<'_> {
@@ -180,7 +236,7 @@ impl Context<'_> {
     }
 
     fn project(&self) -> Reply<&Project> {
-        self.project.as_deref().ok_or("No hay ningún proyecto abierto.".into())
+        self.project.as_ref().map(|v| &*v.project).ok_or("No hay ningún proyecto abierto.".into())
     }
 
     fn notebooks(&self) -> Reply<Notebooks> {
@@ -225,6 +281,7 @@ macro_rules! requests {
 }
 
 requests! {
+        view(),
         read(path),
         review_document(path, content, expected),
         save_document(path, content, expected),
@@ -279,6 +336,11 @@ requests! {
         save_log(change, seen),
         mark_in_log(change, seen, content, when),
         read_used(origin, file),
+}
+
+fn view(app: &Context) -> Reply<CurrentView> {
+    let view = ProjectView::from(app.project()?);
+    Ok(CurrentView { view, version: app.project.as_ref().map_or(0, |v| v.number) })
 }
 
 fn read(app: &Context, path: String) -> Reply<FileContent> {
@@ -607,11 +669,12 @@ mod tests {
     #[test]
     fn the_specs_are_shown_until_somebody_turns_them_off() {
         let d = tempfile::tempdir().unwrap();
-        let app = App::new(d.path().into());
+        let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
+        let app = new();
         assert!(app.startup().show_specs);
         for show in [false, true] {
             app.call(None, "save_show_specs", serde_json::json!({ "show": show })).unwrap();
-            assert_eq!(App::new(d.path().into()).startup().show_specs, show);
+            assert_eq!(new().startup().show_specs, show);
         }
     }
 
@@ -627,7 +690,7 @@ mod tests {
                 let args = rest.split_once('{').and_then(|(_, r)| r.split_once('}')).map_or("", |(a, _)| a);
                 Some((name.into(), args.split(',').map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect()))
             })
-            .filter(|(name, _): &(String, _)| name != "startup" && name != "open")
+            .filter(|(name, _): &(String, _)| !["startup", "open", "close"].contains(&name.as_str()))
             .collect();
         let mut known: Vec<(String, Vec<String>)> =
             REQUESTS.iter().map(|(n, args)| (n.to_string(), args.iter().map(|a| a.to_string()).collect())).collect();

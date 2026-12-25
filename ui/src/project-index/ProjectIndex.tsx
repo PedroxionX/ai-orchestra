@@ -2,7 +2,7 @@
 import { ChevronRight, Copy, Plus, Save, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { type DropZone, useDrop } from "@/lib/drop";
 import { copy, useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
@@ -16,6 +16,7 @@ import { Prepare } from "./Prepare";
 
 /** It stays mounted while hidden, so what was being written is not lost. */
 export function ProjectIndex({ project, hidden, onNotice }: { project: Project; hidden: boolean; onNotice: (text: string) => void }) {
+  const core = useCore();
   const [saved, setSaved] = useState(0);
   const { data: loaded, error } = useLoaded(async () => ({ index: await core.index() }), "index", [project, saved]);
   const data = loaded?.index ?? null;

@@ -1,6 +1,7 @@
 // Files dropped on a text: where they go, and how they are kept in it.
 import { type EditorState, type Extension, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
+import type { ProjectCore } from "@/lib/core";
 import { takesFiles } from "@/lib/drop";
 import { readFront } from "@/markdown/front";
 import { FRONT_MATTER } from "@/markdown/look";
@@ -60,9 +61,9 @@ export interface Receives {
 }
 
 /** Lets files be dropped on a text that is being written. */
-export function receivesFiles(el: HTMLElement, view: EditorView, how: Receives | (() => Receives | undefined)) {
+export function receivesFiles(el: HTMLElement, view: EditorView, core: ProjectCore, how: Receives | (() => Receives | undefined)) {
   const gaps = new Gaps(view, () => bodySpans(view.state.doc.toString()));
-  takesFiles(el, () => {
+  takesFiles(el, core, () => {
     const now = typeof how === "function" ? how() : how;
     if (!now || view.state.readOnly) return null;
     return {
@@ -85,14 +86,14 @@ export function receivesFiles(el: HTMLElement, view: EditorView, how: Receives |
 }
 
 /** Draws the files that a text carries. In a prompt they are drawn with its pieces. */
-export const fileBlocks: Extension = (() => {
+export function fileBlocks(core: ProjectCore): Extension {
   const build = (state: EditorState): DecorationSet => {
     const text = state.doc.toString();
     const ranges: Range<Decoration>[] = [];
     if (!/archivo-(externo|proyecto)/i.test(text)) return Decoration.none;
     for (const s of bodySpans(text)) {
       const file = s.kind === "file" && readFile(text.slice(s.from, s.to));
-      if (file) ranges.push(Decoration.replace({ widget: new FileChip(file), block: true }).range(s.from, s.to));
+      if (file) ranges.push(Decoration.replace({ widget: new FileChip(file, core), block: true }).range(s.from, s.to));
     }
     return Decoration.set(ranges);
   };
@@ -102,4 +103,4 @@ export const fileBlocks: Extension = (() => {
     provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((v) => v.state.field(f))],
   });
   return field;
-})();
+}

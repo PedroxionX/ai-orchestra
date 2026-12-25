@@ -1,6 +1,6 @@
 import { BookOpen, Bot, Clock, Copy, House, Lock, Terminal, Unlink, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { copy, type Loaded, useLoaded } from "@/lib/hooks";
 import { isLater, PLACES, reason, relevant, splitIssues } from "@/lib/instructions";
 import { iconNamed, lookOf, plural, toneStyle, withTilde } from "@/lib/look";
@@ -83,6 +83,7 @@ function Links({ project, list, incoming, onOpen }: { project: Project; list: Co
 }
 
 export function FileInspector({ project, file, extra, outline, onOutline, onOpen, onNotice, onRead }: Common & { file: ProjectFile; outline: Outline; onOutline: (next: Partial<Outline>) => void; onRead: (line: number | null) => void }) {
+  const core = useCore();
   const look = lookOf(project, file);
   const { data, error } = useLoaded(() => core.read(file.path), file.path, [project]);
   const issues = project.issues.get(file.path) ?? [];
@@ -192,6 +193,7 @@ export function GroupInspector({ project, group, onOpen }: Common & { group: Fil
 
 /** The same thing the screen shows, as an agent would read it. */
 export function AgentText({ project, folder, onNotice, onClose, refresh }: { project: Project; folder: string; onNotice: (text: string) => void; onClose: () => void; refresh: number }) {
+  const core = useCore();
   const { data, error } = useLoaded(() => core.outline(folder), folder, [project, refresh]);
   return (
     <section className="panel flex max-h-full flex-col overflow-hidden" aria-label="Así lo lee un agente">

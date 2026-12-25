@@ -3,7 +3,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Link, Wires } from "@/components/Wires";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import { nameOf } from "@/lib/project";
@@ -17,6 +17,7 @@ import type { Edit } from "./FileReading";
 const MAX_WIRES = 12;
 
 export function ReviewChanges({ path, edit, onClose, onSaved }: { path: string; edit: Edit; onClose: () => void; onSaved: (path: string) => void }) {
+  const core = useCore();
   const { data, error: unread } = useLoaded(() => core.reviewDocument(path, edit.text, edit.hash), path, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

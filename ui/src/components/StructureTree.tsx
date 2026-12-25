@@ -1,7 +1,7 @@
 // What a code file declares, as a tree. Picking something goes to its line.
 import { ChevronRight, KeyRound, Lock, LockOpen } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { toneStyle } from "@/lib/look";
 import type { Project } from "@/lib/project";
@@ -21,6 +21,7 @@ const LOCKS: Record<Visibility, [typeof Lock, string]> = { publico: [LockOpen, "
 const OPEN: ReadonlySet<string> = new Set();
 
 export function StructureTree({ project, path, outline, onOutline, onPick }: { project: Project; path: string; outline: Outline; onOutline: (next: Partial<Outline>) => void; onPick: (line: number) => void }) {
+  const core = useCore();
   const host = useRef<HTMLDivElement>(null);
   const { data, error } = useLoaded(() => core.structure(path), path, [project]);
   const closed = outline.closed.get(path) ?? OPEN;

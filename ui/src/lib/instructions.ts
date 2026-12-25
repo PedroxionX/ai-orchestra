@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { isInside, nameOf, parentOf, type Project } from "@/lib/project";
 import type { Instruction } from "@/types/Instruction";
@@ -39,6 +39,7 @@ export function splitIssues(project: Project, folder: string, items: Instruction
 
 /** What an agent receives in a folder. `permissions` changes when the user allows another place. */
 export function useInstructions(project: Project, folder: string, onNotice: (text: string) => void) {
+  const core = useCore();
   const [permissions, setPermissions] = useState(0);
   const instructions = useLoaded(() => core.instructions(folder), folder, [project, permissions]);
   const allow = useCallback(async (place: OutsidePlace) => {
@@ -48,6 +49,6 @@ export function useInstructions(project: Project, folder: string, onNotice: (tex
     } catch (e) {
       onNotice(messageOf(e));
     }
-  }, [onNotice]);
+  }, [core, onNotice]);
   return { instructions, permissions, allow };
 }

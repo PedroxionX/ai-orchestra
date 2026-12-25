@@ -4,7 +4,7 @@ import { IssueRow } from "@/components/IssueList";
 import { isMarkdown, Markdown } from "@/components/Markdown";
 import { FileTile, FolderTile, MissingTile } from "@/components/Tile";
 import { type Link, Wires } from "@/components/Wires";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import { lookOf, plural } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
@@ -51,6 +51,7 @@ interface Props {
 }
 
 export function FileReading({ project, file, line, edits, onUnsaved, onEditing, onOpen, onNotice }: Props) {
+  const core = useCore();
   const host = useRef<HTMLDivElement>(null);
   const phone = useOnPhone();
   const [times, setTimes] = useState(0);

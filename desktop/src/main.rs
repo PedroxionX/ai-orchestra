@@ -2,13 +2,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app_core::personal::data_folder;
-use app_core::received::{self, DraggedFiles};
+use app_core::received::{DraggedFiles, DroppedFiles};
 use app_core::update::{self, Update};
-use app_core::{Project, ProjectView, ProjectWatcher};
-use app_requests::{App, Reply, json, lock, path_of, text};
+use app_requests::{App, Reply, lock};
 use serde_json::Value;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::http;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, Window, WindowEvent};
@@ -16,49 +16,23 @@ use tauri_plugin_dialog::DialogExt;
 
 struct AppState {
     app: App,
-    current: Mutex<Option<OpenProject>>,
+    /// Where the files that were dropped last are. The UI never knows it: it only asks for what they have.
+    dropped: Mutex<Vec<PathBuf>>,
     /// The UI has something that would be lost, so it is asked before closing.
     unsaved: AtomicBool,
 }
 
-struct OpenProject {
-    project: Arc<Project>,
-    /// Dropping it stops the watching.
-    _watcher: Option<ProjectWatcher>,
-}
-
-/// Everything that the browser can ask for too.
+/// Everything that the browser can ask for too. `project` is the folder of the one it is about.
 #[tauri::command(async)]
-fn request(name: String, args: Value, window: AppHandle, state: State<AppState>) -> Reply<Response> {
-    let answer = match name.as_str() {
-        "startup" => json(&state.app.startup()),
-        "open" => open(args["path"].as_str().unwrap_or_default(), window, &state),
-        _ => {
-            let project = lock(&state.current).as_ref().map(|c| c.project.clone());
-            state.app.call(project, &name, args)
-        }
-    }?;
-    Ok(Response::new(InvokeResponseBody::Json(answer)))
+fn request(project: Option<PathBuf>, name: String, args: Value, state: State<AppState>) -> Reply<Response> {
+    Ok(Response::new(InvokeResponseBody::Json(state.app.call(project.as_deref(), &name, args)?)))
 }
 
-fn open(path: &str, window: AppHandle, state: &AppState) -> Reply<String> {
-    let project = Project::open(&path_of(path)).map_err(text)?;
-    let watcher = app_core::watch(&project, move |p| {
-        let state = window.state::<AppState>();
-        let mut current = lock(&state.current);
-        // A late notice from another project must not replace the one on screen.
-        if let Some(a) = current.as_mut().filter(|a| a.project.root() == p.root()) {
-            let _ = window.emit("project-changed", ProjectView::from(&p));
-            a.project = Arc::new(p);
-        }
-    });
-    let (watcher, watch_error) = match watcher {
-        Ok(v) => (Some(v), None),
-        Err(e) => (None, Some(text(e))),
-    };
-    let project = Arc::new(project);
-    *lock(&state.current) = Some(OpenProject { project: project.clone(), _watcher: watcher });
-    json(&state.app.opened(&project, watch_error))
+/// The files that were just dropped on the screen of a project. Only once.
+#[tauri::command(async)]
+fn take_dropped(project: PathBuf, state: State<AppState>) -> Reply<DroppedFiles> {
+    let paths = std::mem::take(&mut *lock(&state.dropped));
+    state.app.dropped(&project, &paths)
 }
 
 #[tauri::command]
@@ -119,19 +93,9 @@ fn dragged(window: &Window, event: &DragDropEvent) {
             tell(DraggedFiles::Over { x, y });
         }
         DragDropEvent::Drop { paths, position } => {
-            let ((x, y), paths) = (place(position), paths.clone());
-            let project = lock(&window.state::<AppState>().current).as_ref().map(|c| c.project.clone());
-            tauri::async_runtime::spawn_blocking(move || {
-                let (mut files, mut problems) = (vec![], vec![]);
-                for path in paths {
-                    match project.as_deref().map(|p| received::read(p, &path)) {
-                        Some(Ok(f)) => files.push(f),
-                        Some(Err(e)) => problems.push(text(e)),
-                        None => {}
-                    }
-                }
-                tell(DraggedFiles::Dropped { x, y, files, problems });
-            });
+            let (x, y) = place(position);
+            *lock(&window.state::<AppState>().dropped) = paths.clone();
+            tell(DraggedFiles::Dropped { x, y });
         }
         _ => tell(DraggedFiles::Left),
     }
@@ -156,13 +120,21 @@ fn main() {
         }
     }
     let data = data_folder().expect("no encuentro tu carpeta personal");
+    // Until the window exists there is no project open either.
+    let window = Arc::new(OnceLock::<AppHandle>::new());
+    let there = window.clone();
+    let app = App::new(data, true, Arc::new(move |change| drop(there.get().map(|w| w.emit("project-changed", change)))));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("vitrina", |cx, request, responder| {
             let app = cx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || responder.respond(mockup(&app, request.uri().path())));
         })
-        .manage(AppState { app: App::new(data), current: Mutex::new(None), unsaved: AtomicBool::new(false) })
+        .manage(AppState { app, dropped: Mutex::default(), unsaved: AtomicBool::new(false) })
+        .setup(move |app| {
+            let _ = window.set(app.handle().clone());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {
                 dragged(window, event);
@@ -176,6 +148,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             request,
+            take_dropped,
             set_unsaved,
             close_window,
             choose_folder,

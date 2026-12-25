@@ -32,13 +32,19 @@ pub enum DraggedFiles {
         y: f64,
     },
     Left,
-    /// `problems` says why the others are not here.
+    /// Whoever takes them asks for them.
     Dropped {
         x: f64,
         y: f64,
-        files: Vec<ReceivedFile>,
-        problems: Vec<String>,
     },
+}
+
+/// `problems` says why the others are not here.
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export)]
+pub struct DroppedFiles {
+    pub files: Vec<ReceivedFile>,
+    pub problems: Vec<String>,
 }
 
 /// Before reading it: by its name, whether it may hold secrets, and whether it is too big.

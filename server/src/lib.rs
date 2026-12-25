@@ -4,9 +4,9 @@
 //! Other devices arrive through Tailscale, which runs here and passes on what they ask, saying who they are.
 //! Each one has its own key, which works after a person accepts it on this computer.
 
+use app_core::fingerprint;
 use app_core::personal::Device;
-use app_core::{Project, ProjectView, ProjectWatcher, fingerprint};
-use app_requests::{App, Reply, json as to_json, lock, path_of, text};
+use app_requests::{App, ProjectChange, Reply, json as to_json, lock, path_of};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{Path as Name, Request, State};
@@ -18,19 +18,15 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
-/// How long a project that nobody looks at stays open.
-const IDLE: Duration = Duration::from_secs(60);
 /// How long a page waits for a change before asking again.
 const WAIT: Duration = Duration::from_secs(25);
 const MAX_BODY: usize = 32 << 20;
-const VERSION: &str = "x-version";
 /// What goes after it in the page's own policy is where its frames can be: only mockups, and they can't go anywhere else.
 const POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; \
                       connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; frame-src";
@@ -67,31 +63,8 @@ struct Web {
     ask: Option<Ask>,
     /// One at a time: the person is looking at a single question.
     waiting: Mutex<Option<Visitor>>,
-    open: Mutex<HashMap<PathBuf, Live>>,
-}
-
-/// A project that some page is looking at.
-struct Live {
-    state: Arc<watch::Sender<Version>>,
-    watch_error: Option<String>,
-    /// Dropping it stops the watching.
-    _watcher: Option<ProjectWatcher>,
-    used: Instant,
-}
-
-#[derive(Clone)]
-struct Version {
-    number: u64,
-    project: Arc<Project>,
-}
-
-impl Version {
-    /// Never repeated, not even after starting again: a page may have been left open.
-    fn new(project: Project) -> Self {
-        static LAST: AtomicU64 = AtomicU64::new(0);
-        LAST.fetch_max(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64), Ordering::Relaxed);
-        Self { number: LAST.fetch_add(1, Ordering::Relaxed), project: Arc::new(project) }
-    }
+    /// Wakes the pages that wait, each time some project changes.
+    changed: Arc<watch::Sender<()>>,
 }
 
 #[derive(Deserialize)]
@@ -114,8 +87,10 @@ impl Server {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
-        let app = App::new(data);
-        let web = Web { app, within, is_project, key: new_key()?, port, ask, waiting: Mutex::default(), open: Mutex::default() };
+        let changed = Arc::new(watch::Sender::new(()));
+        let wake = changed.clone();
+        let app = App::new(data, false, Arc::new(move |_| wake.send_replace(())));
+        let web = Web { app, within, is_project, key: new_key()?, port, ask, waiting: Mutex::default(), changed };
         Ok(Self { listener, web: Arc::new(web) })
     }
 
@@ -245,51 +220,36 @@ impl Web {
         Ok(json!({ "state": "waiting", "number": number, "key": key }))
     }
 
-    /// The project as it is now, and why it can't be watched if it can't.
-    fn live(&self, path: &Path) -> Reply<(watch::Receiver<Version>, Option<String>)> {
+    /// The real folder of a project, only if it can be opened from here.
+    fn allowed(&self, path: &Path) -> Reply<PathBuf> {
         let root = path.canonicalize().map_err(|_| format!("No encuentro la carpeta «{}».", path.display()))?;
         if !root.starts_with(&self.within) {
             return Err(format!("Aquí solo se abren proyectos que estén en «{}».", self.within.display()));
         }
-        let mut open = lock(&self.open);
-        open.retain(|_, l| l.state.receiver_count() > 0 || l.used.elapsed() < IDLE);
-        // One that can't be watched may be out of date.
-        if let Some(l) = open.get_mut(&root).filter(|l| l.watch_error.is_none()) {
-            l.used = Instant::now();
-            return Ok((l.state.subscribe(), None));
-        }
-        let state = Arc::new(watch::Sender::new(Version::new(Project::open(&root).map_err(text)?)));
-        let project = state.borrow().project.clone();
-        let changed = state.clone();
-        let (watcher, watch_error) = match app_core::watch(&project, move |p| drop(changed.send_replace(Version::new(p)))) {
-            Ok(w) => (Some(w), None),
-            Err(e) => (None, Some(text(e))),
-        };
-        let seen = state.subscribe();
-        open.insert(root, Live { state, watch_error: watch_error.clone(), _watcher: watcher, used: Instant::now() });
-        Ok((seen, watch_error))
+        Ok(root)
     }
 
-    fn answer(&self, name: &str, asked: Asked) -> Reply<(String, Option<u64>)> {
-        match name {
-            "startup" => {
-                let mut s = self.app.startup();
-                s.recent.retain(|r| Path::new(&r.path).starts_with(&self.within));
-                let within = self.within.display().to_string();
-                s.project = self.is_project.then(|| within.clone());
-                s.within = Some(within);
-                Ok((to_json(&s)?, None))
-            }
-            "open" => {
-                let (seen, watch_error) = self.live(&path_of(asked.args["path"].as_str().unwrap_or_default()))?;
-                let v = seen.borrow().clone();
-                Ok((to_json(&self.app.opened(&v.project, watch_error))?, Some(v.number)))
-            }
-            _ => {
-                let project = asked.project.map(|p| self.live(&p)).transpose()?.map(|(seen, _)| seen.borrow().project.clone());
-                Ok((self.app.call(project, name, asked.args)?, None))
-            }
+    fn answer(&self, name: &str, asked: Asked) -> Reply<String> {
+        if name == "startup" {
+            let mut s = self.app.startup();
+            s.recent.retain(|r| Path::new(&r.path).starts_with(&self.within));
+            let within = self.within.display().to_string();
+            s.project = self.is_project.then(|| within.clone());
+            s.within = Some(within);
+            return to_json(&s);
         }
+        if name == "open" {
+            let root = self.allowed(&path_of(asked.args["path"].as_str().unwrap_or_default()))?;
+            return to_json(&self.app.open(&root)?);
+        }
+        let project = asked.project.map(|p| self.allowed(&p)).transpose()?;
+        self.app.call(project.as_deref(), name, asked.args)
+    }
+
+    /// The projects of a page that are not as it has them. One that is no longer there says nothing.
+    fn changes(&self, seen: &HashMap<PathBuf, u64>) -> Vec<ProjectChange> {
+        let seen = seen.iter().filter_map(|(path, had)| Some((self.allowed(path).ok()?, *had))).collect();
+        self.app.changed(&seen)
     }
 }
 
@@ -306,14 +266,14 @@ async fn api(State(web): State<Arc<Web>>, Name(name): Name<String>, request: Req
         let Ok(body) = to_bytes(request.into_body(), 1024).await else { return StatusCode::PAYLOAD_TOO_LARGE.into_response() };
         let Ok(asked) = serde_json::from_slice::<Asked>(&body) else { return StatusCode::BAD_REQUEST.into_response() };
         let answer = web.enter(user, &key, asked.args["name"].as_str().unwrap_or_default());
-        return reply(answer.map(|a| (a.to_string(), None)));
+        return reply(answer.map(|a| a.to_string()));
     }
     if name == "enter" {
-        return reply(Ok((json!({ "state": "in" }).to_string(), None)));
+        return reply(Ok(json!({ "state": "in" }).to_string()));
     }
     if name == "mockup_address" {
         let pass = pass_of(&fingerprint(key.as_bytes()));
-        return reply(Ok((json!(format!("{MOCKUPS}{pass}/")).to_string(), None)));
+        return reply(Ok(json!(format!("{MOCKUPS}{pass}/")).to_string()));
     }
     let Ok(body) = to_bytes(request.into_body(), MAX_BODY).await else { return StatusCode::PAYLOAD_TOO_LARGE.into_response() };
     let Ok(asked) = serde_json::from_slice::<Asked>(&body) else { return StatusCode::BAD_REQUEST.into_response() };
@@ -323,32 +283,34 @@ async fn api(State(web): State<Arc<Web>>, Name(name): Name<String>, request: Req
     reply(tokio::task::spawn_blocking(move || web.answer(&name, asked)).await.unwrap_or_else(|e| Err(e.to_string())))
 }
 
-/// Waits until the project is not the one that the page has.
+/// Waits until some project is not as the page has it. It asks for all of its own at once: a browser allows few open requests.
 async fn changes(web: Arc<Web>, asked: Asked) -> Response {
-    let had = asked.args["version"].as_str().unwrap_or_default().to_string();
-    let Some(path) = asked.project else { return StatusCode::BAD_REQUEST.into_response() };
-    let live = tokio::task::spawn_blocking(move || web.live(&path)).await.unwrap_or_else(|e| Err(e.to_string()));
-    let mut seen = match live {
-        Ok((seen, _)) => seen,
-        Err(e) => return reply(Err(e)),
+    let Ok(seen) = serde_json::from_value::<HashMap<PathBuf, u64>>(asked.args["seen"].clone()) else {
+        return StatusCode::BAD_REQUEST.into_response();
     };
-    let new = tokio::time::timeout(WAIT, seen.wait_for(|v| v.number.to_string() != had)).await;
-    let Ok(Ok(v)) = new.map(|r| r.map(|v| v.clone())) else { return StatusCode::NO_CONTENT.into_response() };
-    let view = move || Ok((to_json(&ProjectView::from(&*v.project))?, Some(v.number)));
-    reply(tokio::task::spawn_blocking(view).await.unwrap_or_else(|e| Err(e.to_string())))
+    let seen = Arc::new(seen);
+    // From before looking, so that nothing is missed in between.
+    let mut wake = web.changed.subscribe();
+    let until = tokio::time::Instant::now() + WAIT;
+    loop {
+        let (web, seen) = (web.clone(), seen.clone());
+        let changes = tokio::task::spawn_blocking(move || web.changes(&seen)).await.unwrap_or_default();
+        if !changes.is_empty() {
+            return reply(to_json(&changes));
+        }
+        if !matches!(tokio::time::timeout_at(until, wake.changed()).await, Ok(Ok(()))) {
+            return StatusCode::NO_CONTENT.into_response();
+        }
+    }
 }
 
-fn reply(answer: Reply<(String, Option<u64>)>) -> Response {
-    let (status, body, version) = match answer {
-        Ok((body, version)) => (StatusCode::OK, body, version),
+fn reply(answer: Reply<String>) -> Response {
+    let (status, body) = match answer {
+        Ok(body) => (StatusCode::OK, body),
         // As the window does: a text that can be shown as is.
-        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Value::from(e).to_string(), None),
+        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Value::from(e).to_string()),
     };
-    let mut r = (status, [(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response();
-    if let Some(v) = version {
-        r.headers_mut().insert(VERSION, HeaderValue::from(v));
-    }
-    r
+    (status, [(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], body).into_response()
 }
 
 /// What a frame sees. It isn't an answer for the app: whoever made the mockup is a stranger.

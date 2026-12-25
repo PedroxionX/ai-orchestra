@@ -2,7 +2,7 @@
 import { Check, NotebookPen } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
-import { core } from "@/lib/core";
+import { useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
 import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
@@ -23,6 +23,7 @@ interface Props {
 }
 
 export function MarkStrip({ log, prompt, date, busy, onMark, onKeep, onCancel }: Props) {
+  const core = useCore();
   const [link, setLink] = useState(false);
   const [done, setDone] = useState("");
   const id = useId();

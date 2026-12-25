@@ -2,7 +2,7 @@ import { Check, ChevronDown, Copy, FileText, History, Network, NotebookPen, Plus
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { type DropZone, useDrop } from "@/lib/drop";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
@@ -65,6 +65,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
   screen?: At;
   onScreen?: (next: At, instead?: boolean) => void;
 }) {
+  const core = useCore();
   const phone = onScreen !== undefined;
   const wanted = screen?.at === "prompt" ? screen : null;
   const [tab, setTab] = useState<"write" | "result">("write");
@@ -106,7 +107,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     setState(s);
     setLog(l);
     return s;
-  }, []);
+  }, [core]);
 
   const show = useCallback((d: Draft) => {
     setDraft(d);
@@ -130,7 +131,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     } catch (e) {
       fail(e);
     }
-  }, [fail, onNotice, show]);
+  }, [core, fail, onNotice, show]);
 
   // The first time, open whatever there is.
   useEffect(() => {
@@ -178,12 +179,13 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     } catch (e) {
       fail(e);
     }
-  }, [fail]);
+  }, [core, fail]);
 
   const has = draft !== null;
   useEffect(() => {
     if (!holder.current || !has) return;
     const ed = new PromptEditor(holder.current, latest.current.draft?.body ?? "", {
+      core,
       about: (piece) => latest.current.state?.view.pieces.find((p) => p.name === piece && !p.overridden),
       onInsert: () => (phone ? setPicking(true) : search.current?.focus()),
       onConvert: (from, to) => {

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "rea
 import { Code } from "@/components/IssueList";
 import { Markdown } from "@/components/Markdown";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { core, messageOf } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import { when } from "@/lib/when";
 import { Body, Head, Row, Screen } from "@/phone/parts";
@@ -45,6 +45,7 @@ const SOME = 12;
 
 /** It stays mounted while hidden, so what was being written is not lost. */
 export function Logbook({ log, used, prompts, hidden, selected, onSelect, onOpenPrompt, onOpenFile, onNotice, onLog, at, above }: Props) {
+  const core = useCore();
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
   /** What is being corrected, by the line it had. */
@@ -180,6 +181,7 @@ function Side({ row, table, path, file, log, used, prompts, cells, onEdit, onOpe
   onNotice: (text: string) => void;
   onSaved: (raw: string) => Promise<void>;
 }) {
+  const core = useCore();
   const id = useId();
   const [busy, setBusy] = useState(false);
   // One that is pending is there to be filled.
