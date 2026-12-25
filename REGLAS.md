@@ -26,7 +26,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado` y `mockup-specs-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado`, `mockup-specs-aprobado` y `mockup-pestanas-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -39,6 +39,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | Ver mockups | Vitrina |
 | Arquitectura | Hilo |
 | Specs de Spec Kit | Recorrido, Lista y Lado a lado |
+| Varios proyectos abiertos | Columna |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.

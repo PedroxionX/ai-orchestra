@@ -565,6 +565,67 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 **En teléfono** no se agrega nada en esta versión. Lista es la que mejor cabe; las columnas de Recorrido tendrían que volverse renglones.
 
+### Varios proyectos en una columna
+
+**Propuesto; falta aprobarlo.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
+
+Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos. Con uno solo no hay columna y todo se ve como hoy. Abrir otro proyecto ya no cierra el que tenías.
+
+**Qué hace**
+
+- **Cada renglón** dice el nombre y lo pendiente en palabras: propuestas, problemas y «Sin guardar». Si no hay nada, «Al día». Si dos se llaman igual, dice de qué carpeta es cada uno.
+- **Al volver a un proyecto** todo sigue como estaba: la sección, el lugar, lo escrito a medias y hasta lo que se puede deshacer.
+- **El mismo proyecto no se abre dos veces:** te lleva al que ya está.
+- **Cerrar** es con su botón o con el de en medio del ratón. Si hay algo sin guardar, pregunta junto a la columna, sin sacarte de donde estás. Al cerrar la aplicación hay una sola pregunta, con lo de todos los proyectos.
+- **Al volver a abrir la aplicación** regresan los mismos y quedas en el último. Primero se lee ese; los demás dicen «Leyendo» y se leen uno por uno.
+- **Angosta, con siglas:** así empieza en ventanas de menos de 1180. Se cambia con el botón de abajo, y se recuerda.
+- **Teclado:** Ctrl T abre otro, Ctrl W cierra, Ctrl Tab cambia y Ctrl 1 a 9 va directo. En la columna, flechas y Supr. En el navegador, los tres primeros son del navegador y no se tocan. Con un diálogo abierto no hacen nada.
+
+**Lo que el mockup no resolvía**
+
+| Qué | Cómo queda |
+|---|---|
+| Con la columna ancha desaparece el menú del proyecto | «Ajustes» pasa a la columna, y «Actualizar AI Orchestra» queda dentro de Ajustes. La ruta y «Solo lectura» salen al pasar el ratón por el renglón. |
+| Un mockup se ve a todo lo ancho | Mientras lo ves, la columna se esconde. |
+| Las propuestas para tu cuaderno personal no son de un proyecto | No cuentan en la columna: saldrían repetidas en todos. Siguen en Propuestas, arriba. |
+| En una laptop de 1366, las secciones quedan solo con su ícono | Es lo que cuestan los 240 puntos de la columna. Con ella angosta, regresan sus nombres. |
+
+**Casos raros**
+
+| Caso | Qué pasa |
+|---|---|
+| La carpeta ya no está | El renglón se queda y lo dice. Adentro se puede buscar otra vez o decir dónde está. No se quita solo. |
+| Una carpeta que está dentro de otra ya abierta | Son dos proyectos distintos, cada uno con lo suyo. |
+| Se abre por un acceso directo | Cuenta como la carpeta a la que lleva. |
+| Un proyecto no se puede vigilar | Se avisa como hoy, y se lee de nuevo cada vez que entras a él. |
+| La ventana y el navegador a la vez | Cada uno tiene sus proyectos abiertos. En el navegador, cada pestaña suya también. |
+| Teléfono | Igual que hoy: un proyecto a la vez. |
+
+**Cómo funciona**
+
+- **Cada petición dice de qué proyecto es.** Hoy la ventana recuerda uno solo y todo va a ese; con varios, algo guardado tarde podría caer en el equivocado. El navegador ya lo hace así. Los proyectos abiertos pasan a `requests/src/open.rs`, y la ventana y el servidor usan lo mismo.
+- **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
+- **Lo pendiente** se cuenta con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría.
+- **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
+- **El ancho** se mide en el espacio que deja la columna, no en la ventana. Hoy cuatro reglas de estilo y tres pantallas miran la ventana.
+- **Dónde se guarda:** qué proyectos están abiertos y si la columna está angosta, en `state.toml`, en tu carpeta personal. En el navegador, en su propia pestaña. En los proyectos no se escribe nada.
+- **Para agentes** no cambia nada: lo pendiente de cada proyecto ya sale con `ai-orchestra proposals`, `mockups` y `map`.
+
+**Dos caminos para lo que no está a la vista**
+
+| | Cómo es | Costo |
+|---|---|---|
+| **A. Dejarlo armado** (recomendado) | Al volver no se vuelve a leer nada, y no se pierde ni lo que se podía deshacer. | Memoria por cada proyecto que visitas. |
+| **B. Guardar el lugar y armarlo otra vez** | Menos memoria. | Cada pantalla tendría que anotar y recuperar lo suyo, y se pierde lo que se podía deshacer. Es más trabajo y más fácil que algo falte. |
+
+Con ocho carpetas reales abiertas a la vez, de hasta 4,400 archivos, el programa ocupó 99 MB. La que más tardó abrió en 1.2 segundos. Falta medir la memoria de la pantalla: se hace en la segunda parte y, si pesa demasiado, los que lleven más tiempo sin verse pasan al camino B.
+
+**Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
+
+1. **La base:** varios proyectos abiertos por dentro, y cada petición con el suyo. En la pantalla no cambia nada. Una prueba abre dos proyectos y comprueba que lo que se guarda en uno nunca llega al otro.
+2. **La columna:** abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
+3. **Lo pendiente y volver:** los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador.
+
 ### Comando para agentes
 
 | Orden | Qué hace |
