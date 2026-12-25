@@ -587,7 +587,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 ### Varios proyectos en una columna
 
-**Propuesto; falta aprobarlo.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
+**Aprobado, con el camino A. Hecha la base (parte 1); en la pantalla todavía hay un proyecto a la vez.** El mockup aprobado es «Columna», en la etiqueta `mockup-pestanas-aprobado`.
 
 Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos. Con uno solo no hay columna y todo se ve como hoy. Abrir otro proyecto ya no cierra el que tenías.
 
@@ -623,8 +623,8 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 
 **Cómo funciona**
 
-- **Cada petición dice de qué proyecto es.** Hoy la ventana recuerda uno solo y todo va a ese; con varios, algo guardado tarde podría caer en el equivocado. El navegador ya lo hace así. Los proyectos abiertos pasan a `requests/src/open.rs`, y la ventana y el servidor usan lo mismo.
-- **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
+- **Cada petición dice de qué proyecto es.** Así, algo que se guarda tarde llega al suyo aunque ya estés viendo otro. Los proyectos abiertos están en `requests/src/open.rs`, y la ventana y el servidor usan lo mismo. En la pantalla, lo que pide un proyecto sale de `useCore()`; lo común a todos, de `core`.
+- **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y, desde la tercera parte, qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
 - **Lo pendiente** se cuenta con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría.
 - **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
 - **El ancho** se mide en el espacio que deja la columna, no en la ventana. Hoy miran la ventana seis reglas de estilo, tres pantallas y varias medidas sueltas.
@@ -642,7 +642,7 @@ Con ocho carpetas reales abiertas a la vez, de hasta 4,400 archivos, el programa
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
-1. **La base:** varios proyectos abiertos por dentro, y cada petición con el suyo. En la pantalla no cambia nada. Una prueba abre dos proyectos y comprueba que lo que se guarda en uno nunca llega al otro.
+1. **La base** (hecha): varios proyectos abiertos por dentro, y cada petición con el suyo. En la pantalla no cambia nada. `requests/tests/two_projects.rs` abre dos proyectos iguales y comprueba que lo que se guarda en uno nunca llega al otro.
 2. **La columna:** abrir, cambiar, cerrar, lo que está sin guardar, el teclado y el ancho.
 3. **Lo pendiente y volver:** los avisos en cada renglón, regresar con los mismos, la carpeta que no está, y el navegador.
 
