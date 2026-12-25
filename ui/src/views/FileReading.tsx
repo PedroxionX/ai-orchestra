@@ -108,7 +108,7 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
       <button type="button" className="btn" onClick={() => change({ ...edit, hash: data.hash })}>Dejar el mío</button>
     </div>
   );
-  const text = edit ? <MarkdownText value={edit.text} label={file.path} editable autoFocus={!phone} exact={exact} onChange={(text) => change({ ...edit, text })} onReady={setEditor} />
+  const text = edit ? <MarkdownText value={edit.text} label={file.path} editable autoFocus={!phone} exact={exact} files={{ as: "text", into: () => nameOf(file.path) }} onChange={(text) => change({ ...edit, text })} onReady={setEditor} />
     : data && (isMarkdown(file.path) ? <Markdown text={data.text} targets={data.link_targets} onOpen={onOpen} /> : <pre className="selectable overflow-x-auto font-mono text-[12.5px] leading-[1.65]"><AtLine text={data.text} line={line} /></pre>);
   const decide = (
     <>
@@ -154,7 +154,7 @@ export function FileReading({ project, file, line, edits, onUnsaved, onEditing, 
             <p className="mt-1 text-[13px] text-soft">{file.reason.level === "no_rule" ? "Ninguna regla lo reconoce." : <>Coincide con <code className="[overflow-wrap:anywhere]">{file.reason.rule}</code>, de {file.reason.level === "project" ? "los ajustes de este proyecto" : "las reglas generales"}.</>}</p>
           </div>
         </div>
-        <article data-wire="sheet" className="sheet relative min-w-0 px-[clamp(24px,3vw,44px)] pt-7 pb-8">
+        <article data-wire="sheet" data-no-files={data?.editable && !edit ? "Para poner aquí un archivo, primero toca «Editar»." : undefined} className="sheet relative min-w-0 px-[clamp(24px,3vw,44px)] pt-7 pb-8">
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <span className={`tag ${file.kind === "contexto" ? "brand" : ""}`}><look.icon />{look.kindName}</span>
             <small className="selectable [overflow-wrap:anywhere]">{file.path}{data && `, ${plural(data.text.replace(/\n$/, "").split("\n").length, "línea")}`}</small>

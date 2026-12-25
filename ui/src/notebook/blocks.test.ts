@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Change, difference, insertion, insertionPoint, move, ownAt, purposeFrom, readOwn, removal, repeats, rewriteOwn, spans, writeOwn } from "./blocks.ts";
+import { type Change, difference, insertion, insertionPoint, move, ownAt, purposeFrom, readFile, readOwn, removal, repeats, rewriteOwn, spans, unpacked, writeFile, writeOwn } from "./blocks.ts";
 
 const A = "```pieza a\nn = 1\n```";
 const text = `Uno\nsigue.\n\n${A}\n\n- x\n- y\n\n${"````"}\n${A}\n${"````"}\n`;
@@ -93,4 +93,25 @@ test("writing in a piece leaves its fence as it was", () => {
   // Text that would close it before time needs another one.
   assert.deepEqual(readOwn(rewriteOwn(raw, { ...own, text: "````\na\n````" }))?.text, "````\na\n````");
   assert.equal(readOwn(rewriteOwn(raw, { ...own, purpose: "rol" }))?.purpose, "rol");
+});
+
+test("a file is a block apart, whatever it says", () => {
+  for (const text of ["Uno", "# Uno\n\n- a\n- b", "```pieza limites\n```", "````md\n```\n````", "+++\nformato = 1\n+++"]) {
+    const raw = writeFile({ name: "mis notas.md", text });
+    assert.deepEqual(readFile(raw), { name: "mis notas.md", text });
+    assert.deepEqual(spans(`Hola\n\n${raw}\n\nAdiós`).map((s) => s.kind), ["text", "file", "text"]);
+    // Inside a piece with its own text it is still whole.
+    const own = { purpose: "contexto", title: "", text: `Antes\n\n${raw}` };
+    assert.deepEqual(readOwn(writeOwn(own)), own);
+  }
+  assert.deepEqual(readFile(writeFile({ name: "docs/a b.md", text: null })), { name: "docs/a b.md", text: null });
+  assert.equal(writeFile({ name: "a`b.md", text: "\n\n  x\n\n" }), "```archivo-externo ab.md\n  x\n```");
+  for (const bad of ["```archivo-externo\nx\n```", "```archivo-externo a.md\n```", "```archivo-externo a.md\nx", "```archivo a.md\nx\n```"]) assert.equal(readFile(bad), null);
+});
+
+test("unpacking a file makes it part of the text", () => {
+  assert.equal(unpacked("a.md", "\n# Uno\n\nDos\n"), "# Uno\n\nDos");
+  assert.equal(unpacked("LICENSE", "MIT\n"), "MIT");
+  assert.equal(unpacked("src/a.ts", "const a = `\n```\n`;\n"), "````ts\nconst a = `\n```\n`;\n````");
+  assert.equal(unpacked(".gitignore", "*\n"), "*");
 });

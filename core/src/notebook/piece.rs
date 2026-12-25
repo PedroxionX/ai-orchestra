@@ -336,7 +336,7 @@ impl Piece {
         for s in &self.body {
             match s {
                 Segment::Text(t) => used.extend(render::placeholders(t)),
-                Segment::Block(_) | Segment::Own(_) => {}
+                Segment::Block(_) | Segment::Own(_) | Segment::File(_) => {}
             }
         }
         let unknown = used.iter().filter(|u| self.option(u).is_none()).map(|u| {

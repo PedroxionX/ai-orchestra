@@ -5,8 +5,14 @@ import { parser } from "@lezer/markdown";
 export interface Span {
   from: number;
   to: number;
-  /** Fenced blocks marked as `pieza` or `pieza-propia`; everything else is text. */
-  kind: "text" | "piece" | "own";
+  /** Fenced blocks marked as `pieza`, `pieza-propia`, `archivo-externo` or `archivo-proyecto`; everything else is text. */
+  kind: "text" | "piece" | "own" | "file";
+}
+
+/** What the word next to the fence says the block is. */
+export function blockKind(info: string): Exclude<Span["kind"], "text"> | null {
+  const mark = /^(?:(pieza)(-propia)?|archivo-(?:externo|proyecto))(?=\s|$)/i.exec(info);
+  return !mark ? null : !mark[1] ? "file" : mark[2] ? "own" : "piece";
 }
 
 /** Paragraphs, lists, code and pieces, in order. */
@@ -14,8 +20,7 @@ export function spans(text: string): Span[] {
   const list: Span[] = [];
   for (let node = parser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
     const info = node.name === "FencedCode" ? node.getChild("CodeInfo") : null;
-    const mark = info && /^pieza(-propia)?(?=\s|$)/i.exec(text.slice(info.from, info.to));
-    const kind = !mark ? "text" : mark[1] ? "own" : "piece";
+    const kind = (info && blockKind(text.slice(info.from, info.to))) ?? "text";
     // Up to three spaces may come before the first mark.
     list.push({ from: text.lastIndexOf("\n", node.from - 1) + 1, to: node.to, kind });
   }
@@ -103,15 +108,21 @@ export function readOwn(raw: string): Own | null {
   const lines = raw.trim().split("\n");
   const head = /^(`{3,}|~{3,})\s*pieza-propia\s+(\S+)[ \t]*(.*)$/i.exec(lines[0] ?? "");
   const [, fence = "", purpose = "", title = ""] = head ?? [];
+  return head && isClosed(lines, fence) && PURPOSE.test(purpose) ? { purpose, title: title.trim(), text: lines.slice(1, -1).join("\n") } : null;
+}
+
+function isClosed(lines: string[], fence: string): boolean {
   const last = lines.at(-1)?.trim() ?? "";
-  const closed = lines.length > 1 && last.length >= fence.length && [...last].every((c) => c === fence[0]);
-  return head && closed && PURPOSE.test(purpose) ? { purpose, title: title.trim(), text: lines.slice(1, -1).join("\n") } : null;
+  return lines.length > 1 && last.length >= fence.length && [...last].every((c) => c === fence[0]);
+}
+
+/** Longer than any fence inside, so the text can show code. */
+function fenceFor(text: string): string {
+  return "`".repeat(Math.max(2, ...[...text.matchAll(/^\s*(`{3,})/gm)].map((m) => m[1]?.length ?? 0)) + 1);
 }
 
 export function writeOwn({ purpose, title, text }: Own): string {
-  // Longer than any fence inside, so the text can show code.
-  const longest = Math.max(2, ...[...text.matchAll(/^\s*(`{3,})/gm)].map((m) => m[1]?.length ?? 0));
-  const fence = "`".repeat(longest + 1);
+  const fence = fenceFor(text);
   const name = title.replace(/[`\n]/g, "").trim();
   return `${fence}pieza-propia ${purpose}${name && ` ${name}`}\n${text && `${text}\n`}${fence}`;
 }
@@ -131,6 +142,41 @@ export function ownAt(text: string, at: number): (Own & { to: number }) | null {
   const span = spans(text).find((s) => s.from === at && s.kind === "own");
   const own = span && readOwn(text.slice(span.from, span.to));
   return own ? { ...own, to: span.to } : null;
+}
+
+/** A file that someone put in the text. It is kept apart from what the user writes. */
+export interface FileBlock {
+  /** Its name or, if it belongs to the project, its path there. */
+  name: string;
+  /** What it said when it was put here. `null` if it belongs to the project: the agent reads it there. */
+  text: string | null;
+}
+
+export function readFile(raw: string): FileBlock | null {
+  const lines = raw.trim().split("\n");
+  const [, fence = "", place = "", name = ""] = /^(`{3,}|~{3,})\s*archivo-(externo|proyecto)[ \t]+(\S.*)$/i.exec(lines[0] ?? "") ?? [];
+  if (!name || !isClosed(lines, fence)) return null;
+  const text = place.toLowerCase() === "proyecto" ? null : lines.slice(1, -1).join("\n");
+  return text !== null && !text.trim() ? null : { name: name.trim(), text };
+}
+
+export function writeFile({ name, text }: FileBlock): string {
+  const called = name.replace(/[`\n]/g, "").trim();
+  if (text === null) return `\`\`\`archivo-proyecto ${called}\n\`\`\``;
+  const content = trimLines(text);
+  const fence = fenceFor(content);
+  return `${fence}archivo-externo ${called}\n${content}\n${fence}`;
+}
+
+const trimLines = (text: string) => text.replace(/^(?:[ \t]*\n)+/, "").trimEnd();
+
+/** The content of a file as part of the text: code goes in its own block, or Markdown would read its signs. */
+export function unpacked(name: string, text: string): string {
+  const content = trimLines(text);
+  const type = /[^/]\.([\w-]+)$/.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (["", "md", "markdown", "txt"].includes(type)) return content;
+  const fence = fenceFor(content);
+  return `${fence}${type}\n${content}\n${fence}`;
 }
 
 /** The smallest change that turns one text into the other, so undoing goes little by little.

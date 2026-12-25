@@ -293,6 +293,26 @@ Hoy va a 30 fps cuando hay mucha gente en pantalla.
 - Si el texto lleva código entre ```` ``` ````, el bloque se abre y se cierra con una comilla más.
 - Se puede guardar como pieza reutilizable. Al revés, «Cambiar solo en este prompt» copia el texto de una reutilizable y no toca la original.
 
+### Un archivo dentro de un prompt
+
+Se suelta desde las carpetas de la computadora y queda aparte de lo que escribió la persona:
+
+`````markdown
+```archivo-externo notas.md
+Lo que decía el archivo al soltarlo.
+```
+
+```archivo-proyecto docs/guia.md
+```
+`````
+
+- **De fuera** lleva una copia, porque el navegador no dice dónde está el original. **Del proyecto** lleva solo la ruta: es el mismo si coinciden nombre y contenido. Si hay varios iguales, se copia como uno de fuera.
+- Se ve como una hoja con la esquina doblada. Se puede ver, quitar o «Descomprimir»: entonces su contenido pasa a ser texto del prompt. El código entra en su propio bloque.
+- Dentro de un archivo externo nada es pieza. Al descomprimirlo, un bloque de pieza que traiga sí empieza a funcionar.
+- También va dentro de una pieza, propia o reutilizable. En un `.md` del proyecto no hay bloques de archivo: entra su texto, y se revisa antes de guardar.
+- Lo revisa el núcleo, en `core/src/received.rs`: el nombre antes de leerlo, el tamaño y que sea texto. En el navegador lo lee la pantalla; en la ventana, el programa, porque en Linux su vista web no recibe los archivos. El resto es igual, en `ui/src/lib/drop.ts`.
+- Una versión anterior abre el prompt, pero trata el bloque como código escrito por la persona.
+
 ### El texto que se copia
 
 Cada parte va en una etiqueta que dice qué es, con su Markdown dentro. No hay más datos que esos:

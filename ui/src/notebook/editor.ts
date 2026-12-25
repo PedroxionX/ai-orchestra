@@ -2,29 +2,18 @@
 import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
 import { EditorState, type Extension, Prec, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, placeholder, showTooltip, type Tooltip, WidgetType } from "@codemirror/view";
-import { ChevronRight, GripVertical, type LucideIcon, Maximize2, Plus, Puzzle, SlidersHorizontal } from "lucide-react";
-import { createElement } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { ChevronRight, GripVertical, Maximize2, Plus, Puzzle, SlidersHorizontal } from "lucide-react";
 import { MarkdownEditor, settle, type Target, writing } from "@/markdown/editor";
 import { change, looking } from "@/markdown/look";
 import type { BlockView } from "@/types/BlockView";
 import type { OptionSpec } from "@/types/OptionSpec";
 import type { OptionValue } from "@/types/OptionValue";
-import { difference, insertion, insertionPoint, move, type Own, readOwn, removal, rewriteOwn, type Span, spans, writeOwn } from "./blocks";
-import { PURPOSE_ICONS, purposeIcon, purposeName, TASK } from "./purpose";
+import { difference, insertion, insertionPoint, move, type Own, readFile, readOwn, removal, rewriteOwn, type Span, spans, writeOwn } from "./blocks";
+import { icon } from "./drawn";
+import { FileChip } from "./fileChip";
+import { fileBlocks, Gaps, receivesFiles } from "./files";
+import { purposeIcon, purposeName, TASK } from "./purpose";
 
-/** The editor draws without React, so its icons are drawn once and kept as text. */
-const drawn = new Map<LucideIcon, string>();
-{
-  const all = [...new Set([...PURPOSE_ICONS, Puzzle, ChevronRight, Plus, GripVertical, Maximize2, SlidersHorizontal])];
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  flushSync(() => root.render(all.map((Icon, key) => createElement(Icon, { key, "aria-hidden": true }))));
-  all.forEach((Icon, i) => void drawn.set(Icon, host.children[i]?.outerHTML ?? ""));
-  root.unmount();
-}
-const icon = (Icon: LucideIcon) => drawn.get(Icon) ?? "";
 const PUZZLE = icon(Puzzle);
 const CHEVRON = icon(ChevronRight);
 const PLUS = icon(Plus);
@@ -173,12 +162,13 @@ class OwnChip extends WidgetType {
     el.className = "chip-line";
     el.innerHTML = `<div class="chip own"><div class="chip-name"><span class="chip-icon"></span><span class="chip-title"><b></b><span class="purpose"></span></span><button type="button" aria-label="Abrir en grande" title="Abrir en grande">${GROW}</button><button type="button" aria-label="Decir qué es, cambiar el título o guardarla" title="Ajustar">${ADJUST}</button></div><div class="own-text"></div></div>`;
     const editor = new MarkdownEditor(el.querySelector(".own-text") as HTMLElement, {
-      text: own.text, label: own.title || purposeName(own.purpose), placeholder: "Escribe lo que el agente debe saber.", look: { editable: true, exact: home.exact() }, steps: home.steps,
+      text: own.text, label: own.title || purposeName(own.purpose), placeholder: "Escribe lo que el agente debe saber.", look: { editable: true, exact: home.exact(), files: true }, steps: home.steps, extensions: fileBlocks,
       // Whoever edits now is the last widget painted here, not this one.
       onChange: (text, caret, typed) => home.edit(el, { ...(shown.get(el)?.own ?? own), text }, caret, typed),
       onFocus: home.enter,
     });
     editors.set(el, editor);
+    receivesFiles(editor.view.dom.parentElement as HTMLElement, editor.view, { as: "block", into: () => { const o = shown.get(el)?.own ?? own; return `la pieza «${o.title || purposeName(o.purpose)}»`; } });
     home.join(editor);
     const [grow, adjust] = el.querySelectorAll("button");
     if (grow) grow.onclick = () => home.grow(view.posAtDOM(el));
@@ -297,15 +287,13 @@ export class PromptEditor implements Target {
   private exactly = false;
   private readonly field: StateField<Chips>;
   private readonly events: EditorEvents;
-  private readonly marker = document.createElement("div");
+  private readonly gaps: Gaps;
 
   constructor(parent: HTMLElement, text: string, events: EditorEvents) {
     this.events = events;
     this.field = this.chips();
-    this.marker.className = "drop-marker";
-    this.marker.hidden = true;
     this.view = new EditorView({ parent, state: this.state(text) });
-    this.view.dom.append(this.marker);
+    this.gaps = new Gaps(this.view, () => this.view.state.field(this.field).spans);
     settle(this.view);
   }
 
@@ -371,6 +359,12 @@ export class PromptEditor implements Target {
   insert(at: number, block: BlockView) {
     this.view.dispatch({ effects: learn.of([block]) });
     this.put(at, block.raw);
+  }
+
+  /** Puts blocks that are already written. */
+  insertText(at: number, blocks: string) {
+    const { from, to, insert } = insertion(this.text, at, blocks);
+    this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, effects: showHole.of(null), scrollIntoView: true, userEvent: "input.drop" });
   }
 
   /** Puts an empty piece of this prompt only, ready to write in it. */
@@ -444,20 +438,15 @@ export class PromptEditor implements Target {
   aim(x: number, y: number): { gap: number; at: number } | null {
     const box = this.view.scrollDOM.getBoundingClientRect();
     if (x < box.left - 40 || x > box.right + 40) return this.stopAiming();
-    const list = this.view.state.field(this.field).spans;
-    const top = this.view.documentTop;
-    const edges = list.map((s) => ({ top: this.view.lineBlockAt(s.from).top + top, bottom: this.view.lineBlockAt(s.to).bottom + top }));
-    const gap = edges.filter((e) => (e.top + e.bottom) / 2 < y).length;
-    const [above, below] = [edges[gap - 1], edges[gap]];
-    const line = above && below ? (above.bottom + below.top) / 2 : (above?.bottom ?? below?.top ?? top);
-    this.marker.hidden = false;
-    this.marker.style.top = `${line - this.view.dom.getBoundingClientRect().top}px`;
-    return { gap, at: list[gap]?.from ?? this.view.state.doc.length };
+    return this.aimAt(y);
+  }
+
+  aimAt(y: number) {
+    return this.gaps.aim(y);
   }
 
   stopAiming(): null {
-    this.marker.hidden = true;
-    return null;
+    return this.gaps.stop();
   }
 
   private moveTo(index: number, gap: number): boolean {
@@ -518,8 +507,9 @@ export class PromptEditor implements Target {
         const chosen = s.from === base.selected;
         const own = s.kind === "own" && readOwn(raw);
         const block = s.kind === "piece" && base.known.get(raw);
+        const file = s.kind === "file" && readFile(raw);
         // Until it can be read, a block shows as it is written, so it can be fixed.
-        const widget = own ? new OwnChip(own, chosen, home) : block ? new Chip(block, chosen, this.events) : null;
+        const widget = file ? new FileChip(file) : own ? new OwnChip(own, chosen, home) : block ? new Chip(block, chosen, this.events) : null;
         if (!widget) continue;
         if (chosen) selected = s.from;
         ranges.push(Decoration.replace({ widget, block: true }).range(s.from, s.to));
@@ -593,7 +583,7 @@ export class PromptEditor implements Target {
       gutter({
         class: "grips",
         lineMarker: (view, line) => (starts(view, line.from) ? GRIP_MARK : null),
-        widgetMarker: (view, widget, block) => ((widget instanceof Chip || widget instanceof OwnChip) && starts(view, block.from) ? GRIP_MARK : null),
+        widgetMarker: (view, widget, block) => ((widget instanceof Chip || widget instanceof OwnChip || widget instanceof FileChip) && starts(view, block.from) ? GRIP_MARK : null),
         lineMarkerChange: (u) => u.docChanged,
         domEventHandlers: { pointerdown: (_, line, e) => this.startDrag(line.from, e as PointerEvent) },
       }),

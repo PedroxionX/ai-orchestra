@@ -235,7 +235,7 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
   return (
     <div className="absolute inset-0 overflow-hidden">
       {/* Kept as it is while in the notebook: coming back finds everything in its place. */}
-      <div style={section === "project" ? undefined : { visibility: "hidden" }} inert={section !== "project"}>
+      <div data-no-files={shownView === "index" ? "Abre una tarea y suéltalo en «Lee antes»." : item.type === "file" ? "Aquí no se agregan archivos. Se puede soltar uno en un .md mientras lo editas." : "Aquí no se agregan archivos al proyecto: solo se corrigen sus .md."} style={section === "project" ? undefined : { visibility: "hidden" }} inert={section !== "project"}>
       {shownView === "canvas" && (
         <Canvas ref={canvas} project={project} options={options} edgesOf={report} selected={selectedTile(item.id, selected)} order={order} isDimmed={isDimmed} hand={hand} panel={panel + 16} bottom={() => (bars.current?.offsetHeight ?? 48) + 40} theme={theme}
           onSelect={pick} onActivate={activate} onClose={close} onMove={(id, offset) => setMoved((m) => ({ ...m, [id]: offset }))} />
@@ -313,10 +313,18 @@ export function Explorer({ project, saved, home, recent, theme, appearance, onAp
       </div>
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
+      <div className="contents" data-no-files="Suéltalo sobre el texto de un prompt.">
       {notebookOpened && <Notebook version={version} active={section === "notebook"} made={made} onMade={() => setSection("notebook")} onOpenFile={go} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="El diagrama lo propone un agente. Aquí no se sueltan archivos.">
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="Las specs solo se leen. Aquí no se sueltan archivos.">
       {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={(p) => { setNotebookOpened(true); setMade({ ...p }); }} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
       {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={setCovered} />}
+      </div>
       <div className="contents" inert={covered}>
       <TopBar section={section} specs={specs.view !== null} onSettings={() => setSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>

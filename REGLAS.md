@@ -45,6 +45,8 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.
 - Una pieza nunca obliga a escoger: cualquier opción se puede dejar vacía y, si sugiere valores, se puede escribir otro. Es obligatoria solo la opción sin la que la pieza no diría nada.
 - El Markdown se lee y se escribe con formato, con el mismo editor en todas las pantallas. Lo que se guarda es el texto exacto, y siempre se puede ver. Abrirlo no cambia nada, y lo que no se puede mostrar con formato, como un comentario, se ve tal cual: nada queda escondido.
+- Un archivo que se suelta en el Cuaderno queda en su propio bloque, marcado como externo y con forma de hoja, no de pieza. Volverlo texto, «Descomprimir», es opcional. Si ya está en el proyecto, el prompt lleva solo su ruta.
+- Un archivo se suelta solo donde se está escribiendo: un prompt, una pieza, un `.md` del proyecto que se edita y «Lee antes» del índice. En los demás lugares la pantalla dice por qué no. Entran archivos de texto de hasta 256 KB, nunca los que pueden tener secretos, y el original no se toca.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
 - Al elegir un archivo de código en el lienzo, el panel abre en Estructura: un árbol en el orden del archivo. Elegir algo lleva a su línea. Detalles queda en la otra pestaña.

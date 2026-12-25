@@ -47,7 +47,7 @@ export function BigPiece({ title, of, text, status, onChange, onClose }: Props) 
               {index.length > 0 && <h3>En este texto</h3>}
               {index.map((t) => <button type="button" key={t.at} style={{ paddingLeft: 10 + (t.level - top) * 14 }} onClick={() => goTo(t.at)}>{t.text}</button>)}
             </nav>
-            <div className="page sheet"><MarkdownText value={text} label={title} editable exact={exact} placeholder="Escribe lo que el agente debe saber." onChange={onChange} onReady={setEditor} /></div>
+            <div className="page sheet"><MarkdownText value={text} label={title} editable exact={exact} placeholder="Escribe lo que el agente debe saber." files={{ as: "block", into: () => `la pieza «${title}»` }} onChange={onChange} onReady={setEditor} /></div>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

@@ -2,7 +2,7 @@
 
 use super::piece::{OptionKind, Piece, Value};
 use super::render::{self, Values};
-use super::source::{self, Block, Entry, Raw, Segment};
+use super::source::{self, Block, Entry, File, Raw, Segment};
 use super::{Diagnostic, is_name, showcase};
 use crate::language::say;
 use serde::Serialize;
@@ -11,6 +11,9 @@ use ts_rs::TS;
 
 /// The tag of what the user writes outside any piece.
 const TASK: &str = "tarea";
+/// The tags of the files it carries.
+const OUTSIDE_FILE: &str = "archivo-externo";
+const PROJECT_FILE: &str = "archivo-del-proyecto";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
@@ -178,11 +181,14 @@ pub fn preview(command: Option<&str>, body: &str, library: &Library) -> Preview 
             Segment::Text(_) => (Some(TASK.into()), None),
             Segment::Block(b) => (library.piece(&b.piece).and_then(|p| p.purpose.clone()), Some(b.piece.clone())),
             Segment::Own(o) => (Some(o.purpose.clone()), o.title.clone()),
+            Segment::File(f) => (Some(tag_of(f).into()), Some(f.name.clone())),
         };
+        let only_here = |raw: &str, errors| BlockView { raw: raw.into(), piece: None, values: Values::new(), written: vec![], errors };
         let block = match s {
             Segment::Text(_) => None,
             Segment::Block(b) => Some(library.view(b, found)),
-            Segment::Own(o) => Some(BlockView { raw: o.raw.clone(), piece: None, values: Values::new(), written: vec![], errors: found }),
+            Segment::Own(o) => Some(only_here(&o.raw, found)),
+            Segment::File(f) => Some(only_here(&f.raw, found)),
         }
         .map(|view| {
             blocks.push(view);
@@ -352,7 +358,19 @@ impl<'a> Work<'a> {
     fn expand(&mut self, segment: &Segment, inside: Option<(&Piece, &Values)>) -> Written {
         match (segment, inside) {
             (Segment::Text(t), None) => Written::untagged(t.clone()).inside(TASK, None),
-            (Segment::Own(o), _) => Written::untagged(o.text.clone()).inside(&o.purpose, o.title.as_deref().map(|t| ("titulo", t))),
+            (Segment::Own(o), _) => {
+                let text = if o.parts.is_empty() {
+                    Written::untagged(o.text.clone())
+                } else {
+                    let parts = o.parts.iter().map(|s| match s {
+                        Segment::Text(t) => Written::untagged(t.clone()),
+                        other => self.expand(other, inside),
+                    });
+                    Written::join(&parts.collect::<Vec<_>>())
+                };
+                text.inside(&o.purpose, o.title.as_deref().map(|t| ("titulo", t)))
+            }
+            (Segment::File(f), _) => written_file(f),
             // It already is inside the tag of its piece.
             (Segment::Text(t), Some((piece, values))) => Written::untagged(render::fill(t, &piece.options, values)),
             (Segment::Block(b), _) => self.piece(b, inside.map(|(p, _)| p)).unwrap_or_else(|errors| {
@@ -407,6 +425,18 @@ impl<'a> Work<'a> {
             Some(purpose) => written.inside(purpose, Some(("pieza", name))),
             None => written.inside("pieza", Some(("nombre", name))),
         })
+    }
+}
+
+fn tag_of(f: &File) -> &'static str {
+    if f.text.is_some() { OUTSIDE_FILE } else { PROJECT_FILE }
+}
+
+/// One from outside carries what it says; one of the project says where it is, so the agent reads it as it is now.
+fn written_file(f: &File) -> Written {
+    match &f.text {
+        Some(text) => Written::untagged(text.clone()).inside(OUTSIDE_FILE, Some(("nombre", &f.name))),
+        None => Written::untagged(format!("Lee `{}`, de este proyecto.", f.name)).inside(PROJECT_FILE, Some(("ruta", &f.name))),
     }
 }
 

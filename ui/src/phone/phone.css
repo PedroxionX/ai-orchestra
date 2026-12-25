@@ -118,6 +118,7 @@
 .prompt-page :is(.chip, .hole) { scroll-margin-top: 14px; }
 .prompt-page .cm-editor.md .chip-name { min-height: 26px; font-size: 15px; }
 .prompt-page .own .chip-name button { width: 44px; height: 44px; margin: -9px 0; }
+.prompt-page .chip.file .chip-name button { width: auto; min-width: 44px; height: 44px; margin: 0; font-size: 15px; }
 .phone .wide-side { flex: 1; padding: 0; }
 .phone .wide-side > .sheet { flex: 1; border: 0; border-radius: 0; box-shadow: none; }
 .phone .wide-side > .sheet > header { display: none; }

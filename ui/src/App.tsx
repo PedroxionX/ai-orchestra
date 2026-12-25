@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DropGuide } from "@/components/DropGuide";
 import { LeaveDialog } from "@/components/LeaveDialog";
 import { MoveDialog } from "@/components/MoveDialog";
 import { UpdateDialog } from "@/components/UpdateDialog";
@@ -128,6 +129,7 @@ export function App() {
         startup ? <StartScreen startup={startup} busy={opening} onOpen={open} onChoose={choose} onUpdate={onUpdate} />
           : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>
       )}
+      <DropGuide onNotice={setNotice} />
       {updating && <UpdateDialog onClose={() => setUpdating(false)} onReopen={() => { setUpdating(false); asking("Abrir de nuevo", () => void core.reopen().catch(fail)); }} />}
       {leaving && <LeaveDialog verb={leaving.verb} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
       {move && !opening && (

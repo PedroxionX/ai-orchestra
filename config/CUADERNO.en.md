@@ -37,6 +37,7 @@ The page takes 4 seconds to open.
 ````
 
 - **Free text:** the request itself. Don't turn it into a piece.
+- **A file:** goes in its own block, like the ones for pieces, so it isn't mistaken for what the person wrote. ```` ```archivo-externo notes.md ```` has its content inside; ```` ```archivo-proyecto docs/guide.md ```` is empty, and whoever receives the prompt reads the file in the project. Never one with passwords or keys.
 
 ## Design a piece
 

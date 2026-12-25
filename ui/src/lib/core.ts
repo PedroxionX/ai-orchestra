@@ -8,6 +8,7 @@ import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Comment } from "@/types/Comment";
 import type { CommentChange } from "@/types/CommentChange";
 import type { Diagnostic } from "@/types/Diagnostic";
+import type { DraggedFiles } from "@/types/DraggedFiles";
 import type { Document } from "@/types/Document";
 import type { FileContent } from "@/types/FileContent";
 import type { FixRequest } from "@/types/FixRequest";
@@ -30,6 +31,7 @@ import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
 import type { ProjectView } from "@/types/ProjectView";
 import type { PromptDocument } from "@/types/PromptDocument";
+import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
 import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
@@ -74,6 +76,12 @@ export const core = {
   reviewDocument: (path: string, content: string, expected: string) => ask<DocumentReview>("review_document", { path, content, expected }),
   saveDocument: (path: string, content: string, expected: string) => ask<void>("save_document", { path, content, expected }),
   structure: (path: string) => ask<Structure>("structure", { path }),
+  /** Whether a file that was dropped can be read, before reading it. */
+  checkFile: (name: string, size: number) => ask<void>("check_file", { name, size }),
+  receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
+  /** Only the window says it: a browser finds it out by itself. */
+  tellsOfFiles: !web,
+  onFilesDragged: (listener: (what: DraggedFiles) => void) => listen<DraggedFiles>("files-dragged", (e) => listener(e.payload)),
   instructions: (folder: string) => ask<Instructions>("received_instructions", { folder }),
   outline: (folder: string) => ask<string>("outline", { folder }),
   setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),

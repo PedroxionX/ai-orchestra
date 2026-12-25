@@ -6,7 +6,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { plural } from "@/lib/look";
 import type { Part } from "@/types/Part";
 import type { Preview } from "@/types/Preview";
-import { COMMAND, Purpose } from "./purpose";
+import { unpacked } from "./blocks";
+import { COMMAND, OUTSIDE_FILE, Purpose } from "./purpose";
 
 const NO_TARGETS = {};
 const nothing = () => {};
@@ -32,7 +33,7 @@ export function Parts({ preview, lit }: { preview: Preview; lit?: number }) {
       {preview.parts.map((p, i) => (
         <div key={i} data-purpose={p.purpose ?? ""} className={`result-part ${light(p, lit)}`}>
           <Purpose of={p.purpose}>{p.name && p.name !== p.purpose && <i>{p.name}</i>}</Purpose>
-          <Markdown text={p.text} targets={NO_TARGETS} onOpen={nothing} compact />
+          <Markdown text={p.purpose === OUTSIDE_FILE && p.block !== null ? unpacked(p.name ?? "", p.text) : p.text} targets={NO_TARGETS} onOpen={nothing} compact />
         </div>
       ))}
     </>

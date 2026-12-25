@@ -14,6 +14,7 @@ use app_core::notebook::{
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
+use app_core::received::{self, ReceivedFile};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Project, ProjectView, fingerprint};
@@ -228,6 +229,8 @@ requests! {
         review_document(path, content, expected),
         save_document(path, content, expected),
         structure(path),
+        check_file(name, size),
+        receive_file(name, content),
         received_instructions(folder),
         outline(folder),
         set_permission(place, allowed),
@@ -293,6 +296,15 @@ fn save_document(app: &Context, path: String, content: String, expected: String)
 
 fn structure(app: &Context, path: String) -> Reply<Structure> {
     app.project()?.structure(&path).map_err(text)
+}
+
+/// Whether a file that was dropped can be read, before reading it.
+fn check_file(app: &Context, name: String, size: u64) -> Reply<()> {
+    received::check(app.project()?, &name, size).map_err(text)
+}
+
+fn receive_file(app: &Context, name: String, content: String) -> Reply<ReceivedFile> {
+    received::receive(app.project()?, &name, &content).map_err(text)
 }
 
 fn received_instructions(app: &Context, folder: String) -> Reply<Instructions> {

@@ -5,6 +5,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { blockKind } from "../notebook/blocks.ts";
 import { readFront } from "./front.ts";
 import { rowsOf, tableWidget } from "./table.ts";
 import { FrontCard } from "./frontCard.ts";
@@ -46,10 +47,12 @@ export interface Look {
   bars: boolean;
   /** In a prompt, pieces are drawn by someone else. */
   pieces: boolean;
+  /** The same, only for the files it carries. */
+  files: boolean;
   spots: readonly Spot[];
   below: readonly Below[];
 }
-export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false, spots: [], below: [] };
+export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false, files: false, spots: [], below: [] };
 
 export const change = StateEffect.define<Partial<Look>>();
 
@@ -303,14 +306,14 @@ export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidde
         starts.set(line.from, end);
       } else if (name === "FencedCode") {
         const info = child("CodeInfo")[0];
-        const kind = info && /^pieza(-propia)?(?=\s|$)/i.exec(text.slice(info.from, info.to));
+        const kind = info && blockKind(text.slice(info.from, info.to));
         const last = doc.lineAt(to);
-        if (kind && look.pieces) {
+        if (kind && (look.pieces || (look.files && kind === "file"))) {
           for (let n = line.number; n <= last.number; n++) styled(n, "md-as-is");
           return false;
         }
         const closed = last.number > line.number && /^\s*[`~]{3,}\s*$/.test(last.text);
-        box(line.number, last.number, kind?.[1] ? "md-own" : "md-block");
+        box(line.number, last.number, kind === "own" ? "md-own" : "md-block");
         styled(line.number, "md-fence");
         if (!near(line.from, line.to)) hide(from, info?.from ?? line.to);
         if (closed) {
@@ -320,7 +323,7 @@ export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidde
         // The text of a piece is also Markdown.
         const inner = line.to + 1;
         const end = closed ? last.from - 1 : to;
-        if (kind?.[1] && inner < end) walk(markdownLanguage.parser.parse(text.slice(inner, end)), inner);
+        if (kind === "own" && inner < end) walk(markdownLanguage.parser.parse(text.slice(inner, end)), inner);
         return false;
       } else if (name === "CodeBlock") {
         box(line.number, doc.lineAt(to).number, "md-block");

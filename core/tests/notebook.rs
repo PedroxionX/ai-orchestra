@@ -699,3 +699,60 @@ fn a_command_goes_first_and_without_a_tag() {
     assert!(n.create_prompt(Origin::Personal, "Malo", Some("rm -rf"), "x").is_err());
     assert!(!d.path().join("prompts/malo.md").exists());
 }
+
+#[test]
+fn a_file_is_kept_apart_from_what_the_user_wrote() {
+    let l = initial();
+    let outside = "````archivo-externo mis notas.md\n# Notas {{x}}\n\n```pieza limites\n```\n````";
+    let body = format!("Hola.\n\n{outside}\n\n```archivo-proyecto docs/a b.md\n```\n");
+    let a = assembled(&body, &l).unwrap();
+    assert_eq!(
+        a.text,
+        "<tarea>\nHola.\n</tarea>\n\n<archivo-externo nombre=\"mis notas.md\">\n# Notas {{x}}\n\n```pieza limites\n```\n</archivo-externo>\n\n\
+         <archivo-del-proyecto ruta=\"docs/a b.md\">\nLee `docs/a b.md`, de este proyecto.\n</archivo-del-proyecto>\n"
+    );
+    // What it says is not a piece, even if it looks like one.
+    assert!(a.pieces.is_empty());
+    let p = preview(None, &body, &l);
+    assert_eq!(p.text.as_ref(), Some(&a.text));
+    assert_eq!(p.blocks.iter().map(|b| b.raw.as_str()).next(), Some(outside));
+    let named = |i: usize| (p.parts[i].purpose.as_deref().unwrap(), p.parts[i].name.as_deref().unwrap(), p.parts[i].block);
+    assert_eq!(named(1), ("archivo-externo", "mis notas.md", Some(0)));
+    assert_eq!(named(2), ("archivo-del-proyecto", "docs/a b.md", Some(1)));
+}
+
+#[test]
+fn a_piece_can_carry_files() {
+    let file = "```archivo-externo a.txt\nuno\n```";
+    let own = format!("````pieza-propia contexto Notas\nAntes.\n\n{file}\n\n```pieza limites\n```\n````");
+    let expected = "<contexto titulo=\"Notas\">\nAntes.\n\n<archivo-externo nombre=\"a.txt\">\nuno\n</archivo-externo>\n\n```pieza limites\n```\n</contexto>\n";
+    assert_eq!(assembled(&own, &initial()).unwrap().text, expected);
+    let l = library(&[&piece("guia", "", &format!("Lee esto.\n\n{file}"))]);
+    let text = assembled("```pieza guia\n```", &l).unwrap().text;
+    assert!(text.contains("Lee esto.\n\n<archivo-externo nombre=\"a.txt\">\nuno\n</archivo-externo>"), "{text}");
+}
+
+#[test]
+fn a_file_with_mistakes_says_which() {
+    for (block, expected) in [
+        ("```archivo-externo\nx\n```", "Falta el nombre del archivo"),
+        ("```archivo-externo a.md\nx", "`a.md` no se cierra"),
+        ("```archivo-externo a.md\n```", "`a.md` está vacío"),
+        ("- ```archivo-externo a.md\n  x\n  ```", "Un archivo no puede ir dentro"),
+    ] {
+        let e = assemble(block, &initial()).unwrap_err();
+        assert!(e.contains(expected) && e.starts_with("Línea 6"), "{e}");
+    }
+    let e = assemble("````pieza-propia contexto\nx\n\n```archivo-externo\ny\n```\n````", &initial()).unwrap_err();
+    assert!(e.starts_with("Línea 9"), "{e}");
+}
+
+#[test]
+fn what_could_not_be_opened_again_is_not_saved() {
+    let d = tempfile::tempdir().unwrap();
+    let n = Notebooks::open(d.path().into(), None);
+    let name = n.create_prompt(Origin::Personal, "x", None, "Hola").unwrap();
+    let before = n.prompt(Origin::Personal, &name).unwrap();
+    assert!(n.save_prompt(Origin::Personal, &name, "x", &"a".repeat(1024 * 1024), &before.hash).is_err());
+    assert_eq!(n.prompt(Origin::Personal, &name).unwrap(), before);
+}

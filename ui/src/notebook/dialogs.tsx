@@ -10,6 +10,7 @@ import type { Origin } from "@/types/Origin";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { PieceView } from "@/types/PieceView";
 import type { UsedPrompt } from "@/types/UsedPrompt";
+import type { Receives } from "./files";
 import { PurposePicker } from "./purpose";
 
 export function Frame({ title, note, wide, onClose, children }: { title: string; note: ReactNode; wide?: boolean; onClose: () => void; children: ReactNode }) {
@@ -98,6 +99,8 @@ export function NewPromptDialog({ made, onCreate, onClose }: { made?: PreparedSt
   );
 }
 
+const INTO_PIECE: Receives = { as: "block", into: () => "el texto de la pieza" };
+
 const slug = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-/, "");
 
 export interface NewPiece {
@@ -125,7 +128,7 @@ export function NewPieceDialog({ from, onCreate, onClose }: { from: { text: stri
         <input id="description" className="field selectable mb-3" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Qué contestar antes de empezar" />
         <div className="mb-3"><PurposePicker value={purpose} onChange={setPurpose} /></div>
         <h3 className="mb-1.5 text-[13px] font-semibold">Texto</h3>
-        <div className="mb-3"><MarkdownBox small label="Texto de la pieza" value={content} onChange={setContent} /></div>
+        <div className="mb-3"><MarkdownBox small files={INTO_PIECE} label="Texto de la pieza" value={content} onChange={setContent} /></div>
         <Place value={origin} onChange={setOrigin} />
         {error}
         <Buttons label={from.purpose ? "Guardar pieza" : "Convertir"} disabled={busy || !clean || !description.trim() || !content.trim()} onClose={onClose} />
@@ -164,7 +167,7 @@ export function EditPieceDialog({ piece, onSaved, onClose }: { piece: PieceView;
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); void attempt(save); }}>
         {unread && <p className="text-error">{unread}</p>}
         {data && <div className="mb-3"><PurposePicker value={purpose} onChange={(p) => void core.setPurpose(content, p).then((t) => t && setText(t), () => {})} /></div>}
-        {data && <MarkdownBox label="Texto y opciones de la pieza" value={content} onChange={setText} />}
+        {data && <MarkdownBox files={INTO_PIECE} label="Texto y opciones de la pieza" value={content} onChange={setText} />}
         <div className="my-3 max-h-28 overflow-y-auto text-[13px]" role="status">
           {found.length === 0 ? <p className="text-ok">Está bien escrita.</p> : found.map((d, i) => <p key={i} className={d.severity === "error" ? "text-error" : "text-warning"}>{d.line !== null && `Línea ${d.line}: `}{d.message} {d.fix}</p>)}
         </div>

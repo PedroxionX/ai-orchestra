@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app_core::personal::data_folder;
+use app_core::received::{self, DraggedFiles};
 use app_core::update::{self, Update};
 use app_core::{Project, ProjectView, ProjectWatcher};
 use app_requests::{App, Reply, json, lock, path_of, text};
@@ -10,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::http;
 use tauri::ipc::{InvokeResponseBody, Response};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, Window, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 struct AppState {
@@ -103,6 +104,39 @@ fn reopen(app: AppHandle) {
     app.request_restart();
 }
 
+/// The window takes the files that are dropped: on Linux, its web view would only see that there is something.
+fn dragged(window: &Window, event: &DragDropEvent) {
+    // Only Windows counts real pixels here.
+    let scale = if cfg!(windows) { window.scale_factor().unwrap_or(1.0) } else { 1.0 };
+    let place = |p: &PhysicalPosition<f64>| (p.x / scale, p.y / scale);
+    let app = window.app_handle().clone();
+    let tell = move |what: DraggedFiles| {
+        let _ = app.emit("files-dragged", what);
+    };
+    match event {
+        DragDropEvent::Enter { position, .. } | DragDropEvent::Over { position } => {
+            let (x, y) = place(position);
+            tell(DraggedFiles::Over { x, y });
+        }
+        DragDropEvent::Drop { paths, position } => {
+            let ((x, y), paths) = (place(position), paths.clone());
+            let project = lock(&window.state::<AppState>().current).as_ref().map(|c| c.project.clone());
+            tauri::async_runtime::spawn_blocking(move || {
+                let (mut files, mut problems) = (vec![], vec![]);
+                for path in paths {
+                    match project.as_deref().map(|p| received::read(p, &path)) {
+                        Some(Ok(f)) => files.push(f),
+                        Some(Err(e)) => problems.push(text(e)),
+                        None => {}
+                    }
+                }
+                tell(DraggedFiles::Dropped { x, y, files, problems });
+            });
+        }
+        _ => tell(DraggedFiles::Left),
+    }
+}
+
 /// The address of the mockups, which is not the one of the UI. This is all that a frame reaches.
 const MOCKUPS: &str = if cfg!(windows) { "http://vitrina.localhost/" } else { "vitrina://localhost/" };
 
@@ -130,6 +164,9 @@ fn main() {
         })
         .manage(AppState { app: App::new(data), current: Mutex::new(None), unsaved: AtomicBool::new(false) })
         .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(event) = event {
+                dragged(window, event);
+            }
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.state::<AppState>().unsaved.load(Ordering::Relaxed)
                 && window.emit("close-asked", ()).is_ok()

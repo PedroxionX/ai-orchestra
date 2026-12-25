@@ -1,8 +1,9 @@
 // Where to work, by task: what an agent reads before touching anything.
 import { ChevronRight, Copy, Plus, Save, Sparkles, Trash2, TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { core, messageOf } from "@/lib/core";
+import { type DropZone, useDrop } from "@/lib/drop";
 import { copy, useLoaded } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
@@ -161,12 +162,33 @@ function ZoneRow({ zone, review, open, onToggle, onEdit, onRemove }: { zone: Zon
 function ZoneForm({ zone, onEdit, onRemove }: { zone: Zone; onEdit: (fields: Partial<Zone>) => void; onRemove: () => void }) {
   // While writing, a comma at the end is not yet another path.
   const [read, setRead] = useState(zone.read.join(", "));
+  const write = (text: string) => { setRead(text); onEdit({ read: splitPaths(text) }); };
+  const latest = useRef({ read, write });
+  latest.current = { read, write };
+  /** Only its path: an agent reads it there. */
+  const guide: DropZone = {
+    says: "Suelta para anotarlo en «Lee antes». Tiene que ser de este proyecto",
+    drop: () => (files) => {
+      const { read, write } = latest.current;
+      const list = splitPaths(read);
+      const says = files.flatMap(({ name, paths }) => {
+        if (!paths.length) return [`«${name}» no está en este proyecto. Aquí solo van archivos que ya están en él.`];
+        if (paths.length > 1) return [`Hay ${paths.length} archivos iguales a «${name}»: ${paths.join(", ")}. Escribe la ruta del que quieras.`];
+        const path = paths[0] ?? "";
+        if (path.includes(",")) return [`La ruta de «${name}» tiene una coma, y aquí separan una de otra.`];
+        if (!list.includes(path)) list.push(path);
+        return [];
+      });
+      if (list.length > splitPaths(read).length) write(list.join(", "));
+      return says.join(" ") || null;
+    },
+  };
   const origin = zone.raw === "" ? "Lo acabas de anotar" : zone.from_agent ? "Propuesto por un agente, aprobado por ti" : zone.detected ? "Detectado por la aplicación" : "Escrito a mano";
   return (
     <form onSubmit={(e) => e.preventDefault()}>
       <Field label="Para qué tarea" note={origin} full value={zone.task} onChange={(task) => onEdit({ task })} placeholder="Cambiar cómo se cobra" focus={zone.raw === ""} />
       <Field label="Entra a" value={zone.enter} onChange={(enter) => onEdit({ enter })} placeholder="Una carpeta o un archivo" />
-      <Field label="Lee antes" note="separa con comas" value={read} onChange={(text) => { setRead(text); onEdit({ read: splitPaths(text) }); }} placeholder="Ninguna guía" />
+      <Field label="Lee antes" note="separa con comas" value={read} onChange={write} placeholder="Ninguna guía" files={guide} />
       <Field label="Cómo se prueba" value={zone.test} onChange={(test) => onEdit({ test })} placeholder="Un comando o qué revisar" />
       <Field label="Límite" note="opcional" value={zone.limit} onChange={(limit) => onEdit({ limit })} placeholder="Solo si hay algo que no se debe hacer" />
       <div className="full"><button type="button" className="btn" onClick={onRemove}><Trash2 className="size-4" />Quitar del índice</button></div>
@@ -174,10 +196,11 @@ function ZoneForm({ zone, onEdit, onRemove }: { zone: Zone; onEdit: (fields: Par
   );
 }
 
-function Field({ label, note, full, value, onChange, placeholder, focus }: { label: string; note?: string; full?: boolean; value: string; onChange: (text: string) => void; placeholder: string; focus?: boolean }) {
+function Field({ label, note, full, value, onChange, placeholder, focus, files = null }: { label: string; note?: string; full?: boolean; value: string; onChange: (text: string) => void; placeholder: string; focus?: boolean; files?: DropZone | null }) {
   const id = useId();
+  const drop = useDrop(files);
   return (
-    <label className={full ? "full" : undefined} htmlFor={id}>
+    <label ref={drop} className={full ? "full" : undefined} htmlFor={id}>
       <span>{label}{note && <small>{note}</small>}</span>
       <input id={id} className="field selectable" value={value} autoFocus={focus} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
     </label>

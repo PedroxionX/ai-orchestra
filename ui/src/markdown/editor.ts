@@ -86,6 +86,8 @@ export interface TextOptions {
   label: string;
   look?: Partial<Look>;
   placeholder?: string;
+  /** What else this text can do. */
+  extensions?: Extension;
   /** Who remembers what can be undone, if it is not this editor. */
   steps?: Pick<Target, "undo" | "redo">;
   /** `caret` is where writing ended; `typed`, whether it was letter by letter. */
@@ -99,7 +101,7 @@ export class MarkdownEditor implements Target {
   private readonly writable = new Compartment();
   private readonly steps: TextOptions["steps"];
 
-  constructor(parent: HTMLElement, { text, label, look, placeholder: empty, steps, onChange, onFocus }: TextOptions) {
+  constructor(parent: HTMLElement, { text, label, look, placeholder: empty, extensions = [], steps, onChange, onFocus }: TextOptions) {
     this.steps = steps;
     const told = (u: ViewUpdate) => {
       if (u.focusChanged && u.view.hasFocus) onFocus?.(this);
@@ -115,7 +117,7 @@ export class MarkdownEditor implements Target {
       state: EditorState.create({
         doc: text,
         extensions: [
-          looking(look ?? {}), this.writable.of(rules(look?.editable ?? false)), writing(this.listeners), undoing, keymap.of(defaultKeymap),
+          extensions, looking(look ?? {}), this.writable.of(rules(look?.editable ?? false)), writing(this.listeners), undoing, keymap.of(defaultKeymap),
           EditorView.contentAttributes.of({ "aria-label": label, lang: "es" }), empty ? placeholder(empty) : [], EditorView.updateListener.of(told),
         ],
       }),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
 import { core, messageOf } from "@/lib/core";
+import { type DropZone, useDrop } from "@/lib/drop";
 import { copy } from "@/lib/hooks";
 import { plural } from "@/lib/look";
 import { useUnsaved } from "@/lib/unsaved";
@@ -26,6 +27,7 @@ import { insertion, ownAt, repeats } from "./blocks";
 import { ApproveDialog, EditPieceDialog, EmptyState, NewPieceDialog, NewPromptDialog, UsedDialog } from "./dialogs";
 import { Draft } from "./draft";
 import { PromptEditor } from "./editor";
+import { blocksOf, CHANGED } from "./files";
 import { Logbook } from "./Logbook";
 import { same } from "./logbook";
 import { Marked, MarkStrip } from "./MarkStrip";
@@ -322,6 +324,24 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     addEventListener("pointercancel", end);
   };
 
+  /** A file on the sheet goes between two blocks of the prompt. On a piece with its own text, that one takes it. */
+  const receive: DropZone | null = draft && {
+    says: `Suelta para ponerlo en el prompt «${draft.title}»`,
+    over: (_, y) => void editor.current?.aimAt(y),
+    leave: () => void editor.current?.stopAiming(),
+    drop: (_, y) => {
+      const ed = editor.current;
+      const at = ed?.aimAt(y).at;
+      const before = ed?.text;
+      return (files) => {
+        if (!ed || at === undefined || ed !== editor.current || latest.current.draft !== draft || ed.text !== before) return CHANGED;
+        ed.insertText(at, blocksOf(files));
+        return null;
+      };
+    },
+  };
+  const sheet = useDrop(receive);
+
   const take = async (text: string, tagged: boolean) => {
     if (!(await copy(text))) return onNotice("No pude copiar el texto.");
     if (draft) setCopied({ from: draft, text });
@@ -513,7 +533,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
       </div>
 
       <div className="notebook-main">
-        <section data-wire="sheet" className="notebook-sheet" aria-label="Prompt">
+        <section ref={sheet} data-wire="sheet" className="notebook-sheet" aria-label="Prompt">
           {draft && (
             <header className="notebook-title">
               {title}

@@ -4,6 +4,7 @@ use super::assemble::{Library, Prompt, check_piece};
 use super::piece::Piece;
 use super::{Diagnostic, FORMAT, is_name, name_from, source};
 use crate::files;
+use crate::language::say;
 use crate::model::Error;
 use crate::places;
 use serde::{Deserialize, Serialize};
@@ -192,6 +193,10 @@ impl Notebooks {
     pub fn save(&self, origin: Origin, kind: Kind, name: &str, text: &str, expected: Option<&str>) -> Result<String, Error> {
         if !is_name(name) {
             return Err(Error::BadName(name.into()));
+        }
+        // Saved, it could not be opened again.
+        if text.len() as u64 > MAX_SIZE {
+            return Err(Error::Notebook(say!("«{name}» pasa de 1 MB. Quítale algo.", "`{name}` is over 1 MB. Take something out.")));
         }
         if origin == Origin::Personal && kind == Kind::Piece {
             self.seed()?;

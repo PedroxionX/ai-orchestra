@@ -35,6 +35,7 @@ La página tarda 4 segundos en abrir.
 ````
 
 - **Texto libre:** el encargo mismo. No lo conviertas en pieza.
+- **Un archivo:** va en su propio bloque, como los de pieza, para que no se confunda con lo que escribió la persona. ```` ```archivo-externo notas.md ```` lleva dentro su contenido; ```` ```archivo-proyecto docs/guia.md ```` va vacío, y quien recibe el prompt lee el archivo del proyecto. Nunca uno con contraseñas o llaves.
 
 ## Diseñar una pieza
 

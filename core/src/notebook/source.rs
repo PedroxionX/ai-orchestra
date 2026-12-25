@@ -1,4 +1,4 @@
-//! Reads the notebook's files: a TOML header between `+++`, then Markdown with `pieza` blocks.
+//! Reads the notebook's files: a TOML header between `+++`, then Markdown with blocks for pieces and files.
 
 use super::{Diagnostic, FORMAT, is_purpose};
 use crate::language::say;
@@ -29,6 +29,7 @@ pub enum Segment {
     Text(String),
     Block(Block),
     Own(Own),
+    File(File),
 }
 
 /// A piece that exists only here: it says what it is and carries its own text.
@@ -37,6 +38,19 @@ pub struct Own {
     pub purpose: String,
     pub title: Option<String>,
     pub text: String,
+    /// Its text split at the files it carries. Empty if it carries none.
+    pub parts: Vec<Segment>,
+    /// As it is in the file, without the line break at the end.
+    pub raw: String,
+}
+
+/// A file that someone put here. It is kept apart from what the user wrote.
+#[derive(Debug, Clone, PartialEq)]
+pub struct File {
+    /// Its name or, if it belongs to the project, its path there.
+    pub name: String,
+    /// What it said when it was put here. `None` if it belongs to the project: the agent reads it there.
+    pub text: Option<String>,
     /// As it is in the file, without the line break at the end.
     pub raw: String,
 }
@@ -126,9 +140,13 @@ fn check_format(header: &[Entry]) -> Result<(), Diagnostic> {
     }
 }
 
-/// Splits the text at its `pieza` and `pieza-propia` blocks. Everything else stays exactly as written.
+/// Splits the text at its blocks: pieces, own pieces and files. Everything else stays exactly as written.
 /// A block with errors is left out and explained.
 pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) {
+    split_at(body, first_line, |info| mark(info).is_some())
+}
+
+fn split_at(body: &str, first_line: u32, is_block: fn(&str) -> bool) -> (Vec<Segment>, Vec<Diagnostic>) {
     let mut found = vec![];
     let mut errors = vec![];
     let mut at = 0;
@@ -140,12 +158,24 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
                 if depth > 0 {
                     errors.push(Diagnostic::error(
                         line(range.start),
-                        say!("Una pieza no puede ir dentro de una lista o una cita.", "A piece can't go inside a list or a quote."),
-                        say!("Ponla en su propio párrafo, pegada al margen.", "Put it in its own paragraph, against the margin."),
+                        if is_file(&info) {
+                            say!("Un archivo no puede ir dentro de una lista o una cita.", "A file can't go inside a list or a quote.")
+                        } else {
+                            say!("Una pieza no puede ir dentro de una lista o una cita.", "A piece can't go inside a list or a quote.")
+                        },
+                        if is_file(&info) {
+                            say!("Ponlo en su propio párrafo, pegado al margen.", "Put it in its own paragraph, against the margin.")
+                        } else {
+                            say!("Ponla en su propio párrafo, pegada al margen.", "Put it in its own paragraph, against the margin.")
+                        },
                     ));
                 } else {
                     push_text(&mut found, &body[at..range.start]);
-                    let read = if is_own(&info) { own } else { block };
+                    let read = match mark(&info) {
+                        Some(Mark::Own) => own,
+                        Some(Mark::File { .. }) => file,
+                        _ => block,
+                    };
                     match read(&info, &body[range.clone()], line(range.start)) {
                         Ok(s) => found.push(s),
                         Err(d) => errors.push(d),
@@ -158,10 +188,19 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
             Event::End(_) => depth -= 1,
             // Inside HTML, Markdown sees no blocks: it would reach whoever reads the result.
             Event::Html(html) if html.trim_start().starts_with("```") && is_block(html.trim_start().trim_start_matches('`')) => {
+                let file = is_file(html.trim_start().trim_start_matches('`'));
                 errors.push(Diagnostic::error(
                     line(range.start),
-                    say!("Una pieza no puede ir dentro de HTML.", "A piece can't go inside HTML."),
-                    say!("Deja un renglón vacío antes y después de la pieza.", "Leave an empty line before and after the piece."),
+                    if file {
+                        say!("Un archivo no puede ir dentro de HTML.", "A file can't go inside HTML.")
+                    } else {
+                        say!("Una pieza no puede ir dentro de HTML.", "A piece can't go inside HTML.")
+                    },
+                    if file {
+                        say!("Deja un renglón vacío antes y después del archivo.", "Leave an empty line before and after the file.")
+                    } else {
+                        say!("Deja un renglón vacío antes y después de la pieza.", "Leave an empty line before and after the piece.")
+                    },
                 ));
             }
             _ => {}
@@ -171,12 +210,25 @@ pub fn segments(body: &str, first_line: u32) -> (Vec<Segment>, Vec<Diagnostic>) 
     (found, errors)
 }
 
-fn is_block(info: &str) -> bool {
-    is_own(info) || info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza"))
+/// What a block is, by the first word next to its fence.
+enum Mark {
+    Piece,
+    Own,
+    File { in_project: bool },
 }
 
-fn is_own(info: &str) -> bool {
-    info.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("pieza-propia"))
+fn mark(info: &str) -> Option<Mark> {
+    match info.split_whitespace().next()?.to_ascii_lowercase().as_str() {
+        "pieza" => Some(Mark::Piece),
+        "pieza-propia" => Some(Mark::Own),
+        "archivo-externo" => Some(Mark::File { in_project: false }),
+        "archivo-proyecto" => Some(Mark::File { in_project: true }),
+        _ => None,
+    }
+}
+
+fn is_file(info: &str) -> bool {
+    matches!(mark(info), Some(Mark::File { .. }))
 }
 
 /// Blank lines around the blocks are not part of the text: they come back when joining.
@@ -237,7 +289,49 @@ fn own(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
             say!("Agrega un renglón con ``` después de su texto.", "Add a line with ``` after its text."),
         ));
     };
-    Ok(Segment::Own(Own { purpose: purpose.into(), title, text: text.trim_matches('\n').trim_end().into(), raw: raw.into() }))
+    // Only files: a piece written inside another is an example of how to write it.
+    let (parts, errors) = split_at(text, line + 1, is_file);
+    if let Some(e) = errors.into_iter().next() {
+        return Err(e);
+    }
+    let parts = if parts.iter().any(|s| matches!(s, Segment::File(_))) { parts } else { vec![] };
+    Ok(Segment::Own(Own { purpose: purpose.into(), title, text: text.trim_matches('\n').trim_end().into(), parts, raw: raw.into() }))
+}
+
+fn file(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
+    // The whole rest of the line: names may have spaces.
+    let name = info.trim().split_once(char::is_whitespace).map_or("", |(_, r)| r.trim());
+    if name.is_empty() {
+        return Err(Diagnostic::error(
+            line,
+            say!("Falta el nombre del archivo.", "The name of the file is missing."),
+            say!(
+                "Escríbelo después de `archivo-externo`, o su ruta después de `archivo-proyecto`.",
+                "Write it after `archivo-externo`, or its path after `archivo-proyecto`."
+            ),
+        ));
+    }
+    let raw = raw.trim_end();
+    let Some(text) = inside(raw) else {
+        return Err(Diagnostic::error(
+            line,
+            say!("El archivo `{name}` no se cierra.", "The file `{name}` isn't closed."),
+            say!("Agrega un renglón con ``` después de su contenido.", "Add a line with ``` after its content."),
+        ));
+    };
+    let in_project = matches!(mark(info), Some(Mark::File { in_project: true }));
+    let text = (!in_project).then(|| text.trim_matches('\n').trim_end().to_string());
+    if text.as_ref().is_some_and(String::is_empty) {
+        return Err(Diagnostic::error(
+            line,
+            say!("El archivo `{name}` está vacío.", "The file `{name}` is empty."),
+            say!(
+                "Quítalo. Si está en el proyecto, escribe `archivo-proyecto` y su ruta.",
+                "Remove it. If it is in the project, write `archivo-proyecto` and its path."
+            ),
+        ));
+    }
+    Ok(Segment::File(File { name: name.into(), text, raw: raw.into() }))
 }
 
 fn block(info: &str, raw: &str, line: u32) -> Result<Segment, Diagnostic> {
