@@ -607,7 +607,7 @@ Con dos proyectos o más, sale una columna a la izquierda con todos los abiertos
 - **Un cambio por fuera** manda un aviso corto: qué proyecto cambió y qué tiene pendiente. La pantalla pide el resto solo del que está a la vista, y de los demás cuando entras. El navegador espera los cambios de todos en una sola petición, porque permite pocas a la vez.
 - **Lo pendiente** se cuenta con el proyecto que ya está en memoria. La lista de propuestas lo lee completo otra vez, y con varios se notaría.
 - **En la pantalla,** cada proyecto que visitas se queda armado y escondido, como ya hacen las secciones. Escondido no lee, no escucha el teclado y no se puede tocar. Lo que está sin guardar anota de qué proyecto es.
-- **El ancho** se mide en el espacio que deja la columna, no en la ventana. Hoy cuatro reglas de estilo y tres pantallas miran la ventana.
+- **El ancho** se mide en el espacio que deja la columna, no en la ventana. Hoy miran la ventana seis reglas de estilo, tres pantallas y varias medidas sueltas.
 - **Dónde se guarda:** qué proyectos están abiertos y si la columna está angosta, en `state.toml`, en tu carpeta personal. En el navegador, en su propia pestaña. En los proyectos no se escribe nada.
 - **Para agentes** no cambia nada: lo pendiente de cada proyecto ya sale con `ai-orchestra proposals`, `mockups` y `map`.
 
