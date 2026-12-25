@@ -445,3 +445,70 @@ fn a_device_can_be_taken_out() {
     assert!(err.contains("There is no device `iPhone`") && code == 1, "{err}");
     assert_eq!(run(&["devices", "delete"]).2, 2);
 }
+
+const CARGO_FAILS: &str = "     Running unittests src/lib.rs (target/debug/deps/a-1f)\n\nrunning 2 tests\ntest tests::cobra ... FAILED\ntest tests::suma ... ok\n\nfailures:\n\n---- tests::cobra stdout ----\nthread 'tests::cobra' panicked at src/lib.rs:2:9:\nno cobra\n\n\nfailures:\n    tests::cobra\n\ntest result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+
+#[test]
+fn a_run_of_the_tests_is_kept_and_told() {
+    let project = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (".ai-orchestra/ajustes.toml", "formato = 1\n"),
+        ("Cargo.toml", "[package]\nname = \"a\"\n"),
+        ("src/lib.rs", "mod tests {\n fn cobra() {}\n fn suma() {}\n}\n"),
+    ] {
+        let path = project.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let run = |args: &[&str], input: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.args(args).current_dir(project.path().join("src")).env("XDG_DATA_HOME", home.path()).env("HOME", home.path());
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let o = child.wait_with_output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+
+    let how = "  From the project's root:\n    cargo test --no-fail-fast 2>&1 | ai-orchestra tests --save -\n";
+    assert_eq!(run(&["tests"], ""), (format!("the project's root: no run is saved\n\nTo save a run\n{how}"), String::new(), 0));
+
+    let (out, _, code) = run(&["tests", "--save", "-"], CARGO_FAILS);
+    assert_eq!(code, 1, "something has to be fixed");
+    assert!(out.starts_with("Saved.\n\nthe project's root: 1 of 2 failed\n  Last run: "), "{out}");
+    assert!(out.contains("\n  Fails: tests::cobra\n    src/lib.rs:2\n    Since "), "{out}");
+    assert!(out.ends_with(", and no run before it is saved\n    | no cobra\n"), "{out}");
+
+    let passes = CARGO_FAILS.split("\nfailures:").next().unwrap().replace("FAILED", "ok")
+        + "\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+    let (out, _, code) = run(&["tests", "--save", "-"], &passes);
+    assert_eq!(code, 0);
+    assert!(out.contains("the project's root: 2 passed\n") && !out.contains("cobra"), "{out}");
+
+    let (out, _, code) = run(&["tests", "--json"], "");
+    let data: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let suite = &data["suites"][0];
+    assert_eq!((code, &suite["runs"], &suite["last"]["result"], &suite["last"]["passed"]), (0, &2.into(), &"passed".into(), &2.into()));
+
+    // What was known before isn't told as if it were from now.
+    run(&["tests", "--save", "-"], CARGO_FAILS);
+    let broken =
+        "error[E0425]: cannot find function `x`\n --> src/lib.rs:2:3\n\nerror: could not compile `a` (lib test) due to 1 previous error\n";
+    let (out, _, code) = run(&["tests", "--save", "-"], broken);
+    assert_eq!(code, 1);
+    let (now, before) = out.split_once("\n  It says nothing about these, which failed the time before:\n").unwrap();
+    assert!(now.contains("it didn't compile or load, so no test ran") && now.contains("Didn't compile or load: src/lib.rs:2\n"), "{out}");
+    assert!(before.contains("Broke: tests::cobra") || before.contains("Fails: tests::cobra"), "{out}");
+
+    // Something it can't read is kept, and it says how to have it read.
+    let (out, _, code) = run(&["tests", "--save", "-"], "todo bien\n");
+    assert_eq!(code, 1);
+    assert!(out.contains("what the tool wrote can't be understood") && out.ends_with("It ends like this:\n  todo bien\n"), "{out}");
+
+    let (_, err, code) = run(&["tests", "--save"], "");
+    assert_eq!((err.as_str(), code), ("To save a run:\n  cargo test --no-fail-fast 2>&1 | ai-orchestra tests --save -\n", 1));
+    assert_eq!(run(&["tests", "--save", "nada.xml"], "").1, "There is no file `nada.xml`.\n");
+    for wrong in [&["tests", "cobra"][..], &["pieces", "--save"]] {
+        assert_eq!(run(wrong, "").2, 2, "{wrong:?}");
+    }
+}

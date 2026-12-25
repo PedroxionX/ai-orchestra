@@ -1,0 +1,10 @@
+   Compiling mi-uno v0.1.0 (/proyecto/uno)
+error[E0425]: cannot find function `falta` in module `super`
+ --> uno/src/partes.rs:3:45
+  |
+3 | mod tests { #[test] fn en_partes() { super::falta() } }
+  |                                             ^^^^^ not found in `super`
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `mi-uno` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

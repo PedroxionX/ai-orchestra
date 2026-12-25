@@ -40,6 +40,37 @@ pub(crate) struct Rules {
     technologies: Vec<Clue>,
     #[serde(rename = "pruebas")]
     tests: Vec<Clue>,
+    #[serde(rename = "reportes")]
+    reports: Vec<Reporter>,
+}
+
+/// How a tool is asked for a report that can be read.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reporter {
+    #[serde(rename = "en")]
+    within: Vec<String>,
+    #[serde(default, rename = "antes")]
+    before: String,
+    #[serde(default, rename = "agrega")]
+    after: String,
+    #[serde(default, rename = "deja")]
+    leaves: Vec<String>,
+    #[serde(rename = "lenguajes")]
+    languages: Vec<String>,
+}
+
+const SAVE: &str = "ai-orchestra tests --save";
+
+impl Reporter {
+    /// What to run so that the report is kept. `script` says that the command is one of `npm`, which passes on what goes after `--`.
+    fn lines(&self, command: &str, script: bool) -> Vec<String> {
+        if !self.leaves.is_empty() {
+            return vec![command.into(), SAVE.into()];
+        }
+        let parts = [self.before.as_str(), command, if script && !self.after.is_empty() { "--" } else { "" }, &self.after];
+        vec![format!("{} | {SAVE} -", parts.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" "))]
+    }
 }
 
 #[derive(Deserialize)]
@@ -85,6 +116,27 @@ pub(crate) struct Command {
 impl Command {
     pub fn written(&self, l: Language) -> String {
         if self.folder.is_empty() { self.line.clone() } else { write_in!(l, "{}, desde {}/", "{}, from {}/", self.line, self.folder) }
+    }
+}
+
+/// A folder whose tests are run together, with one command.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Suite {
+    /// The root is the empty string.
+    pub folder: String,
+    pub line: String,
+    /// What it covers. Empty if it could be anything.
+    pub languages: Vec<String>,
+    /// What to run, from that folder, so that its report is kept.
+    pub save: Vec<String>,
+    /// Where the tool leaves its report by itself, from that folder.
+    pub leaves: Vec<String>,
+}
+
+impl Suite {
+    pub fn covers(&self, f: &ProjectFile) -> bool {
+        paths::inside(&f.path, &self.folder)
+            && (self.languages.is_empty() || f.language.as_ref().is_some_and(|l| self.languages.contains(l)))
     }
 }
 
@@ -211,6 +263,43 @@ impl Rules {
         }
         list.sort_by(|a, b| (a.does, a.folder.matches('/').count(), &a.folder).cmp(&(b.does, b.folder.matches('/').count(), &b.folder)));
         list
+    }
+
+    /// The folders where tests are run. A tool that is run from above takes the ones below with it.
+    pub fn suites(&self, p: &Project) -> Vec<Suite> {
+        let tests: Vec<Command> = self.commands(p).into_iter().filter(|c| c.does == Does::Test).collect();
+        let declared = |c: &Command| matches!(paths::name(&c.source), "package.json" | "composer.json" | "Makefile");
+        let covers = |above: &Command, c: &Command| {
+            !declared(c)
+                && above.folder != c.folder
+                && paths::inside(&c.folder, &above.folder)
+                && (above.languages.iter().any(|l| c.languages.contains(l)) || what_it_runs(p, above).contains(&c.line))
+        };
+        let own = tests.iter().filter(|c| !tests.iter().any(|above| covers(above, c)));
+        own.map(|c| {
+            let runs = what_it_runs(p, c);
+            let reporter = self.reports.iter().find(|r| r.within.iter().any(|t| runs.contains(t)));
+            // What goes after the name of a script reaches the tool. What goes after a target of `make` does not.
+            let reaches = !matches!(paths::name(&c.source), "composer.json" | "Makefile");
+            let save = match reporter {
+                Some(r) if r.after.is_empty() || reaches => r.lines(&c.line, c.line.starts_with("npm ")),
+                _ => vec![format!("{} 2>&1 | {SAVE} -", c.line)],
+            };
+            let leaves = reporter.map(|r| r.leaves.clone()).unwrap_or_default();
+            Suite { folder: c.folder.clone(), line: c.line.clone(), languages: c.languages.clone(), save, leaves }
+        })
+        .collect()
+    }
+
+    /// For tests that nothing says how they are run: how each tool of their language hands over its report.
+    pub fn usual_ways(&self, files: &[&ProjectFile]) -> Vec<Vec<String>> {
+        let speaks = |r: &&Reporter| files.iter().any(|f| f.language.as_ref().is_some_and(|l| r.languages.contains(l)));
+        self.reports.iter().filter(speaks).map(|r| r.lines(&r.within[0], false)).collect()
+    }
+
+    /// Code brought from elsewhere.
+    pub fn is_foreign(&self, folder: &str) -> bool {
+        self.foreign.iter().any(|x| x == folder)
     }
 
     /// The folders worth a line in the index.
@@ -417,6 +506,23 @@ fn json_scripts(p: &Project, path: &str) -> BTreeSet<String> {
     let scripts = data.as_ref().and_then(|d| d.get("scripts")?.as_object());
     let real = |v: &serde_json::Value| !v.as_str().is_some_and(|t| t.contains("no test specified"));
     scripts.into_iter().flatten().filter(|(_, v)| real(v)).map(|(k, _)| k.clone()).collect()
+}
+
+/// The command and, if it is a script of the project, what the script says. Only to know which tool it is.
+fn what_it_runs(p: &Project, c: &Command) -> String {
+    let text = || p.read(&c.source).map(|l| l.text).unwrap_or_default();
+    let script = match paths::name(&c.source) {
+        "package.json" | "composer.json" => {
+            let data: serde_json::Value = serde_json::from_str(&text()).unwrap_or_default();
+            data["scripts"]["test"].as_str().map(String::from)
+        }
+        "Makefile" => {
+            let recipe = |t: &str| t.lines().skip_while(|l| !l.starts_with("test:")).skip(1).take_while(|l| l.starts_with('\t')).collect();
+            Some(recipe(&text()))
+        }
+        _ => None,
+    };
+    format!("{}\n{}", c.line, script.unwrap_or_default())
 }
 
 fn make_targets(p: &Project, path: &str) -> BTreeSet<String> {

@@ -66,4 +66,5 @@ El comando no va dentro de esos instaladores: se copia a una carpeta del `PATH`.
 Lo que falta revisar ahí:
 
 - Que compile, abra y guarde. La carpeta personal sería `.local/share/ai-orchestra` dentro de la del usuario, que no es la costumbre de esos sistemas.
+- Guardar corridas de pruebas en Windows: `ai-orchestra tests` da órdenes para Linux y Mac. Ahí sirve `ai-orchestra tests --save reporte.xml`.
 - La firma. Sin ella, Windows y Mac avisan que el programa es de un autor desconocido.

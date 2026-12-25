@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mirador.ReservaTest" tests="3" skipped="1" failures="1" errors="0" timestamp="2026-12-25T21:11:28.895Z" hostname="equipo" time="0.033">
+  <properties/>
+  <testcase name="cancelaTarde()" classname="com.mirador.ReservaTest" time="0.029">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;1200&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;1200&gt; but was: &lt;0&gt;
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)
+	at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at app//com.mirador.ReservaTest.cancelaTarde(ReservaTest.java:5)
+	at java.base@25.0.5.1/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base@25.0.5.1/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base@25.0.5.1/java.util.ArrayList.forEach(ArrayList.java:1604)
+</failure>
+  </testcase>
+  <testcase name="cancelaSinCargo()" classname="com.mirador.ReservaTest" time="0.001"/>
+  <testcase name="luego()" classname="com.mirador.ReservaTest" time="0.0">
+    <skipped/>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

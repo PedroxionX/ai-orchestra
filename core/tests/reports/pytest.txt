@@ -1,0 +1,45 @@
+============================= test session starts ==============================
+platform linux -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /proyecto/web
+collected 5 items
+
+tests/test_calc.py F..Fs                                                 [100%]<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="1" tests="5" time="0.093" timestamp="2026-12-25T13:11:30.643613-08:00" hostname="equipo"><testcase classname="tests.test_calc" name="test_cobra_por_noche" time="0.001"><failure message="assert 0.0 == 2400.0&#10; +  where 0.0 = calcular(3)&#10; +    where calcular = &lt;calc.Calc object at 0x7f87922a9fd0&gt;.calcular">def test_cobra_por_noche():
+        media = Calc("media")
+&gt;       assert media.calcular(3) == 2400.0
+E       assert 0.0 == 2400.0
+E        +  where 0.0 = calcular(3)
+E        +    where calcular = &lt;calc.Calc object at 0x7f87922a9fd0&gt;.calcular
+
+tests/test_calc.py:6: AssertionError</failure></testcase><testcase classname="tests.test_calc" name="test_cero[1]" time="0.001" /><testcase classname="tests.test_calc" name="test_cero[2]" time="0.001" /><testcase classname="tests.test_calc.TestCosa" name="test_dentro" time="0.000"><failure message="ValueError: ñ &lt;malo&gt; &amp; #x1B[31mrojo">self = &lt;test_calc.TestCosa object at 0x7f8792100cd0&gt;
+
+    def test_dentro(self):
+&gt;       raise ValueError("ñ &lt;malo&gt; &amp; \x1b[31mrojo")
+E       ValueError: ñ &lt;malo&gt; &amp; #x1B[31mrojo
+
+tests/test_calc.py:14: ValueError</failure></testcase><testcase classname="tests.test_calc" name="test_luego" time="0.000"><skipped type="pytest.skip" message="luego">/proyecto/web/tests/test_calc.py:16: luego</skipped></testcase></testsuite></testsuites>
+
+=================================== FAILURES ===================================
+_____________________________ test_cobra_por_noche _____________________________
+
+    def test_cobra_por_noche():
+        media = Calc("media")
+>       assert media.calcular(3) == 2400.0
+E       assert 0.0 == 2400.0
+E        +  where 0.0 = calcular(3)
+E        +    where calcular = <calc.Calc object at 0x7f87922a9fd0>.calcular
+
+tests/test_calc.py:6: AssertionError
+_____________________________ TestCosa.test_dentro _____________________________
+
+self = <test_calc.TestCosa object at 0x7f8792100cd0>
+
+    def test_dentro(self):
+>       raise ValueError("ñ <malo> & \x1b[31mrojo")
+E       ValueError: ñ <malo> & [31mrojo
+
+tests/test_calc.py:14: ValueError
+----------------------- generated xml file: /dev/stdout ------------------------
+=========================== short test summary info ============================
+FAILED tests/test_calc.py::test_cobra_por_noche - assert 0.0 == 2400.0
+FAILED tests/test_calc.py::TestCosa::test_dentro - ValueError: ñ <malo> & [31mrojo
+==================== 2 failed, 2 passed, 1 skipped in 0.08s ====================

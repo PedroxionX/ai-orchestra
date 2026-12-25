@@ -200,6 +200,7 @@ pub enum Error {
     Document(String),
     Step(String),
     Comment(String),
+    Tests(String),
     Notebook(String),
     BadName(String),
     NotApproved,
@@ -243,7 +244,8 @@ impl fmt::Display for Error {
             | Self::Logbook(x)
             | Self::Document(x)
             | Self::Step(x)
-            | Self::Comment(x) => x.clone(),
+            | Self::Comment(x)
+            | Self::Tests(x) => x.clone(),
             Self::Invalid(list) => list.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
         };
         f.write_str(&text)

@@ -121,7 +121,7 @@ Está terminado cuando:
 fn the_initial_pieces_are_valid_and_their_examples_work() {
     let empty = tempfile::tempdir().unwrap();
     let pieces = Notebooks::open(empty.path().join("nada"), None).pieces();
-    assert_eq!(pieces.len(), 10);
+    assert_eq!(pieces.len(), 12);
     for s in pieces {
         let p = s.content.unwrap();
         assert_eq!(p.warnings, [], "{}", p.name);
@@ -395,11 +395,11 @@ fn the_initial_pieces_can_be_changed_and_deleted() {
     let n = Notebooks::open(d.path().into(), None);
     let read = n.read(Origin::Personal, Kind::Piece, "limites").unwrap();
     n.save(Origin::Personal, Kind::Piece, "limites", &piece("limites", "", "Otros."), Some(&read.hash)).unwrap();
-    assert_eq!(n.pieces().len(), 10);
+    assert_eq!(n.pieces().len(), 12);
     assert_eq!(assemble("```pieza limites\n```", &n.library()).unwrap(), "Otros.\n");
     std::fs::remove_file(d.path().join("piezas/mockups.md")).unwrap();
     n.seed().unwrap();
-    assert_eq!(n.pieces().len(), 9);
+    assert_eq!(n.pieces().len(), 11);
 }
 
 #[test]
@@ -652,16 +652,16 @@ fn a_notebook_saved_before_is_offered_the_pieces_that_came_later() {
     let mine = "+++\nformato = 1\nnombre = \"limites\"\ndescripcion = \"Los míos\"\n+++\n\nNada más.\n";
     write_files(d.path(), &[("piezas/limites.md", mine), ("piezas/otra.md", mine)]);
     let missing: Vec<String> = n.missing_pieces().into_iter().map(|p| p.name).collect();
-    assert_eq!((missing.len(), missing.contains(&"limites".into())), (9, false));
+    assert_eq!((missing.len(), missing.contains(&"limites".into())), (11, false));
 
     let mut personal = Personal::open(d.path().into());
     personal.decline(vec!["mockups".into(), "versionado".into()]);
     personal.save().unwrap();
     let offered = Personal::open(d.path().into()).offered(&n);
-    assert!(offered.len() == 7 && offered.iter().all(|p| !p.description.is_empty() && p.name != "mockups"));
+    assert!(offered.len() == 9 && offered.iter().all(|p| !p.description.is_empty() && p.name != "mockups"));
 
     n.add_missing(&["mejorar-prompts".into(), "limites".into(), "../x".into()]).unwrap();
-    assert_eq!(n.missing_pieces().len(), 8);
+    assert_eq!(n.missing_pieces().len(), 10);
     let read = |name: &str| std::fs::read_to_string(d.path().join("piezas").join(name)).unwrap();
     assert_eq!((read("limites.md").as_str(), read("mejorar-prompts.md").starts_with("+++")), (mine, true));
     assert!(!d.path().join("x.md").exists());
@@ -755,4 +755,18 @@ fn what_could_not_be_opened_again_is_not_saved() {
     let before = n.prompt(Origin::Personal, &name).unwrap();
     assert!(n.save_prompt(Origin::Personal, &name, "x", &"a".repeat(1024 * 1024), &before.hash).is_err());
     assert_eq!(n.prompt(Origin::Personal, &name).unwrap(), before);
+}
+
+#[test]
+fn the_pieces_to_work_with_tests_and_with_specs_need_nothing_else() {
+    let d = tempfile::tempdir().unwrap();
+    let library = Notebooks::open(d.path().into(), None).library();
+    let text = |body: &str| assemble(body, &library).unwrap();
+    let tdd = text("```pieza tdd\n```");
+    assert!(
+        tdd.starts_with("Trabaja con pruebas primero, un cambio a la vez:\n1. Escribe una prueba") && tdd.contains("Para depurar,"),
+        "{tdd}"
+    );
+    let sdd = text("```pieza sdd\n```");
+    assert!(sdd.starts_with("La spec manda.") && sdd.contains("- Para depurar,") && !sdd.contains("speckit"), "{sdd}");
 }

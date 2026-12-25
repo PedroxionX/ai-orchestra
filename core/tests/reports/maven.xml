@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.mirador.ReservaTest" time="0.103" tests="0" errors="0" skipped="0" failures="0">
+  <properties>
+  </properties>
+  <testcase name="cancelaTarde" classname="com.mirador.ReservaTest" time="0.043">
+    <failure message="expected: &lt;1200&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError"><![CDATA[org.opentest4j.AssertionFailedError: expected: <1200> but was: <0>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.mirador.ReservaTest.cancelaTarde(ReservaTest.java:5)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+]]></failure>
+  </testcase>
+  <testcase name="cancelaSinCargo" classname="com.mirador.ReservaTest" time="0.003"/>
+  <testcase name="luego" classname="com.mirador.ReservaTest" time="0.0">
+    <skipped message="luego"/>
+  </testcase>
+  <testcase name="uno" classname="com.mirador.ReservaTest$Adentro" time="0.004">
+    <error message="mal" type="java.lang.IllegalStateException"><![CDATA[java.lang.IllegalStateException: mal
+	at com.mirador.ReservaTest$Adentro.uno(ReservaTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+]]></error>
+  </testcase>
+</testsuite>

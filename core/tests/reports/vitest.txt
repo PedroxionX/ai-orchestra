@@ -1,0 +1,45 @@
+
+> test
+> vitest run --reporter=junit --outputFile=/dev/stdout
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="5" failures="3" errors="0" time="0.012388537">
+    <testsuite name="src/carga.test.ts" timestamp="2026-12-25T21:11:29.950Z" hostname="equipo" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="src/carga.test.ts" name="src/carga.test.ts" time="0">
+            <failure message="Cannot find module &apos;./no-existe&apos; imported from /proyecto/web/src/carga.test.ts" type="Error">
+Error: Cannot find module &apos;./no-existe&apos; imported from /proyecto/web/src/carga.test.ts
+ ❯ src/carga.test.ts:1:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: &apos;ERR_MODULE_NOT_FOUND&apos; }
+            </failure>
+        </testcase>
+    </testsuite>
+    <testsuite name="src/dispo.test.ts" timestamp="2026-12-25T21:11:29.957Z" hostname="equipo" tests="4" failures="2" errors="0" skipped="1" time="0.012388537">
+        <testcase classname="src/dispo.test.ts" name="buscar &gt; no regresa ocupados" time="0.009010618">
+            <failure message="expected 2 to be 3 // Object.is equality" type="AssertionError">
+AssertionError: expected 2 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ src/dispo.test.ts:4:54
+            </failure>
+        </testcase>
+        <testcase classname="src/dispo.test.ts" name="buscar &gt; suma" time="0.000529705">
+        </testcase>
+        <testcase classname="src/dispo.test.ts" name="buscar &gt; luego" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/dispo.test.ts" name="suelta" time="0.000880846">
+            <failure message="se cayó &lt;aquí&gt;" type="Error">
+Error: se cayó &lt;aquí&gt;
+ ❯ src/dispo.test.ts:8:30
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>
+JUNIT report written to /dev/stdout

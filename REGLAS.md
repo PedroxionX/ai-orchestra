@@ -21,12 +21,14 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Los archivos de Spec Kit y las specs se leen, no se modifican: marcar tareas le toca al agente. Lo que no se pueda saber con ellos se dice así, no se adivina. Sus rutas y nombres están en `config/spec-kit.toml`.
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
 - Lo que se comenta de una spec se guarda en la carpeta personal, no en el proyecto. Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
+- La aplicación no corre las pruebas de un proyecto: lee el reporte que deja la herramienta o lo que escribió en la terminal, nunca lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
+- Cada corrida se guarda en `.ai-orchestra/pruebas/`, que no se sube a Git; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado`, `mockup-specs-aprobado` y `mockup-pestanas-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado`, `mockup-specs-aprobado`, `mockup-pestanas-aprobado` y `mockup-pruebas-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -39,6 +41,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | Ver mockups | Vitrina |
 | Arquitectura | Hilo |
 | Specs de Spec Kit | Recorrido, Lista y Lado a lado |
+| Pruebas y TDD | Corridas, Código y TDD |
 | Varios proyectos abiertos | Columna |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.

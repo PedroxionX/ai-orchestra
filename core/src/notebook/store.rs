@@ -25,7 +25,7 @@ pub struct OfferedPiece {
     pub description: String,
 }
 
-const INITIAL_PIECES: [(&str, &str); 10] = [
+const INITIAL_PIECES: [(&str, &str); 12] = [
     ("mockups", include_str!("../../../pieces/mockups.md")),
     ("limites", include_str!("../../../pieces/limites.md")),
     ("primer-mensaje", include_str!("../../../pieces/primer-mensaje.md")),
@@ -36,6 +36,8 @@ const INITIAL_PIECES: [(&str, &str); 10] = [
     ("revision-visual", include_str!("../../../pieces/revision-visual.md")),
     ("forma-de-hablar", include_str!("../../../pieces/forma-de-hablar.md")),
     ("terminado-cuando", include_str!("../../../pieces/terminado-cuando.md")),
+    ("tdd", include_str!("../../../pieces/tdd.md")),
+    ("sdd", include_str!("../../../pieces/sdd.md")),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

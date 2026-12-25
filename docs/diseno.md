@@ -656,7 +656,7 @@ Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro car
 
 ### Pruebas y TDD
 
-**Por aprobar.** El mockup está en `mockups/pruebas/`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
+**Aprobado. Hecha la primera de tres partes.** El mockup está en la etiqueta `mockup-pruebas-aprobado`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
 
 Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
 
@@ -674,30 +674,34 @@ Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
 
 **De dónde sale un reporte**
 
-| Herramienta | Qué se hace | Comprobado |
-|---|---|---|
-| Gradle y Maven | Nada: dejan su XML en `build/test-results/` o `target/surefire-reports/` | En internet |
-| pytest y Vitest | Se corren con la opción que deja el XML | En internet |
-| Node | `NODE_OPTIONS=--test-reporter=junit` | Aquí, con las 94 pruebas de `ui/` |
-| `cargo test` | No deja ninguno: se lee lo que escribe en la terminal | Aquí |
-| Otra que deje un XML de JUnit | Se lee igual | |
-| Las demás | Se guarda la salida tal cual y se dice que no se entendió. No se adivina | |
+| Herramienta | Qué se hace |
+|---|---|
+| Gradle y Maven | Nada: dejan su XML en `build/test-results/` o `target/surefire-reports/` |
+| pytest | `PYTEST_ADDOPTS=--junitxml=/dev/stdout` |
+| Vitest | `--reporter=junit --outputFile=/dev/stdout`. Desde su versión 5, sin lo segundo deja un archivo en `.vitest/` |
+| Node | `NODE_OPTIONS=--test-reporter=junit` |
+| `cargo test` | No deja ninguno: se lee lo que escribe en la terminal. Con `--no-fail-fast`, porque si no se detiene en la primera parte que falla |
+| Otra que deje un XML de JUnit | Se lee igual, con `ai-orchestra tests --save reporte.xml` |
+| Las demás | Se guarda la salida tal cual y se dice que no se entendió. No se adivina |
 
-Son dos lectores: el XML de JUnit y el texto de `cargo test`. Con qué orden se corre cada herramienta y dónde deja su reporte va en `config/tecnologias.toml`, junto a la orden que ya está ahí. La persona y el agente nunca tienen que saberlo: el texto que se copia trae las órdenes exactas.
+Las seis primeras se comprobaron en Linux, corriendo cada herramienta de verdad con la orden que da `ai-orchestra tests`. Los reportes de esas pruebas están en `core/tests/reports/`.
+
+Son dos lectores: el XML de JUnit y el texto de `cargo test`. Cómo se le pide su reporte a cada herramienta va en `config/tecnologias.toml`, junto a la orden que ya está ahí. La persona y el agente nunca tienen que saberlo: `ai-orchestra tests` da la línea exacta de cada carpeta, y el texto que se copia también la trae.
 
 ```bash
 cd servicios/tarifas
-pytest --junitxml=../../.ai-orchestra/pruebas/nuevo.xml
-ai-orchestra tests --save
+PYTEST_ADDOPTS=--junitxml=/dev/stdout pytest | ai-orchestra tests --save -
 ```
+
+El reporte pasa directo de la herramienta al comando, sin un archivo de en medio. Así dos agentes no se lo pisan, y se ve igual en un proyecto que no tiene `.ai-orchestra/`. Como quien corre las pruebas ya no ve lo que escriben, el comando responde con las fallas, dónde están y desde cuándo.
 
 **Qué guarda cada corrida.** `ai-orchestra tests --save` escribe en `.ai-orchestra/pruebas/`, con un `.gitignore`, como ya hace `propose` con la bandeja. Si el proyecto no tiene cuaderno, va a la carpeta personal.
 
-- **Un `.md` para leer:** cuándo, con qué orden, sobre qué versión del código, qué archivos cambiaron desde la corrida anterior, cuántas pasaron y, de cada falla, dónde está y qué dijo la herramienta.
+- **Un `.md` para leer**, como `2026-12-25-1020-servicios-tarifas.md`: cuándo, con qué se prueba esa carpeta, sobre qué versión del código, qué archivos cambiaron desde la corrida anterior, cuántas pasaron y, de cada falla, dónde está y qué dijo la herramienta.
 - **Un `.json` con lo mismo**, que es el que lee la aplicación. Así, cambiar el `.md` a mano no altera lo que se ve.
 - **La huella de los archivos** de esa carpeta, solo la última. Con ella se sabe qué cambió entre dos corridas y si el reporte ya es viejo, aunque el proyecto no use Git.
 - Se conservan las últimas 100 corridas de cada carpeta. Al guardar otra, se borra la más antigua.
-- Lo que dice una herramienta puede traer datos privados. Por eso no se sube a Git, y al agente solo va el mensaje de la prueba que falla.
+- Lo que dice una herramienta puede traer datos privados. Por eso no se sube a Git, al agente solo va el mensaje de la prueba que falla, y se quitan la ruta del proyecto y la de tu carpeta personal.
 
 **Qué quiere decir cada señal**
 
@@ -733,6 +737,10 @@ Si el código cambió después de la última corrida, las señales se dicen en p
 
 | Caso | Qué pasa |
 |---|---|
+| Java no compila, y el XML que hay es el de antes | No se guarda dos veces: dice que no hay reporte nuevo y que quizá no compiló. |
+| Un archivo de pruebas no se pudo cargar | Sale aparte, como «no se pudo cargar». No es una prueba que falla. |
+| Nada en el proyecto dice con qué se corren unas pruebas | Dice cuáles son, y la línea exacta para cada herramienta de ese lenguaje. |
+| Las pruebas se corren desde otra carpeta | La corrida es de la carpeta donde están las pruebas. |
 | Hay un XML más nuevo que la última corrida guardada | Sale como última columna, «Sin guardar». Así se ve aunque al agente se le olvide guardarlo. |
 | El XML es de antes del último cambio en el código | Se guarda, y se dice que ya es viejo. |
 | Se corrió solo una parte | Las demás quedan en blanco en esa columna, con lo último que se supo de ellas. |
@@ -780,21 +788,21 @@ Todas aceptan `--json`. `--save` escribe sin preguntar, igual que `propose`, y s
 
 | Parte | Nuevo | Se reutiliza |
 |---|---|---|
-| `core/` | `runs.rs`: leer, guardar y comparar corridas. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
+| `core/` | `runs.rs`: qué es una corrida. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `runs/place.rs`: en qué archivo está cada prueba. `runs/save.rs`: guardar. `runs/history.rs`: comparar. `runs/written.rs`: el `.md`. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
 | `config/tecnologias.toml` | Cómo pedirle su reporte a cada herramienta y dónde lo deja | Las órdenes que ya están |
 | `pieces/` | `tdd.md` y `sdd.md` | |
 | `requests/` y `cli/` | Las corridas, los cambios y el ajuste. `tests` y `tdd` | Armar la vista previa y crear un prompt |
 | `ui/` | `ui/src/tests/` | El panel del texto y las piezas de Specs, y Ajustes |
 
-Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana. La terminal todavía no lo lleva.
+Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para escribir la hora de tu reloj, `chrono`.
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
-1. **Reportes y piezas:** `ai-orchestra tests`, guardar corridas, el `.md`, y las piezas `tdd` y `sdd`. Se comprueba con las pruebas de este mismo repositorio, que usan `cargo test` y Node.
+1. **Reportes y piezas** (hecha): `ai-orchestra tests`, guardar corridas, el `.md`, y las piezas `tdd` y `sdd`. Con las pruebas de este mismo repositorio, cada una quedó en su archivo.
 2. **Corridas y Código:** las dos vistas, el panel, el texto para corregir y Ajustes.
 3. **TDD:** los cambios, sus pasos y `ai-orchestra tdd`.
 
-**Falta comprobar al construir:** Gradle, Maven, pytest y Vitest con corridas reales; aquí no están instalados. En Windows, la orden de Node se escribe distinto. **En teléfono** no se agrega nada en esta versión.
+**Falta en Windows:** ahí no existe `/dev/stdout`, y las órdenes de pytest, Vitest y Node se escriben distinto. Mientras, sirve `ai-orchestra tests --save reporte.xml`. **En teléfono** no se agrega nada en esta versión.
 
 ### Comando para agentes
 
@@ -808,6 +816,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana. La termina
 | `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
+| `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Ver arriba. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

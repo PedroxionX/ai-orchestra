@@ -182,3 +182,39 @@ orden = "flutter test"
 lenguajes = ["dart"]
 archivos = ["pubspec.yaml"]
 contiene = "flutter"
+
+# Cómo se le pide su reporte a cada herramienta. Gana la primera que tenga algo de `en` en su orden, o en el guion
+# de package.json o de Makefile que esa orden corre. Una herramienta que no esté aquí se guarda tal como lo escribió.
+# `antes` va al principio de la orden y `agrega`, al final. El reporte sale por la terminal, salvo con `deja`:
+# ahí la herramienta escribe sus archivos ella sola, en esos lugares, contados desde la carpeta donde se corre.
+# Si hay pruebas en esos `lenguajes` y nada dice con qué se corren, la primera de `en` se da como ejemplo.
+[[reportes]]
+en = ["gradle test", "gradlew test"]
+lenguajes = ["java", "kotlin"]
+deja = ["**/build/test-results/*/*.xml"]
+
+[[reportes]]
+en = ["mvn test", "mvnw test"]
+lenguajes = ["java", "kotlin"]
+deja = ["**/target/surefire-reports/*.xml"]
+
+# Sin `--no-fail-fast` se detiene en la primera parte que falla, y de las demás no se sabe nada.
+[[reportes]]
+en = ["cargo test"]
+lenguajes = ["rust"]
+agrega = "--no-fail-fast 2>&1"
+
+[[reportes]]
+en = ["pytest"]
+lenguajes = ["python"]
+antes = "PYTEST_ADDOPTS=--junitxml=/dev/stdout"
+
+[[reportes]]
+en = ["npx vitest run", "vitest"]
+lenguajes = ["typescript", "tsx", "javascript"]
+agrega = "--reporter=junit --outputFile=/dev/stdout"
+
+[[reportes]]
+en = ["node --test"]
+lenguajes = ["typescript", "tsx", "javascript"]
+antes = "NODE_OPTIONS=--test-reporter=junit"

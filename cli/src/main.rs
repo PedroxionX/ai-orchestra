@@ -1,5 +1,7 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
+mod tests;
+
 use app_core::architecture;
 use app_core::claude::{When, instructions};
 use app_core::language::{self, Language};
@@ -45,6 +47,9 @@ Nothing is changed unless a person accepts it.
                                     --step, for another step. A new one: `specs --step specify --ask \"…\"`
   ai-orchestra specs spec --fix spec.md
                                     The text that asks to correct a document with what the person said about it in the window
+  ai-orchestra tests                How the tests came out the last time, since when each one fails, and how to save another run
+  ai-orchestra tests --save [path]  Keeps the run that was just made: from the report that the tool left or, with -, from what
+                                    it writes. It never runs them. The exact line for each folder is in `ai-orchestra tests`
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
@@ -60,6 +65,7 @@ Nothing is changed unless a person accepts it.
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
   --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
+  --save                            For tests: keeps a run, in .ai-orchestra/pruebas/. Git doesn't see it
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
   --port number                     For web: 4180 if not given
   --devices                         For web: also from your other devices, through Tailscale; you accept each one here, once
@@ -155,6 +161,7 @@ struct Args {
     pieces: Vec<String>,
     ask: Option<String>,
     agent: Option<String>,
+    save: bool,
     devices: bool,
     title: Option<String>,
     about: Option<String>,
@@ -234,6 +241,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                     step.ok_or("--step needs one of these: constitution, specify, clarify, plan, tasks, analyze, implement, converge.")?,
                 );
             }
+            "--save" => args.save = true,
             "--devices" => args.devices = true,
             "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
             "-V" | "--version" => args.order = vec!["version".into()],
@@ -283,6 +291,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.devices && order.first() != Some(&"web") {
         return Err(Failure::Usage("`--devices` only works with `web`.".into()));
     }
+    if args.save && order.first() != Some(&"tests") {
+        return Err(Failure::Usage("`--save` only works with `tests`.".into()));
+    }
     match order[..] {
         ["version"] => {
             let version = env!("CARGO_PKG_VERSION");
@@ -310,6 +321,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["specs", asked] if preparing => prepare_step(args, Some(asked)),
         ["specs"] => list_specs(args),
         ["specs", spec] => show_spec(args, spec),
+        ["tests"] if args.save => tests::save(args, None),
+        ["tests", path] if args.save => tests::save(args, Some(path)),
+        ["tests"] => tests::show(args),
+        ["tests", ..] => Err(Failure::Usage("`tests` takes no arguments. To keep a run: `ai-orchestra tests --save report.xml`.".into())),
         ["web"] => serve(args, None),
         ["web", folder] => serve(args, Some(folder)),
         ["devices"] => list_devices(),
