@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.5.0**, del 2026-12-25.
+**Versión actual: 0.6.0**, del 2026-12-25.
 
 ## Cómo se numera
 
@@ -20,6 +20,13 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.6.0 (2026-12-25)
+
+- **Varios proyectos abiertos a la vez:** con dos o más sale una columna a la izquierda para cambiar de uno a otro, abrir y cerrar. Al volver a un proyecto, todo sigue como lo dejaste, también lo que no has guardado. La columna se puede angostar.
+- **Lo pendiente de cada uno:** su renglón dice cuántas propuestas y problemas tiene, o «Al día», y se actualiza aunque estés viendo otro.
+- **Volver con los mismos:** al abrir la aplicación regresan los proyectos que tenías y quedas en el último. Si falta una carpeta, puedes buscarla otra vez o decir dónde está.
+- Probado solo en Linux. Con el acomodo de teléfono sigue habiendo un proyecto a la vez.
 
 ### 0.5.0 (2026-12-25)
 
