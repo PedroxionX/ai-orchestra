@@ -1,12 +1,14 @@
 // The specs, a document and what comes next, always in sight.
-import { CircleDashed, Plus } from "lucide-react";
+import { CircleDashed, MessageSquareText, Plus } from "lucide-react";
 import { Fragment } from "react";
+import { plural } from "@/lib/look";
 import { when } from "@/lib/when";
 import type { Spec } from "@/types/Spec";
 import type { SpecKit } from "@/types/SpecKit";
+import { Count, Homeless } from "./comments";
 import { DocumentIcon, Facts, Format, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
-import { Ask, PiecePicked, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
-import { changedAt, choiceKey, documentOf, extras, goTo, kitOf, nameOfDocument, NO_CHOICE, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, stepOf, suggested } from "./specs";
+import { Ask, FixHead, PiecePicked, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
+import { changedAt, choiceKey, commentsOn, documentOf, extras, goTo, kitOf, nameOfDocument, nameToFix, NO_CHOICE, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, stepOf, suggested, toFix } from "./specs";
 
 export function List(props: ViewProps) {
   const { view, at, project, onAt } = props;
@@ -34,40 +36,46 @@ export function List(props: ViewProps) {
               {k.loose.map((p) => <Shared key={p} path={p} name={nameOfDocument(view, p)} current={doc === p} onAt={onAt} />)}
             </Fragment>
           ))}
+          <Homeless comments={props.comments} />
         </div>
       </aside>
       <section className="sheet spec-sheet" aria-label="Documento">
         {open ? (
           <>
             <header><div><h1 className="title">{spec?.name ?? nameOfDocument(view, open.path)}</h1><small className="selectable">{open.path}</small></div><Format open={open} /></header>
-            <div key={open.path} className="spec-text"><Reader open={open} {...props} /></div>
+            <div key={open.path} className="spec-text" data-clip><Reader open={open} {...props} where="below" /></div>
           </>
         ) : spec ? <p className="p-5 text-soft">Esta spec todavía no tiene documentos.</p> : (
           <div className="spec-none spec-fresh"><h1 className="title">{kit?.specs.length ? "Nueva spec" : "Spec Kit está listo y todavía no hay specs"}</h1><p>Cuenta qué quieres y para quién. A la derecha se arma el texto; al pegarlo en tu agente, él crea la carpeta, escribe la spec y aparece aquí sola.</p>{asking && kit && <Ask rows={12} of={{ choice, change: (next) => props.choices.change(choiceKey(kit, null), next) }} />}</div>
         )}
       </section>
-      {kit && <Next key={spec?.folder ?? `+${kit.folder}`} {...props} spec={spec} kit={kit} asked={asking} />}
+      {kit && <Next key={spec?.folder ?? `+${kit.folder}`} {...props} spec={spec} kit={kit} asked={asking} doc={doc} />}
     </div>
   );
 }
 
-function Next({ kit, spec, asked, project, onAt, onOpenFile, ...rest }: ViewProps & { kit: SpecKit; asked: boolean }) {
-  const of = usePreparing({ ...rest, kit, spec });
+/** `doc` is the one being read. What was said about it can be the prompt instead of the next step. */
+function Next({ kit, spec, asked, doc, project, at, onAt, onOpenFile, ...rest }: ViewProps & { kit: SpecKit; asked: boolean; doc: string | null }) {
+  const fix = toFix(at, rest.comments.all, false);
+  const of = usePreparing({ ...rest, kit, spec, fix });
+  const said = spec && doc !== null ? commentsOn(rest.comments.all, doc).length : 0;
+  const change = (on: boolean) => onAt({ spec: spec?.folder ?? null, doc, line: null, fix: on });
   return (
-    <aside className="panel spec-next" aria-label={spec ? "Siguiente paso" : "Nueva spec"}>
-      <StepHead of={of} asked={asked} onAt={onAt} />
-      <div className="spec-parts"><StepText of={of} />{spec && <Facts spec={spec} project={project} onAt={onAt} onOpenFile={onOpenFile} />}</div>
+    <aside className="panel spec-next" aria-label={fix !== null ? "Corregir con tus comentarios" : spec ? "Siguiente paso" : "Nueva spec"}>
+      {said > 0 && fix === null && doc !== null && <div className="spec-notice"><MessageSquareText aria-hidden /><b>{plural(said, "comentario")} en {nameToFix(rest.view, doc)}</b><button type="button" className="btn primary small" onClick={() => change(true)}>Hacer el prompt</button></div>}
+      {fix !== null ? <FixHead of={of} onBack={() => change(false)} /> : <StepHead of={of} asked={asked} onAt={onAt} />}
+      <div className="spec-parts"><StepText of={of} />{spec && fix === null && <Facts spec={spec} project={project} onAt={onAt} onOpenFile={onOpenFile} />}</div>
       <div className="spec-foot"><PiecePicked of={of} /></div>
       <footer className="spec-foot"><StepButtons of={of} /></footer>
     </aside>
   );
 }
 
-function Row({ s, on, doc, view, onAt }: ViewProps & { s: Spec; on: boolean; doc: string | null }) {
+function Row({ s, on, doc, view, comments, onAt }: ViewProps & { s: Spec; on: boolean; doc: string | null }) {
   const [text, warn] = shortly(s);
   const changed = changedAt(s);
   const leaf = (path: string, name: string, note = "") => (
-    <button type="button" key={path} className="spec-leaf" title={path} aria-current={doc === path || undefined} onClick={() => onAt({ spec: s.folder, doc: path, line: null })}><DocumentIcon path={path} /><span>{name}</span>{note && <small className="text-warning!">{note}</small>}</button>
+    <button type="button" key={path} className="spec-leaf" title={path} aria-current={doc === path || undefined} onClick={() => onAt({ spec: s.folder, doc: path, line: null })}><DocumentIcon path={path} /><span>{name}</span>{note && <small className="text-warning!">{note}</small>}<Count of={comments} path={path} /></button>
   );
   return (
     <>

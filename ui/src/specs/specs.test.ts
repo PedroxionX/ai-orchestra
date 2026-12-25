@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { headingsOf } from "../markdown/headings.ts";
+import type { Comment } from "../types/Comment.ts";
 import type { Spec } from "../types/Spec.ts";
 import type { SpecDocument } from "../types/SpecDocument.ts";
 import type { SpecsView } from "../types/SpecsView.ts";
-import { choiceKey, formName, isKnown, missing, nameOfDocument, NO_CHOICE, shelves, shortly, specOf, spotsOf, stepOf, stepsFor, suggested } from "./specs.ts";
+import { bare, choiceKey, commentsOn, formName, goes, isKnown, linesOf, lineNow, missing, nameOfDocument, nameToFix, NO_CHOICE, NOWHERE, placedOn, shelves, shortly, specOf, spotsOf, stepOf, stepsFor, suggested, toFix } from "./specs.ts";
 
 const doc = (path: string, role: SpecDocument["role"] = null): SpecDocument => ({ path, role, state: "written", modified: 1 });
 const spec = (folder: string, more: Partial<Spec> = {}): Spec => ({
@@ -85,4 +86,37 @@ test("se dice qué falta para tener el texto", () => {
   assert.equal(missing({ ...kit, form: null }, "plan", { ...NO_CHOICE, agent: "$speckit-" }), null);
   assert.notEqual(choiceKey(kit, null), choiceKey(kit, lost));
   assert.deepEqual([formName(view, "/speckit-"), formName(view, "/skill:speckit-"), formName(view, "/speckit.")], ["Claude Code y otros", "Kimi Code", "/speckit."]);
+});
+
+const said = (id: string, state: Comment["state"], line: number | null, quote: string): Comment => ({ id, path: "specs/a/spec.md", state, line, quote, under: null, text: id });
+
+test("un comentario se pinta solo si su línea dice eso en el texto que se ve", () => {
+  const all = [said("a", "placed", 2, "dos"), said("b", "placed", 1, "otra"), said("c", "changed", null, "uno"), said("d", "gone", null, "x"), { ...said("e", "placed", 1, "uno"), path: "specs/b/spec.md" }];
+  assert.deepEqual(linesOf("uno\r\ndos  \rtres"), ["uno", "dos  ", "tres"]);
+  assert.deepEqual(placedOn(all, "specs/a/spec.md", ["uno", "dos  "]).map((c) => c.id), ["a"]);
+  assert.deepEqual(commentsOn(all, "specs/a/spec.md").map((c) => [c.id, goes(c)]), [["a", true], ["b", true], ["c", false]]);
+});
+
+test("lo que se está escribiendo sigue a su línea", () => {
+  assert.equal(lineNow(["a", "b", "c", "b"], 4, "b"), 4);
+  assert.equal(lineNow(["x", "a", "b"], 2, "b"), 3);
+  assert.equal(lineNow(["a"], 9, "b"), 1);
+});
+
+test("se sabe qué documento se corrige, y cómo se llama", () => {
+  const all = [said("a", "placed", 1, "uno")];
+  const at = { ...NOWHERE, spec: "specs/a", doc: "specs/a/spec.md" };
+  assert.equal(toFix(at, all, true), "specs/a/spec.md");
+  assert.equal(toFix(at, all, false), null);
+  assert.equal(toFix({ ...at, fix: true }, all, false), "specs/a/spec.md");
+  assert.equal(toFix({ ...at, fix: false }, all, true), null);
+  assert.equal(toFix({ ...at, fix: true }, [], true), null);
+  assert.deepEqual([nameToFix(view, "specs/a/spec.md"), nameToFix(view, "specs/a/contracts/a.yaml")], ["la spec", "contracts/a.yaml"]);
+});
+
+test("una línea se reconoce sin sus signos", () => {
+  assert.equal(bare("  - [ ] **T001** Usar `a`"), "T001 Usar a");
+  assert.equal(bare("## 1. Uno"), "Uno");
+  assert.equal(bare("| a | b |"), "| a | b |");
+  assert.equal(bare("1.5 litros"), "1.5 litros");
 });

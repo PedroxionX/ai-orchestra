@@ -1,4 +1,4 @@
-// What was made with Spec Kit, in three views of the same. Everything comes from its files, and nothing is written.
+// What was made with Spec Kit, in three views of the same. Everything comes from its files, and nothing is written in them.
 import { BookOpen, ClipboardCheck, Layers, Route } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
@@ -9,6 +9,7 @@ import { plural } from "@/lib/look";
 import type { PieceView } from "@/types/PieceView";
 import type { SpecsView } from "@/types/SpecsView";
 import { Board } from "./Board";
+import { type Comments, useComments } from "./comments";
 import { List } from "./List";
 import { Tip, type ViewProps } from "./parts";
 import type { Choices } from "./prepare";
@@ -29,6 +30,7 @@ export interface Specs {
   /** The folder of the last spec that was opened. */
   last: string | null;
   choices: Choices;
+  comments: Comments;
 }
 
 /** Turned off, nothing is asked for. */
@@ -44,21 +46,23 @@ export function useSpecs(version: unknown, on: boolean, onNotice: (text: string)
   }, []);
   const [all, setAll] = useState<Choices["all"]>({});
   const change = useCallback((key: string, next: Partial<Choice>) => setAll((a) => ({ ...a, [key]: { ...(a[key] ?? NO_CHOICE), ...next } })), []);
-  return { view: on && value?.kits.length ? value : null, at, onAt, look, onLook, last, choices: { all, change } };
+  const view = on && value?.kits.length ? value : null;
+  const comments = useComments(version, view !== null, onNotice);
+  return { view, at, onAt, look, onLook, last, choices: { all, change }, comments };
 }
 
 const NO_PIECES: PieceView[] = [];
 
 /** `version` changes when the notebook may have. */
-export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "pieces">) {
-  const { at, onAt, look, onLook, choices } = specs;
+export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "comments" | "pieces">) {
+  const { at, onAt, look, onLook, choices, comments } = specs;
   const { value: notebook } = useLatest(core.notebook, version, rest.onNotice);
   // One with mistakes gives no text: it is not offered.
   const pieces = useMemo(() => notebook?.view.pieces.filter((p) => !p.overridden && !p.errors.length) ?? NO_PIECES, [notebook]);
   const find = (folder: string | null) => allSpecs(view).find((s) => s.folder === folder) ?? null;
   const spec = find(at.spec);
   // It may have been deleted outside the app.
-  const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt, choices, pieces };
+  const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt, choices, comments, pieces };
   return (
     <div className="spec-section">
       {look === "board" ? <Board {...props} /> : look === "list" ? <List {...props} /> : <SideBySide {...props} last={find(specs.last)} />}

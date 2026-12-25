@@ -1,5 +1,5 @@
 // A step as a prompt: which one, what it also carries and the exact text that gets copied. The three views use it.
-import { ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, Copy, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, Copy, MessageSquareText, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -13,7 +13,8 @@ import type { Spec } from "@/types/Spec";
 import type { SpecKit } from "@/types/SpecKit";
 import type { SpecStep } from "@/types/SpecStep";
 import type { SpecsView } from "@/types/SpecsView";
-import { type At, type Choice, choiceKey, documentOf, formName, missing, NO_CHOICE, ROLES, stepOf, stepsFor } from "./specs";
+import type { Comments } from "./comments";
+import { type At, type Choice, choiceKey, commentsOn, documentOf, formName, goes, missing, nameToFix, NO_CHOICE, ROLES, stepOf, stepsFor } from "./specs";
 
 /** What was chosen for each spec, while the project is open. */
 export interface Choices {
@@ -29,8 +30,12 @@ export interface Preparing {
   step: SpecStep | null;
   choice: Choice;
   change: (next: Partial<Choice>) => void;
+  /** The document to correct with its comments, instead of taking a step. */
+  fix: string | null;
+  /** How many of its comments don't go: their line changed. */
+  leftOut: number;
   /** What has to be said before there is a text. */
-  lacks: ReturnType<typeof missing>;
+  lacks: ReturnType<typeof missing> | "comments";
   made: Loaded<PreparedStep>;
   /** The ones that can be used, from the notebook. */
   pieces: PieceView[];
@@ -39,13 +44,20 @@ export interface Preparing {
 }
 
 /** What was written for a new spec goes only with that step: in the others it is not in sight. */
-export function usePreparing({ view, kit, spec, choices, ...rest }: Pick<Preparing, "view" | "kit" | "spec" | "pieces" | "onNotebook" | "onNotice"> & { choices: Choices }): Preparing {
+export function usePreparing({ view, kit, spec, choices, comments, fix = null, ...rest }: Pick<Preparing, "view" | "kit" | "spec" | "pieces" | "onNotebook" | "onNotice"> & { choices: Choices; comments: Comments; fix?: string | null }): Preparing {
   const key = choiceKey(kit, spec);
   const choice = choices.all[key] ?? NO_CHOICE;
   const step = stepOf(spec, choice);
-  const lacks = missing(kit, step, choice);
-  const made = useLoaded(async () => (step === null || lacks ? null : core.prepareStep({ kit: kit.folder, spec: spec?.folder ?? null, step, ask: step === "specify" ? choice.ask : "", pieces: [...choice.pieces], agent: choice.agent })), key, [view, choice, rest.pieces]);
-  return { ...rest, view, kit, spec, step, choice, lacks, made: lacks ? NOTHING : (made as Loaded<PreparedStep>), change: (next) => choices.change(key, next) };
+  const said = fix === null ? [] : commentsOn(comments.all, fix);
+  const leftOut = said.filter((c) => !goes(c)).length;
+  const lacks = fix === null ? missing(kit, step, choice) : leftOut < said.length ? null : "comments";
+  const load = async () => {
+    if (lacks) return null;
+    if (fix !== null) return core.prepareFix({ path: fix, pieces: [...choice.pieces] });
+    return step && core.prepareStep({ kit: kit.folder, spec: spec?.folder ?? null, step, ask: step === "specify" ? choice.ask : "", pieces: [...choice.pieces], agent: choice.agent });
+  };
+  const made = useLoaded(load, fix === null ? key : `fix ${fix}`, [view, choice, rest.pieces, fix && comments.all]);
+  return { ...rest, view, kit, spec, step, choice, fix, leftOut, lacks, made: lacks ? NOTHING : (made as Loaded<PreparedStep>), change: (next) => choices.change(key, next) };
 }
 const NOTHING: Loaded<PreparedStep> = { data: null, error: null };
 
@@ -79,6 +91,21 @@ export function StepHead({ of, asked, onAt }: { of: Preparing; asked?: boolean; 
   );
 }
 
+/** Which document is corrected. `onBack` goes to the next step, if there is no other way to it. */
+export function FixHead({ of: { view, fix, leftOut, lacks }, onBack }: { of: Preparing; onBack?: () => void }) {
+  if (fix === null) return null;
+  const name = nameToFix(view, fix);
+  const role = view.kits.flatMap((k) => k.specs).flatMap((s) => s.documents).find((d) => d.path === fix)?.role;
+  return (
+    <header className="spec-why">
+      <div className="flex items-center gap-2"><small className="flex-1">Con tus comentarios</small>{onBack && <button type="button" className="btn plain small" onClick={onBack}>Ver el siguiente paso</button>}</div>
+      <h2 className="title"><MessageSquareText aria-hidden />Corregir {name}</h2>
+      <p>{role ? "Conviene hacerlo antes del siguiente paso, que sale de este documento." : "Cada comentario va con lo que dice su línea."}</p>
+      {leftOut > 0 && !lacks && <p className="left-out">{leftOut === 1 ? "Un comentario no va, porque su línea cambió." : `${leftOut} comentarios no van, porque su línea cambió.`} {leftOut === 1 ? "Está" : "Están"} arriba del documento.</p>}
+    </header>
+  );
+}
+
 /** What a spec starts from. */
 export function Ask({ of: { choice, change }, rows = 4 }: { of: Pick<Preparing, "choice" | "change">; rows?: number }) {
   return (
@@ -88,7 +115,7 @@ export function Ask({ of: { choice, change }, rows = 4 }: { of: Pick<Preparing, 
   );
 }
 
-const LACKS = { step: "Escoge un paso y aquí sale el texto.", ask: "Escribe qué quieres construir y aquí sale el texto.", agent: "Este proyecto no dice con qué agente usa Spec Kit. Escoge el tuyo y aquí sale el texto." };
+const LACKS = { comments: "Estos comentarios esperan, porque su línea cambió. Di arriba del documento si siguen haciendo falta.", step: "Escoge un paso y aquí sale el texto.", ask: "Escribe qué quieres construir y aquí sale el texto.", agent: "Este proyecto no dice con qué agente usa Spec Kit. Escoge el tuyo y aquí sale el texto." };
 
 /** Who it is for: each agent writes the commands in its own way. */
 function Agent({ of: { view, kit, choice, change, step } }: { of: Preparing }) {
@@ -113,7 +140,7 @@ export function StepText({ of, children }: { of: Preparing; children?: (made: Pr
   const wrong = data ? [...data.preview.errors, ...data.preview.blocks.flatMap((b) => b.errors)] : [];
   return (
     <section className="spec-made">
-      <h3 className="heading"><span>Lo que recibe el agente</span><Agent of={of} /></h3>
+      <h3 className="heading"><span>Lo que recibe el agente</span>{of.fix === null && <Agent of={of} />}</h3>
       {lacks && <p className="text-soft">{LACKS[lacks]}</p>}
       {error && <p className="text-error" role="alert">{error}</p>}
       {wrong.map((e, n) => <p key={n} className="mb-2 rounded-[9px] bg-error-soft px-3 py-2 text-[13px] text-error"><Code text={`${e.message} ${e.fix}`} /></p>)}

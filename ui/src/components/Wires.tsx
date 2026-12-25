@@ -7,6 +7,13 @@ export interface Link {
   label?: string;
 }
 
+/** Whether it is in sight inside what scrolls, if it says that it hides it, with `data-clip`. */
+function inSight(e: Element): boolean {
+  const frame = e.closest("[data-clip]")?.getBoundingClientRect();
+  const { top, bottom } = e.getBoundingClientRect();
+  return !frame || (bottom > frame.top + 6 && top < frame.bottom - 6);
+}
+
 /** Curves between elements of a page marked with `data-wire`. The canvas has its own, faster ones. */
 export function Wires({ host, links }: { host: RefObject<HTMLElement | null>; links: Link[] }) {
   const [paths, setPaths] = useState<{ d: string; link: Link; x: number; y: number }[]>([]);
@@ -16,7 +23,10 @@ export function Wires({ host, links }: { host: RefObject<HTMLElement | null>; li
     if (!el) return;
     const update = () => {
       const base = el.getBoundingClientRect();
-      const box = (name: string) => el.querySelector(`[data-wire="${CSS.escape(name)}"]`)?.getBoundingClientRect();
+      const box = (name: string) => {
+        const end = el.querySelector(`[data-wire="${CSS.escape(name)}"]`);
+        return end && inSight(end) ? end.getBoundingClientRect() : undefined;
+      };
       setPaths(
         links.flatMap((link) => {
           const [a, b] = [box(link.from), box(link.to)];

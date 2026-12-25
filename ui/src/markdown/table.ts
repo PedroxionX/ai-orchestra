@@ -3,7 +3,7 @@ import { markdownLanguage } from "@codemirror/lang-markdown";
 import { type EditorView, runScopeHandlers, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import type { Sign } from "./format.ts";
-import { anchor } from "./look.ts";
+import { anchor, badgeOf, type Spot } from "./look.ts";
 
 export interface Cell {
   text: string;
@@ -114,6 +114,8 @@ export function signCell(cell: HTMLElement, sign: Sign | "link") {
 
 interface Options {
   editable: boolean;
+  /** Its lines to look at. The first one is 0. */
+  lit: ({ row: number; css: string } & Pick<Spot, "badge">)[];
   marks: { from: number; to: number }[];
   bars: boolean;
   side: "before" | "after" | null;
@@ -179,6 +181,10 @@ class TableWidget extends WidgetType {
           return { at: view.posAtDOM(host), index: all.indexOf(el) + (by === "row" ? columns : by) };
         }, view);
         line.append(el);
+      }
+      for (const l of options.lit.filter((l) => l.row === r)) {
+        line.classList.add(l.css);
+        if (l.badge) line.lastElementChild?.append(badgeOf(l.badge));
       }
       grid.append(line);
     });

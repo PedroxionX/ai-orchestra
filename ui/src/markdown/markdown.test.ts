@@ -161,3 +161,18 @@ test("marks count each line ending once", () => {
 test("titles say what is in the text", () => {
   assert.deepEqual(titles("# Uno\n\n```\n# no\n```\n\n## Dos `a` #").map((t) => [t.level, t.text]), [[1, "Uno"], [2, "Dos a"]]);
 });
+
+test("what goes under a line stays out of what is drawn whole", () => {
+  const slots = (text: string, line: number) => {
+    const el = { id: "slot" } as unknown as HTMLElement;
+    const state = EditorState.create({ doc: text, extensions: [markdown({ base: markdownLanguage })] });
+    ensureSyntaxTree(state, text.length, 1000);
+    const found: number[] = [];
+    draw(state, { ...PLAIN, below: [{ line, el }] }).all.between(0, text.length, (from, _, d) => { if ((d.spec.widget as { el?: unknown } | undefined)?.el === el) found.push(from); });
+    return found;
+  };
+  assert.deepEqual(slots("uno\ndos", 1), [3]);
+  assert.deepEqual(slots("uno\ndos", 9), []);
+  const table = "| a |\n|---|\n| b |\n| c |";
+  assert.deepEqual(slots(`${table}\n\nfin`, 3), [table.length]);
+});

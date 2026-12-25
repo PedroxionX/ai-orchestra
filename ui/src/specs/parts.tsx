@@ -1,6 +1,6 @@
 // The pieces that the three views share.
 import { EyeOff, FileCode, FileText, Plus, TriangleAlert } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { decode, isMarkdown } from "@/components/Markdown";
 import { core } from "@/lib/core";
@@ -17,6 +17,7 @@ import type { SpecDocument } from "@/types/SpecDocument";
 import type { SpecKit } from "@/types/SpecKit";
 import type { SpecsView } from "@/types/SpecsView";
 import type { When } from "@/types/When";
+import { CommentedText, type Comments, Waiting, type Where } from "./comments";
 import type { Choices } from "./prepare";
 import { type At, choiceKey, documentOf, isKnown, nameOfDocument, NOWHERE, specOf, spotsOf, STATES } from "./specs";
 
@@ -32,6 +33,7 @@ export interface ViewProps {
   onOpenFile: (path: string) => void;
   onNotice: (text: string) => void;
   choices: Choices;
+  comments: Comments;
   /** The ones of the notebook. */
   pieces: PieceView[];
   onNotebook: (made: PreparedStep) => void;
@@ -89,11 +91,12 @@ export function FillConstitution({ kit, choices, onAt }: { kit: SpecKit } & Pick
   return <Tip>{EMPTY_CONSTITUTION} <button type="button" className="doc-link" onClick={go}>Preparar ese paso</button></Tip>;
 }
 
-/** The text of a document. It is only read: nothing here can change it. */
-export function Reader({ open, view, at, onAt, onOpenFile, onNotice, choices }: { open: Open } & Omit<ViewProps, "project" | "spec">) {
+/** The text of a document. It is only read: nothing here can change it. What is said about it goes somewhere else. */
+export function Reader({ open, view, at, onAt, onOpenFile, onNotice, choices, comments, where, onEditor }: { open: Open; where: Where; onEditor?: (editor: MarkdownEditor | null) => void } & Omit<ViewProps, "project" | "spec">) {
   const { path, exact, file: { data, error } } = open;
   const spec = specOf(view, path);
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
+  const ready = useCallback((e: MarkdownEditor | null) => { setEditor(e); onEditor?.(e); }, [onEditor]);
   const text = data?.text ?? null;
   const spots = useMemo(() => (text === null ? [] : spotsOf(text, spec, path)), [text, spec, path]);
   // Going to a line is asked for with a new `at`, not each time the document changes.
@@ -109,11 +112,13 @@ export function Reader({ open, view, at, onAt, onOpenFile, onNotice, choices }: 
   const kit = view.kits.find((k) => k.constitution?.path === path);
   const constitution = kit?.constitution;
   const state = (constitution ?? spec?.documents.find((d) => d.path === path))?.state ?? "written";
+  const shown = { label: nameOfDocument(view, path), exact: exact || !isMarkdown(path), spots, onLink: follow };
   return (
     <div className="spec-reader">
       {state !== "written" && (kit && state === "template" ? <FillConstitution kit={kit} choices={choices} onAt={onAt} /> : <Tip>{TIPS[state]}</Tip>)}
       {error && state !== "unreadable" && <p className="text-soft" role="alert">{error}</p>}
-      {text !== null && <MarkdownText value={text} label={nameOfDocument(view, path)} exact={exact || !isMarkdown(path)} spots={spots} onLink={follow} onReady={setEditor} />}
+      {spec && <Waiting path={path} comments={comments} />}
+      {text !== null && (spec ? <CommentedText {...shown} path={path} text={text} comments={comments} where={where} editor={editor} onEditor={ready} /> : <MarkdownText {...shown} value={text} onReady={ready} />)}
     </div>
   );
 }

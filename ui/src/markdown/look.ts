@@ -22,6 +22,14 @@ export interface Spot {
   to: number;
   css: string;
   line?: boolean;
+  /** Next to its line, with the name of the thread that starts there. */
+  badge?: { text: string; wire: string };
+}
+
+/** Something of the page that goes under a line. The first line is 1. */
+export interface Below {
+  line: number;
+  el: HTMLElement;
 }
 
 export interface Look {
@@ -39,8 +47,9 @@ export interface Look {
   /** In a prompt, pieces are drawn by someone else. */
   pieces: boolean;
   spots: readonly Spot[];
+  below: readonly Below[];
 }
-export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false, spots: [] };
+export const PLAIN: Look = { exact: false, editable: false, focused: false, front: false, marks: [], side: null, bars: false, pieces: false, spots: [], below: [] };
 
 export const change = StateEffect.define<Partial<Look>>();
 
@@ -92,6 +101,31 @@ class Anchor extends WidgetType {
     return anchor(this.name);
   }
 }
+
+/** What it holds belongs to the page: here it only gets a place. */
+class Slot extends WidgetType {
+  readonly el: HTMLElement;
+  constructor(el: HTMLElement) {
+    super();
+    this.el = el;
+  }
+  override eq(o: Slot) {
+    return o.el === this.el;
+  }
+  override toDOM() {
+    return this.el;
+  }
+  override ignoreEvent() {
+    return true;
+  }
+}
+export function badgeOf({ text, wire }: NonNullable<Spot["badge"]>): HTMLElement {
+  const el = anchor(wire);
+  el.className = "md-badge";
+  el.textContent = text;
+  return el;
+}
+const badge = (b: NonNullable<Spot["badge"]>) => new Small(`badge ${b.text} ${b.wire}`, (_, el) => { el.append(badgeOf(b)); });
 
 /** What is not the same in the sign of an item: its color, and the ends of its threads. */
 interface Touched {
@@ -148,8 +182,19 @@ export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidde
   const finish = () => {
     // The text may have changed before its spots did.
     for (const s of look.spots.filter((s) => s.to <= doc.length)) {
-      if (s.line) ranges.push(Decoration.line({ class: s.css }).range(doc.lineAt(s.from).from));
-      else mark(s.from, s.to, s.css);
+      if (!s.line) mark(s.from, s.to, s.css);
+      // What is drawn whole says it itself.
+      else if (!whole.some((w) => s.from >= w.from && s.from < w.to)) {
+        const { from } = doc.lineAt(s.from);
+        ranges.push(Decoration.line({ class: s.css }).range(from));
+        if (s.badge) ranges.push(Decoration.widget({ widget: badge(s.badge), side: -1 }).range(from));
+      }
+    }
+    for (const [i, { line, el }] of look.below.entries()) {
+      if (line > doc.lines) continue;
+      const l = doc.line(line);
+      const at = whole.find((w) => l.from >= w.from && l.from < w.to)?.to ?? l.to;
+      ranges.push(Decoration.widget({ widget: new Slot(el), block: true, side: i + 1 }).range(at));
     }
     for (const [i, m] of look.marks.entries()) {
       if (!look.bars) mark(m.from, m.to, look.side === "before" ? "md-del" : "md-ins");
@@ -291,7 +336,8 @@ export function draw(state: EditorState, look: Look): Pick<Shown, "all" | "hidde
         if (unseen || line.from !== from) return false;
         whole.push({ from: line.from, to: end });
         const marks = look.marks.flatMap((m) => (m.from < end && m.to > line.from ? [{ from: m.from - line.from, to: m.to - line.from }] : []));
-        jumps.push(Decoration.replace({ block: true, widget: tableWidget(rowsOf(source), { editable: look.editable, marks, bars: look.bars, side: look.side, threads: threads(line.from, end) }) }).range(line.from, end));
+        const lit = look.spots.flatMap((s) => (s.line && s.from >= line.from && s.from < end ? [{ row: doc.lineAt(s.from).number - line.number, css: s.css, ...(s.badge ? { badge: s.badge } : {}) }] : []));
+        jumps.push(Decoration.replace({ block: true, widget: tableWidget(rowsOf(source), { editable: look.editable, lit, marks, bars: look.bars, side: look.side, threads: threads(line.from, end) }) }).range(line.from, end));
         return false;
       } else if (/^(HTML|Comment|ProcessingInstruction)/.test(name)) {
         mark(from, to, "md-html", "Se muestra tal cual: el agente también lo recibe");

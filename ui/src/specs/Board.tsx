@@ -1,16 +1,19 @@
 // A row for each spec and a column for each stage. What comes next is the gap to fill.
-import { ArrowLeft, ChevronRight, CircleCheckBig, CircleHelp, CornerDownRight, FileText, Landmark, ListChecks, Plus, Route } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheckBig, CircleHelp, CornerDownRight, FileText, Landmark, ListChecks, MessageSquareText, Plus, Route } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useWindowWidth } from "@/lib/hooks";
 import { plural, toneStyle } from "@/lib/look";
 import { when } from "@/lib/when";
+import type { MarkdownEditor } from "@/markdown/editor";
 import { headingsOf } from "@/markdown/headings";
 import { isMarkdown } from "@/components/Markdown";
 import type { Spec } from "@/types/Spec";
 import type { SpecKit } from "@/types/SpecKit";
 import type { SpecRole } from "@/types/SpecRole";
+import { Count, Homeless, Margin } from "./comments";
 import { Doubts, FillConstitution, Format, Guides, NoSpecs, Part, Progress, Reader, Shared, Tasks, useDocument, type ViewProps } from "./parts";
-import { PieceToggles, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
-import { type At, changedAt, documentOf, extras, goTo, kitOf, nameOfDocument, NOWHERE, ROLES, shelves, STAGES, STATES } from "./specs";
+import { FixHead, PieceToggles, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
+import { type At, changedAt, commentsOn, documentOf, extras, goes, goTo, kitOf, nameOfDocument, NOWHERE, ROLES, shelves, STAGES, STATES, toFix } from "./specs";
 
 const ABOUT = { spec: "Qué se quiere", plan: "Cómo se va a hacer", tasks: "En qué orden" };
 const ICONS = { spec: FileText, plan: Route, tasks: ListChecks };
@@ -26,8 +29,10 @@ export function Board(props: ViewProps) {
   const show = (folder: string | null) => {
     setOpen(folder);
     if (at.fresh !== undefined) onAt(NOWHERE);
+    else if (at.fix) onAt({ ...at, line: null, fix: false });
   };
-  const lane = (s: Spec) => <Lane key={s.folder} {...props} onAt={read} spec={s} open={open === s.folder && at.fresh === undefined} onOpen={(on) => show(on ? s.folder : null)} />;
+  const fix = toFix(at, props.comments.all, false);
+  const lane = (s: Spec) => <Lane key={s.folder} {...props} onAt={read} spec={s} open={open === s.folder && at.fresh === undefined && fix === null} onOpen={(on) => show(on ? s.folder : null)} />;
   const start = (k: SpecKit) => onAt({ ...NOWHERE, fresh: k.folder });
   const buttons = (k: SpecKit) => (
     <>
@@ -35,7 +40,15 @@ export function Board(props: ViewProps) {
       {k.constitution && <button type="button" className="btn plain small" onClick={() => onAt({ ...NOWHERE, doc: k.constitution?.path ?? null })}><Landmark className="size-4" />Constitución</button>}
     </>
   );
-  if (at.doc !== null) return <Reading {...props} doc={at.doc}>{spec && lane(spec)}</Reading>;
+  if (at.doc !== null) {
+    const kit = spec && kitOf(view, spec);
+    return (
+      <Reading {...props} doc={at.doc} onFix={() => { setOpen(null); onAt({ ...at, line: null, fix: fix === null }); }} fixing={fix !== null}>
+        {spec && lane(spec)}
+        {fix !== null && kit && <Tray key={fix} {...props} kit={kit} fix={fix} />}
+      </Reading>
+    );
+  }
   const [first] = view.kits;
   const several = view.kits.length > 1;
   return (
@@ -55,6 +68,7 @@ export function Board(props: ViewProps) {
           {k.loose.length > 0 && <><h3 className="spec-shelf">Documentos sueltos</h3><div className="spec-loose">{k.loose.map((p) => <Shared key={p} path={p} name={nameOfDocument(view, p)} current={false} onAt={onAt} />)}</div></>}
         </Fragment>
       ))}
+      <Homeless comments={props.comments} />
     </div>
   );
 }
@@ -77,7 +91,7 @@ function Lane({ open, onOpen, ...props }: ViewProps & { spec: Spec; open: boolea
       : role !== "tasks" ? [`Cambió ${when(doc.modified)}`, false] : s.tasks ? [`${s.tasks.done} de ${s.tasks.total}`, false] : ["Sin casillas", true];
     return (
       <button type="button" className="tile shape-hoja" style={toneStyle("azul")} aria-current={at.doc === doc.path || undefined} onClick={() => onAt({ spec: s.folder, doc: doc.path, line: null })}>
-        <span className="tile-head"><span className="tile-badge"><Icon /></span><span className="tile-name"><b>{name}</b><small className={warn ? "text-warning!" : ""}>{about}</small>{role === "tasks" && <Progress spec={s} />}</span></span>
+        <span className="tile-head"><span className="tile-badge"><Icon /></span><span className="tile-name"><b>{name}<Count of={props.comments} path={doc.path} /></b><small className={warn ? "text-warning!" : ""}>{about}</small>{role === "tasks" && <Progress spec={s} />}</span></span>
       </button>
     );
   };
@@ -101,8 +115,8 @@ function Lane({ open, onOpen, ...props }: ViewProps & { spec: Spec; open: boolea
 }
 
 /** Why it is that step, with which pieces and the text that comes out. */
-function Tray({ kit, spec, project, onAt, onOpenFile, ...rest }: Omit<ViewProps, "at"> & { kit: SpecKit }) {
-  const of = usePreparing({ ...rest, kit, spec });
+function Tray({ kit, spec, project, onAt, onOpenFile, fix = null, ...rest }: Omit<ViewProps, "at"> & { kit: SpecKit; fix?: string | null }) {
+  const of = usePreparing({ ...rest, kit, spec, fix });
   const tray = useRef<HTMLElement>(null);
   useEffect(() => {
     const it = tray.current;
@@ -110,17 +124,20 @@ function Tray({ kit, spec, project, onAt, onOpenFile, ...rest }: Omit<ViewProps,
     it?.scrollIntoView({ block: it.offsetHeight > innerHeight - 260 ? "start" : "nearest" });
   }, []);
   return (
-    <section ref={tray} className="sheet spec-tray" aria-label={spec ? `Siguiente paso de ${spec.name}` : "Nueva spec"}>
-      <div><StepHead of={of} onAt={onAt} />{spec && <><Doubts spec={spec} onAt={onAt} /><Tasks spec={spec} onAt={onAt} /></>}</div>
-      <div><Part title="Piezas"><PieceToggles of={of} /></Part>{spec && <Guides spec={spec} project={project} onOpenFile={onOpenFile} />}</div>
-      <div><StepText of={of} /><StepButtons of={of} /></div>
+    <section ref={tray} className="sheet spec-tray" aria-label={fix !== null ? "Corregir con tus comentarios" : spec ? `Siguiente paso de ${spec.name}` : "Nueva spec"}>
+      <div>{fix !== null ? <><FixHead of={of} /><StepButtons of={of} /></> : <StepHead of={of} onAt={onAt} />}{spec && fix === null && <><Doubts spec={spec} onAt={onAt} /><Tasks spec={spec} onAt={onAt} /></>}</div>
+      <div><Part title="Piezas"><PieceToggles of={of} /></Part>{spec && fix === null && <Guides spec={spec} project={project} onOpenFile={onOpenFile} />}</div>
+      <div><StepText of={of} />{fix === null && <StepButtons of={of} />}</div>
     </section>
   );
 }
 
-/** A document, with its row above. */
-function Reading({ children, doc, ...props }: ViewProps & { doc: string; children: ReactNode }) {
-  const { view, spec, project, onAt } = props;
+/** A document, with its row above. What was said about it goes at its side, if there is room. */
+function Reading({ children, doc, fixing, onFix, ...props }: ViewProps & { doc: string; fixing: boolean; onFix: () => void; children: ReactNode }) {
+  const { view, spec, project, onAt, comments } = props;
+  const [editor, setEditor] = useState<MarkdownEditor | null>(null);
+  const wide = useWindowWidth() > 1240;
+  const ready = commentsOn(comments.all, doc).filter(goes).length;
   const open = useDocument(doc, project);
   const text = open?.file.data?.text;
   const titles = useMemo(() => {
@@ -129,19 +146,25 @@ function Reading({ children, doc, ...props }: ViewProps & { doc: string; childre
   }, [text, doc]);
   const more = spec ? extras(spec) : [];
   if (!open) return null;
+  const aside = wide && spec !== null;
   return (
     <div className="spec-reading">
       <div className="spec-top">{children}</div>
-      <div className="spec-page">
+      <div className={`spec-page ${aside ? "noted" : ""}`}>
         <nav aria-label="Documentos">
           <button type="button" className="spec-link" onClick={() => onAt(NOWHERE)}><ArrowLeft aria-hidden />Todas las specs</button>
-          {more.length > 0 && <><h3>Más documentos</h3>{more.map((d) => <button type="button" key={d.path} aria-current={d.path === doc || undefined} onClick={() => onAt({ spec: spec?.folder ?? null, doc: d.path, line: null })}>{nameOfDocument(view, d.path)}</button>)}</>}
+          {more.length > 0 && <><h3>Más documentos</h3>{more.map((d) => <button type="button" key={d.path} aria-current={d.path === doc || undefined} onClick={() => onAt({ spec: spec?.folder ?? null, doc: d.path, line: null })}>{nameOfDocument(view, d.path)}<Count of={comments} path={d.path} /></button>)}</>}
           {titles.length > 1 && <><h3>En este documento</h3>{titles.map((h) => <button type="button" key={h.line} onClick={() => onAt({ spec: spec?.folder ?? null, doc, line: h.line })}>{h.text}</button>)}</>}
         </nav>
         <section className="sheet spec-sheet" aria-label={nameOfDocument(view, doc)}>
-          <header><code className="selectable">{doc}</code><Format open={open} /></header>
-          <div key={doc} className="spec-text"><Reader open={open} {...props} /></div>
+          <header><code className="selectable">{doc}</code>{!aside && ready > 0 && <button type="button" className="btn primary small" aria-expanded={fixing} title={fixing ? undefined : `Hacer el prompt con ${plural(ready, "comentario")}`} onClick={onFix}><MessageSquareText className="size-4" />{fixing ? "Cerrar el prompt" : `Hacer el prompt (${ready})`}</button>}<Format open={open} /></header>
+          <div key={doc} className="spec-text" data-clip><Reader open={open} {...props} where={aside ? "aside" : "below"} onEditor={setEditor} /></div>
         </section>
+        {aside && text !== undefined && (
+          <Margin path={doc} text={text} editor={editor} comments={comments}>
+            {ready > 0 && <button type="button" className="btn primary" aria-expanded={fixing} onClick={onFix}><MessageSquareText className="size-4" />{fixing ? "Cerrar el prompt" : `Hacer el prompt con ${plural(ready, "comentario")}`}</button>}
+          </Margin>
+        )}
       </div>
     </div>
   );

@@ -157,6 +157,30 @@ export class MarkdownEditor implements Target {
     this.goTo(doc.line(Math.min(Math.max(line, 1), doc.lines)).from, margin);
   }
 
+  /** The line that an element is in. In a table, each row is a line. `null` if it is something drawn whole. */
+  lineAt(over: Element): number | null {
+    const { view } = this;
+    const at = over.closest<HTMLElement>(".cm-line, .md-table");
+    if (!at) return null;
+    const { number } = view.state.doc.lineAt(view.posAtDOM(at));
+    if (at.matches(".cm-line")) return number;
+    // The line between the titles and the rows isn't drawn.
+    const row = over.closest("tr")?.rowIndex;
+    return row === undefined ? null : number + (row && row + 1);
+  }
+
+  /** Where the text of a line starts in the window, even if it is not drawn yet. */
+  topOf(number: number): number {
+    const { view } = this;
+    const { doc } = view.state;
+    const line = doc.line(Math.min(Math.max(number, 1), doc.lines));
+    const block = view.lineBlockAt(line.from);
+    const row = line.number - doc.lineAt(block.from).number;
+    const table = block.to > line.to || row ? [...view.contentDOM.querySelectorAll<HTMLElement>(".md-table")].find((t) => view.posAtDOM(t) === block.from) : undefined;
+    if (table) return table.querySelectorAll("tr")[row && row - 1]?.getBoundingClientRect().top ?? table.getBoundingClientRect().top;
+    return view.coordsAtPos(line.from, 1)?.top ?? view.documentTop + block.top;
+  }
+
   goTo(at: number, margin = 24) {
     this.view.dispatch({ effects: EditorView.scrollIntoView(at, { y: "start", yMargin: margin }) });
   }

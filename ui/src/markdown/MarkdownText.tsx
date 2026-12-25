@@ -3,10 +3,10 @@ import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { Stretch } from "@/types/Stretch";
 import { MarkdownEditor, type Target } from "./editor.ts";
 import { FormatBar } from "./FormatBar";
-import type { Mark, Spot } from "./look.ts";
+import type { Below, Mark, Spot } from "./look.ts";
 import { marksOf } from "./marks.ts";
 
-const NONE: readonly Spot[] = [];
+const NONE: readonly never[] = [];
 
 interface Props {
   value: string;
@@ -19,6 +19,8 @@ interface Props {
   bars?: boolean;
   /** What to look at. The same list while it is about the same places. */
   spots?: readonly Spot[];
+  /** What goes between its lines. The same list while it is the same. */
+  below?: readonly Below[];
   /** Somebody chose a link, with its address as it is written. */
   onLink?: (href: string) => void;
   placeholder?: string;
@@ -28,7 +30,7 @@ interface Props {
   onReady?: (editor: MarkdownEditor | null) => void;
 }
 
-export function MarkdownText({ value, label, editable = false, exact = false, marked, side, bars = false, spots = NONE, onLink, placeholder, autoFocus, onChange, onReady }: Props) {
+export function MarkdownText({ value, label, editable = false, exact = false, marked, side, bars = false, spots = NONE, below = NONE, onLink, placeholder, autoFocus, onChange, onReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<MarkdownEditor | null>(null);
   const latest = useRef({ onChange, onReady });
@@ -36,7 +38,7 @@ export function MarkdownText({ value, label, editable = false, exact = false, ma
   useLayoutEffect(() => {
     if (!host.current) return;
     const ed = new MarkdownEditor(host.current, {
-      text: value, label, look: { editable, exact, bars, side: side ?? null, spots }, ...(placeholder ? { placeholder } : {}),
+      text: value, label, look: { editable, exact, bars, side: side ?? null, spots, below }, ...(placeholder ? { placeholder } : {}),
       onChange: (...now) => latest.current.onChange?.(...now),
     });
     editor.current = ed;
@@ -50,7 +52,7 @@ export function MarkdownText({ value, label, editable = false, exact = false, ma
   }, [label]);
   useLayoutEffect(() => editor.current?.set(value), [value]);
   useLayoutEffect(() => editor.current?.show({ editable, exact, bars, side: side ?? null }), [editable, exact, bars, side]);
-  useLayoutEffect(() => editor.current?.show({ spots }), [spots]);
+  useLayoutEffect(() => editor.current?.show({ spots, below }), [spots, below]);
   useLayoutEffect(() => { if (editable && autoFocus) editor.current?.view.focus(); }, [editable, autoFocus]);
   useLayoutEffect(() => { if (marked) editor.current?.mark(marked.text, marked.marks); }, [marked]);
   const follow = (e: MouseEvent) => {

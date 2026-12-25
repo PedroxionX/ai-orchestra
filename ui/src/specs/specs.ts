@@ -1,5 +1,6 @@
 // What the views of the specs share. The rules are in the core: here it is only said in fewer words.
 import type { Spot } from "../markdown/look.ts";
+import type { Comment } from "../types/Comment.ts";
 import type { Spec } from "../types/Spec.ts";
 import type { SpecDocument } from "../types/SpecDocument.ts";
 import type { SpecKit } from "../types/SpecKit.ts";
@@ -9,6 +10,8 @@ import type { SpecStep } from "../types/SpecStep.ts";
 import type { SpecsView } from "../types/SpecsView.ts";
 
 export const ROLES: readonly [SpecRole, string][] = [["spec", "Spec"], ["plan", "Plan"], ["tasks", "Tareas"]];
+/** The same, in a sentence. */
+const THE: Record<SpecRole, string> = { spec: "la spec", plan: "el plan", tasks: "las tareas" };
 export const STAGES: Record<SpecStage, string> = { in_progress: "En curso", written: "Recién escritas", unclear: "Sin avance claro", finished: "Terminadas" };
 export const STATES = { written: "", template: "Es la plantilla, sin llenar", empty: "Está vacío", unreadable: "No se puede leer" };
 
@@ -20,6 +23,8 @@ export interface At {
   line: number | null;
   /** The folder of the kit where a new spec is being asked for. */
   fresh?: string;
+  /** Whether the document is being corrected with its comments, instead of what comes next. If nobody said it, each view decides. */
+  fix?: boolean;
 }
 export const NOWHERE: At = { spec: null, doc: null, line: null };
 
@@ -51,6 +56,12 @@ export function nameOfDocument(view: SpecsView, path: string): string {
   const role = spec?.documents.find((d) => d.path === path)?.role;
   if (role) return ROLES.find(([r]) => r === role)?.[1] ?? path;
   return spec ? path.slice(spec.folder.length + 1) : path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** «Corregir la spec», «Corregir research.md». */
+export function nameToFix(view: SpecsView, path: string): string {
+  const role = specOf(view, path)?.documents.find((d) => d.path === path)?.role;
+  return role ? THE[role] : nameOfDocument(view, path);
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -98,6 +109,32 @@ export function spotsOf(text: string, spec: Spec | null, path: string): Spot[] {
     spots.push({ from, to: after, css: "md-doubt" });
   }
   return spots;
+}
+
+export const linesOf = (text: string) => text.replace(/\r\n?/g, "\n").split("\n");
+
+/** The ones of a document, if it is there. */
+export const commentsOn = (all: readonly Comment[], path: string) => all.filter((c) => c.path === path && c.state !== "gone");
+
+/** Whether it goes in the prompt. */
+export const goes = (c: Comment) => c.state === "placed" || c.state === "kept";
+
+/** The ones that are at a line, only if this very text still says it there: both arrive on their own. */
+export const placedOn = (all: readonly Comment[], path: string, lines: readonly string[]) =>
+  commentsOn(all, path).flatMap((c) => (c.line !== null && lines[c.line - 1]?.trimEnd() === c.quote.trimEnd() ? [{ ...c, line: c.line }] : []));
+
+/** Where a line is now, for what is still being written: the closest one that says the same, or its place. */
+export function lineNow(lines: readonly string[], line: number, quote: string): number {
+  const same = lines.flatMap((l, n) => (l === quote ? [n + 1] : [])).sort((a, b) => Math.abs(a - line) - Math.abs(b - line));
+  return same[0] ?? Math.min(line, lines.length);
+}
+
+/** A line without its signs, to recognize it at a glance. */
+export const bare = (quote: string) => quote.trim().replace(/^(?:(?:#+|[-*+>]|\d+[.)])\s+)+(?:\[.\]\s+)?/, "").replace(/\*\*|`/g, "");
+
+/** Which document is being corrected, if one is. `first` is what happens when nobody has said it. */
+export function toFix(at: At, all: readonly Comment[], first: boolean): string | null {
+  return at.doc !== null && (at.fix ?? first) && commentsOn(all, at.doc).length ? at.doc : null;
 }
 
 /** What a person wants to ask an agent for. */
