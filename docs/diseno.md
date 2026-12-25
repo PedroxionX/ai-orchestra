@@ -462,7 +462,7 @@ pagina = '<!doctype html><img src="{{archivo}}">'
 
 ### Specs: seguir el trabajo hecho con Spec Kit
 
-Aprobado; el mockup está en la etiqueta `mockup-specs-aprobado`. Ya se pueden ver y preparar el siguiente paso. Comentar todavía no: ver **Partes**.
+Aprobado; el mockup está en la etiqueta `mockup-specs-aprobado`. Ya se pueden ver, preparar el siguiente paso y comentar. Lo que falta está en **Partes**.
 
 Una sección nueva, **Specs**, sale solo en los proyectos que usan [Spec Kit](https://github.com/github/spec-kit). Tiene tres vistas de lo mismo, con la barra de abajo: **Recorrido**, **Lista** y **Lado a lado**. Al cambiar de vista se conservan la spec, el documento y los comentarios. Todo sale de los archivos: la aplicación no ejecuta Spec Kit ni escribe en su carpeta.
 
@@ -525,11 +525,14 @@ Haz lo que pido y nada más.
 - Cómo se escribe el comando depende del agente: `/speckit-plan`, `/speckit.plan`, `$speckit-plan` o `/skill:speckit-plan`. Lo dice `.specify/integration.json`: qué agente es y, si Spec Kit lo anotó, con qué signo separa (`invoke_separator`). Si no se entiende, se escoge. La lista de agentes salió de Spec Kit 1.5.1.
 - Un prompt puede llevar `comando = "/speckit-implement"` en su encabezado. Es una sola palabra que empieza con un signo. Así se guarda y se ajusta en el Cuaderno, y `ai-orchestra build` da el mismo texto. Una versión anterior de la aplicación no lo abre: dice que no conoce esa línea.
 
-**Comentarios.** Se guardan en tu carpeta personal, en `comentarios/`, un archivo por proyecto. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
+**Comentarios.** Se comenta una línea de cualquier documento de una spec. Se guardan en tu carpeta personal, en `comentarios/`, un archivo por proyecto: nada se escribe en él. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
 
-- **Si el documento cambió**, se busca ese texto exacto. Si se movió, el comentario lo sigue; si hay varios iguales, va al más cercano.
+- **Si el documento cambió**, se busca ese texto exacto. Si se movió, el comentario lo sigue; si hay varios iguales, va al que está bajo el mismo título y, entre esos, al más cercano.
 - **Si ese texto ya no existe**, el comentario pasa a «Su línea cambió», con lo que decía antes. No entra al prompt hasta que lo confirmes o lo quites. Suele ser señal de que el agente ya lo corrigió.
-- **El prompt** cita la línea y tu comentario, y pide avisar si la corrección obliga a cambiar el plan o las tareas.
+- **Si el documento ya no está**, como al cambiar de rama, el comentario espera al final de la lista de specs. Si el documento vuelve, vuelve a su lugar.
+- **El prompt** corrige un solo documento. Cita cada línea con tu comentario y pide avisar, sin tocarlos, si la corrección obliga a cambiar los demás. No lleva comando de Spec Kit. Lleva las mismas piezas que escogiste para el siguiente paso.
+- **En las tres vistas** se comenta igual: con el botón que sale junto a la línea o, desde el teclado, con Enter. Cambia dónde se lee lo comentado: al margen en Recorrido, bajo su línea en Lista, y unido con un hilo a su lugar en el prompt en Lado a lado. En ventanas angostas, Recorrido los pone bajo su línea y Lado a lado quita los hilos.
+- **Uno a medias** se conserva al cambiar de vista o de documento, y la aplicación pregunta antes de cerrarse.
 
 **Qué guías recibe el agente.** Se toman las rutas que nombran el plan y las tareas, y con ellas la función que ya calcula las instrucciones de Claude Code. Por eso avisa si una guía no le va a llegar. Con las mismas rutas, Arquitectura dice qué specs cambian cada parte.
 
@@ -537,7 +540,7 @@ Haz lo que pido y nada más.
 
 | Parte | Nuevo | Se reutiliza |
 |---|---|---|
-| `core/` | `specs.rs`: reconocer, avance y paso. `specs/prepare.rs`: el texto de cada paso. `comments.rs`: comentarios | Escaneo, vigilancia, instrucciones, armado del prompt y bitácora |
+| `core/` | `specs.rs`: reconocer, avance y paso. `specs/prepare.rs`: el texto de cada paso. `specs/comments.rs`: comentarios y el texto para corregir | Escaneo, vigilancia, instrucciones, armado del prompt y bitácora |
 | `config/spec-kit.toml` | Rutas, nombres de documentos, marca de duda, señales de plantilla y cómo escribe los comandos cada agente | |
 | `requests/` | Pedir las specs, preparar un paso, comentarios y el ajuste | Leer un documento, armar la vista previa y crear un prompt |
 | `cli/` | `ai-orchestra specs` | `build` |
@@ -557,7 +560,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 
 1. **Ver** (hecha): reconocer las specs, `ai-orchestra specs`, Ajustes, las tres vistas con sus documentos y cómo llegar desde Proyecto. Los casos raros están en `examples/taller-ronda`, y una prueba comprueba que recorrer las specs no cambia ningún archivo.
 2. **Preparar el siguiente paso** (hecha): el comando en un prompt, las piezas, otro paso u otro agente, copiar y abrir en el Cuaderno. Lo escogido se conserva al cambiar de vista, mientras el proyecto está abierto.
-3. **Comentar:** los comentarios y su prompt.
+3. **Comentar** (hecha): los comentarios en las tres vistas y el prompt que los lleva, igual en la pantalla y en la terminal.
 4. **Llegar** desde el Cuaderno, la Bitácora y Arquitectura.
 
 **En teléfono** no se agrega nada en esta versión. Lista es la que mejor cabe; las columnas de Recorrido tendrían que volverse renglones.
@@ -573,7 +576,7 @@ Todas aceptan `--json`. Si dos specs tienen la misma clave, se escribe su carpet
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
 | `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
-| `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. |
+| `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
