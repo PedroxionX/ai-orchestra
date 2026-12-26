@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const I = (n, c = "") => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const tick = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
-const S = { view: "bitacora", scene: "bitacora", n: 14, dark: false, marks: {}, notes: {}, extra: "", copied: false, used: false, confirmed: {}, open: new Set(), raw: false, q: "", toast: "" };
+const S = { view: "entrega", scene: "problemas", n: 14, dark: false, marks: {}, notes: {}, extra: "", copied: false, used: false, confirmed: {}, drawer: "", pick: false, raw: false, q: "", toast: "" };
 
 /** De dónde sale cada renglón: la pieza del prompt, con su ícono, nombre y color de siempre. */
 const FROM = { limites: ["limites", "shield", "restricciones"], "terminado-cuando": ["terminado-cuando", "circle-check-big", "terminado-cuando"], pruebas: ["Pruebas del proyecto", "flask-conical", ""], nota: ["Nota del agente", "notebook-pen", ""] };
@@ -23,9 +23,10 @@ function stateOf(n) {
   return bad ? ["error", `${bad} por corregir`] : ["brand", "Por confirmar"];
 }
 
-const SECTIONS = [["Proyecto", "boxes"], ["Cuaderno", "book-open"], ["Arquitectura", "workflow"], ["Pruebas", "flask-conical"]];
+const SECTIONS = [["Proyecto", "boxes"], ["Cuaderno", "book-open"], ["Arquitectura", "workflow"], ["Pruebas", "flask-conical"], ["Entregas", "package"]];
 const same = (what) => `data-do="same" data-a="${what} queda igual que hoy."`;
-const topbar = () => `<header class="topbar"><div><button class="glass bar project" ${same("El menú del proyecto")}>${I("folder-open")}<b>central-reservas-mirador</b>${I("chevron-down")}</button></div>
-<nav class="glass bar" aria-label="Secciones">${SECTIONS.map(([s, icon]) => `<button class="nav" ${s === "Cuaderno" ? 'aria-current="page" data-do="log"' : same(s)}>${I(icon)}<span>${s}</span></button>`).join("")}</nav>
-<div class="glass bar"><button class="nav" ${same("Buscar")}>${I("search")}<span>Buscar</span> <kbd>Ctrl K</kbd></button><button class="nav tight" ${same("Problemas")} aria-label="Problemas">${I("check")}<span class="count">0</span></button><button class="nav tight" ${same("Propuestas")} aria-label="Propuestas">${I("inbox")}</button></div></header>`;
-const dock = () => `<div class="dock"><nav class="glass bar" aria-label="Vista"><button class="nav" ${same("Lienzo")}>${I("network")}Lienzo</button><button class="nav" ${same("Documento")}>${I("file-text")}Documento</button>${[["bitacora", "Bitácora", "notebook-pen"], ["entrega", "Entrega", "git-compare"]].map(([id, name, icon]) => `<button class="nav" data-do="view" data-a="${id}" ${S.view === id ? 'aria-current="page"' : ""}>${I(icon)}${name}</button>`).join("")}</nav></div>`;
+const waiting = () => Object.keys(ENTREGAS).filter((n) => !S.confirmed[n]).length;
+const topbar = () => { const now = S.view === "entrega" ? "Entregas" : "Cuaderno", go = { Entregas: "entrega", Cuaderno: "bitacora" }; return `<header class="topbar"><div><button class="glass bar project" ${same("El menú del proyecto")}>${I("folder-open")}<b>central-reservas-mirador</b>${I("chevron-down")}</button></div>
+<nav class="glass bar" aria-label="Secciones">${SECTIONS.map(([s, icon]) => `<button class="nav" aria-label="${s}" ${go[s] ? `data-do="view" data-a="${go[s]}"` : same(s)} ${s === now ? 'aria-current="page"' : ""}>${I(icon)}<span>${s}</span>${s === "Entregas" && s !== now && waiting() ? `<em class="count">${waiting()}</em>` : ""}</button>`).join("")}</nav>
+<div class="glass bar"><button class="nav tight" ${same("Buscar")} aria-label="Buscar">${I("search")}<kbd>Ctrl K</kbd></button><button class="nav tight" ${same("Problemas")} aria-label="Problemas">${I("check")}<span class="count">0</span></button><button class="nav tight" ${same("Propuestas")} aria-label="Propuestas">${I("inbox")}</button></div></header>`; };
+const dock = () => `<div class="dock"><nav class="glass bar" aria-label="Vista">${[["Lienzo", "network"], ["Documento", "file-text"]].map(([n, i]) => `<button class="nav" ${same(n)}>${I(i)}${n}</button>`).join("")}<button class="nav" aria-current="page" data-do="view" data-a="bitacora">${I("notebook-pen")}Bitácora</button></nav></div>`;
