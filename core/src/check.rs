@@ -6,7 +6,7 @@ use crate::detect::Rules;
 use crate::language::say;
 use crate::logbook::{self, LogField};
 use crate::model::{Error, Severity};
-use crate::notebook::showcase::{self, MockupProblem};
+use crate::notebook::showcase::{self, MockupProblem, MockupState};
 use crate::notebook::{Diagnostic, Notebooks, Origin, PromptState};
 use crate::paths;
 use crate::places::{self, DRAFTS, FOLDER, GUIDE, INDEX, MOCKUPS};
@@ -162,14 +162,14 @@ fn notebook(p: &Project, notebooks: &Notebooks, v: &mut Vec<Finding>) {
 fn mockups(p: &Project, notebooks: &Notebooks, apart: &[String], v: &mut Vec<Finding>) {
     let personal = notebooks.base(Origin::Personal).unwrap_or_default();
     let has_folder = p.root().join(FOLDER).is_dir();
-    for m in showcase::list(&personal, p).into_iter().filter(|m| !apart.contains(&m.project)) {
+    for m in showcase::list(&personal, p).into_iter().filter(|m| m.state != MockupState::Discarded && !apart.contains(&m.project)) {
         if m.problem == Some(MockupProblem::Missing) {
             v.push(warning(
                 &m.file,
                 say!("Aquí estaba el mockup «{}», y ya no hay nada.", "The mockup \"{}\" was here, and there is nothing now.", m.title),
                 say!(
-                    "Si se movió, entrégalo otra vez desde donde está. Si ya no sirve, una persona lo quita en Mockups.",
-                    "If it was moved, deliver it again from where it is. If it's no longer useful, a person takes it out in Mockups."
+                    "Si se movió, entrégalo otra vez desde donde está. Si ya no sirve, una persona lo descarta en Mockups.",
+                    "If it was moved, deliver it again from where it is. If it's no longer useful, a person discards it in Mockups."
                 ),
             ));
         } else if has_folder && !paths::inside(&m.file, MOCKUPS) {

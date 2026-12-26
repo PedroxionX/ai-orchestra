@@ -11,7 +11,7 @@ mod view;
 
 pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, PromptState, check_piece, preview};
 pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text, with_purpose};
-pub use proposals::{Accepted, Broken, NewProposal, Proposal, Tray};
+pub use proposals::{Accepted, Broken, NewProposal, Proposal, ProposalRef, Tray, Undo};
 pub use render::Values;
 pub use store::{Document, Kind, Notebooks, OfferedPiece, Origin, PromptDocument, SaveResult, Stored, Usage, UsedPrompt};
 pub use view::{NotebookView, PieceView, PromptView};

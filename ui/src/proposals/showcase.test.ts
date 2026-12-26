@@ -5,7 +5,7 @@ import { lit, wordsOf } from "../lib/words.ts";
 import { endingOf, foundBy, heard, lacks, matches, projectsOf, type Said } from "./showcase.ts";
 
 const mockup = (more: Partial<Mockup>): Mockup => ({
-  id: "menu", title: "El menú para construir", about: "Tres maneras de escoger piso.", options: ["A. El estante", "C. Por capas"], author: "", created_at: 0, state: "pending",
+  id: "menu", title: "El menú para construir", about: "Tres maneras de escoger piso.", options: ["A. El estante", "C. Por capas"], author: "", created_at: 0, state: "pending", approved: null, why: "", versions: [], prompt: "",
   project: "casa", file: "docs/mockups/menu/index.html", page: "docs/mockups/menu/index.html", problem: null, run: null, ...more,
 });
 
@@ -22,6 +22,21 @@ test("says what it was found by when the name doesn't show it", () => {
   assert.equal(foundBy(m, "piso"), "Tres maneras de escoger piso.");
   assert.equal(foundBy(m, "docs"), "Archivo: docs/mockups/menu/index.html");
   assert.equal(foundBy(m, "casa"), null);
+});
+
+test("finds by what a person said about it", () => {
+  const point = null;
+  const m = mockup({ why: "Muy cargado", versions: [{ id: "x", number: 1, created_at: 0, page: null, problem: null, notes: [{ text: "Botones más grandes", point, did: null }] }] });
+  assert.equal(foundBy(m, "botones"), "Comentario: Botones más grandes");
+  assert.equal(foundBy(m, "cargado"), "La descartaste: Muy cargado");
+  assert.ok(matches(m, "grandes menu"));
+});
+
+test("what was pointed at is only numbers and short texts", () => {
+  assert.deepEqual(heard({ mockup: "that", x: 140, y: -3, on: "a".repeat(90), path: "main > b" }), { mockup: "that", point: { x: 100, y: 0, on: "a".repeat(60), path: "main > b" } });
+  assert.equal(heard({ mockup: "that", x: "1", y: 2 }), null);
+  assert.deepEqual(heard({ mockup: "places", at: [[1, 2], null, ["a", 2], [Number.NaN, 1]] }), { mockup: "places", at: [[1, 2], null, null, null] });
+  assert.equal(heard({ mockup: "places", at: "all" }), null);
 });
 
 test("marks what was searched for, with its accents", () => {

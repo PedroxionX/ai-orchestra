@@ -4,7 +4,7 @@ import { core, useCore } from "./core";
 
 /** Where to go to see it, inside its project. */
 export interface Place {
-  at: "reading" | "index" | "notebook" | "specs" | "proposals";
+  at: "reading" | "index" | "notebook" | "specs" | "proposals" | "mockups";
   /** The file it is in, if it is in one. */
   path?: string;
 }

@@ -2,7 +2,10 @@
 
 mod common;
 
-use app_core::notebook::showcase::{Delivered, Mockup, MockupProblem, MockupState, NewMockup, deliver, list, rules, serve, set_state};
+use app_core::notebook::showcase::{
+    Delivered, Mockup, MockupNote, MockupPoint, MockupProblem, MockupReview, MockupState, NewMockup, deliver, list, rules, serve,
+    set_notes, set_review,
+};
 use app_core::notebook::{Library, Notebooks, Piece, Prompt};
 use app_core::{Pending, Project};
 use common::{contents, write_files};
@@ -46,7 +49,8 @@ impl Case {
         let notebooks = Notebooks::open(self.path("mine"), Some(project.root()));
         // What is added to it may live less than the test.
         let path: &'a Path = Box::leak(project.root().join(path).into_boxed_path());
-        let mut new = NewMockup { path, title: "", about: "", options: &[], with: &[], run: None, author: "Un  agente" };
+        let mut new =
+            NewMockup { path, title: "", about: "", options: &[], with: &[], run: None, author: "Un  agente", corrects: None, did: &[] };
         more(&mut new);
         deliver(&notebooks, &project, &new).map_err(|e| e.to_string())
     }
@@ -58,6 +62,15 @@ impl Case {
     fn list(&self, project: &str) -> Vec<Mockup> {
         list(&self.path("mine"), &Project::open(&self.path(project)).unwrap())
     }
+}
+
+fn decide(m: &Mockup, state: MockupState, approved: Option<u32>, why: &str) -> Result<(), String> {
+    set_review(&m.place, &MockupReview { state, approved, why: why.into() }).map_err(|e| e.to_string())
+}
+
+fn note(text: &str, on: Option<&str>) -> MockupNote {
+    let point = on.map(|on| MockupPoint { x: 50.0, y: 400.0, on: on.into(), path: "main > b".into() });
+    MockupNote { text: text.into(), point, did: Some("no lo dice la persona".into()) }
 }
 
 fn get(m: &Mockup, path: &str) -> Option<String> {
@@ -80,16 +93,142 @@ fn it_is_noted_down_without_touching_the_project() {
     assert_eq!(contents(&c.path("work")), before, "without a notebook, it goes to the personal tray");
 
     // How far its review is, and nothing else.
-    set_state(&m.place, MockupState::Reviewed).unwrap();
+    decide(m, MockupState::Reviewed, None, "").unwrap();
     assert_eq!(c.list("work/shop")[0].state, MockupState::Reviewed);
-    set_state(&m.place, MockupState::Removed).unwrap();
-    assert!(c.list("work/shop").is_empty());
+    decide(m, MockupState::Discarded, None, " Muy cargado ").unwrap();
+    let seen = &c.list("work/shop")[0];
+    assert_eq!((seen.state, seen.why.as_str()), (MockupState::Discarded, "Muy cargado"), "it stays, with its reason");
     assert_eq!(contents(&c.path("work")), before);
 
     // Another version of the same one takes its place, to be reviewed.
     let d = c.deliver_with("work/shop", "drafts/home/index.html", |n| n.title = "Otra").unwrap();
     let all = c.list("work/shop");
     assert!(d.again && all.len() == 1 && all[0].state == MockupState::Pending && all[0].title == "Otra");
+}
+
+#[test]
+fn each_correction_is_another_version_and_the_earlier_ones_stay() {
+    let c = Case::new();
+    let page = c.path("work/clinic/agenda/index.html");
+    let m = c.deliver_with("work/clinic", "agenda", |n| (n.title, n.about) = ("Agenda", "Del día")).unwrap().mockup;
+    let versions = || c.list("work/clinic").remove(0);
+    let shown = |n: u32| serve(&m.place.at(n), "agenda/index.html").map(|s| String::from_utf8(s.bytes).unwrap()).unwrap_or_default();
+    // Until someone says something, delivering it again is still the same version.
+    fs::write(&page, "<p>uno").unwrap();
+    c.deliver("work/clinic", "agenda");
+    assert_eq!((versions().versions.len(), shown(1).contains("<p>uno")), (1, true));
+
+    set_notes(&m.place, 1, vec![note(" Más grande ", Some(" Hoy  ")), note(" ", None), note("Otro\ncolor", None)]).unwrap();
+    let v = versions();
+    let notes = &v.versions[0].notes;
+    assert_eq!((notes.len(), notes[0].text.as_str(), notes[0].did.as_ref()), (2, "Más grande", None));
+    assert_eq!(notes[0].point.as_ref().map(|p| (p.x, p.y, p.on.as_str())), Some((50.0, 100.0, "Hoy")), "inside of the page");
+    for part in [
+        "Parte de la versión 1, que está en `agenda`",
+        "1. Más grande (Lo señalé en «Hoy».)\n2. Otro\n   color\n",
+        "ai-orchestra mockup agenda --corrects 1 --did \"1. …\" --did \"2. …\"\n",
+    ] {
+        assert!(v.prompt.contains(part), "{part}\n{}", v.prompt);
+    }
+    decide(&m, MockupState::Waiting, None, "").unwrap();
+    assert!(set_notes(&m.place, 1, vec![]).is_err(), "the agent already has them");
+
+    // The agent changes the same files.
+    fs::write(&page, "<p>dos").unwrap();
+    assert!(
+        shown(1).contains("<p>uno") && get(&m, "agenda/index.html").unwrap().contains("<p>uno"),
+        "what is seen doesn't change on its own"
+    );
+    let did = ["1. La agrandé".to_string(), "La cambié".into()];
+    let correct = |n: u32, did: &'static [String]| c.deliver_with("work/clinic", "agenda", |m| (m.corrects, m.did) = (Some(n), did));
+    let did: &'static [String] = Box::leak(Box::new(did));
+    let e = correct(1, &did[..1]).unwrap_err();
+    assert!(e.contains("Son 2, y dijiste 1") && e.contains("2. Otro color"), "{e}");
+    assert!(correct(2, did).unwrap_err().contains("es la 1, no la 2"));
+    let v = correct(1, did).unwrap().mockup;
+    assert_eq!((v.versions.len(), v.state, v.title.as_str(), v.about.as_str()), (2, MockupState::Pending, "Agenda", "Del día"));
+    assert_eq!(v.versions[0].notes.iter().map(|n| n.did.as_deref().unwrap()).collect::<Vec<_>>(), ["La agrandé", "La cambié"]);
+    assert!(v.versions[1].notes.is_empty() && shown(1).contains("<p>uno") && shown(2).contains("<p>dos") && shown(3).is_empty());
+
+    // Approving an earlier one leads the agent to it, and not to what is in its folder now.
+    assert!(decide(&m, MockupState::Approved, Some(3), "").is_err() && decide(&m, MockupState::Approved, None, "").is_err());
+    decide(&m, MockupState::Approved, Some(1), "").unwrap();
+    let v = versions();
+    assert!(
+        v.approved == Some(1) && v.prompt.contains("versión 1. Está en `.ai-orchestra/cuaderno/vitrina/agenda/1/agenda`"),
+        "{}",
+        v.prompt
+    );
+    // Once decided, delivering it is something else to look at.
+    let again = c.deliver("work/clinic", "agenda");
+    assert_eq!((again.versions.len(), again.state, again.approved), (3, MockupState::Pending, None));
+    // Its copies are still there without the files of the agent.
+    fs::remove_dir_all(c.path("work/clinic/agenda")).unwrap();
+    let v = versions();
+    assert_eq!((v.problem, v.versions[2].problem), (Some(MockupProblem::Missing), None));
+    assert!(shown(3).contains("<p>dos"));
+}
+
+#[test]
+fn a_copy_has_nothing_that_could_not_be_seen() {
+    let c = Case::new();
+    #[cfg(unix)]
+    for (to, name) in [("outside.txt", "out.txt"), ("work/shop/AGENTS.md", "in.md"), ("work/shop/drafts/home/a b.js", "same.js")] {
+        std::os::unix::fs::symlink(c.path(to), c.path("work/shop/drafts/home").join(name)).unwrap();
+    }
+    let m = c.deliver("work/shop", "drafts/home");
+    let copy = c.path("mine/vitrina/home/1");
+    let copy = if copy.exists() { copy } else { c.path("mine/vitrina/drafts-home/1") };
+    let names: Vec<String> = contents(&copy).into_keys().collect();
+    assert!(
+        names.iter().any(|n| n.ends_with("index.html"))
+            && !names.iter().any(|n| n.contains(".env") || n.ends_with("out.txt") || n.ends_with("in.md")),
+        "{names:?}"
+    );
+    // What a project brings can't make a copy of something else pass for one.
+    #[cfg(unix)]
+    {
+        fs::rename(&copy, copy.with_file_name("aside")).unwrap();
+        std::os::unix::fs::symlink(c.path("work/shop"), &copy).unwrap();
+        assert_eq!(serve(&m.place.at(1), "AGENTS.md"), None);
+        fs::write(c.path("work/shop/drafts/home/index.html"), "<p>ahora").unwrap();
+        assert!(get(&m, "drafts/home/index.html").unwrap().contains("ahora"), "the one of the agent");
+    }
+}
+
+#[test]
+fn one_from_before_there_were_versions_still_works() {
+    let c = Case::new();
+    let m = c.deliver("work/clinic", "agenda");
+    let note_file = c.path("work/clinic/.ai-orchestra/cuaderno/vitrina/agenda.toml");
+    fs::remove_dir_all(note_file.with_extension("")).unwrap();
+    for (state, expected) in
+        [("por_revisar", MockupState::Pending), ("revisado", MockupState::Reviewed), ("quitado", MockupState::Discarded)]
+    {
+        fs::write(
+            &note_file,
+            format!(
+                "formato = 1\narchivo = \"agenda/index.html\"\ncarpeta = \"agenda\"\ntitulo = \"A\"\ncreada = 5\nestado = \"{state}\"\n"
+            ),
+        )
+        .unwrap();
+        let v = c.list("work/clinic").remove(0);
+        assert_eq!(
+            (v.state, v.versions.len(), v.versions[0].created_at, v.versions[0].page.as_deref()),
+            (expected, 1, 5, Some("agenda/index.html"))
+        );
+    }
+    // Its copy is made before the agent changes it.
+    fs::write(&note_file, "formato = 1\narchivo = \"agenda/index.html\"\ncarpeta = \"agenda\"\n").unwrap();
+    set_notes(&m.place, 1, vec![note("x", None)]).unwrap();
+    decide(&m, MockupState::Waiting, None, "").unwrap();
+    fs::write(c.path("work/clinic/agenda/index.html"), "<p>otra").unwrap();
+    assert!(get(&m, "agenda/index.html").unwrap().contains("agenda"));
+    // And without a copy, an earlier one says so.
+    let v = c.deliver("work/clinic", "agenda");
+    fs::remove_dir_all(note_file.with_extension("").join("1")).unwrap();
+    assert_eq!(c.list("work/clinic")[0].versions[0].problem, Some(MockupProblem::NotKept));
+    assert_eq!(v.versions.len(), 2);
 }
 
 #[test]
@@ -190,7 +329,7 @@ fn from_the_folder_that_has_them_all_the_projects_are_seen() {
     let waiting = |folder: &str| Pending::of(&Project::open(&c.path(folder)).unwrap(), &c.path("mine")).mockups;
     assert_eq!((waiting("work"), waiting("work/shop"), waiting("work/clinic")), (2, 1, 1));
     let clinic = c.list("work").into_iter().find(|m| m.project == "clinic").unwrap();
-    set_state(&clinic.place, MockupState::Reviewed).unwrap();
+    decide(&clinic, MockupState::Reviewed, None, "").unwrap();
     assert_eq!((waiting("work"), waiting("work/clinic")), (1, 0), "only the ones to review");
     assert!(get(&clinic, "agenda/index.html").is_some() && get(&clinic, "drafts/home/index.html").is_none());
 }

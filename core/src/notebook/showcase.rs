@@ -1,5 +1,9 @@
-//! The showcase: the mockups that agents deliver. Each one stays where the agent made it; what is kept is where it is and
-//! how far its review is. What a mockup can reach is also decided here, for the window and for the browser.
+//! The showcase: the mockups that agents deliver. The agent works in its own folder; what is kept is where it is, a copy of each
+//! version, and what a person said about it. What a mockup can reach is also decided here, for the window and for the browser.
+
+mod review;
+
+pub use review::{MockupNote, MockupPoint, MockupReview, set_notes, set_review};
 
 use super::store::{Notebooks, Origin, only_here};
 use super::{FORMAT, name_from};
@@ -26,6 +30,8 @@ const OURS: &str = ".vitrina";
 const MAX_SIZE: u64 = 256 << 20;
 /// How many files are read when something is delivered, to tell what would be missing.
 const MAX_LOOKED: usize = 200;
+/// Beyond this a version isn't copied: it is only seen while it is the last one.
+const MAX_COPY: (u64, usize) = (64 << 20, 5000);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,14 +83,25 @@ fn media_of(file: &str) -> &'static str {
 #[serde(rename_all = "snake_case")]
 pub enum MockupState {
     Pending,
+    /// A person asked for changes, and the agent hasn't delivered them yet.
+    Waiting,
+    Approved,
+    /// From when they were only marked as seen.
     Reviewed,
-    /// It is not shown, and the agent's files stay where they are.
-    Removed,
+    /// It stays in the library with its reason, and the agent's files stay where they are.
+    Discarded,
 }
 
 /// The names people see in the files.
-const STATES: [(&str, MockupState); 3] =
-    [("por_revisar", MockupState::Pending), ("revisado", MockupState::Reviewed), ("quitado", MockupState::Removed)];
+const STATES: [(&str, MockupState); 6] = [
+    ("por_revisar", MockupState::Pending),
+    ("en_correccion", MockupState::Waiting),
+    ("aprobado", MockupState::Approved),
+    ("revisado", MockupState::Reviewed),
+    ("descartado", MockupState::Discarded),
+    // Only read: it was the name of the same thing.
+    ("quitado", MockupState::Discarded),
+];
 
 impl MockupState {
     fn written(self) -> String {
@@ -109,6 +126,9 @@ pub struct NewMockup<'a> {
     /// What a person runs to see it outside.
     pub run: Option<&'a str>,
     pub author: &'a str,
+    /// The version that a person asked to correct, and what was done about each point.
+    pub corrects: Option<u32>,
+    pub did: &'a [String],
 }
 
 /// How it is written. Paths go from the root of its project.
@@ -141,9 +161,44 @@ struct Delivery {
     created: u64,
     #[serde(rename = "estado", default)]
     state: String,
+    #[serde(rename = "aprobada", default, skip_serializing_if = "Option::is_none")]
+    approved: Option<u32>,
+    #[serde(rename = "por_que", default, skip_serializing_if = "Option::is_none")]
+    why: Option<String>,
+    /// From the first one to this one. Always one at least, once it is read.
+    #[serde(rename = "versiones", default, skip_serializing_if = "Vec::is_empty")]
+    versions: Vec<Version>,
 }
 
 impl Delivery {
+    fn last(&self) -> &Version {
+        self.versions.last().expect("there is always one")
+    }
+
+    fn last_mut(&mut self) -> &mut Version {
+        self.versions.last_mut().expect("there is always one")
+    }
+}
+
+/// What was delivered each time.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Version {
+    #[serde(rename = "creada", default)]
+    created: u64,
+    #[serde(rename = "archivo")]
+    file: String,
+    #[serde(rename = "carpeta", default, skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
+    #[serde(rename = "ademas", default, skip_serializing_if = "Vec::is_empty")]
+    with: Vec<String>,
+    /// Its files are also next to the note, as they were.
+    #[serde(rename = "copia", default)]
+    copied: bool,
+    #[serde(rename = "comentarios", default, skip_serializing_if = "Vec::is_empty")]
+    notes: Vec<review::Note>,
+}
+
+impl Version {
     /// Does this file of the project belong to the mockup?
     fn has(&self, path: &str) -> bool {
         path == self.file
@@ -157,16 +212,46 @@ impl Delivery {
 pub struct Place {
     file: PathBuf,
     root: PathBuf,
+    /// Which version is meant. Without one, the last.
+    version: Option<u32>,
 }
 
 impl Place {
     /// Tells it apart from any other in this computer.
     pub fn key(&self) -> String {
-        self.file.display().to_string()
+        format!("{} {}", self.version.unwrap_or_default(), self.file.display())
+    }
+
+    /// One of its versions, from 1.
+    pub fn at(&self, version: u32) -> Place {
+        Place { version: Some(version), ..self.clone() }
     }
 
     fn read(&self) -> Option<Delivery> {
-        toml::from_str(&read_text(&self.file).filter(|_| !self.file.is_symlink())?.text).ok()
+        let mut d: Delivery = toml::from_str(&read_text(&self.file).filter(|_| !self.file.is_symlink())?.text).ok()?;
+        if d.versions.is_empty() {
+            let (created, file, folder, with) = (d.created, d.file.clone(), d.folder.clone(), d.with.clone());
+            d.versions.push(Version { created, file, folder, with, copied: false, notes: vec![] });
+        }
+        Some(d)
+    }
+
+    /// Where the copy of a version is, as if it were the root of the project.
+    fn copy(&self, version: usize) -> PathBuf {
+        self.file.with_extension("").join(version.to_string())
+    }
+
+    /// Where the files of a version are now. A copy is never a shortcut to somewhere else.
+    fn base(&self, d: &Delivery, version: usize) -> Option<PathBuf> {
+        let v = d.versions.get(version.checked_sub(1)?)?;
+        let copy = self.copy(version);
+        if v.copied
+            && let (Ok(real), Ok(tray)) = (copy.canonicalize(), self.file.parent()?.canonicalize())
+            && real == tray.join(self.file.file_stem()?).join(version.to_string())
+        {
+            return Some(real);
+        }
+        (version == d.versions.len()).then(|| self.root.clone())
     }
 }
 
@@ -179,6 +264,8 @@ pub enum MockupProblem {
     UnknownKind,
     /// The file is no longer there.
     Missing,
+    /// An earlier version of which there is no copy.
+    NotKept,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -194,6 +281,14 @@ pub struct Mockup {
     /// Milliseconds since 1970.
     pub created_at: u64,
     pub state: MockupState,
+    /// Which version was approved.
+    pub approved: Option<u32>,
+    /// Why it was discarded.
+    pub why: String,
+    /// From the first one to the last.
+    pub versions: Vec<MockupVersion>,
+    /// What a person copies for their agent: what to correct or, once approved, what to build.
+    pub prompt: String,
     /// The name of its project or, if it is inside the open one, where it is.
     pub project: String,
     /// From the root of its project.
@@ -202,6 +297,20 @@ pub struct Mockup {
     pub page: Option<String>,
     pub problem: Option<MockupProblem>,
     pub run: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct MockupVersion {
+    /// Each one has its own address.
+    pub id: String,
+    pub number: u32,
+    /// Milliseconds since 1970.
+    pub created_at: u64,
+    pub page: Option<String>,
+    pub problem: Option<MockupProblem>,
+    /// What a person asked to change in it and, once there is another, what the agent did.
+    pub notes: Vec<MockupNote>,
 }
 
 /// What was delivered, and what will not look right if it stays like that.
@@ -214,7 +323,8 @@ pub struct Delivered {
     pub belongs: Option<String>,
 }
 
-/// Leaves a note of where a mockup is. Nothing is copied nor changed. If it was already there, it is to be reviewed again.
+/// Leaves a note of where a mockup is, and a copy of how it is now. What the agent made isn't changed. Delivering it again is a
+/// new version if a person already said something about it; if not, the agent was still getting it ready.
 pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Result<Delivered, Error> {
     let root = project.root();
     let path = inside(project, new.path)?;
@@ -258,17 +368,20 @@ pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Res
             "AI Orchestra can't show `{file}`, only {known}. Deliver a page that shows it, or say how to see it outside with `--run \"command\"`."
         )));
     }
-    let title = Some(line(new.title)).filter(|t| !t.is_empty()).or_else(|| title_of(&root.join(&file)));
     let name = folder.clone().unwrap_or_else(|| file.rsplit_once('.').map_or(file.as_str(), |(n, _)| n).into());
+    let created = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     let mut delivery = Delivery {
         format: FORMAT,
-        title: title.unwrap_or_else(|| paths::name(&name).into()),
+        title: line(new.title),
         about: line(new.about),
         options: new.options.iter().map(|o| line(o)).filter(|o| !o.is_empty()).collect(),
         run,
         author: line(new.author),
-        created: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+        created,
         state: MockupState::Pending.written(),
+        approved: None,
+        why: None,
+        versions: vec![],
         project: None,
         with,
         folder,
@@ -282,10 +395,27 @@ pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Res
     let all = everywhere(&personal, project);
     let before = all.iter().find(|p| mine(p)).or_else(|| all.iter().find(|p| moved(p))).cloned();
     let again = before.is_some();
+    match before.as_ref().and_then(Place::read) {
+        Some(earlier) => follow(root, &mut delivery, earlier, new)?,
+        None if new.corrects.is_some() => {
+            return Err(Error::Proposal(say!(
+                "Ese mockup no se ha entregado desde «{name}», así que no hay versión que corregir. Entrégalo desde la carpeta de la que partiste.",
+                "That mockup hasn't been delivered from `{name}`, so there is no version to correct. Deliver it from the folder that you started from."
+            )));
+        }
+        None => {}
+    }
+    if delivery.title.is_empty() {
+        delivery.title = title_of(&root.join(&delivery.file)).unwrap_or_else(|| paths::name(&name).into());
+    }
     let place = match before {
         Some(p) => p,
         None => free_place(notebooks, root, &personal, &name_from(&name))?,
     };
+    let (file, folder, with) = (delivery.file.clone(), delivery.folder.clone(), delivery.with.clone());
+    let mut version = Version { created, file, folder, with, copied: false, notes: vec![] };
+    version.copied = keep_copy(&place, delivery.versions.len() + 1, &version);
+    delivery.versions.push(version);
     delivery.project = place.file.starts_with(&personal).then(|| root.display().to_string());
     write(&place, &delivery)?;
     let notes = look(project, &delivery);
@@ -294,13 +424,107 @@ pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Res
     Ok(Delivered { mockup: view(project, place, delivery), again, notes, belongs })
 }
 
+/// What it takes from the one that was already there. What the agent doesn't say again stays as it was.
+fn follow(root: &Path, now: &mut Delivery, mut earlier: Delivery, new: &NewMockup) -> Result<(), Error> {
+    let last = earlier.versions.len() as u32;
+    if let Some(n) = new.corrects.filter(|n| *n != last) {
+        return Err(Error::Proposal(say!(
+            "La última versión de «{}» es la {last}, no la {n}. Parte de esa.",
+            "The last version of \"{}\" is {last}, not {n}. Start from that one.",
+            earlier.title
+        )));
+    }
+    if new.corrects.is_some() {
+        review::answer(earlier.last_mut(), new.did)?;
+    }
+    let untouched = MockupState::read(&earlier.state) == MockupState::Pending && earlier.last().notes.is_empty();
+    if new.corrects.is_none() && untouched {
+        earlier.versions.pop();
+    }
+    now.versions = earlier.versions;
+    for (now, before) in [(&mut now.title, earlier.title), (&mut now.about, earlier.about), (&mut now.author, earlier.author)] {
+        if now.is_empty() {
+            *now = before;
+        }
+    }
+    if now.options.is_empty() {
+        now.options = earlier.options;
+    }
+    if now.with.is_empty() {
+        now.with = earlier.with.into_iter().filter(|w| root.join(w).is_file()).collect();
+    }
+    now.run = now.run.take().or(earlier.run);
+    Ok(())
+}
+
+/// Leaves the files of a version next to its note, as they are now. `false` if it couldn't: then it is only seen while it is the
+/// last one, from where the agent has it.
+fn keep_copy(place: &Place, number: usize, v: &Version) -> bool {
+    let to = place.copy(number);
+    let Some(own) = to.parent() else { return false };
+    // Never through a shortcut.
+    if own.is_symlink() || to.is_symlink() {
+        return false;
+    }
+    let fresh = own.join(format!("{number}.nueva"));
+    let clean = |folder: &Path| if folder.is_dir() && !folder.is_symlink() { fs::remove_dir_all(folder).is_ok() } else { !folder.exists() };
+    let done = clean(&fresh) && copy_files(place, v, &fresh).is_some() && clean(&to) && fs::rename(&fresh, &to).is_ok();
+    if !done {
+        clean(&fresh);
+    }
+    done
+}
+
+fn copy_files(place: &Place, v: &Version, to: &Path) -> Option<()> {
+    let config = config_of(&place.root);
+    let mut files = BTreeSet::from([v.file.clone()]);
+    files.extend(v.with.iter().cloned());
+    if let Some(folder) = &v.folder {
+        for e in ignore::WalkBuilder::new(place.root.join(folder)).standard_filters(false).build().flatten() {
+            if e.file_type().is_some_and(|t| !t.is_dir()) {
+                files.insert(with_slashes(e.path().strip_prefix(&place.root).ok()?));
+            }
+            if files.len() > MAX_COPY.1 {
+                return None;
+            }
+        }
+    }
+    let mut left = MAX_COPY.0;
+    for path in files {
+        // The same that could be seen, and nothing else.
+        let Some(real) = reach(&place.root, &config, v, &path) else { continue };
+        left = left.checked_sub(fs::metadata(&real).ok()?.len())?;
+        let copy = to.join(&path);
+        fs::create_dir_all(copy.parent()?).ok()?;
+        fs::write(&copy, fs::read(&real).ok()?).ok()?;
+    }
+    to.join(&v.file).is_file().then_some(())
+}
+
+/// Where a file of a version really is, only if it belongs to it.
+fn reach(base: &Path, config: &Config, v: &Version, path: &str) -> Option<PathBuf> {
+    // The way there can't be a shortcut to something else either.
+    let real = base.join(path).canonicalize().ok()?;
+    let inside = with_slashes(real.strip_prefix(base).ok()?);
+    let allowed = |p: &str| v.has(p) && !config.is_secret(p) && !p.split('/').any(|part| part == ".git");
+    (allowed(path) && allowed(&inside) && real.is_file()).then_some(real)
+}
+
+/// Where an agent finds a version: where it works or, if it is an earlier one or that is gone, its copy.
+fn folder_of(place: &Place, d: &Delivery, version: usize) -> String {
+    let v = &d.versions[version - 1];
+    let path = v.folder.as_deref().unwrap_or(&v.file);
+    let there = version == d.versions.len() && place.root.join(&v.file).is_file();
+    let copy = place.copy(version).join(path);
+    if there || !v.copied {
+        return path.into();
+    }
+    copy.strip_prefix(&place.root).map_or_else(|_| copy.display().to_string(), with_slashes)
+}
+
 /// The ones of this project and of any other inside its folder. The most recent goes first.
 pub fn list(personal: &Path, project: &Project) -> Vec<Mockup> {
-    let mut list: Vec<Mockup> = everywhere(personal, project)
-        .into_iter()
-        .filter_map(|p| p.read().map(|d| view(project, p, d)))
-        .filter(|m| m.state != MockupState::Removed)
-        .collect();
+    let mut list: Vec<Mockup> = everywhere(personal, project).into_iter().filter_map(|p| p.read().map(|d| view(project, p, d))).collect();
     list.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.id.cmp(&b.id)));
     list
 }
@@ -309,14 +533,6 @@ pub fn list(personal: &Path, project: &Project) -> Vec<Mockup> {
 pub fn waiting(personal: &Path, project: &Project) -> usize {
     let pending = |d: Delivery| MockupState::read(&d.state) == MockupState::Pending;
     everywhere(personal, project).iter().filter(|p| p.read().is_some_and(pending)).count()
-}
-
-/// Only says how far its review is: the agent's files are never touched.
-pub fn set_state(place: &Place, state: MockupState) -> Result<(), Error> {
-    let delivery = place.read().ok_or_else(|| {
-        Error::Proposal(say!("Ese mockup ya no está. Vuelve a abrir Mockups.", "That mockup is no longer there. Open Mockups again."))
-    })?;
-    write(place, &Delivery { state: state.written(), ..delivery })
 }
 
 /// Where mockups are noted down, from the project's root, to know when a new one arrives.
@@ -337,26 +553,22 @@ pub struct Served {
 /// Only what was delivered exists. `path` is as it comes in an address, from the root of the project.
 pub fn serve(place: &Place, path: &str) -> Option<Served> {
     let delivery = place.read()?;
+    let number = place.version.map_or(delivery.versions.len(), |n| n as usize);
+    let version = delivery.versions.get(number.checked_sub(1)?)?;
     let path = percent_decode(path);
     let text = |bytes: String, media: &str| Some(Served { bytes: bytes.into_bytes(), media: format!("{media}; charset=utf-8") });
     if let Some(ours) = path.strip_prefix(OURS).and_then(|p| p.strip_prefix('/')) {
-        return match (ours, kind_of(&delivery.file).and_then(|k| k.page.as_ref())) {
+        return match (ours, kind_of(&version.file).and_then(|k| k.page.as_ref())) {
             ("helper.js", _) => text(HELPER.into(), "text/javascript"),
             ("page.html", Some(page)) => {
-                text(with_helper(&page.replace("{{archivo}}", &format!("../{}", percent_encode(&delivery.file))), 1), "text/html")
+                text(with_helper(&page.replace("{{archivo}}", &format!("../{}", percent_encode(&version.file))), 1), "text/html")
             }
             _ => None,
         };
     }
     let path = if path.ends_with('/') { format!("{path}index.html") } else { path };
     let path = paths::join("", &path)?;
-    // The way there can't be a shortcut to something else either.
-    let real = place.root.join(&path).canonicalize().ok()?;
-    let inside = with_slashes(real.strip_prefix(&place.root).ok()?);
-    let config = config_of(&place.root);
-    if ![&path, &inside].iter().all(|p| delivery.has(p) && !config.is_secret(p) && !p.split('/').any(|part| part == ".git")) {
-        return None;
-    }
+    let real = reach(&place.base(&delivery, number)?, &config_of(&place.root), version, &path)?;
     let mut bytes = vec![];
     let file = fs::File::open(&real).ok().filter(|f| f.metadata().is_ok_and(|m| m.is_file() && m.len() <= MAX_SIZE))?;
     file.take(MAX_SIZE).read_to_end(&mut bytes).ok()?;
@@ -402,18 +614,22 @@ pub fn rules(base: &str) -> Rules {
 }
 
 fn view(project: &Project, place: Place, d: Delivery) -> Mockup {
-    let there = place.root.join(&d.file).is_file();
-    let kind = kind_of(&d.file);
-    let problem = match (there, kind) {
-        (false, _) => Some(MockupProblem::Missing),
-        (true, None) => Some(MockupProblem::UnknownKind),
-        (true, Some(_)) => None,
+    let (page, problem) = page_of(Some(&place.root), &d.file);
+    let id = place.file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let version = |(i, v): (usize, &Version)| {
+        let (page, problem) = page_of(place.base(&d, i + 1).as_deref(), &v.file);
+        let notes = v.notes.iter().map(review::Note::view).collect();
+        MockupVersion { id: format!("{id}/{}", i + 1), number: i as u32 + 1, created_at: v.created, page, problem, notes }
     };
-    let page =
-        kind.filter(|_| problem.is_none()).map(|k| if k.page.is_some() { format!("{OURS}/page.html") } else { percent_encode(&d.file) });
+    let versions = d.versions.iter().enumerate().map(version).collect();
+    let prompt = review::prompt(&place, &d);
     let within = place.root.strip_prefix(project.root()).map(with_slashes).unwrap_or_default();
     Mockup {
-        id: place.file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        id,
+        versions,
+        prompt,
+        approved: d.approved,
+        why: d.why.unwrap_or_default(),
         project: if within.is_empty() { project.name() } else { within },
         state: MockupState::read(&d.state),
         title: d.title,
@@ -426,6 +642,16 @@ fn view(project: &Project, place: Place, d: Delivery) -> Mockup {
         page,
         problem,
         place,
+    }
+}
+
+/// What to open of a file, or why there is nothing. `base` is where its files are, if there are any.
+fn page_of(base: Option<&Path>, file: &str) -> (Option<String>, Option<MockupProblem>) {
+    match (base.map(|b| b.join(file).is_file()), kind_of(file)) {
+        (None, _) => (None, Some(MockupProblem::NotKept)),
+        (Some(false), _) => (None, Some(MockupProblem::Missing)),
+        (Some(true), None) => (None, Some(MockupProblem::UnknownKind)),
+        (Some(true), Some(k)) => (Some(if k.page.is_some() { format!("{OURS}/page.html") } else { percent_encode(file) }), None),
     }
 }
 
@@ -461,10 +687,10 @@ fn everywhere(personal: &Path, project: &Project) -> Vec<Place> {
     let mut list = vec![];
     for root in roots(project) {
         let files = tray_of(&root).map(|t| deliveries(&t)).unwrap_or_default();
-        list.extend(files.into_iter().map(|file| Place { file, root: root.clone() }));
+        list.extend(files.into_iter().map(|file| Place { file, root: root.clone(), version: None }));
     }
     for file in deliveries(&personal.join(TRAY)) {
-        let place = Place { file, root: PathBuf::new() };
+        let place = Place { file, root: PathBuf::new(), version: None };
         let Some(root) = place.read().and_then(|d| d.project).map(PathBuf::from) else { continue };
         // Where it really is: it could have become a shortcut to another place.
         if root.starts_with(project.root()) && root.canonicalize().is_ok_and(|r| r == root) {
@@ -489,7 +715,7 @@ fn free_place(notebooks: &Notebooks, root: &Path, personal: &Path, name: &str) -
     for name in names {
         let file = folder.join(format!("{name}.toml"));
         match fs::File::create_new(&file) {
-            Ok(_) => return Ok(Place { file, root: root.into() }),
+            Ok(_) => return Ok(Place { file, root: root.into(), version: None }),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             Err(e) => return Err(save_error(e)),
         }
@@ -724,7 +950,7 @@ fn missing(root: &Path, d: &Delivery, page: &str, address: &str) -> Option<Strin
     if !root.join(&path).exists() {
         return Some(say!("`{page}` pide `{address}`, que no existe.", "`{page}` asks for `{address}`, which doesn't exist."));
     }
-    (!d.has(&path)).then(|| {
+    (!d.last().has(&path)).then(|| {
         say!(
             "`{page}` pide `{address}`, que no se entregó. Agrega `--with {path}`.",
             "`{page}` asks for `{address}`, which wasn't delivered. Add `--with {path}`."

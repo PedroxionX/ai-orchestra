@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { unified, units } from "./unified.ts";
+import { linesOf, unified, units } from "./unified.ts";
 
 test("what would make no sense cut in half stays together", () => {
   assert.deepEqual(units("+++\na = 1\n+++\n# T\n\n```pieza x\n\nb = 2\n```\n| a |\n| - |\nfin\n"), ["+++\na = 1\n+++", "# T", "", "```pieza x\n\nb = 2\n```", "| a |\n| - |", "fin"]);
@@ -26,4 +26,9 @@ test("both versions can be rebuilt from it", () => {
     const of = (skip: string) => unified(a, b).filter((g) => g.kind !== skip).flatMap((g) => g.units).join("\n");
     assert.deepEqual([of("add"), of("del")], [a, b]);
   }
+});
+
+test("counts the lines of what is kept whole, one by one", () => {
+  assert.deepEqual(linesOf(unified("uno\n```\na\n```\n", "uno\n```\nb\nc\n```\ndos\n")), { add: 5, del: 3 });
+  assert.deepEqual(linesOf(unified("igual\n", "igual\n")), { add: 0, del: 0 });
 });

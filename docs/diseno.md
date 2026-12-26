@@ -351,7 +351,7 @@ La misma estructura en los dos cuadernos:
 piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
-vitrina/      dónde está cada mockup entregado y si ya se revisó
+vitrina/      dónde está cada mockup entregado, una copia de cada versión y tus comentarios
 usados/       el texto exacto que se copió, con fecha; no se modifica ni sale de tu computadora
 ```
 
@@ -410,6 +410,9 @@ huella = "…"
 - **Huella:** es la del archivo cuando se propuso. Si lo cambiaste después, no se puede aceptar. Al corregirla en la pantalla, viendo tu versión actual, pasa a ser un cambio sobre esa.
 - **Lo que se rompería:** al cambiar una pieza se vuelven a armar los prompts y piezas que están a la vista, y se avisa cuáles dejarían de funcionar. No impide aceptar. Los prompts de otros proyectos no se revisan.
 - **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial. Solo se escribe lo que estaba en pantalla.
+- **Varias para el mismo archivo** son una sola decisión: se escoge cuál, y al aceptarla se rechazan las demás.
+- **Deshacer:** la última decisión se puede deshacer mientras el programa siga abierto y el archivo no haya cambiado. Vuelven el archivo y las propuestas, como estaban.
+- **La pantalla** es una sola hoja con lo que cambia; lo que sigue igual sale doblado. Rechazar, Editar y Aceptar no se mueven de lugar. Con ↑ y ↓ se pasa de una a otra.
 - **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
 - **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. `init` la copia de `config/CUADERNO.md`, y una prueba comprueba sus ejemplos y que la de este repositorio sea igual.
 
@@ -423,9 +426,18 @@ Ajustes tiene una lista con todas: cada una se prende, se apaga y se mueve de lu
 - **Una versión nueva** con otra sección la pone al final, prendida. Lo que ya estaba apagado en una versión anterior sigue apagado.
 - En el teléfono no cambia nada.
 
-### Vitrina: ver mockups
+### Biblioteca de mockups
 
-En la sección Mockups se ven los que entregan los agentes. Antes estaban en Propuestas, junto a los textos; en el teléfono siguen ahí. Cada uno se abre tal como lo hizo el agente, con su propio estilo; AI Orchestra solo pone el marco. La lógica está en `core/src/notebook/showcase.rs`.
+En la sección Mockups se ven los que entregan los agentes. Antes estaban en Propuestas, junto a los textos; en el teléfono siguen ahí. El mockup aprobado está en la etiqueta `mockup-biblioteca-aprobado`. Cada uno se abre tal como lo hizo el agente, con su propio estilo; AI Orchestra solo pone el marco. La lógica está en `core/src/notebook/showcase.rs` y `showcase/review.rs`; la pantalla, en `ui/src/proposals/`.
+
+**De la idea a construirlo.** Cada mockup está en un estante según en qué va:
+
+1. **Por revisar.** La persona escribe comentarios y, si quiere, señala un punto de la página. Con ellos se arma el prompt de corrección.
+2. **En corrección.** Al copiar ese prompt. Los comentarios ya no cambian: son los que tiene el agente.
+3. **Por revisar** otra vez, cuando el agente entrega la versión siguiente. Dice qué hizo con cada punto.
+4. **Aprobado,** con el prompt para construir esa versión, o **Descartado,** con una razón opcional. Los dos se pueden recuperar.
+
+Las versiones salen en una línea de tiempo: se recorren arrastrando, con sus flechas o con ← y →, y cada una se compara con la anterior.
 
 **La marca.** Una pieza dice que su resultado se ve ahí con una línea en su encabezado:
 
@@ -446,10 +458,11 @@ ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --
 - **`--with archivo`** agrega uno que está en otra parte, como una letra que comparten varios. Se nombra uno por uno.
 - **`--run "orden"`** dice cómo verlo por fuera. Es obligatoria si AI Orchestra no sabe mostrar ese tipo de archivo. Se enseña para copiarla; la aplicación no la ejecuta.
 - **Se avisa al momento** si pide algo de internet o un archivo que no se entregó, y cómo arreglarlo.
-- **Entregarlo otra vez** reemplaza lo anterior y vuelve a «Por revisar».
+- **`--corrects N`** entrega la corrección de la versión N, con un `--did "…"` por cada punto, en su orden. Si faltan puntos, no se entrega y se dice cuáles son. El prompt que se copia ya trae la orden.
+- **Entregarlo otra vez** es una versión nueva si una persona ya dijo algo de la última. Si no, la reemplaza: el agente todavía la estaba preparando. Lo que no repite, como el título, se queda igual.
 - `ai-orchestra mockup` sola explica todo esto, y `ai-orchestra mockups` dice cuáles hay y en qué van.
 
-No se copia nada: queda un archivo pequeño que dice dónde está el mockup, `vitrina/<nombre>.toml`, en el cuaderno del proyecto o, si no tiene, en el personal. Es la misma regla que la de las propuestas, y Git tampoco lo ve.
+Quedan un archivo pequeño que dice dónde está el mockup, `vitrina/<nombre>.toml`, y una copia de cada versión, en `vitrina/<nombre>/<número>/`. Van en el cuaderno del proyecto o, si no tiene, en el personal. Es la misma regla que la de las propuestas, y Git tampoco los ve: **la biblioteca, sus versiones y los comentarios no viajan a otra computadora**. Viajan los archivos de `.ai-orchestra/mockups/`, con la última versión.
 
 ```toml
 formato = 1
@@ -461,7 +474,10 @@ opciones = ["A. Lista", "B. Tablero"]
 estado = "por_revisar"
 ```
 
-- **Estados:** `por_revisar`, `revisado` y `quitado`. Quitar uno solo deja de mostrarlo: los archivos del agente no se tocan.
+- **Estados:** `por_revisar`, `en_correccion`, `aprobado` y `descartado`. De antes quedan `revisado`, que conserva su estante, y `quitado`, que se lee como descartado. Los archivos del agente nunca se tocan.
+- **La copia** lleva solo lo que ya se podía ver: ni secretos ni accesos directos hacia afuera. Con más de 64 MB o 5000 archivos no se hace, y esa versión solo se ve mientras es la última.
+- **Señalar un punto:** la página dice qué hay ahí y cómo volver a encontrarlo. Es código ajeno, así que de ella solo se aceptan números y textos cortos. Si no contesta, queda el lugar en porcentaje.
+- **El tamaño:** se dibuja tan ancho como la ventana y se achica para caber junto a los comentarios, así que no cambia de acomodo.
 - **Varios proyectos:** si la carpeta abierta contiene otros proyectos, se ven también los suyos. No se busca fuera de ella.
 
 **Cómo se aísla.** Un mockup es código ajeno. Se abre en un marco sin identidad propia para el navegador, y cada archivo suyo sale con reglas que ese marco no puede quitarse.
@@ -997,7 +1013,7 @@ La ventana, el navegador y la terminal pueden estar abiertos a la vez: las prefe
 - **Tres pestañas abajo:** Proyecto, Cuaderno y Propuestas. Lo demás se abre como una pantalla encima, y el botón «atrás» del teléfono regresa una. Al recargar sigue en la misma.
 - **Las piezas se ajustan en un panel** que sube desde abajo y se arrastra a tres alturas. El prompt se ve atrás y cambia al momento.
 - **Los cambios van en una columna:** lo que se quita y lo que se agrega, en su lugar, con lo que sigue igual guardado aparte.
-- **Solo en la computadora:** el lienzo, la arquitectura, preparar el índice, corregir una propuesta antes de aceptarla y marcar un prompt como usado.
+- **Solo en la computadora:** el lienzo, la arquitectura, preparar el índice, corregir una propuesta antes de aceptarla, marcar un prompt como usado y, de un mockup, señalar un punto o ver sus versiones anteriores.
 
 ### Idiomas
 

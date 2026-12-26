@@ -51,6 +51,8 @@ fn alone_it_says_how() {
         "--run",
         "--author",
         "run the same again",
+        "--corrects",
+        "--did",
     ] {
         assert!(out.contains(part), "{part}");
     }
@@ -75,7 +77,7 @@ fn it_is_delivered_and_listed() {
         "An agent",
     ];
     let (out, _, code) = c.run("p/drafts", &args);
-    assert!(code == 0 && out.starts_with("Delivered: \"Home screen\", in `drafts/home/index.html`.\n"), "{out}");
+    assert!(code == 0 && out.starts_with("Delivered: \"Home screen\", version 1, in `drafts/home/index.html`.\n"), "{out}");
     assert!(out.contains("asks for `../logo.svg`, which wasn't delivered. Add `--with drafts/logo.svg`."), "{out}");
     let (out, _, _) = c.run("p/drafts", &[&args[..], &["--with", "drafts/logo.svg"]].concat());
     // As it was told, wherever it is.
@@ -87,6 +89,21 @@ fn it_is_delivered_and_listed() {
     let data = c.json(&["mockups", "--json"]);
     assert_eq!((data["mockups"][0]["can_be_shown"].as_bool(), data["mockups"][0]["reviewed"].as_bool()), (Some(true), Some(false)));
     assert!(!c.0.path().join("p/.ai-orchestra").exists(), "the project was only read");
+}
+
+#[test]
+fn a_correction_is_the_next_version() {
+    let c = Case::new();
+    assert_eq!(c.run("p", &["mockup", "drafts/home", "--corrects", "1"]).2, 1, "there is nothing to correct yet");
+    c.run("p", &["mockup", "drafts/home", "--title", "Home screen"]);
+    let (_, err, code) = c.run("p", &["mockup", "drafts/home", "--corrects", "2"]);
+    assert!(code == 1 && err.contains("is 1, not 2"), "{err}");
+    let (_, err, code) = c.run("p", &["mockup", "drafts/home", "--corrects", "1", "--did", "Bigger"]);
+    assert!(code == 1 && err.contains("There are 0, and you said 1"), "{err}");
+    let (out, _, _) = c.run("p", &["mockup", "drafts/home", "--corrects", "1"]);
+    assert!(out.starts_with("Delivered again: \"Home screen\", version 2, "), "{out}");
+    assert_eq!(c.json(&["mockups", "--json"])["mockups"][0]["version"], 2);
+    assert_eq!((c.run("p", &["mockup", "drafts/home", "--did", "x"]).2, c.run("p", &["mockups", "--corrects", "1"]).2), (2, 2));
 }
 
 #[test]

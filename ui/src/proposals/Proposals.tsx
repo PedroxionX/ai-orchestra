@@ -1,8 +1,7 @@
-// What agents propose: the current version next to the proposed one, who and why. Nothing changes until it is accepted.
-import { Check, Inbox, Pencil, TriangleAlert, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+// What agents propose: what would change, who asks for it and why. Nothing changes until it is accepted.
+import { BookOpen, Check, Compass, FileText, Inbox, type LucideIcon, Pencil, Puzzle, TriangleAlert, Workflow, X } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
-import { type Link, Wires } from "@/components/Wires";
 import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural, withTilde } from "@/lib/look";
@@ -11,7 +10,8 @@ import { when } from "@/lib/when";
 import type { MarkdownEditor } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
 import { Changes } from "@/markdown/Changes";
-import { MarkdownText, useSides } from "@/markdown/MarkdownText";
+import { MarkdownText } from "@/markdown/MarkdownText";
+import { linesOf, unified } from "@/markdown/unified";
 import { ApproveDialog } from "@/notebook/dialogs";
 import { Body, Head, Row, Screen, Seg } from "@/phone/parts";
 import { goBack, type Screen as At } from "@/phone/screens";
@@ -19,11 +19,16 @@ import type { Diagnostic } from "@/types/Diagnostic";
 import type { Proposal } from "@/types/Proposal";
 import type { TrayState } from "@/types/TrayState";
 
-/** More threads than these would not help to see anything. */
-const MAX_WIRES = 12;
-type Mode = "compare" | "read" | "exact";
-const MODES: [Mode, string][] = [["compare", "Comparar"], ["read", "Leer"], ["exact", "Texto exacto"]];
 const keyOf = (p: Proposal) => `${p.tray}/${p.id}`;
+/** The diagram isn't a text to read. */
+const isExact = (p: Proposal) => p.path.endsWith(".toml");
+function sameFile(all: Proposal[]) {
+  const groups = new Map<string, Proposal[]>();
+  for (const p of all) groups.set(p.path || keyOf(p), [...(groups.get(p.path || keyOf(p)) ?? []), p]);
+  return [...groups.values()];
+}
+const LOOKS: [RegExp, LucideIcon][] = [[/(^|\/)piezas\/[^/]+$/, Puzzle], [/(^|\/)prompts\/[^/]+$/, FileText], [/(^|\/)INDICE\.md$/, Compass], [/\.toml$/, Workflow]];
+const iconOf = (p: Proposal) => LOOKS.find(([like]) => like.test(p.path))?.[1] ?? BookOpen;
 
 export function useTray(version: unknown, onNotice: (text: string) => void) {
   const core = useCore();
@@ -48,42 +53,72 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
   const [picked, setChosen] = useState<string | null>(null);
   const chosen = screen?.at === "proposal" ? screen.key : picked;
   const [tab, setTab] = useState<"changes" | "why">("changes");
+  const [whole, setWhole] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ of: string; seen: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<Mode>("compare");
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const pair = useRef<HTMLDivElement>(null);
 
   const list = tray?.proposals ?? [];
   const p = list.find((x) => keyOf(x) === chosen) ?? list[0];
   const shown = p && keyOf(p);
+  /** The ones for the same file are one decision: only one of them can be left. */
+  const groups = useMemo(() => sameFile(tray?.proposals ?? []), [tray]);
+  const at = p ? groups.findIndex((g) => g.includes(p)) : -1;
+  const rivals = groups[at] ?? [];
   const editing = draft !== null && draft.of === shown ? draft : null;
   const corrected = list.find((x) => keyOf(x) === draft?.of);
   useUnsaved(draft && corrected && draft.text !== corrected.text ? `Tu corrección de la propuesta «${corrected.title}»` : null, "proposals");
-  const sides = useSides(p?.before ?? null, p?.after ?? null);
-  const reading = mode === "read";
-  const links = useMemo<Link[]>(
-    () => (reading ? [] : Array.from({ length: Math.min(p?.changes ?? 0, MAX_WIRES) }, (_, n) => ({ from: `before-${n}`, to: `after-${n}`, tone: "brand" as const }))),
-    [p?.changes, shown, reading],
-  );
+  const lines = useMemo(() => (p ? linesOf(unified(p.before && p.before.map((x) => x.text).join(""), p.after.map((x) => x.text).join(""))) : { add: 0, del: 0 }), [p]);
   const blocked = p !== undefined && (p.errors.length > 0 || p.outdated);
-  const warned = blocked || error !== null || (p?.breaks.length ?? 0) > 0;
-  // What changes is what matters: it starts there. If something is wrong, that goes first.
+  useEffect(() => { void page.current?.scrollTo(0, 0); }, [shown, error]);
   useEffect(() => {
-    const el = page.current;
-    if (el && warned) el.scrollTop = 0;
-    if (!el || !editor || warned) return;
-    el.scrollTop = 0;
-    const first = sides.after?.marks[0]?.from;
-    if (first !== undefined) editor.reveal(first, el);
-  }, [shown, warned, error, editor, mode]);
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), 8000);
+    return () => clearTimeout(timer);
+  }, [said]);
 
   const choose = (x: Proposal) => {
     setChosen(keyOf(x));
     setError(null);
+  };
+  const move = useCallback((by: number) => {
+    const next = groups[at + by]?.[0];
+    if (!next) return;
+    setChosen(keyOf(next));
+    setError(null);
+  }, [groups, at]);
+  const still = hidden || busy || approving || draft !== null || onScreen !== undefined;
+  useEffect(() => {
+    if (still) return;
+    const keys = (e: KeyboardEvent) => {
+      const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector("[role=dialog], [role=menu]") || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      move(by);
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, [still, move]);
+  /** What was decided leaves the list: the next one takes its place. */
+  const decided = (text: string) => {
+    const next = groups[at + 1] ?? groups[at - 1];
+    if (onScreen) return onNotice(text);
+    setChosen(next?.[0] ? keyOf(next[0]) : null);
+    setSaid(text);
+  };
+  const undo = async () => {
+    setSaid(null);
+    try {
+      const back = await core.undoProposal();
+      await reload();
+      if (back) setChosen(`${back.tray}/${back.id}`);
+    } catch (e) {
+      onNotice(messageOf(e));
+    }
   };
   /** Whatever happens, what is on screen is what there is. What was being corrected leaves once the new text is there. */
   const attempt = async (action: () => Promise<void>, corrected = false) => {
@@ -104,20 +139,24 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
     if (done && !corrected && onScreen) goBack();
   };
   const accept = (x: Proposal) => attempt(async () => {
-    const replaced = await core.acceptProposal(x.tray, x.id, x.seen);
-    onNotice(replaced ? "Cambios aceptados. La versión anterior se borró." : `Listo: creé ${withTilde(x.path, home)}.`);
+    const others = rivals.filter((o) => o !== x).map(({ tray, id }) => ({ tray, id }));
+    const replaced = await core.acceptProposal(x.tray, x.id, x.seen, others);
+    decided(replaced ? `Aceptaste «${x.title}».` : `Aceptaste «${x.title}». Creé ${withTilde(x.path, home)}.`);
   });
   const reject = (x: Proposal) => attempt(async () => {
     await core.rejectProposal(x.tray, x.id);
     setDraft(null);
-    onNotice(x.before ? "Propuesta rechazada. Tu versión sigue igual." : "Propuesta rechazada. No creé nada.");
+    // With another one for the same file, that is what is left to decide.
+    const other = rivals.find((o) => o !== x);
+    decided(`Rechazaste «${x.title}». ${x.before ? "Tu versión sigue igual." : "No creé nada."}`);
+    if (other && !onScreen) setChosen(keyOf(other));
   });
   const correct = (x: Proposal, text: string, seen: string) => attempt(async () => {
     await core.editProposal(x.tray, x.id, text, seen);
   }, true);
 
   const no = (x: Proposal) => <button type="button" className="btn plain text-error!" disabled={busy} onClick={() => void reject(x)}><X className="size-4" />Rechazar</button>;
-  const yes = (x: Proposal) => <button type="button" className="btn primary" disabled={busy || blocked} onClick={() => (x.needs_approval ? setApproving(true) : void accept(x))}><Check className="size-4" />{onScreen ? "Aceptar" : "Aceptar cambios"}</button>;
+  const yes = (x: Proposal) => <button type="button" className="btn primary" disabled={busy || blocked} onClick={() => (x.needs_approval ? setApproving(true) : void accept(x))}><Check className="size-4" />Aceptar</button>;
 
   const frame = { style: hidden ? { visibility: "hidden" as const } : undefined, inert: hidden };
   const elsewhere = tray !== null && tray.elsewhere > 0 && <p className="px-3 py-2 text-[13px] text-soft">{tray.elsewhere === 1 ? "Hay 1 más para otro proyecto. Ábrelo para revisarla." : `Hay ${tray.elsewhere} más para otros proyectos. Ábrelos para revisarlas.`}</p>;
@@ -150,7 +189,7 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
           <Body id="tray">
             {tray && !list.length && <><h2 className="phone-label">No hay nada por decidir</h2><p className="text-soft">{none}</p></>}
             {list.length > 0 && <h2 className="phone-label">Por decidir</h2>}
-            {list.map((x) => <Row key={keyOf(x)} icon={x.errors.length || x.outdated ? TriangleAlert : Inbox} name={x.title} about={<>{x.action}<br />{x.author || "Un agente"}, {when(x.created_at)}</>} onClick={() => { setTab("changes"); setError(null); onScreen({ at: "proposal", key: keyOf(x) }); }} />)}
+            {list.map((x) => <Row key={keyOf(x)} icon={x.errors.length || x.outdated ? TriangleAlert : iconOf(x)} name={x.title} about={<>{x.action}<br />{x.author || "Un agente"}, {when(x.created_at)}</>} onClick={() => { setTab("changes"); setError(null); onScreen({ at: "proposal", key: keyOf(x) }); }} />)}
             {elsewhere && <div className="-mx-3 mt-2">{elsewhere}</div>}
             {more}
           </Body>
@@ -163,7 +202,8 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
               <Seg label="Qué ver" at={tab} names={{ changes: "Cambios", why: "Por qué" }} onPick={setTab} />
               <div className="phone-body" key={`${shown}/${tab}`}>
                 {problems}
-                {tab === "changes" ? <Changes before={one.before} after={one.after} /> : <p className="selectable whitespace-pre-line">{one.reason || "No dijo por qué."}</p>}
+                {rivals.length > 1 && <p className="phone-note"><Inbox /><span>Hay {rivals.length} para este mismo archivo. Al aceptar una, {rivals.length === 2 ? "la otra se rechaza" : "las otras se rechazan"}.</span></p>}
+                {tab === "changes" ? <Changes before={one.before} after={one.after} exact={isExact(one)} /> : <p className="selectable whitespace-pre-line">{one.reason || "No dijo por qué."}</p>}
                 <div className="phone-note"><Inbox /><span>{one.action}<br /><code className="selectable">{withTilde(one.path, home)}</code></span></div>
               </div>
               <footer className="phone-foot">{no(one)}{yes(one)}</footer>
@@ -174,81 +214,87 @@ export function Proposals({ tray, home, hidden, reload, onNotice, screen, onScre
       </>
     );
   }
+  const toast = said && !hidden && <p className="mock-undo" role="status">{said}<button type="button" onClick={() => void undo()}>Deshacer</button></p>;
   if (!p || !shown) {
     return (
       <div {...frame} className="tray empty">
         {tray && (
           <section className="sheet p-6" aria-label="Propuestas">
-            <h1 className="title">No hay propuestas</h1>
+            <h1 className="title">No hay nada por decidir</h1>
             <p className="mt-1.5 text-soft">{none} La deja con este comando:</p>
             <p className="mt-2"><code className="selectable">ai-orchestra propose archivo.md --reason "…"</code></p>
             {elsewhere && <div className="mt-2 -ml-3">{elsewhere}</div>}
           </section>
         )}
+        {toast}
       </div>
     );
   }
   return (
     <div {...frame} className="tray">
-      <aside className="panel" aria-label="Propuestas">
-        <header><h1 className="heading">Propuestas</h1><small>Nada se cambia hasta que aceptes</small></header>
-        <nav aria-label="Propuestas por revisar">
-          {list.map((x) => (
-            <button type="button" key={keyOf(x)} aria-current={x === p} onClick={() => choose(x)}>
-              <b>{x.title}</b><small>{x.action}</small><small className="who">{x.author || "Un agente"}, {when(x.created_at)}</small><State of={x} />
-            </button>
-          ))}
-        </nav>
+      <nav className="panel" aria-label="Por decidir">
+        <h1>Por decidir</h1>
+        <ul>
+          {groups.map((g) => {
+            const x = g.includes(p) ? p : g[0]!;
+            const Icon = iconOf(x);
+            return (
+              <li key={x.path || keyOf(x)}>
+                <button type="button" aria-current={g.includes(p)} onClick={() => choose(x)}>
+                  <Icon className="size-4 shrink-0" />
+                  <span>
+                    <b>{x.title}</b><small>{x.action}, {when(x.created_at)}</small>
+                    {g.length > 1 && <small className="more">{g.length} versiones para escoger</small>}
+                    {g.some((o) => o.errors.length > 0) ? <small className="warn">Con errores</small> : g.some((o) => o.outdated) && <small className="warn">Tu archivo cambió</small>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
         {elsewhere}
-      </aside>
+      </nav>
 
-      <div className="tray-page" ref={page}>
-        <div className="view-row">
-          <code className="selectable">{withTilde(p.path, home)}</code>
-          <div className="seg" role="group" aria-label="Cómo verla">{MODES.map(([m, name]) => <button type="button" key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>{name}</button>)}</div>
-        </div>
-        <div className={`tray-pair${reading ? " one" : ""}`} key={shown} ref={pair}>
-          <Wires host={pair} links={links} />
-          {!reading && <section className="sheet" aria-label="Antes">
-            <header><h2 className="heading flex-1">Antes</h2><small>{p.before ? "Tu versión actual" : "Todavía no existe"}</small></header>
-            {sides.before ? <MarkdownText value={sides.before.text} marked={sides.before} side="before" exact={mode === "exact"} label="Texto actual" /> : <p className="nothing">Aquí no había nada</p>}
-          </section>}
-          <section className="sheet proposed" aria-label="Después">
-            <header><h2 className="heading flex-1">Después</h2>{p.changes > 0 && <span className="tag brand">{plural(p.changes, "cambio")}</span>}<State of={p} /></header>
-            {editing && <FormatBar target={editor} exact={mode === "exact"} />}
-            <div className="why"><b>{p.author || "Un agente que no dijo su nombre"}</b><p className="selectable">{p.reason || "No dijo por qué."}</p></div>
-            {problems}
-            <MarkdownText value={editing?.text ?? p.text} {...(sides.after ? { marked: sides.after } : {})} side="after" bars={reading} exact={mode === "exact"} label="Texto propuesto" editable={editing !== null} autoFocus
-              onChange={(text) => setDraft((d) => d && { ...d, text })} onReady={setEditor} />
-          </section>
-        </div>
-      </div>
-
-      <div className="glass bar tray-decide" role="group" aria-label="Decidir">
-        {editing ? (
-          <>
-            <span>Corriges la propuesta, no tu archivo</span>
+      <article className="sheet" aria-label={p.title}>
+        <header>
+          <div><h2>{p.title}</h2><small className="ellipsis" title={withTilde(p.path, home)}>{p.action}{p.before && !blocked && !editing && ". Al aceptar se borra tu versión anterior"}</small></div>
+          {editing ? <>
             <button type="button" className="btn plain" disabled={busy} onClick={() => { setDraft(null); setError(null); }}>Cancelar</button>
             <button type="button" className="btn primary" disabled={busy || editing.text === p.text && !p.outdated} onClick={() => void correct(p, editing.text, editing.seen)}><Check className="size-4" />Guardar corrección</button>
-          </>
-        ) : (
-          <>
-            <span>{blocked ? "Así no se puede aceptar" : p.before ? "Al aceptar se borra tu versión anterior" : "Al aceptar se crea el archivo"}</span>
+          </> : <>
             {no(p)}
             <button type="button" className="btn" disabled={busy || !p.seen} onClick={() => { setError(null); setDraft({ of: shown, seen: p.seen, text: p.text }); }}><Pencil className="size-4" />Editar</button>
             {yes(p)}
-          </>
+          </>}
+        </header>
+        {rivals.length > 1 && !editing && (
+          <div className="tray-pick">
+            <div className="seg" role="group" aria-label="Cuál ver">{rivals.map((x) => <button type="button" key={keyOf(x)} aria-pressed={x === p} onClick={() => choose(x)}>{x.author || "Un agente"}, {when(x.created_at)}</button>)}</div>
+            <small>Son para el mismo archivo. Al aceptar una, {rivals.length === 2 ? "la otra se rechaza" : "las otras se rechazan"}.</small>
+          </div>
         )}
-      </div>
+        {problems}
+        {editing ? <>
+          {!isExact(p) && <div className="md-bar-host"><FormatBar target={editor} exact={false} /></div>}
+          <div className="tray-text" ref={page}>
+            <MarkdownText key={shown} value={editing.text} side="after" exact={isExact(p)} label="Tu corrección" editable autoFocus onChange={(text) => setDraft((d) => d && { ...d, text })} onReady={setEditor} />
+          </div>
+        </> : <>
+          <div className="tray-why"><p className="selectable">{p.reason || "No dijo por qué."}</p><small>{p.author || "Un agente que no dijo su nombre"}, {when(p.created_at)}</small></div>
+          <div className="tray-how">
+            {lines.add > 0 && <span className="text-ok">{plural(lines.add, "línea nueva", "líneas nuevas")}</span>}
+            {lines.del > 0 && <span className="text-error">{plural(lines.del, "línea menos", "líneas menos")}</span>}
+            {p.before && <div className="seg" role="group" aria-label="Cómo verlo"><button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>Solo lo que cambia</button><button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Completo</button></div>}
+          </div>
+          <div className="tray-text" ref={page} tabIndex={0} role="region" aria-label="Qué cambia">
+            <Changes key={shown} before={p.before} after={p.after} whole={whole} exact={isExact(p)} />
+          </div>
+        </>}
+      </article>
+      {toast}
       {approval}
     </div>
   );
-}
-
-function State({ of }: { of: Proposal }) {
-  if (of.errors.length) return <span className="tag error"><TriangleAlert />Con errores</span>;
-  if (of.outdated) return <span className="tag warning"><TriangleAlert />Tu archivo cambió</span>;
-  return <span className="tag ok"><Check />Válida</span>;
 }
 
 const Warning = ({ children }: { children: ReactNode }) => <div className="notice" role="alert"><TriangleAlert aria-hidden /><p className="selectable">{children}</p></div>;

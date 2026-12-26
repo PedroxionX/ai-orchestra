@@ -48,7 +48,7 @@ fn propose(d: &TempDir, text: &str) -> Result<String, String> {
     let proposal = tray.propose(&new).map_err(|e| e.to_string())?;
     assert!(!d.path().join(PATH).exists() || fs::read_to_string(d.path().join(PATH)).unwrap() != proposal.text);
     assert_eq!((proposal.path.as_str(), proposal.errors.len()), (PATH, 0));
-    tray.accept(Origin::Personal, &proposal.id, &proposal.seen).map_err(|e| e.to_string())?;
+    tray.accept(Origin::Personal, &proposal.id, &proposal.seen, &[]).map_err(|e| e.to_string())?;
     let saved = fs::read_to_string(d.path().join(PATH)).unwrap();
     assert_eq!(saved, proposal.text, "only what was seen is written");
     Ok(saved)

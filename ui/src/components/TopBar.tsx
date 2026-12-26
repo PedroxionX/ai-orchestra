@@ -67,7 +67,7 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
       </nav>
 
       <div className="glass bar justify-self-end">
-        <button type="button" className="nav" onClick={onSearch} aria-label="Buscar"><Search className="size-4" />{roomy && "Buscar"} <kbd>Ctrl K</kbd></button>
+        <button type="button" className="nav" onClick={onSearch} title="Buscar" aria-label="Buscar"><Search className="size-4" /> <kbd>Ctrl K</kbd></button>
         <Popover open={showIssues} onOpenChange={setShowIssues}>
           <PopoverTrigger className="nav px-2!" title="Problemas" aria-label={`Problemas: ${issues.length}`}>
             {issues.length ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{issues.length}</span>
@@ -76,8 +76,8 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
             {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => { setShowIssues(false); onIssue(i); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
           </PopoverContent>
         </Popover>
-        <button type="button" className="nav px-2!" title="Propuestas de agentes" aria-label={`Propuestas: ${proposals}`} aria-current={section === "proposals" ? "page" : undefined} onClick={() => onSection("proposals")}>
-          <Inbox className="size-4" />{proposals > 0 && <span className="count brand">{proposals}</span>}
+        <button type="button" className={roomy ? "nav" : "nav px-2!"} title="Propuestas de texto de tus agentes" aria-label={`Propuestas: ${proposals}`} aria-current={section === "proposals" ? "page" : undefined} onClick={() => onSection("proposals")}>
+          <Inbox className="size-4" />{roomy && "Propuestas"}{proposals > 0 && <span className="count brand">{proposals}</span>}
         </button>
       </div>
     </header>

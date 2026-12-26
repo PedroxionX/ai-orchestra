@@ -26,6 +26,12 @@ export function units(text: string): string[] {
   return list;
 }
 
+/** How many lines come in and how many leave. */
+export function linesOf(groups: Group[]) {
+  const count = (kind: Group["kind"]) => groups.filter((g) => g.kind === kind).flatMap((g) => g.units).reduce((n, u) => n + u.split("\n").length, 0);
+  return { add: count("add"), del: count("del") };
+}
+
 export function unified(before: string | null, after: string): Group[] {
   const [a, b] = [before === null ? [] : units(before), units(after)];
   const groups: Group[] = [];

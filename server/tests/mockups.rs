@@ -119,7 +119,7 @@ fn it_reaches_nothing_but_its_files() {
     let pass = address.split('/').nth(2).unwrap();
     for key in [pass, &id] {
         let headers = format!("host: 127.0.0.1:{}\r\norigin: null\r\nauthorization: Bearer {key}\r\n", s.port);
-        for name in ["startup", "read", "mockups", "mockup_address", "set_mockup_state"] {
+        for name in ["startup", "read", "mockups", "mockup_address", "review_mockup", "note_mockup"] {
             assert_eq!(s.ask(&headers, name, json!({ "path": "AGENTS.md" })).status, 401, "{name}");
         }
     }
@@ -167,11 +167,18 @@ fn a_device_that_can_no_longer_come_in_stops_seeing_them() {
 fn a_person_says_how_far_its_review_is() {
     let s = site();
     let (_, id) = s.mockup(&s.here());
-    let state = |id: &str, state: &str| s.ask(&s.here(), "set_mockup_state", json!({ "id": id, "state": state }));
+    let state = |id: &str, state: &str| {
+        s.ask(&s.here(), "review_mockup", json!({ "id": id, "review": { "state": state, "approved": null, "why": "no" } }))
+    };
     assert_eq!(state(&id, "reviewed").status, 200);
     let list: Value = serde_json::from_str(&s.ask(&s.here(), "mockups", json!({})).body).unwrap();
     assert_eq!((list[0]["state"].as_str(), list[0]["project"].as_str()), (Some("reviewed"), Some("shop")));
     assert_eq!((state("home", "reviewed").status, state(&id, "nada").status), (422, 422));
-    assert_eq!(state(&id, "removed").status, 200);
-    assert_eq!(s.ask(&s.here(), "mockups", json!({})).body, "[]");
+    assert_eq!(state(&id, "discarded").status, 200);
+    let list: Value = serde_json::from_str(&s.ask(&s.here(), "mockups", json!({})).body).unwrap();
+    assert_eq!((list[0]["state"].as_str(), list[0]["why"].as_str()), (Some("discarded"), Some("no")));
+    // Each version has its own address.
+    let version = list[0]["versions"][0]["id"].as_str().unwrap();
+    let address = serde_json::from_str::<String>(&s.ask(&s.here(), "mockup_address", json!({})).body).unwrap();
+    assert!(version != id && s.get(&format!("{address}{version}/home/index.html")).status == 200);
 }

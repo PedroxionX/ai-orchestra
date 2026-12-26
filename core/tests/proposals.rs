@@ -1,7 +1,7 @@
 //! What an agent proposes reaches the person whole, and nothing changes until they accept.
 
 use app_core::index;
-use app_core::notebook::{Accepted, Kind, NewProposal, Notebooks, Origin, Proposal, Tray};
+use app_core::notebook::{Accepted, Kind, NewProposal, Notebooks, Origin, Proposal, ProposalRef, Tray};
 use app_core::{Pending, Project};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -67,7 +67,7 @@ impl Case {
     }
 
     fn accept(&self, p: &Proposal) -> Result<Accepted, String> {
-        self.with(|t, _| t.accept(p.tray, &p.id, &p.seen).map_err(|e| e.to_string()))
+        self.with(|t, _| t.accept(p.tray, &p.id, &p.seen, &[]).map_err(|e| e.to_string()))
     }
 }
 
@@ -255,7 +255,7 @@ fn it_needs_permission_to_write_in_the_projects_notebook() {
     let notebooks = Notebooks::open(c.path("mine"), Some(project.root()));
     let tray = Tray::new(&notebooks, Some(&project));
     let p = tray.list().0.remove(0);
-    assert!(p.needs_approval && tray.accept(p.tray, &p.id, &p.seen).is_err());
+    assert!(p.needs_approval && tray.accept(p.tray, &p.id, &p.seen, &[]).is_err());
     assert_eq!(c.read("p/.ai-orchestra/cuaderno/piezas/tope.md"), LIMITS);
 }
 
@@ -286,6 +286,39 @@ fn following_only_the_guide_makes_a_valid_piece() {
         assert!(expected.iter().all(|e| text.contains(e)), "{text}");
         assert!(guide.lines().count() < 110, "it stays short");
     }
+}
+
+#[test]
+fn a_decision_can_be_taken_back() {
+    let c = Case::new(true, &[]);
+    let prompt = "p/.ai-orchestra/cuaderno/prompts/ordenar.md";
+    let two = [PROMPT.replace("Ordena.", "Uno."), PROMPT.replace("Ordena.", "Dos.")].map(|t| c.propose("ordenar.md", None, &t).unwrap());
+    let other = c.propose("tope.md", None, &LIMITS.replace("tres", "dos")).unwrap();
+    let refs = |list: &[&Proposal]| list.iter().map(|p| ProposalRef { tray: p.tray, id: p.id.clone() }).collect::<Vec<_>>();
+    // Choosing one takes the other with it, and nothing that is about something else.
+    let done = c.with(|t, _| t.accept(two[1].tray, &two[1].id, &two[1].seen, &refs(&[&two[0], &two[1], &other]))).unwrap();
+    assert!(c.read(prompt).contains("Dos.") && c.list().len() == 1);
+    assert!(c.with(|t, _| t.undo(&done.undo)).unwrap().is_some());
+    assert_eq!((c.read(prompt).as_str(), c.list().len()), (PROMPT, 3));
+    assert!(c.list().iter().all(|p| !p.outdated), "they can be decided again");
+
+    // What was written after that is not lost.
+    let p = c.list().into_iter().find(|p| p.text.contains("Uno.")).unwrap();
+    let done = c.accept(&p).unwrap();
+    c.write(prompt, &PROMPT.replace("Ordena.", "Mío."));
+    assert!(c.with(|t, _| t.undo(&done.undo)).unwrap_err().to_string().contains("cambió después de aceptarla"));
+    assert!(c.read(prompt).contains("Mío."));
+
+    // A new file leaves, and a rejected one comes back.
+    let p = c.propose("contexto/ventas.md", Some("contexto/ventas.md"), "# Ventas\n").unwrap();
+    let done = c.accept(&p).unwrap();
+    assert!(c.path("p/.ai-orchestra/contexto/ventas.md").exists());
+    let back = c.with(|t, _| t.undo(&done.undo)).unwrap().unwrap();
+    assert!(!c.path("p/.ai-orchestra/contexto/ventas.md").exists());
+    let undo = c.with(|t, _| t.reject(back.tray, &back.id)).unwrap();
+    assert!(!c.list().iter().any(|p| p.id == back.id));
+    c.with(|t, _| t.undo(&undo)).unwrap();
+    assert!(c.list().iter().any(|p| p.text == "# Ventas\n" && p.author == "Un agente"));
 }
 
 #[test]

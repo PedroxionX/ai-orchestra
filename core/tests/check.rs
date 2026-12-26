@@ -5,7 +5,7 @@ mod common;
 use app_core::check::{Checked, check};
 use app_core::model::Severity;
 use app_core::notebook::Notebooks;
-use app_core::notebook::showcase::{self, NewMockup};
+use app_core::notebook::showcase::{self, MockupReview, MockupState, NewMockup};
 use app_core::{places, prepare};
 use common::{contents, open, temp_project, write_files};
 use tempfile::TempDir;
@@ -111,13 +111,28 @@ fn mockups_have_their_place() {
     );
     let mine = tempfile::tempdir().unwrap();
     for folder in ["dibujos/uno", "dibujos/dos", ".ai-orchestra/mockups/tres"] {
-        let new = NewMockup { path: &root.join(folder), title: "", about: "", options: &[], with: &[], run: None, author: "" };
+        let new = NewMockup {
+            path: &root.join(folder),
+            title: "",
+            about: "",
+            options: &[],
+            with: &[],
+            run: None,
+            author: "",
+            corrects: None,
+            did: &[],
+        };
         showcase::deliver(&Notebooks::open(mine.path().into(), Some(&root)), &open(&d), &new).unwrap();
     }
     std::fs::remove_dir_all(root.join("dibujos/dos")).unwrap();
     let c = look(&d);
     assert_eq!(found(&c), [("dibujos/dos/index.html", None, false), ("dibujos/uno/index.html", None, false)], "{c:#?}");
     assert!(c.findings[0].message.contains("ya no hay nada") && c.findings[1].message.contains("fuera de"));
+
+    // One that a person discarded doesn't ask for anything.
+    let gone = showcase::list(mine.path(), &open(&d)).into_iter().find(|m| m.title == "Dos").unwrap();
+    showcase::set_review(&gone.place, &MockupReview { state: MockupState::Discarded, approved: None, why: String::new() }).unwrap();
+    assert_eq!(found(&look(&d)), [("dibujos/uno/index.html", None, false)]);
 }
 
 #[test]

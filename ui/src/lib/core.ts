@@ -22,7 +22,8 @@ import type { LogbookView } from "@/types/LogbookView";
 import type { LogChange } from "@/types/LogChange";
 import type { LogPlan } from "@/types/LogPlan";
 import type { Mockup } from "@/types/Mockup";
-import type { MockupState } from "@/types/MockupState";
+import type { MockupNote } from "@/types/MockupNote";
+import type { MockupReview } from "@/types/MockupReview";
 import type { Move } from "@/types/Move";
 import type { NewComment } from "@/types/NewComment";
 import type { NotebookState } from "@/types/NotebookState";
@@ -34,6 +35,7 @@ import type { Plan } from "@/types/Plan";
 import type { PlannedFile } from "@/types/PlannedFile";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
+import type { ProposalRef } from "@/types/ProposalRef";
 import type { ProjectChange } from "@/types/ProjectChange";
 import type { PromptDocument } from "@/types/PromptDocument";
 import type { PromptRef } from "@/types/PromptRef";
@@ -166,11 +168,15 @@ const requestsOf = (root: string) => {
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),
     /** Says whether an earlier version was replaced. */
-    acceptProposal: (tray: Origin, id: string, seen: string) => ask<boolean>("accept_proposal", { tray, id, seen }),
+    acceptProposal: (tray: Origin, id: string, seen: string, others: ProposalRef[]) => ask<boolean>("accept_proposal", { tray, id, seen, others }),
     rejectProposal: (tray: Origin, id: string) => ask<void>("reject_proposal", { tray, id }),
+    /** The last decision, whichever it was. Says which proposal is there again. */
+    undoProposal: () => ask<ProposalRef | null>("undo_proposal"),
     editProposal: (tray: Origin, id: string, content: string, seen: string) => ask<void>("edit_proposal", { tray, id, content, seen }),
     mockups: () => ask<Mockup[]>("mockups"),
-    setMockupState: (id: string, state: MockupState) => ask<void>("set_mockup_state", { id, state }),
+    reviewMockup: (id: string, review: MockupReview) => ask<void>("review_mockup", { id, review }),
+    /** All the ones of the last version, each time. */
+    noteMockup: (id: string, version: number, notes: MockupNote[]) => ask<void>("note_mockup", { id, version, notes }),
     /** Where the frame of a mockup starts. Each one has its own address after this. */
     mockupAddress: async () => (web ? web.mockupAddress() : convertFileSrc("", "vitrina")),
     approveNotebook: () => ask<void>("approve_notebook"),

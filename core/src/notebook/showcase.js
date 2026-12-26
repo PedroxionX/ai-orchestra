@@ -116,6 +116,65 @@
     };
   }
 
+  // A person points at something, and what is around it has to be found again later, even if the page moved.
+  const wayTo = (el) => {
+    const steps = [];
+    for (let at = el; at && at !== document.documentElement; at = at.parentElement) {
+      if (at.id && /^[\w-]+$/.test(at.id) && document.querySelectorAll(`[id="${at.id}"]`).length === 1) {
+        steps.unshift(`[id="${at.id}"]`);
+        break;
+      }
+      const same = [...(at.parentElement?.children ?? [])].filter((x) => x.localName === at.localName);
+      steps.unshift(CSS.escape(at.localName) + (same.length > 1 ? `:nth-of-type(${same.indexOf(at) + 1})` : ""));
+    }
+    return steps.join(" > ");
+  };
+  const found = (path) => { try { return document.querySelector(path); } catch { return null; } };
+  const saysOf = (el) => {
+    const short = (text) => { const t = (text ?? "").trim().replace(/\s+/g, " "); return t && t.length <= 60 ? t : ""; };
+    const named = (e) => short(e.innerText) || ["aria-label", "alt", "title", "placeholder"].map((a) => short(e.getAttribute(a))).find(Boolean) || "";
+    return named(el) || (el.closest("button, a, label, [aria-label]") ? named(el.closest("button, a, label, [aria-label]")) : "");
+  };
+  let followed = [];
+  let told = "";
+  const where = () => {
+    const at = followed.map(({ path, x, y }) => {
+      const r = found(path)?.getBoundingClientRect();
+      return r && r.width && r.height ? [Math.round(r.left + (r.width * x) / 100), Math.round(r.top + (r.height * y) / 100)] : null;
+    });
+    if (told === (told = JSON.stringify(at))) return;
+    tell("places", { at });
+  };
+  /** The app only asks while there is something to point at. */
+  let watching = 0;
+  const ASKED = {
+    "there?": () => tell("here"),
+    "what?": ({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      const r = el?.getBoundingClientRect();
+      if (!r?.width || !r.height || el === document.documentElement) return tell("that", { path: "", on: "", x: (x / innerWidth) * 100, y: (y / innerHeight) * 100 });
+      tell("that", { path: wayTo(el), on: saysOf(el), x: ((x - r.left) / r.width) * 100, y: ((y - r.top) / r.height) * 100 });
+    },
+    follow: ({ points }) => {
+      followed = Array.isArray(points) ? points : [];
+      told = "";
+      clearInterval(watching);
+      if (!followed.length) return;
+      where();
+      watching = setInterval(where, 250);
+    },
+    move: ({ x, y, dx, dy }) => {
+      for (let box = document.elementFromPoint(x, y); box; box = box.parentElement) {
+        const whole = box === document.scrollingElement;
+        if (!whole && !/auto|scroll/.test(getComputedStyle(box).overflow)) continue;
+        const before = [box.scrollLeft, box.scrollTop];
+        box.scrollBy({ left: dx, top: dy, behavior: "instant" });
+        if (box.scrollLeft !== before[0] || box.scrollTop !== before[1]) return;
+      }
+    },
+  };
+  for (const kind of ["scroll", "resize"]) addEventListener(kind, () => { if (followed.length) requestAnimationFrame(where); }, true);
+
   const SEEN = "img,svg,canvas,video,picture,object,embed,iframe,input,button";
   const drawn = () => {
     const { body } = document;
@@ -125,9 +184,9 @@
   addEventListener("DOMContentLoaded", () => tell("ready"));
   // The app asks each time something loads in the frame: whoever doesn't answer is not a page of the mockup.
   addEventListener("message", (e) => {
-    if (!framed || e.source !== parent || e.data?.mockup !== "there?") return;
+    if (!framed || e.source !== parent || !Object.hasOwn(ASKED, e.data?.mockup)) return;
     e.stopImmediatePropagation();
-    tell("here");
+    ASKED[e.data.mockup](e.data);
   });
   addEventListener("load", () => setTimeout(() => {
     if (drawn()) return;

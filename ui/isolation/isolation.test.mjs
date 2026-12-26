@@ -74,7 +74,8 @@ async function review({ run }, root) {
   await heard(1);
   const thumbnail = await run(`return { focus: document.activeElement.getAttribute("aria-label"), moved: [document.scrollingElement.scrollTop, document.querySelector(".mock-wall").scrollTop] }`);
   await click("the mockup", `document.querySelector('.mock-open[aria-label="Abrir Hostile"]')`);
-  const said = await heard(2);
+  // The one that takes the screen, and its thumbnail in the line of versions.
+  const said = await heard(3);
   await wait(1200);
   const end = await run(`return { title: document.title, waiting: document.querySelector("nav button[aria-label^=Mockups]").getAttribute("aria-label"), open: !!document.querySelector(".mock-full") }`);
   return { said, thumbnail, end };
@@ -145,7 +146,7 @@ test("in the window it reaches nothing", { skip: noWindow }, async () => {
     judge(seen, world.arrived);
     assert.equal(await b.windows(), 1);
     // What it asked for from its frame was fine: from the screen, which has the key of the window, it works.
-    await b.run(`const project = ${JSON.stringify(root)}; window.__TAURI_INTERNALS__.invoke("request", { project, name: "mockups", args: {} }).then((all) => window.__TAURI_INTERNALS__.invoke("request", { project, name: "set_mockup_state", args: { id: all.find((m) => m.title === "Hostile").id, state: "reviewed" } })).then(() => { window.decided = true; })`);
+    await b.run(`const project = ${JSON.stringify(root)}; window.__TAURI_INTERNALS__.invoke("request", { project, name: "mockups", args: {} }).then((all) => window.__TAURI_INTERNALS__.invoke("request", { project, name: "review_mockup", args: { id: all.find((m) => m.title === "Hostile").id, review: { state: "reviewed", approved: null, why: "" } } })).then(() => { window.decided = true; })`);
     await until("the screen decides", () => b.run("return window.decided === true"));
   } finally {
     await b.close();

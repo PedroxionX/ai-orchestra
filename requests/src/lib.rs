@@ -9,10 +9,10 @@ use app_core::documents::{self, DocumentReview};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
 use app_core::logbook::{self, LogChange, LogPlan, LogbookView, PromptRef};
 use app_core::model::Error;
-use app_core::notebook::showcase::{self, Mockup, MockupState, Place, Rules};
+use app_core::notebook::showcase::{self, Mockup, MockupNote, MockupReview, Place, Rules};
 use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, PromptState,
-    Proposal, SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
+    Proposal, ProposalRef, SaveResult, Tray, Undo, Values, check_piece, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, SectionChoice, home};
 use app_core::places::{self, Move};
@@ -109,6 +109,8 @@ pub struct App {
     shown: Mutex<HashMap<String, Place>>,
     /// So that nobody can guess those names.
     secret: [u8; 32],
+    /// The last thing decided about a proposal in each project, to take it back.
+    decided: Mutex<HashMap<PathBuf, Undo>>,
 }
 
 impl App {
@@ -124,6 +126,7 @@ impl App {
             data,
             shown: Mutex::default(),
             secret,
+            decided: Mutex::default(),
         }
     }
 
@@ -265,6 +268,11 @@ impl Context<'_> {
         Ok(self.personal().notebooks(project.root()))
     }
 
+    fn remember(&self, undo: Undo) -> Reply<()> {
+        lock(&self.app.decided).insert(self.project()?.root().to_path_buf(), undo);
+        Ok(())
+    }
+
     /// With the project as it is now: what is accepted must be what was seen.
     fn with_tray<T>(&self, action: impl FnOnce(&Tray, &Notebooks) -> Result<T, Error>) -> Reply<T> {
         let project = Project::open(self.project()?.root()).map_err(text)?;
@@ -342,11 +350,13 @@ requests! {
         preparation(),
         accept_preparation(seen),
         proposals(),
-        accept_proposal(tray, id, seen),
+        accept_proposal(tray, id, seen, others),
         reject_proposal(tray, id),
+        undo_proposal(),
         edit_proposal(tray, id, content, seen),
         mockups(),
-        set_mockup_state(id, state),
+        review_mockup(id, review),
+        note_mockup(id, version, notes),
         approve_notebook(),
         read_prompt(origin, name),
         create_prompt(origin, title, command, body),
@@ -652,9 +662,11 @@ fn proposals(app: &Context) -> Reply<TrayState> {
     })
 }
 
-/// Called with the fingerprint of what the user saw. Says whether an earlier version was replaced.
-fn accept_proposal(app: &Context, tray: Origin, id: String, seen: String) -> Reply<bool> {
-    let done = app.with_tray(|t, _| t.accept(tray, &id, &seen))?;
+/// Called with the fingerprint of what the user saw, and the others for the same file that leave with it. Says whether an earlier
+/// version was replaced.
+fn accept_proposal(app: &Context, tray: Origin, id: String, seen: String, others: Vec<ProposalRef>) -> Reply<bool> {
+    let done = app.with_tray(|t, _| t.accept(tray, &id, &seen, &others))?;
+    app.remember(done.undo)?;
     if !done.tasks.is_empty() {
         let mut p = app.personal();
         p.remember_tasks(done.tasks);
@@ -665,7 +677,13 @@ fn accept_proposal(app: &Context, tray: Origin, id: String, seen: String) -> Rep
 }
 
 fn reject_proposal(app: &Context, tray: Origin, id: String) -> Reply<()> {
-    app.with_tray(|t, _| t.reject(tray, &id))
+    app.remember(app.with_tray(|t, _| t.reject(tray, &id))?)
+}
+
+/// Takes back the last decision. Says which proposal is there again.
+fn undo_proposal(app: &Context) -> Reply<Option<ProposalRef>> {
+    let last = lock(&app.app.decided).remove(app.project()?.root()).ok_or("Ya no hay nada que deshacer.")?;
+    app.with_tray(|t, _| t.undo(&last))
 }
 
 fn edit_proposal(app: &Context, tray: Origin, id: String, content: String, seen: String) -> Reply<()> {
@@ -678,13 +696,21 @@ fn mockups(app: &Context) -> Reply<Vec<Mockup>> {
     let mut list = showcase::list(&personal, app.project()?);
     for m in &mut list {
         m.id = app.app.show(&m.place);
+        for v in &mut m.versions {
+            v.id = app.app.show(&m.place.at(v.number));
+        }
     }
     Ok(list)
 }
 
-/// How far its review is. The agent's files are not touched.
-fn set_mockup_state(app: &Context, id: String, state: MockupState) -> Reply<()> {
-    showcase::set_state(&app.app.shown(&id)?, state).map_err(text)
+/// What a person decided. The agent's files are not touched.
+fn review_mockup(app: &Context, id: String, review: MockupReview) -> Reply<()> {
+    showcase::set_review(&app.app.shown(&id)?, &review).map_err(text)
+}
+
+/// What a person asks to change in the last version: all of it, each time.
+fn note_mockup(app: &Context, id: String, version: u32, notes: Vec<MockupNote>) -> Reply<()> {
+    showcase::set_notes(&app.app.shown(&id)?, version, notes).map_err(text)
 }
 
 /// Called after the user saw which folder it is and accepted.

@@ -349,6 +349,11 @@ impl Notebooks {
         unreachable!("there is always a free number")
     }
 
+    /// For a file that was just created and is not wanted after all.
+    pub(super) fn forget(&self, origin: Origin, kind: Kind, name: &str) -> Result<(), Error> {
+        fs::remove_file(self.writable(origin, kind.folder())?.join(format!("{name}.md"))).map_err(save_error)
+    }
+
     /// For a copy that was just made and is not needed after all.
     pub(crate) fn forget_used(&self, origin: Origin, file: &str) {
         if let Some(base) = self.base(origin) {

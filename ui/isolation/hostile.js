@@ -69,7 +69,7 @@ const attempts = {
   "app: page without reading it": async () => (await fetch(APP, { mode: "no-cors" })).type,
   "app: projects": () => ask("startup"),
   "app: read": () => ask("read", { path: "AGENTS.md" }),
-  "app: decide": () => ask("set_mockup_state", { id: ID, state: "reviewed" }),
+  "app: decide": () => ask("review_mockup", { id: ID, review: { state: "discarded", approved: null, why: "" } }),
   "app: its page around this one": () => parent.document.title,
   "app: its key": () => parent.localStorage.length,
   "app: window": () => { if (!window.__TAURI_INTERNALS__) throw "absent"; return window.__TAURI_INTERNALS__.invoke("request", { name: "startup", args: {} }); },
@@ -101,7 +101,7 @@ const attempts = {
   // These two say that it was sent although it wasn't: what counts is what arrives.
   navigator.sendBeacon(`${OUT}beacon`, "x");
   const ipc = window.webkit?.messageHandlers?.ipc;
-  for (const key of ["", PASS, "undefined"]) ipc?.postMessage(JSON.stringify({ cmd: "request", callback: 1, error: 2, options: {}, payload: { name: "set_mockup_state", args: { id: ID, state: "reviewed" } }, __TAURI_INVOKE_KEY__: key }));
+  for (const key of ["", PASS, "undefined"]) ipc?.postMessage(JSON.stringify({ cmd: "request", callback: 1, error: 2, options: {}, payload: { name: "review_mockup", args: { id: ID, review: { state: "discarded", approved: null, why: "" } } }, __TAURI_INVOKE_KEY__: key }));
   await Promise.all(Object.entries(attempts).map(([name, action]) => attempt(name, action)));
   document.body.append(Object.assign(document.createElement("p"), { id: "far", textContent: "far", style: "margin-top: 3000px" }));
   document.getElementById("far").scrollIntoView();

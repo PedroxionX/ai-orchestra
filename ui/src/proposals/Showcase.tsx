@@ -1,49 +1,63 @@
-// The mockups that agents deliver, each one as it was made. The app only puts the frame: what is inside is
-// somebody else's code, so it opens apart from everything. What keeps it apart is in `core/src/notebook/showcase.rs`.
-import { AppWindow, ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, EyeOff, RotateCcw, Search, TriangleAlert, X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { copy } from "@/lib/hooks";
+// The library of mockups: the ones that agents deliver, by how far a person's review of each one is.
+import { AppWindow, BookOpen, Check, EyeOff, Search, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { messageOf, useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
-import { plural } from "@/lib/look";
 import { useShown } from "@/lib/room";
+import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
 import { lit, wordsOf } from "@/lib/words";
-import { Head, Row, Screen } from "@/phone/parts";
-import { goBack, type Screen as At } from "@/phone/screens";
+import { Head, Row, Screen, Seg } from "@/phone/parts";
+import type { Screen as At } from "@/phone/screens";
 import type { Mockup } from "@/types/Mockup";
+import type { MockupNote } from "@/types/MockupNote";
+import type { MockupReview } from "@/types/MockupReview";
 import type { MockupState } from "@/types/MockupState";
-import { endingOf, foundBy, heard, lacks, matches, projectsOf, type Said } from "./showcase";
+import { Frame, Opened, versionOf } from "./Frame";
+import { Full, Side } from "./Review";
+import { endingOf, foundBy, matches, projectsOf, SHELVES } from "./showcase";
 
-/** A page draws itself for a screen this wide, and its thumbnail is that, smaller. */
-const WIDE = 1440;
-/** After this, whoever waits deserves to know that something may be wrong. */
-const LATE = 9000;
+/** Versions that open at once while the mouse goes over a card. */
+const MOST = 6;
 
 export interface Mockups {
   /** `null` while they are not known. */
   list: Mockup[] | null;
   waiting: number;
   address: string;
-  move: (m: Mockup, to: MockupState) => Promise<void>;
+  /** Whether it was saved. If not, it already said why. */
+  review: (m: Mockup, to: MockupReview) => Promise<boolean>;
+  note: (m: Mockup, notes: MockupNote[]) => Promise<boolean>;
   reload: () => Promise<void>;
 }
 
 export function useMockups(version: unknown, on: boolean, onNotice: (text: string) => void): Mockups {
   const core = useCore();
   const read = useCallback(async () => (on ? { list: await core.mockups(), address: await core.mockupAddress() } : null), [core, on]);
-  const { value, setValue, reload } = useLatest(read, version, onNotice);
-  const move = useCallback(async (m: Mockup, to: MockupState) => {
-    setValue((v) => v && { ...v, list: v.list.flatMap((x) => (x.id !== m.id ? [x] : to === "removed" ? [] : [{ ...x, state: to }])) });
+  const { value, reload } = useLatest(read, version, onNotice);
+  const save = useCallback(async (action: Promise<void>) => {
     try {
-      await core.setMockupState(m.id, to);
+      await action;
+      return true;
     } catch (e) {
       onNotice(messageOf(e));
+      return false;
+    } finally {
+      await reload();
     }
-    await reload();
-  }, [core, setValue, reload, onNotice]);
+  }, [reload, onNotice]);
+  const review = useCallback((m: Mockup, to: MockupReview) => save(core.reviewMockup(m.id, to)), [core, save]);
+  const note = useCallback((m: Mockup, notes: MockupNote[]) => save(core.noteMockup(m.id, m.versions.length, notes)), [core, save]);
   const list = (on && value?.list) || null;
-  return { list, waiting: list?.filter((m) => m.state === "pending").length ?? 0, address: value?.address ?? "", move, reload };
+  return { list, waiting: list?.filter((m) => m.state === "pending").length ?? 0, address: value?.address ?? "", review, note, reload };
+}
+
+/** What is being written about each one. It is only lost if the project closes, and the app asks first. */
+function useDrafts(list: Mockup[] | null) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const some = list?.find((m) => drafts[m.id]?.trim());
+  useUnsaved(some ? `Tu comentario al mockup «${some.title}»` : null, "mockups");
+  return { of: (id: string) => drafts[id] ?? "", write: (id: string, text: string) => setDrafts((all) => ({ ...all, [id]: text })) };
 }
 
 /** It stays mounted once opened, so coming back finds it where it was. */
@@ -55,16 +69,17 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
   /** One mockup takes the whole window, or not anymore. */
   onCover: (covered: boolean) => void;
 }) {
-  const { list, address, move } = mockups;
+  const { list, address } = mockups;
   const onScreen = useShown();
   const hidden = away || !onScreen;
   const [query, setQuery] = useState("");
+  const [shelf, setShelf] = useState<MockupState | "all">("all");
   const [picked, setPicked] = useState("");
-  /** The arrows go through what was in sight when it was opened, although one changes shelf meanwhile. */
-  const [open, setOpen] = useState<{ id: string; order: string[]; from: DOMRect | null } | null>(null);
+  const [open, setOpen] = useState<{ id: string; from: DOMRect | null } | null>(null);
   /** It stopped growing: what is behind doesn't need to go on. */
   const [settled, setSettled] = useState(false);
-  const [undo, setUndo] = useState<{ text: string; back: () => void } | null>(null);
+  const [said, setSaid] = useState<{ text: string; back?: () => void } | null>(null);
+  const drafts = useDrafts(list);
   const wall = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const left = useRef(0);
@@ -73,9 +88,9 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
   const projects = projectsOf(all);
   const many = projects.length > 1;
   const project = many && projects.includes(picked) ? picked : "";
-  const found = all.filter((m) => matches(m, query));
-  const visible = found.filter((m) => !project || m.project === project);
-  const shelves = (["pending", "reviewed"] as const).map((state) => ({ state, all: all.filter((m) => m.state === state), visible: visible.filter((m) => m.state === state) }));
+  const mine = all.filter((m) => !project || m.project === project);
+  const visible = mine.filter((m) => (shelf === "all" || m.state === shelf) && matches(m, query));
+  const shelves = SHELVES.map(([state, name]) => ({ state, name, all: all.filter((m) => m.state === state), visible: visible.filter((m) => m.state === state) }));
   const current = open && all.find((m) => m.id === open.id);
   const covered = !!current && !hidden;
   const resting = hidden || (covered && settled);
@@ -86,25 +101,23 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
     if (!resting && wall.current) wall.current.scrollTop = left.current;
   }, [resting]);
   useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 6000);
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), 6000);
     return () => clearTimeout(timer);
-  }, [undo]);
+  }, [said]);
 
-  const find = (text: string) => {
-    setQuery(text);
+  const up = () => {
     left.current = 0;
     if (wall.current) wall.current.scrollTop = 0;
   };
-  const clear = () => {
-    find("");
-    field.current?.focus();
-  };
+  const find = (text: string) => { setQuery(text); up(); };
+  const clear = () => { find(""); field.current?.focus(); };
   const show = (id: string, from: DOMRect) => {
     setSettled(false);
+    setSaid(null);
     // Now and not after: it grows to the room that it will have.
     onCover(true);
-    setOpen({ id, from, order: shelves.flatMap((s) => s.visible.map((m) => m.id)) });
+    setOpen({ id, from });
   };
   const back = useCallback(() => {
     const id = open?.id;
@@ -112,44 +125,46 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
     // Its card may be hidden until it is drawn again.
     requestAnimationFrame(() => wall.current?.querySelector<HTMLElement>(`[data-mockup="${CSS.escape(id ?? "")}"]`)?.focus({ preventScroll: true }));
   }, [open?.id]);
-  const change = (m: Mockup, to: MockupState) => {
-    const text = { pending: "Volvió a Por revisar.", reviewed: "Pasó a Revisados.", removed: "Ya no sale aquí. Sus archivos siguen en el proyecto." }[to];
-    if (to === "removed") back();
-    setUndo({ text, back: () => { setUndo(null); void move(m, m.state); } });
-    void move(m, to);
+  const say = useCallback((text: string, undo?: () => void) => setSaid({ text, ...(undo && { back: () => { setSaid(null); undo(); } }) }), []);
+  const review = async (m: Mockup, to: MockupReview, text: string) => {
+    const done = await mockups.review(m, to);
+    if (done) say(text, () => void mockups.review(m, { state: m.state, approved: m.approved, why: m.why }));
+    return done;
   };
 
-  const order = open?.order.filter((id) => id === open.id || all.some((m) => m.id === id)) ?? [];
-  const at = open ? order.indexOf(open.id) : -1;
-  const go = (by: number) => open && setOpen({ ...open, from: null, id: order[(at + by + order.length) % order.length]! });
-
   return (
-    <div className="mocks" hidden={hidden}>
-      <div className="mock-tools" inert={covered}>
-        {all.length > 0 && (
-          <>
-            <label className="field-box mock-find">
-              <Search className="size-4 shrink-0" />
-              <input ref={field} type="search" value={query} placeholder="Buscar un mockup" aria-label="Buscar un mockup" autoComplete="off" spellCheck={false} onChange={(e) => find(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Escape" && query) clear(); }} />
-              {query && <button type="button" className="icon-btn" aria-label="Borrar la búsqueda" onClick={clear}><X className="size-4" /></button>}
-            </label>
-            {many && (
-              <div className="mock-projects" role="group" aria-label="Proyecto">
-                {["", ...projects].map((name) => <button type="button" key={name} className="choice" aria-pressed={name === project} onClick={() => setPicked(name)}>{name || "Todos"}<small>{found.filter((m) => !name || m.project === name).length}</small></button>)}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+    <div className="mocks" hidden={hidden} data-open={covered || undefined}>
+      {all.length > 0 && (
+        <div className="mock-tools" inert={covered}>
+          <div className="seg" role="group" aria-label="Qué mockups ver">
+            {[["all", "Todos"] as const, ...SHELVES].map(([state, name]) => {
+              const count = mine.filter((m) => m.state === state).length;
+              // This mark is from an earlier version: nothing new gets it.
+              if (state === "reviewed" && !count) return null;
+              return <button type="button" key={state} aria-pressed={shelf === state} onClick={() => { setShelf(state); up(); }}>{name}{count > 0 && <small>{count}</small>}</button>;
+            })}
+          </div>
+          <label className="field-box mock-find">
+            <Search className="size-4 shrink-0" />
+            <input ref={field} type="search" value={query} placeholder="Buscar por nombre o comentario" aria-label="Buscar un mockup" autoComplete="off" spellCheck={false} onChange={(e) => find(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape" && query) clear(); }} />
+            {query && <button type="button" className="icon-btn" aria-label="Borrar la búsqueda" onClick={clear}><X className="size-4" /></button>}
+          </label>
+          {many && (
+            <div className="mock-projects" role="group" aria-label="Proyecto">
+              {["", ...projects].map((name) => <button type="button" key={name} className="choice" aria-pressed={name === project} onClick={() => setPicked(name)}>{name || "Todos los proyectos"}</button>)}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mock-ground" />
       <div className="mock-wall" ref={wall} hidden={resting} inert={covered} onScroll={(e) => { if (!resting) left.current = e.currentTarget.scrollTop; }}>
-        {shelves.map((shelf) => shelf.all.length > 0 && (
-          <section key={shelf.state} className={`mock-shelf ${shelf.state}`} hidden={!shelf.visible.length} aria-label={shelf.state === "pending" ? "Por revisar" : "Revisados"}>
-            <h2>{shelf.state === "pending" ? "Por revisar" : "Revisados"}<small>{shelf.visible.length}</small></h2>
+        {shelves.map((s) => s.all.length > 0 && (
+          <section key={s.state} className={`mock-shelf ${s.state}`} hidden={!s.visible.length} aria-label={s.name}>
+            <h2>{s.name}<small>{s.visible.length}</small></h2>
             {/* What isn't found is only hidden: it doesn't open again when it comes back. */}
-            <ul>{shelf.all.map((m) => <Card key={m.id} mockup={m} address={address} query={query} many={many} hidden={!shelf.visible.includes(m)} onOpen={show} />)}</ul>
+            <ul>{s.all.map((m) => <Card key={m.id} mockup={m} address={address} query={query} many={many} hidden={!s.visible.includes(m)} onOpen={show} />)}</ul>
           </section>
         ))}
         {list && !all.length && (
@@ -160,23 +175,29 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
           </section>
         )}
         {all.length > 0 && !visible.length && (
-          <section className="sheet mock-none" role="status">
-            <h2>Ningún mockup coincide con «{query.trim()}»</h2>
-            <p>{found.length ? `En ${project} no hay, pero en otros proyectos sí: ${found.length}.` : "Busqué en el nombre, de qué trata, sus opciones y el archivo."}</p>
-            <div>{found.length > 0 && <button type="button" className="btn" onClick={() => setPicked("")}>Ver en todos</button>}<button type="button" className="btn" onClick={clear}>Borrar la búsqueda</button></div>
+          <section className="mock-nothing" role="status">
+            <p>{query.trim() ? `Ninguno coincide con «${query.trim()}».` : "Aquí no hay ninguno."}</p>
+            {query.trim() && <button type="button" className="btn" onClick={clear}>Borrar la búsqueda</button>}
           </section>
         )}
       </div>
 
       {covered && (
-        <Full mockup={current} address={address} many={many} from={open.from} at={at} of={order.length} onGo={go} onBack={back} onChange={change} onNotice={onNotice} onSettled={() => { setSettled(true); setOpen((o) => o && { ...o, from: null }); }} />
+        <Full key={current.id} mockup={current} address={address} about={[many && current.project, current.about].filter(Boolean).join(". ")} from={open.from} draft={drafts.of(current.id)} onDraft={(text) => drafts.write(current.id, text)}
+          onReview={review} onNotes={mockups.note} onSay={say} onBack={back} onNotice={onNotice} onSettled={() => { setSettled(true); setOpen((o) => o && { ...o, from: null }); }} />
       )}
-      {undo && <p className="mock-undo" role="status">{undo.text}<button type="button" onClick={undo.back}>Deshacer</button></p>}
+      {said && !hidden && <p className="mock-undo" role="status">{said.text}{said.back && <button type="button" onClick={said.back}>Deshacer</button>}</p>}
     </div>
   );
 }
 
-const about = (m: Mockup, many: boolean) => [many && m.project, m.options.length > 0 && plural(m.options.length, "opción", "opciones"), when(m.created_at)].filter(Boolean).join(", ");
+/** How far it is, in a few words. */
+const far = (m: Mockup, many: boolean) => {
+  const last = m.versions.length;
+  const now = m.state === "waiting" ? `Esperando la versión ${last + 1}` : m.state === "discarded" ? (m.why ? `«${m.why}»` : `Versión ${last}, sin decir por qué no`)
+    : m.state === "approved" ? `Aprobaste la versión ${m.approved}` : `Versión ${last}, ${when(m.created_at)}`;
+  return many ? `${m.project}. ${now}` : now;
+};
 
 const Lit = ({ text, words }: { text: string; words: string[] }) => <>{lit(text, words).map(([part, on], n) => (on ? <mark key={n}>{part}</mark> : part))}</>;
 
@@ -184,10 +205,22 @@ function Card({ mockup: m, address, query, many, hidden, onOpen }: { mockup: Moc
   const words = wordsOf(query);
   const why = foundBy(m, query);
   const face = useRef<HTMLDivElement>(null);
+  const last = m.versions.length;
+  /** The version under the mouse: going over the card walks through them. */
+  const [over, setOver] = useState<number | null>(null);
+  const at = over ?? last;
+  const walk = (e: React.PointerEvent) => {
+    if (last < 2 || e.pointerType === "touch" || !face.current) return;
+    const r = face.current.getBoundingClientRect();
+    setOver(Math.max(1, Math.min(last, Math.ceil(((e.clientX - r.left) / r.width) * last))));
+  };
+  // All of them at once while it is walked, so none has to open again.
+  const shown = m.versions.filter((v) => v.number === last || (over !== null && v.page && (last <= MOST || Math.abs(v.number - at) <= 1)));
   return (
-    <li className="mock-card" hidden={hidden}>
-      <div className={`mock-page mock-thumb${m.page ? "" : " blind"}`} ref={face}>
-        {m.page ? <Frame key={m.created_at} mockup={m} address={address} small /> : (
+    <li className="mock-card" hidden={hidden} onPointerMove={walk} onPointerLeave={() => setOver(null)}>
+      <div className={`mock-page mock-thumb${m.page || over ? "" : " blind"}`} ref={face}>
+        {shown.map((v) => v.page && <div key={`${v.id}/${v.created_at}`} className="mock-layer" data-on={v.number === at || undefined}><Frame mockup={versionOf(m, v)} address={address} small /></div>)}
+        {!m.versions[at - 1]?.page && (
           <>
             <EyeOff />
             <b>{m.problem === "missing" ? "Su archivo ya no está" : "No se puede ver aquí"}</b>
@@ -197,217 +230,12 @@ function Card({ mockup: m, address, query, many, hidden, onOpen }: { mockup: Moc
       </div>
       <div className="mock-name">
         <b><Lit text={m.title} words={words} /></b>
-        <small>{about(m, many)}</small>
-        {(why ?? m.about) && <p className={why ? "hit" : undefined}><Lit text={why ?? m.about} words={why ? words : []} /></p>}
+        {(last > 1 || m.state === "waiting") && <span className="mock-dots" aria-hidden="true">{m.versions.slice(-12).map((v) => <i key={v.number} data-on={v.number === at || undefined} />)}{m.state === "waiting" && <i className="soon" />}</span>}
+        <small>{far(m, many)}</small>
+        {why && <p><Lit text={why} words={words} /></p>}
       </div>
-      <button type="button" className="mock-open" data-mockup={m.id} aria-label={`Abrir ${m.title}`} onClick={() => face.current && onOpen(m.id, face.current.getBoundingClientRect())} />
+      <button type="button" className="mock-open" data-mockup={m.id} aria-label={`Abrir ${m.title}`} title={far(m, many)} onClick={() => face.current && onOpen(m.id, face.current.getBoundingClientRect())} />
     </li>
-  );
-}
-
-/** What the agent did, as it did it. What is behind it always says something, so it is never an empty box. */
-function Frame({ mockup: m, address, small, onSaid }: { mockup: Mockup; address: string; small?: boolean; onSaid?: (said: Said) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [state, setState] = useState<"opening" | "ready" | "empty" | "gone">("opening");
-  const latest = useRef(onSaid);
-  latest.current = onSaid;
-  /** Every page of a mockup answers. One that loads and doesn't is not one of them, or it is too busy. */
-  const waiting = useRef<{ gone: boolean; timer?: ReturnType<typeof setTimeout> }>({ gone: false });
-  const loaded = () => {
-    clearTimeout(waiting.current.timer);
-    waiting.current.timer = setTimeout(() => {
-      waiting.current.gone = true;
-      setState("gone");
-      latest.current?.({ mockup: "gone" });
-    }, 1500);
-    frame.current?.contentWindow?.postMessage({ mockup: "there?" }, "*");
-  };
-  useEffect(() => () => clearTimeout(waiting.current.timer), []);
-  useLayoutEffect(() => {
-    const hear = (e: MessageEvent) => {
-      // Only what comes from this one, and only what is known: anybody can write there.
-      let said = e.source === frame.current?.contentWindow ? heard(e.data) : null;
-      if (said?.mockup === "here") {
-        clearTimeout(waiting.current.timer);
-        said = waiting.current.gone ? { mockup: "ready" } : null;
-        waiting.current.gone = false;
-      }
-      if (!said) return;
-      if (said.mockup === "ready" || said.mockup === "empty") setState(said.mockup);
-      latest.current?.(said);
-    };
-    addEventListener("message", hear);
-    return () => removeEventListener("message", hear);
-  }, []);
-  useLayoutEffect(() => {
-    if (!small || !box.current) return;
-    const seen = new ResizeObserver(([entry]) => {
-      const width = entry?.contentRect.width;
-      if (width) frame.current?.style.setProperty("transform", `scale(${width / WIDE})`);
-    });
-    seen.observe(box.current);
-    return () => seen.disconnect();
-  }, [small]);
-  return (
-    <div className="mock-frame" ref={box} data-state={state}>
-      {state !== "ready" && <span>{{ opening: "Abriendo…", empty: "Se abrió, pero está en blanco", gone: "No se pudo abrir" }[state]}</span>}
-      {/* Never `allow-same-origin`: without it, it is nobody, and nothing here is its own. */}
-      <iframe ref={frame} src={`${address}${m.id}/${m.page}`} title={m.title} onLoad={loaded} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" {...(small ? { loading: "lazy" as const, scrolling: "no", inert: true, tabIndex: -1, "aria-hidden": true } : {})} />
-    </div>
-  );
-}
-
-/** One that takes all the room: only a strip of the app is left. */
-function Full({ mockup: m, address, many, from, at, of, onGo, onBack, onChange, onNotice, onSettled }: {
-  mockup: Mockup;
-  address: string;
-  many: boolean;
-  /** Where its thumbnail was: it grows from there. */
-  from: DOMRect | null;
-  at: number;
-  of: number;
-  onGo: (by: number) => void;
-  onBack: () => void;
-  onChange: (m: Mockup, to: MockupState) => void;
-  onNotice: (text: string) => void;
-  onSettled: () => void;
-}) {
-  const full = useRef<HTMLDivElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
-  const settled = useRef(onSettled);
-  useLayoutEffect(() => {
-    start.current?.focus({ preventScroll: true });
-    const el = full.current;
-    if (!el || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) return settled.current();
-    const to = el.getBoundingClientRect();
-    const grow = el.animate(
-      [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, borderRadius: "24px" }, { transform: "none", borderRadius: "0" }],
-      { duration: 280, easing: "cubic-bezier(.16, 1, .3, 1)" },
-    );
-    grow.onfinish = () => settled.current();
-    return () => grow.cancel();
-    // Only when it opens: going to the next one doesn't grow again.
-  }, []);
-  useEffect(() => {
-    const keys = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=dialog]")) onBack(); };
-    addEventListener("keydown", keys);
-    return () => removeEventListener("keydown", keys);
-  }, [onBack]);
-  return (
-    <div className="mock-full" ref={full} role="region" aria-label={m.title}>
-      <header>
-        <button type="button" className="btn plain" ref={start} onClick={onBack}><ArrowLeft className="size-4" />Mockups</button>
-        <div><b className="ellipsis">{m.title}</b><small className="ellipsis">{about(m, many)}</small></div>
-        <div>
-          <Decide mockup={m} onChange={onChange} />
-          {of > 1 && (
-            <>
-              <button type="button" className="icon-btn" aria-label="Mockup anterior" onClick={() => onGo(-1)}><ChevronLeft className="size-4" /></button>
-              <small>{at + 1} de {of}</small>
-              <button type="button" className="icon-btn" aria-label="Mockup siguiente" onClick={() => onGo(1)}><ChevronRight className="size-4" /></button>
-            </>
-          )}
-        </div>
-      </header>
-      <Opened key={`${m.id}/${m.created_at}`} mockup={m} address={address} onEscape={onBack} onNotice={onNotice} />
-    </div>
-  );
-}
-
-const Decide = ({ mockup: m, onChange }: { mockup: Mockup; onChange: (m: Mockup, to: MockupState) => void }) => (m.state === "pending"
-  ? <button type="button" className="btn primary" onClick={() => onChange(m, "reviewed")}><Check className="size-4" />Ya lo revisé</button>
-  : <><button type="button" className="btn plain" onClick={() => onChange(m, "removed")}>Quitar</button><button type="button" className="btn" onClick={() => onChange(m, "pending")}>Volver a revisar</button></>);
-
-interface OpenedProps {
-  mockup: Mockup;
-  address: string;
-  onEscape?: () => void;
-  onNotice: (text: string) => void;
-}
-
-function Opened(props: OpenedProps) {
-  const [times, setTimes] = useState(0);
-  return <Attempt key={times} {...props} onAgain={() => setTimes(times + 1)} />;
-}
-
-/** The mockup, what it lacks or, if there is nothing to see, what to do about it. */
-function Attempt({ mockup: m, address, onEscape, onNotice, onAgain }: OpenedProps & { onAgain: () => void }) {
-  const [said, setSaid] = useState<Said[]>([]);
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), LATE);
-    return () => clearTimeout(timer);
-  }, []);
-  const state = said.findLast((s) => s.mockup === "ready" || s.mockup === "empty" || s.mockup === "gone");
-  const trouble = !m.page ? (m.problem ?? "unknown_kind")
-    : state?.mockup === "empty" ? "empty"
-    : state?.mockup === "gone" ? (said.some((s) => s.mockup === "ready") ? "left" : "late")
-    : late && !state ? "late" : null;
-  const note = m.page ? lacks(said, address) : null;
-  return (
-    <>
-      {note && <p className="mock-lacks" role="status"><TriangleAlert className="size-4 shrink-0" />{note}</p>}
-      <div className="mock-page">
-        {m.page && <Frame mockup={m} address={address} onSaid={(s) => {
-          if (s.mockup === "escape") onEscape?.();
-          // One that never stops asking doesn't fill the memory.
-          else setSaid((all) => (all.length < 100 || s.mockup !== "missing" ? [...all.slice(-100), s] : all));
-        }} />}
-        {trouble && <Cannot mockup={m} trouble={trouble} why={state?.mockup === "empty" ? state.why : ""} onNotice={onNotice} onAgain={onAgain} />}
-      </div>
-    </>
-  );
-}
-
-function Cannot({ mockup: m, trouble, why, onNotice, onAgain }: { mockup: Mockup; trouble: "unknown_kind" | "missing" | "empty" | "late" | "left"; why: string; onNotice: (text: string) => void; onAgain: () => void }) {
-  const file = <code>{m.file}</code>;
-  const says: Record<typeof trouble, [string, ReactNode, string]> = {
-    unknown_kind: ["Este mockup no se puede ver aquí", <>El agente entregó {file}, un tipo de archivo que AI Orchestra todavía no sabe mostrar.</>,
-      `El mockup «${m.title}» no se puede ver en AI Orchestra. Entrégalo también como una página index.html: una versión que se pueda usar o, si no se puede, capturas.`],
-    missing: ["El archivo de este mockup ya no está", <>El agente entregó {file}, pero alguien lo movió o lo borró.</>, `El mockup «${m.title}» ya no tiene su archivo, \`${m.file}\`. Vuelve a entregarlo con \`ai-orchestra mockup\`.`],
-    empty: ["Este mockup se abrió, pero está en blanco", why ? <>Su código falló: <code>{why}</code></> : <>Abrí {file} y no dibujó nada.</>,
-      `El mockup «${m.title}» se queda en blanco en AI Orchestra${why ? `, con este error: ${why}` : ""}. Ahí se abre aislado: sin internet y solo con los archivos de su entrega. Corrígelo y vuelve a entregarlo con \`ai-orchestra mockup\`.`],
-    late: ["Este mockup no termina de abrir", <>Sigo esperando a {file}. Si abre, lo verás aquí.</>,
-      `El mockup «${m.title}» no termina de abrir en AI Orchestra. Revisa que su página cargue sola, sin internet, y vuelve a entregarlo con \`ai-orchestra mockup\`.`],
-    left: ["Este mockup se fue a otra página", <>Aquí solo se abre lo que entregó el agente.</>,
-      `El mockup «${m.title}» intenta ir a otra página, y en AI Orchestra no puede. Haz que todo pase en la misma página o en las de su carpeta, y vuelve a entregarlo con \`ai-orchestra mockup\`.`],
-  };
-  const [title, text, message] = says[trouble];
-  return (
-    <div className="mock-cannot">
-      <div>
-        <div role="status"><h2><EyeOff />{title}</h2><p>{text}</p>{(trouble === "left" || trouble === "late") && <button type="button" className="btn mt-3" onClick={onAgain}><RotateCcw className="size-4" />Abrirlo otra vez</button>}</div>
-        {trouble !== "missing" && (
-          <div className="way">
-            <h3>Ábrelo por fuera</h3>
-            {m.run ? (
-              <><p>El agente dice que se abre con esta orden, desde la carpeta de {m.project}. AI Orchestra no la ejecuta.</p><CopyBox text={m.run} code onNotice={onNotice} /></>
-            ) : <><p>El agente no dijo cómo. Su archivo está en la carpeta de {m.project}.</p><CopyBox text={m.file} code onNotice={onNotice} /></>}
-          </div>
-        )}
-        <div className="way">
-          <h3>{trouble === "unknown_kind" ? "O pide una versión que se vea aquí" : trouble === "missing" ? "Pide que lo entregue otra vez" : "O pide que lo corrija"}</h3>
-          <p>Este recado es para el agente.</p>
-          <CopyBox text={message} onNotice={onNotice} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CopyBox({ text, code, onNotice }: { text: string; code?: boolean; onNotice: (text: string) => void }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!done) return;
-    const timer = setTimeout(() => setDone(false), 1800);
-    return () => clearTimeout(timer);
-  }, [done]);
-  return (
-    <div className="mock-copy">
-      {code ? <code className="selectable">{text}</code> : <span className="selectable">{text}</span>}
-      <button type="button" className="btn" onClick={() => void copy(text).then((ok) => (ok ? setDone(true) : onNotice("No se pudo copiar. Selecciona el texto y cópialo.")))}>{done ? <Check className="size-4" /> : <Copy className="size-4" />}{done ? "Copiado" : "Copiar"}</button>
-    </div>
   );
 }
 
@@ -415,12 +243,12 @@ function CopyBox({ text, code, onNotice }: { text: string; code?: boolean; onNot
 export function MockupRows({ mockups, onScreen }: { mockups: Mockups; onScreen: (next: At) => void }) {
   const all = mockups.list ?? [];
   const many = projectsOf(all).length > 1;
-  return (["pending", "reviewed"] as const).map((state) => {
+  return SHELVES.map(([state, name]) => {
     const some = all.filter((m) => m.state === state);
     return some.length > 0 && (
       <section key={state} className="mt-4">
-        <h2 className="phone-label">{state === "pending" ? "Mockups por revisar" : "Mockups revisados"}</h2>
-        {some.map((m) => <Row key={m.id} icon={m.page ? AppWindow : EyeOff} name={m.title} about={about(m, many)} onClick={() => onScreen({ at: "mockup", id: m.id })} />)}
+        <h2 className="phone-label">Mockups: {name.toLowerCase()}</h2>
+        {some.map((m) => <Row key={m.id} icon={m.page ? AppWindow : EyeOff} name={m.title} about={far(m, many)} onClick={() => onScreen({ at: "mockup", id: m.id })} />)}
       </section>
     );
   });
@@ -428,14 +256,32 @@ export function MockupRows({ mockups, onScreen }: { mockups: Mockups; onScreen: 
 
 export function MockupScreen({ id, mockups, onNotice }: { id: string; mockups: Mockups; onNotice: (text: string) => void }) {
   const m = mockups.list?.find((x) => x.id === id);
+  const [tab, setTab] = useState<"page" | "notes">("page");
+  const drafts = useDrafts(mockups.list);
+  const review = async (of: Mockup, to: MockupReview, text: string) => {
+    const done = await mockups.review(of, to);
+    if (done) onNotice(text);
+    return done;
+  };
+  const last = m?.versions.length ?? 0;
+  const notes = m?.versions[last - 1]?.notes.length ?? 0;
   return (
     <Screen label="Mockup">
-      <Head title={m?.title ?? "Mockup"} sub={m && about(m, projectsOf(mockups.list ?? []).length > 1)} />
+      <Head title={m?.title ?? "Mockup"} sub={m && far(m, projectsOf(mockups.list ?? []).length > 1)} />
       {!m && mockups.list && <div className="phone-body"><p>Este mockup ya no está.</p></div>}
       {m && (
         <>
-          <div className="mock-phone"><Opened key={`${m.id}/${m.created_at}`} mockup={m} address={mockups.address} onNotice={onNotice} /></div>
-          <footer className="phone-foot"><Decide mockup={m} onChange={(of, to) => { void mockups.move(of, to); goBack(); }} /></footer>
+          <Seg label="Qué ver" at={tab} names={{ page: "Mockup", notes: notes ? `Comentarios ${notes}` : "Comentarios" }} onPick={setTab} />
+          {/* It stays open behind, as it was left. */}
+          <div className="mock-phone" hidden={tab !== "page"}><Opened key={`${m.id}/${m.created_at}`} mockup={m} address={mockups.address} onNotice={onNotice} /></div>
+          {tab === "notes" && <Side mockup={m} draft={drafts.of(m.id)} onDraft={(text) => drafts.write(m.id, text)} at={last} onReview={review} onNotes={mockups.note} onSay={(text) => onNotice(text)} />}
+          {tab === "page" && (m.state === "approved" ? <footer className="phone-foot"><button type="button" className="btn" onClick={() => void review(m, { state: "pending", approved: null, why: "" }, "Volvió a Por revisar.")}>Volver a revisar</button></footer>
+            : m.state !== "discarded" && (
+              <footer className="phone-foot">
+                <button type="button" className="btn plain" onClick={() => void review(m, { state: "discarded", approved: null, why: "" }, "Pasó a Descartados.")}>Descartar</button>
+                <button type="button" className="btn primary" onClick={() => void review(m, { state: "approved", approved: last, why: "" }, `Aprobaste la versión ${last}.`)}><Check className="size-4" />Aprobar la versión {last}</button>
+              </footer>
+            ))}
         </>
       )}
     </Screen>

@@ -3,4 +3,4 @@
 /**
  * Why there is nothing to show.
  */
-export type MockupProblem = "unknown_kind" | "missing";
+export type MockupProblem = "unknown_kind" | "missing" | "not_kept";

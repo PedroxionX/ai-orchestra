@@ -74,7 +74,8 @@ Nothing is changed unless a person accepts it.
   --personal                        For archive: the prompt is in the personal notebook, not in the project's
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
-  --about, --option, --with, --run  For mockup: run it alone to see what they are for
+  --about, --option, --with, --run, --corrects, --did
+                                    For mockup: run it alone to see what they are for
   --piece name                      For specs: a piece that the text also carries. Once for each one. For tests and tdd: instead of `tdd`
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
@@ -109,6 +110,12 @@ Prepare it
   5. It opens as wide as the window, and its thumbnail is 1440 pixels wide.
   6. It can't open other windows, downloads or alerts, and what it saves is forgotten when it closes.
 
+Correct it
+  A person comments on it there and gives you the text with what to change. Work on the same folder and deliver it with
+  --corrects and the version you started from. It becomes the next version; the earlier ones are kept.
+
+  ai-orchestra mockup .ai-orchestra/mockups/home --corrects 1 --did \"1. Bigger buttons\" --did \"2. The date goes first\"
+
 Deliver it
   path              The folder. If it's a single file, only that file: what is next to it isn't delivered
   --title \"…\"       What it is, in a few words. Otherwise, the title of the page
@@ -117,9 +124,11 @@ Deliver it
   --with file       A file from another folder of the project that it also uses. Once for each one
   --run \"…\"         What a person runs to see it outside. Needed if it isn't a page or an image
   --author \"…\"      Who you are
+  --corrects N      The version that you corrected. What you don't say again, such as the title, stays as it was
+  --did \"…\"         What you did about each point, in the same order. Once for each one
 
-The files stay where they are and nothing is copied, so don't delete them. If something is going to be missing, it says
-what to do. To deliver a new version, run the same again: it goes back to the ones to review.
+Keep its files there: the next version starts from them. If something is going to be missing, it says what to do. To fix
+that, run the same again.
 ";
 
 /// What each command was called before, for whoever follows an old guide.
@@ -186,6 +195,8 @@ struct Args {
     options: Vec<String>,
     with: Vec<PathBuf>,
     run: Option<String>,
+    corrects: Option<u32>,
+    did: Vec<String>,
 }
 
 fn main() -> ExitCode {
@@ -248,6 +259,11 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--option" => args.options.push(list.next().ok_or("--option needs a name.")?),
             "--with" => args.with.push(list.next().ok_or("--with needs a file.")?.into()),
             "--run" => args.run = Some(list.next().ok_or("--run needs a command.")?),
+            "--corrects" => {
+                let number = list.next().and_then(|n| n.parse().ok());
+                args.corrects = Some(number.ok_or("--corrects needs the number of the version that you started from.")?);
+            }
+            "--did" => args.did.push(list.next().ok_or("--did needs a text.")?),
             "--next" => args.next = true,
             "--change" => {
                 let number = list.next().and_then(|n| n.parse().ok());
@@ -316,6 +332,13 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         return Err(Failure::Usage("`--author` only works with `propose` and `mockup`.".into()));
     }
     let designing = [&args.title, &args.about, &args.run].iter().any(|x| x.is_some()) || !args.options.is_empty() || !args.with.is_empty();
+    let correcting = args.corrects.is_some() || !args.did.is_empty();
+    if correcting && order.first() != Some(&"mockup") {
+        return Err(Failure::Usage("`--corrects` and `--did` only work with `mockup`.".into()));
+    }
+    if !args.did.is_empty() && args.corrects.is_none() {
+        return Err(Failure::Usage("`--did` needs `--corrects` and the version that you started from.".into()));
+    }
     if designing && order.first() != Some(&"mockup") {
         return Err(Failure::Usage("`--title`, `--about`, `--option`, `--with` and `--run` only work with `mockup`.".into()));
     }
@@ -950,13 +973,16 @@ fn deliver_mockup(args: &Args, path: &str) -> Result<Answer, Failure> {
         with: &args.with,
         run: args.run.as_deref(),
         author: &text(&args.author),
+        corrects: args.corrects,
+        did: &args.did,
     };
     let done = showcase::deliver(&notebooks, &project, &new)?;
     let m = &done.mockup;
     let mut text = format!(
-        "{}: \"{}\", in `{}`.\nA person sees it in AI Orchestra, in its Mockups section. Don't delete its files: nothing was copied.\n",
+        "{}: \"{}\", version {}, in `{}`.\nA person sees it in AI Orchestra, in its Mockups section. Keep its files there: the next version starts from them.\n",
         if done.again { "Delivered again" } else { "Delivered" },
         m.title,
+        m.versions.len(),
         m.file
     );
     if let (Some(run), true) = (&m.run, m.page.is_none()) {
@@ -981,7 +1007,9 @@ fn list_lines(list: &[String]) -> String {
 fn mockup_data(m: &Mockup) -> Value {
     json!({
         "name": m.id, "title": m.title, "about": m.about, "options": m.options, "project": m.project, "file": m.file, "author": m.author,
-        "reviewed": m.state == MockupState::Reviewed, "can_be_shown": m.page.is_some(), "missing": m.problem == Some(MockupProblem::Missing),
+        "state": m.state, "version": m.versions.len(), "approved_version": m.approved, "why_discarded": m.why,
+        "asked": m.versions.last().map(|v| v.notes.iter().map(|n| &n.text).collect::<Vec<_>>()),
+        "reviewed": m.state != MockupState::Pending, "can_be_shown": m.page.is_some(), "missing": m.problem == Some(MockupProblem::Missing),
         "run": m.run,
     })
 }
@@ -1242,7 +1270,13 @@ fn list_mockups(args: &Args) -> Result<Answer, Failure> {
     let list = showcase::list(&personal_folder()?, &project);
     let several = list.iter().any(|m| m.project != project.name());
     let describe = |m: &Mockup| {
-        let state = if m.state == MockupState::Reviewed { "reviewed" } else { "waiting for a person to review it" };
+        let state = match m.state {
+            MockupState::Pending => "waiting for a person to review it".into(),
+            MockupState::Waiting => format!("a person asked to correct version {}", m.versions.len()),
+            MockupState::Approved => format!("approved, version {}", m.approved.unwrap_or_default()),
+            MockupState::Reviewed => "reviewed".into(),
+            MockupState::Discarded => "discarded".to_string(),
+        };
         let mut text = format!("{}: {state}\n  File: {}\n", m.title, m.file);
         let mut add = |name: &str, value: &str| {
             if !value.is_empty() {
@@ -1253,13 +1287,19 @@ fn list_mockups(args: &Args) -> Result<Answer, Failure> {
         add("About", &m.about);
         add("Options", &m.options.join("; "));
         add("Who", &m.author);
+        add("Why not", &m.why);
+        if m.state == MockupState::Waiting {
+            let asked =
+                m.versions.last().map(|v| v.notes.iter().enumerate().map(|(i, n)| format!("{}. {}", i + 1, n.text)).collect::<Vec<_>>());
+            add("What to correct", &asked.unwrap_or_default().join(" "));
+        }
         add("To see it outside", m.run.as_deref().unwrap_or_default());
         add(
             "Problem",
             match m.problem {
                 Some(MockupProblem::Missing) => "its file is no longer there",
                 Some(MockupProblem::UnknownKind) => "AI Orchestra can't show this kind of file",
-                None => "",
+                Some(MockupProblem::NotKept) | None => "",
             },
         );
         text

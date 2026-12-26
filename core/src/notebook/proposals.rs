@@ -98,7 +98,7 @@ pub struct NewProposal<'a> {
     pub reason: &'a str,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct About {
     #[serde(rename = "formato")]
     format: i64,
@@ -168,6 +168,32 @@ pub struct Accepted {
     pub replaced: bool,
     /// Fingerprints of the index's tasks that were not there before.
     pub tasks: Vec<String>,
+    pub undo: Undo,
+}
+
+/// One proposal of a tray.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProposalRef {
+    pub tray: Origin,
+    pub id: String,
+}
+
+/// What a decision left behind, to take it back.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Undo {
+    proposals: Vec<(Origin, String, About, String)>,
+    written: Option<Written>,
+}
+
+/// The file that was written when accepting.
+#[derive(Debug, Clone, PartialEq)]
+struct Written {
+    target: Target,
+    whose: Origin,
+    before: Option<String>,
+    /// Fingerprint of what was written.
+    after: String,
 }
 
 /// Both trays, as seen from a project.
@@ -265,8 +291,9 @@ impl<'a> Tray<'a> {
         toml::from_str(&read_text(&self.inside(tray, id).ok()?.join(ABOUT))?.text).ok()
     }
 
-    /// Writes exactly what the user saw, over the version they saw, and removes the proposal.
-    pub fn accept(&self, tray: Origin, id: &str, seen: &str) -> Result<Accepted, Error> {
+    /// Writes exactly what the user saw, over the version they saw, and removes the proposal. `others` are for the same file, and
+    /// the user chose this one instead: they leave with it.
+    pub fn accept(&self, tray: Origin, id: &str, seen: &str, others: &[ProposalRef]) -> Result<Accepted, Error> {
         let (shown, found) = self.same_as_seen(tray, id, seen)?;
         if !shown.errors.is_empty() {
             return Err(Error::Invalid(shown.errors));
@@ -307,13 +334,60 @@ impl<'a> Tray<'a> {
                 }
             }
         }
-        self.remove(tray, id)?;
-        Ok(Accepted { path: shown.path, replaced: current.is_some(), tasks })
+        let mut undo = self.take(tray, id)?;
+        for o in others.iter().filter(|o| o.tray != tray || o.id != id) {
+            let same = self.read(o.tray, &o.id).is_some_and(|f| f.target == found.target && f.whose == found.whose);
+            if same {
+                undo.proposals.extend(self.take(o.tray, &o.id)?.proposals);
+            }
+        }
+        let replaced = current.is_some();
+        let after = files::fingerprint(found.text.as_bytes());
+        undo.written = Some(Written { target: found.target, whose: found.whose, before: current, after });
+        Ok(Accepted { path: shown.path, replaced, tasks, undo })
     }
 
     /// Only the proposal goes away.
-    pub fn reject(&self, tray: Origin, id: &str) -> Result<(), Error> {
-        self.remove(tray, id)
+    pub fn reject(&self, tray: Origin, id: &str) -> Result<Undo, Error> {
+        self.take(tray, id)
+    }
+
+    /// Leaves everything as it was before deciding, unless the file changed since. Says where the proposal is.
+    pub fn undo(&self, undo: &Undo) -> Result<Option<ProposalRef>, Error> {
+        if let Some(w) = &undo.written {
+            let name = w.target.written();
+            let now = self.current(&w.target, w.whose)?;
+            if now.as_ref().map(|t| files::fingerprint(t.as_bytes())).as_ref() != Some(&w.after) {
+                return Err(Error::Proposal(say!(
+                    "«{name}» cambió después de aceptarla. No lo toqué.",
+                    "`{name}` changed after accepting it. It wasn't touched."
+                )));
+            }
+            match (w.target.in_notebook(), &w.before) {
+                (Some((kind, name)), Some(before)) => drop(self.notebooks.save(w.whose, kind, name, before, Some(&w.after))?),
+                (Some((kind, name)), None) => self.notebooks.forget(w.whose, kind, name)?,
+                (None, Some(before)) => files::edit(&self.in_project(&w.target)?, before).map_err(save_error)?,
+                (None, None) => fs::remove_file(self.in_project(&w.target)?).map_err(save_error)?,
+            }
+        }
+        let mut first = None;
+        for (tray, id, about, text) in &undo.proposals {
+            let id = self.write(*tray, id, about, text)?;
+            first.get_or_insert(ProposalRef { tray: *tray, id });
+        }
+        Ok(first)
+    }
+
+    /// Takes it out of the tray, and keeps what is needed to put it back.
+    fn take(&self, tray: Origin, id: &str) -> Result<Undo, Error> {
+        let kept = self.about(tray, id).zip(self.inside(tray, id).ok().and_then(|f| read_text(&f.join(FILE))));
+        self.remove(tray, id)?;
+        let proposals = kept.map(|(about, text)| (tray, id.to_string(), about, text.text)).into_iter().collect();
+        Ok(Undo { proposals, written: None })
+    }
+
+    fn read(&self, tray: Origin, id: &str) -> Option<Found> {
+        self.found(tray, self.about(tray, id)?, String::new())
     }
 
     /// The user corrects what was proposed, looking at the current version: from then on it is a change to that one.

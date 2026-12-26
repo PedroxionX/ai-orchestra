@@ -95,7 +95,7 @@ A person sees your mockups in AI Orchestra, in its Mockups section, just as you 
 ai-orchestra mockup .ai-orchestra/mockups/home --title "Home screen" --about "Three ways to arrange what is pending"
 ```
 
-The folder has everything they use, because there is no internet there. If something is going to be missing, the command says what and how to fix it. `ai-orchestra mockup`, with nothing else, explains the rest, also what to do if it isn't a page. `ai-orchestra mockups` says which ones are still to be reviewed.
+The folder has everything they use, because there is no internet there. If something is going to be missing, the command says what and how to fix it. `ai-orchestra mockup`, with nothing else, explains the rest, also what to do if it isn't a page. `ai-orchestra mockups` says how far each one is. If you are asked to correct it, work in the same folder and deliver it with the command in that text, with `--corrects`: it is its next version, not another mockup.
 
 For a piece to ask for its result to be delivered this way, put `se_ve_en = "vitrina"` in its header.
 

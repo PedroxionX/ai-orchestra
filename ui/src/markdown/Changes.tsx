@@ -13,21 +13,28 @@ const nothing = () => {};
 const textOf = (list: Stretch[]) => list.map((s) => s.text).join("");
 const NAMES = { same: undefined, del: "Sale", add: "Entra" };
 
-export function Changes({ before, after }: { before: Stretch[] | null; after: Stretch[] }) {
+export function Changes({ before, after, whole = false, exact = false }: {
+  before: Stretch[] | null;
+  after: Stretch[];
+  /** With all that stays the same. */
+  whole?: boolean;
+  /** As it is written: it isn't a text to read. */
+  exact?: boolean;
+}) {
   const groups = useMemo(() => unified(before && textOf(before), textOf(after)), [before, after]);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   return (
     <div className="changes selectable">
       {groups.map((g, i) => {
         const [start, end] = [i > 0 ? AROUND : 0, g.units.length - (i < groups.length - 1 ? AROUND : 0)];
-        const hidden = g.kind === "same" && groups.length > 1 && !open.has(i) ? g.units.slice(start, end) : [];
+        const hidden = g.kind === "same" && groups.length > 1 && !whole && !open.has(i) ? g.units.slice(start, end) : [];
         const lines = hidden.join("\n").split("\n").length;
-        if (!hidden.length || lines < MANY) return <Block key={i} kind={g.kind} units={g.units} />;
+        if (!hidden.length || lines < MANY) return <Block key={i} kind={g.kind} units={g.units} exact={exact} />;
         return (
           <div key={i}>
-            <Block kind="same" units={g.units.slice(0, start)} />
+            <Block kind="same" units={g.units.slice(0, start)} exact={exact} />
             <button type="button" className="changes-more" onClick={() => setOpen(new Set([...open, i]))}>Ver {plural(lines, "línea igual", "líneas iguales")}</button>
-            <Block kind="same" units={g.units.slice(end)} />
+            <Block kind="same" units={g.units.slice(end)} exact={exact} />
           </div>
         );
       })}
@@ -35,10 +42,11 @@ export function Changes({ before, after }: { before: Stretch[] | null; after: St
   );
 }
 
-function Block({ kind, units }: { kind: "same" | "del" | "add"; units: string[] }) {
+function Block({ kind, units, exact }: { kind: "same" | "del" | "add"; units: string[]; exact: boolean }) {
   if (!units.some((u) => u.trim())) return null;
   const front = /^(\+\+\+|---)\n/.test(units[0] ?? "") ? units[0] : null;
   const rest = (front ? units.slice(1) : units).join("\n");
+  if (exact) return <div className={kind} role={kind === "same" ? undefined : "group"} aria-label={NAMES[kind]}><pre className="exact">{units.join("\n")}</pre></div>;
   return (
     <div className={kind} role={kind === "same" ? undefined : "group"} aria-label={NAMES[kind]}>
       {front && <pre className="exact">{front}</pre>}
