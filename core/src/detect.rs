@@ -171,7 +171,7 @@ impl Rules {
     }
 
     /// The project's own files: neither hidden folders nor code brought from elsewhere.
-    fn own<'a>(&'a self, p: &'a Project) -> impl Iterator<Item = &'a ProjectFile> {
+    pub fn own<'a>(&'a self, p: &'a Project) -> impl Iterator<Item = &'a ProjectFile> {
         p.files.values().filter(|f| {
             let folder = paths::folder(&f.path);
             folder.is_empty() || !folder.split('/').any(|c| c.starts_with('.') || self.foreign.iter().any(|x| x == c))
@@ -295,6 +295,12 @@ impl Rules {
     pub fn usual_ways(&self, files: &[&ProjectFile]) -> Vec<Vec<String>> {
         let speaks = |r: &&Reporter| files.iter().any(|f| f.language.as_ref().is_some_and(|l| r.languages.contains(l)));
         self.reports.iter().filter(speaks).map(|r| r.lines(&r.within[0], false)).collect()
+    }
+
+    /// The folders that are a part with a life of its own.
+    pub fn modules(&self, p: &Project) -> BTreeSet<String> {
+        let is = |f: &&ProjectFile| self.modules.iter().any(|m| matches(paths::name(&f.path), m));
+        self.own(p).filter(is).map(|f| paths::folder(&f.path).into()).collect()
     }
 
     /// Code brought from elsewhere.

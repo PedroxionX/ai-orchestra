@@ -387,6 +387,10 @@ export function App() {
     setStartup((s) => s && { ...s, show_specs: show });
     core.saveShowSpecs(show).catch(fail);
   }, [fail]);
+  const setShowTests = useCallback((show: boolean) => {
+    setStartup((s) => s && { ...s, show_tests: show });
+    core.saveShowTests(show).catch(fail);
+  }, [fail]);
   const setWide = (wide: boolean) => {
     // Only what is chosen with room for both is remembered.
     if (small) return setOver(wide);
@@ -395,8 +399,8 @@ export function App() {
   };
 
   const common = {
-    home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", showSpecs: startup?.show_specs ?? false, menu, theme, settings, appearance,
-    onLooked: count, onAppearance: setAppearance, onShowSpecs: setShowSpecs, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
+    home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", showSpecs: startup?.show_specs ?? false, showTests: startup?.show_tests ?? false, menu, theme, settings, appearance,
+    onLooked: count, onAppearance: setAppearance, onShowSpecs: setShowSpecs, onShowTests: setShowTests, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
   };
   const opener = startup && { startup, open: opened.map((o) => o.root), onOpen: open, ...(core.picksFolders && { onChoose: () => { setChoosing(false); void choose(); } }) };
 

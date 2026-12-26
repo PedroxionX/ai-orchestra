@@ -57,6 +57,7 @@ dependencies = [
  "notify",
  "pulldown-cmark",
  "quick-xml",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

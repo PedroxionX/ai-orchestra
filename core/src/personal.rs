@@ -25,6 +25,8 @@ pub struct PersonalState {
     pub appearance: Appearance,
     /// The user doesn't want to see what was made with Spec Kit.
     pub hide_specs: bool,
+    /// Nor how the tests came out.
+    pub hide_tests: bool,
     /// With several projects open, the user prefers to see only their initials.
     pub narrow_column: bool,
     /// The folders of the projects that are open in the window, in their order.

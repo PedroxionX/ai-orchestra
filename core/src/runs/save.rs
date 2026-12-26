@@ -2,7 +2,7 @@
 
 use super::place::{Places, line_in};
 use super::report::{self, Outcome, Report};
-use super::{Broken, FORMAT, FailedTest, PRINTS, Run, Shelf, TestFile, written};
+use super::{FORMAT, FailedTest, NotLoaded, PRINTS, Run, Shelf, TestFile, written};
 use crate::config;
 use crate::detect::{Rules, Suite};
 use crate::files;
@@ -57,15 +57,12 @@ pub fn save(p: &Project, personal: &Path, here: &str, source: Source) -> Result<
     let shelf = Shelf::of(p, personal);
     let places = Places::new(p, here);
     let keep = |text: &str, cut: bool, at: u64| {
-        let mut report = report::read(text);
-        report.cut |= cut;
-        let run = Run { at, ..run_of(p, &places, report) };
-        if run.files.is_empty() && run.broken.is_empty() && run.unnamed == 0 && run.unread.is_none() {
-            return Err(Error::Tests(say!(
+        let run = read_run(p, &places, text, cut, at).ok_or_else(|| {
+            Error::Tests(say!(
                 "No se corrió ninguna prueba, así que no hay nada que guardar. Revisa qué pruebas se pidieron.",
                 "No test ran, so there's nothing to save. Check which tests were asked for."
-            )));
-        }
+            ))
+        })?;
         let suite = suite_of(p, &suites, &run, here);
         let folder = suite.map_or(here, |s| &s.folder);
         write(p, &shelf, Run { folder: folder.into(), command: suite.map(|s| s.line.clone()), ..run }, suite, &suites)
@@ -91,9 +88,7 @@ pub fn save(p: &Project, personal: &Path, here: &str, source: Source) -> Result<
             let mut saved = vec![];
             for s in &chosen {
                 let last = runs.iter().rev().find(|k| k.run.folder == s.folder).map_or(0, |k| k.run.at);
-                let mut found = reports_in(&rules, &p.root().join(&s.folder), &s.leaves)?;
-                // Some tools leave the ones of other days there too.
-                found.retain(|(_, at)| *at > last);
+                let found = left_after(p, &rules, s, last)?;
                 if !found.is_empty() {
                     let (text, cut, at) = together(&found)?;
                     saved.push(keep(&text, cut, at)?);
@@ -108,6 +103,48 @@ pub fn save(p: &Project, personal: &Path, here: &str, source: Source) -> Result<
             }
             Ok(saved)
         }
+    }
+}
+
+/// `None` if no test ran.
+fn read_run(p: &Project, places: &Places, text: &str, cut: bool, at: u64) -> Option<Run> {
+    let mut report = report::read(text);
+    report.cut |= cut;
+    let run = Run { at, ..run_of(p, places, report) };
+    (!run.files.is_empty() || !run.broken.is_empty() || run.unnamed > 0 || run.unread.is_some()).then_some(run)
+}
+
+/// The reports that a tool left after some moment. Some leave the ones of other days there too.
+fn left_after(p: &Project, rules: &Rules, suite: &Suite, last: u64) -> Result<Vec<(PathBuf, u64)>, Error> {
+    let mut found = reports_in(rules, &p.root().join(&suite.folder), &suite.leaves)?;
+    found.retain(|(_, at)| *at > last);
+    Ok(found)
+}
+
+/// What a tool left after the last run that is saved, as the run that it would be. Nothing is written.
+pub(super) fn unsaved(p: &Project, rules: &Rules, shelf: &Shelf, suite: &Suite, suites: &[Suite], last: u64) -> Option<Run> {
+    if suite.leaves.is_empty() {
+        return None;
+    }
+    let found = left_after(p, rules, suite, last).ok().filter(|f| !f.is_empty())?;
+    let (text, cut, at) = together(&found).ok()?;
+    let run = read_run(p, &Places::new(p, &suite.folder), &text, cut, at)?;
+    let changed = known(shelf, &suite.folder).is_some().then(|| {
+        let after = changed_after(p, shelf, &suite.folder, Some(suite), suites, at);
+        let mut all = changed_since(p, shelf, &suite.folder, Some(suite), suites).unwrap_or_default();
+        all.retain(|f| !after.contains(f));
+        all.truncate(MAX_CHANGED);
+        all
+    });
+    Some(Run { folder: suite.folder.clone(), command: Some(suite.line.clone()), changed, ..run })
+}
+
+/// The code of a folder that is newer than a run that isn't saved.
+pub(super) fn changed_after(p: &Project, shelf: &Shelf, folder: &str, suite: Option<&Suite>, suites: &[Suite], at: u64) -> Vec<String> {
+    let later = |f: &String| p.files.get(f).is_some_and(|f| f.modified > at);
+    match changed_since(p, shelf, folder, suite, suites) {
+        Some(all) => all.into_iter().filter(later).collect(),
+        None => code_of(p, folder, suite, suites).map(|f| f.path.clone()).filter(later).collect(),
     }
 }
 
@@ -206,7 +243,7 @@ fn run_of(p: &Project, places: &Places, report: Report) -> Run {
     let broken = report.broken.iter().map(|b| {
         let path = places.broken(b);
         let line = b.line.or_else(|| line_in(path.as_deref()?, &b.message));
-        Broken { file: path.unwrap_or_else(|| said(p, &b.file, MAX_MESSAGE)), line, message: said(p, &b.message, MAX_DETAIL) }
+        NotLoaded { file: path.unwrap_or_else(|| said(p, &b.file, MAX_MESSAGE)), line, message: said(p, &b.message, MAX_DETAIL) }
     });
     Run {
         format: FORMAT,
@@ -346,7 +383,7 @@ fn write(p: &Project, shelf: &Shelf, mut run: Run, suite: Option<&Suite>, suites
 }
 
 /// A name may have dots of its own.
-fn with(file: &Path, extension: &str) -> PathBuf {
+pub(super) fn with(file: &Path, extension: &str) -> PathBuf {
     let mut whole = file.as_os_str().to_owned();
     whole.push(".");
     whole.push(extension);
@@ -367,8 +404,10 @@ fn forget(shelf: &Shelf, folder: &str) {
     let own: Vec<_> = runs.into_iter().filter(|k| k.run.folder == folder).collect();
     for old in &own[..own.len().saturating_sub(MAX_KEPT)] {
         // If one stays, the next time it goes.
-        let _ = fs::remove_file(with(&old.file, "md"));
-        let _ = fs::remove_file(with(&old.file, "json"));
+        if let Some(file) = &old.file {
+            let _ = fs::remove_file(with(file, "md"));
+            let _ = fs::remove_file(with(file, "json"));
+        }
     }
 }
 

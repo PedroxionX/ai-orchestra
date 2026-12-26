@@ -4,6 +4,7 @@ marca = "Ts"
 color = "azul"
 extensiones = ["ts", "mts", "cts"]
 pruebas = ["{}.test", "{}.spec"]
+importa = ['''(?:\bfrom|\bimport|\brequire\(|\bimport\()\s*["']([^"'\n]+)["']''']
 gramatica = "typescript"
 visibilidad = "publico"
 fuera_de_clase = { export = "publico" }
@@ -40,6 +41,7 @@ marca = "Ts"
 color = "azul"
 extensiones = ["tsx"]
 pruebas = ["{}.test", "{}.spec"]
+importa = ['''(?:\bfrom|\bimport|\brequire\(|\bimport\()\s*["']([^"'\n]+)["']''']
 gramatica = "tsx"
 consulta_de = "typescript"
 visibilidad = "publico"

@@ -110,6 +110,9 @@ pub struct LanguageConfig {
     /// What a file's test is called; `{}` is the name without extension.
     #[serde(default, rename = "pruebas")]
     pub tests: Vec<String>,
+    /// How a file says which others it uses. What each expression captures is the path or the names of what it brings.
+    #[serde(default, rename = "importa")]
+    pub imports: Vec<String>,
     #[serde(rename = "gramatica")]
     pub grammar: Option<String>,
     #[serde(rename = "consulta")]

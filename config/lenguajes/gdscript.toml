@@ -4,6 +4,7 @@ marca = "Gd"
 color = "azul"
 extensiones = ["gd"]
 pruebas = ["{}_test"]
+importa = ['''\b(?:preload|load)\(\s*["']([^"'\n]+)["']''']
 gramatica = "gdscript"
 visibilidad = "publico"
 guion_es_privado = true

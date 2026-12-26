@@ -24,7 +24,7 @@ server/        la versión para el navegador; la abre `ai-orchestra web`
 ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
-  lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura
+  lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura, y cómo dice lo que importa
   tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
   vitrina.toml       qué mockups se pueden mostrar, y cómo
 installer/     el instalador para Linux
@@ -656,7 +656,7 @@ Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro car
 
 ### Pruebas y TDD
 
-**Aprobado. Hecha la primera de tres partes.** El mockup está en la etiqueta `mockup-pruebas-aprobado`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
+**Aprobado. Hechas dos de tres partes; falta TDD.** El mockup está en la etiqueta `mockup-pruebas-aprobado`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
 
 Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
 
@@ -731,7 +731,17 @@ Si el código cambió después de la última corrida, las señales se dicen en p
 
 **Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en tu carpeta personal, en `cambios/`, un archivo por proyecto, como los comentarios de las specs. Para unir un cambio con su prueba, el texto termina con `ai-orchestra tests --save --change 7`: la prueba que no estaba en la corrida anterior es la suya. Si no aparece ninguna, o hay varias, la pantalla pide escogerla.
 
-**Qué prueba cuida cada archivo.** Se usa la relación «Lo prueba» que el explorador ya calcula, por nombre y por lo que importa. En Rust cuentan también las pruebas escritas dentro del archivo. Si no encuentra ninguna, dice «Ninguna prueba lo nombra», no que falte: otra puede usarlo sin decirlo. Las pruebas que no se pueden unir a un archivo salen en su propio grupo.
+**Qué prueba cuida cada archivo.** Se juntan tres pistas, y ninguna se adivina:
+
+- **El nombre:** la relación «Lo prueba» que el explorador ya calcula.
+- **Lo que la prueba importa.** Cómo se escribe en cada lenguaje está en `config/lenguajes/`, en `importa`. Si dos archivos se llaman igual y nada dice cuál es, no se une con ninguno.
+- **Las pruebas escritas dentro del archivo**, como en Rust.
+
+Si no encuentra ninguna, dice «Ninguna prueba lo nombra», no que falte: otra puede usarlo sin decirlo. Un archivo de pruebas que no se pudo unir sale como tarjeta propia. Las pruebas cuyo reporte no dice en qué archivo están salen en su propio grupo.
+
+**Qué se ve primero.** Lo que más falta hace: lo que no compiló, si no la primera que falla, y si todo pasa, el último reporte. Lo que tú elegiste se queda aunque llegue otra corrida.
+
+**Listas largas.** En Código, si una carpeta tiene más de seis archivos sin prueba, salen juntos y se abren. Las corridas que no caben se cuentan a la izquierda, y el hilo sigue desde ellas.
 
 **Casos raros**
 
@@ -776,30 +786,32 @@ La spec manda. Antes de cambiar código, lee qué dice sobre esto.
 
 ```bash
 ai-orchestra tests                          # cómo salieron, desde cuándo falla cada una y cómo guardar otra corrida
-ai-orchestra tests cobra_por_noche --fix    # el texto para corregirla
+ai-orchestra tests cobra_por_noche --fix    # el texto para corregirla. Basta parte del nombre, o su archivo
+ai-orchestra tests --fix                    # lo que no compiló, o la única que falla
 ai-orchestra tests --save [ruta]            # guarda la corrida que se acaba de hacer; con -, la lee de la entrada
 ai-orchestra tdd                            # los cambios y qué sigue en cada uno
 ai-orchestra tdd 7 --next --piece limites   # el texto del siguiente paso
 ```
 
-Todas aceptan `--json`. `--save` escribe sin preguntar, igual que `propose`, y solo en su carpeta.
+Todas aceptan `--json`. Las que dan un texto aceptan también `--plain` y `--piece`; en `tests`, las piezas que digas van en lugar de `tdd`. `--save` escribe sin preguntar, igual que `propose`, y solo en su carpeta.
 
 **Dónde va cada cosa**
 
 | Parte | Nuevo | Se reutiliza |
 |---|---|---|
-| `core/` | `runs.rs`: qué es una corrida. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `runs/place.rs`: en qué archivo está cada prueba. `runs/save.rs`: guardar. `runs/history.rs`: comparar. `runs/written.rs`: el `.md`. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
+| `core/` | `runs.rs`: qué es una corrida. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `runs/place.rs`: en qué archivo está cada prueba. `runs/save.rs`: guardar. `runs/history.rs`: comparar. `runs/care.rs`: qué prueba cuida cada archivo. `runs/prepare.rs`: los textos. `runs/written.rs`: el `.md`. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
 | `config/tecnologias.toml` | Cómo pedirle su reporte a cada herramienta y dónde lo deja | Las órdenes que ya están |
+| `config/lenguajes/` | `importa`: cómo dice cada lenguaje lo que usa | Sus colores y marcas |
 | `pieces/` | `tdd.md` y `sdd.md` | |
 | `requests/` y `cli/` | Las corridas, los cambios y el ajuste. `tests` y `tdd` | Armar la vista previa y crear un prompt |
-| `ui/` | `ui/src/tests/` | El panel del texto y las piezas de Specs, y Ajustes |
+| `ui/` | `ui/src/tests/`: `tests.ts`, lo que se dice; `Runs.tsx`, `CodeMap.tsx` y `Panel.tsx`, lo que se ve | El texto exacto y el Cuaderno, los colores de los cuadros, y Ajustes |
 
 Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para escribir la hora de tu reloj, `chrono`.
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
 1. **Reportes y piezas** (hecha): `ai-orchestra tests`, guardar corridas, el `.md`, y las piezas `tdd` y `sdd`. Con las pruebas de este mismo repositorio, cada una quedó en su archivo.
-2. **Corridas y Código:** las dos vistas, el panel, el texto para corregir y Ajustes.
+2. **Corridas y Código** (hecha): las dos vistas, el panel, el texto para corregir y Ajustes. Con este repositorio y 100 corridas guardadas, la sección abre en 0.6 segundos.
 3. **TDD:** los cambios, sus pasos y `ai-orchestra tdd`.
 
 **Falta en Windows:** ahí no existe `/dev/stdout`, y las órdenes de pytest, Vitest y Node se escriben distinto. Mientras, sirve `ai-orchestra tests --save reporte.xml`. **En teléfono** no se agrega nada en esta versión.
@@ -816,7 +828,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 | `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
-| `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Ver arriba. |
+| `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

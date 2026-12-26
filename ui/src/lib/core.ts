@@ -40,6 +40,8 @@ import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
 import type { StepRequest } from "@/types/StepRequest";
 import type { Startup } from "@/types/Startup";
+import type { TestsRequest } from "@/types/TestsRequest";
+import type { TestsState } from "@/types/TestsState";
 import type { TrayState } from "@/types/TrayState";
 import type { Update } from "@/types/Update";
 import type { Zone } from "@/types/Zone";
@@ -85,6 +87,7 @@ export const core = {
   onFilesDragged: (listener: (what: DraggedFiles) => void) => listen<DraggedFiles>("files-dragged", (e) => listener(e.payload)),
   saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
   saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
+  saveShowTests: (show: boolean) => ask<void>("save_show_tests", { show }),
   /** Each tab of the browser has its own. */
   saveNarrowColumn: async (narrow: boolean) => (web ? web.saveNarrowColumn(narrow) : ask<void>("save_narrow_column", { narrow })),
   /** Which ones are open, and the one on screen, to come back to them. Each tab of the browser has its own. */
@@ -138,6 +141,12 @@ const requestsOf = (root: string) => {
     changeComment: (id: string, change: CommentChange) => ask<void>("change_comment", { id, change }),
     /** A document to correct with its comments, just as the terminal gives it. */
     prepareFix: (asked: FixRequest) => ask<PreparedStep>("prepare_fix", { asked }),
+    /** How the tests came out, from the reports that were saved. They are never run from here. */
+    tests: () => ask<TestsState>("tests"),
+    /** One run as a document. Without `file`, the one that a tool left and nobody has saved. */
+    runReport: (folder: string, file: string | null) => ask<string>("run_report", { folder, file }),
+    /** Something to ask for about the tests, just as the terminal gives it. Nothing is saved. */
+    prepareTests: (asked: TestsRequest) => ask<PreparedStep>("prepare_tests", { asked }),
     preparation: () => ask<Plan>("preparation"),
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),

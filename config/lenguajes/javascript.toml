@@ -4,6 +4,7 @@ marca = "Js"
 color = "ocre"
 extensiones = ["js", "mjs", "cjs", "jsx"]
 pruebas = ["{}.test", "{}.spec"]
+importa = ['''(?:\bfrom|\bimport|\brequire\(|\bimport\()\s*["']([^"'\n]+)["']''']
 gramatica = "javascript"
 visibilidad = "publico"
 fuera_de_clase = { export = "publico" }

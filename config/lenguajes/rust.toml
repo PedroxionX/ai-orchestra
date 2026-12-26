@@ -3,6 +3,7 @@ nombre = "Rust"
 marca = "Rs"
 color = "rojo"
 extensiones = ["rs"]
+importa = ['^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)\s+([^;]+);']
 gramatica = "rust"
 visibilidad = "privado"
 devuelve = " -> "

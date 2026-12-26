@@ -4,6 +4,7 @@ marca = "Py"
 color = "azul"
 extensiones = ["py", "pyi"]
 pruebas = ["test_{}", "{}_test"]
+importa = ['^\s*from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n#]+)', '^\s*import\s+([^\n#]+)']
 gramatica = "python"
 visibilidad = "publico"
 guion_es_privado = true

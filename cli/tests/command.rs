@@ -488,10 +488,34 @@ fn a_run_of_the_tests_is_kept_and_told() {
     let (out, _, code) = run(&["tests", "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
     let suite = &data["suites"][0];
-    assert_eq!((code, &suite["runs"], &suite["last"]["result"], &suite["last"]["passed"]), (0, &2.into(), &"passed".into(), &2.into()));
+    assert_eq!(
+        (code, suite["runs"].as_array().unwrap().len(), &suite["last"]["result"], &suite["last"]["passed"]),
+        (0, 2, &"passed".into(), &2.into())
+    );
+
+    assert_eq!(run(&["tests", "cobra", "--fix"], ""), (String::new(), "`cobra` doesn't fail in the last run that had it.\n".into(), 1));
 
     // What was known before isn't told as if it were from now.
     run(&["tests", "--save", "-"], CARGO_FAILS);
+    let (out, err, code) = run(&["tests", "COBRA", "--fix"], "");
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(
+        out.starts_with("<tarea>\nArregla lo que hace fallar `tests::cobra`, en `src/lib.rs`, línea 2.") && out.contains("pieza=\"tdd\""),
+        "{out}"
+    );
+    assert_eq!(run(&["tests", "--fix"], "").0, out, "it is the only one that fails");
+    let (plain, _, _) = run(&["tests", "cobra", "--fix", "--plain", "--piece", "limites"], "");
+    assert!(plain.starts_with("Arregla") && plain.contains("Haz lo que pido") && !plain.contains("pruebas primero"), "{plain}");
+    assert!(run(&["tests", "nada", "--fix"], "").1.starts_with("No test that fails is called like `nada`."));
+    for args in [
+        &["tests", "--piece", "tdd"][..],
+        &["tests", "cobra"],
+        &["tests", "--fix", "--save"],
+        &["tests", "--next"],
+        &["map", "--piece", "tdd"],
+    ] {
+        assert_eq!(run(args, "").2, 2, "{args:?}");
+    }
     let broken =
         "error[E0425]: cannot find function `x`\n --> src/lib.rs:2:3\n\nerror: could not compile `a` (lib test) due to 1 previous error\n";
     let (out, _, code) = run(&["tests", "--save", "-"], broken);
@@ -499,6 +523,7 @@ fn a_run_of_the_tests_is_kept_and_told() {
     let (now, before) = out.split_once("\n  It says nothing about these, which failed the time before:\n").unwrap();
     assert!(now.contains("it didn't compile or load, so no test ran") && now.contains("Didn't compile or load: src/lib.rs:2\n"), "{out}");
     assert!(before.contains("Broke: tests::cobra") || before.contains("Fails: tests::cobra"), "{out}");
+    assert!(run(&["tests", "--fix"], "").0.starts_with("<tarea>\nLas pruebas no se pudieron correr:"));
 
     // Something it can't read is kept, and it says how to have it read.
     let (out, _, code) = run(&["tests", "--save", "-"], "todo bien\n");

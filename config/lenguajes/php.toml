@@ -3,6 +3,7 @@ nombre = "PHP"
 marca = "Ph"
 color = "ciruela"
 extensiones = ["php"]
+importa = ['^\s*use\s+([^;]+);', '''\b(?:require|include)(?:_once)?\b[^"'\n;]*["']([^"'\n]+)["']''']
 gramatica = "php"
 visibilidad = "publico"
 consulta = '''

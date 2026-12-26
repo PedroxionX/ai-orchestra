@@ -8,6 +8,10 @@ export type Startup = { recent: Array<RecentProject>, appearance: Appearance,
  */
 show_specs: boolean, 
 /**
+ * Whether how the tests came out is shown.
+ */
+show_tests: boolean, 
+/**
  * The column with the open projects shows only their initials.
  */
 narrow_column: boolean, 

@@ -1,15 +1,18 @@
 //! What the runs say together: which test broke, since when, and what changed just before.
 
-use super::save::{changed_since, shown};
-use super::{Broken, Kept, Run, RunResult, Shelf};
+use super::save::{changed_after, changed_since, shown, unsaved, with};
+use super::{Kept, NotLoaded, Run, RunResult, Shelf, written};
 use crate::detect::Rules;
+use crate::language::say;
 use crate::model::{Error, ProjectFile};
 use crate::project::Project;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use ts_rs::TS;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct TestsView {
     pub suites: Vec<SuiteView>,
     /// Files with tests that no known tool runs.
@@ -21,23 +24,39 @@ pub struct TestsView {
 }
 
 /// A folder whose tests are run together.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct SuiteView {
     /// The root is the empty string.
     pub folder: String,
     pub command: Option<String>,
     /// What to run, from its folder, so that the report is kept.
     pub save: Vec<String>,
-    pub runs: usize,
+    /// The files that are only for its tests.
+    pub files: Vec<String>,
+    /// From the oldest to the newest.
+    pub runs: Vec<RunMark>,
     pub last: Option<RunSummary>,
     /// What changed in its code after the last run. With something, what is known is about how it was before.
     pub changed: Vec<String>,
     pub tests: Vec<TestState>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// One of the runs, for whoever looks at all of them.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct RunMark {
+    /// Where it can be read. `None` if the tool left it and nobody has saved it.
+    pub file: Option<String>,
+    pub at: u64,
+    pub result: RunResult,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct RunSummary {
-    pub file: String,
+    /// Where it can be read. `None` if the tool left it and nobody has saved it.
+    pub file: Option<String>,
     pub at: u64,
     pub result: RunResult,
     pub passed: usize,
@@ -47,10 +66,11 @@ pub struct RunSummary {
     pub unnamed: usize,
     pub left_out: usize,
     pub cut: bool,
-    pub broken: Vec<Broken>,
+    pub broken: Vec<NotLoaded>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum Signal {
     /// It fails, and it passed before.
@@ -62,12 +82,15 @@ pub enum Signal {
 }
 
 /// What is known of a test, from the last run that had it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct TestState {
     pub name: String,
     pub file: Option<String>,
     pub line: Option<usize>,
     pub signal: Signal,
+    /// How it came out in each run of its folder, one letter for each: `p` passed, `f` failed, `s` skipped, `-` wasn't there.
+    pub came: String,
     /// The first run in a row that came out like this.
     pub since: u64,
     /// The last time it passed before failing.
@@ -92,35 +115,83 @@ pub fn view(p: &Project, personal: &Path) -> Result<TestsView, Error> {
     for k in runs {
         by_folder.entry(k.run.folder.clone()).or_default().push(k);
     }
-    let list = by_folder.into_iter().map(|(folder, runs)| {
+    let test_files: Vec<&ProjectFile> = p.files.values().filter(|f| is_test(f)).collect();
+    // The deepest one: a folder with its own tests may be inside another.
+    let suite_of = |f: &ProjectFile| suites.iter().filter(|s| s.covers(f)).max_by_key(|s| s.folder.len());
+    // Somebody ran them, even if the project doesn't say with what.
+    let mut ran: BTreeSet<&str> = BTreeSet::new();
+    let mut unsure: Vec<&ProjectFile> = vec![];
+    let mut list = vec![];
+    for (folder, mut runs) in by_folder {
         let suite = suites.iter().find(|s| s.folder == folder);
-        SuiteView {
-            command: suite.map(|s| s.line.clone()),
-            save: suite.map(|s| s.save.clone()).unwrap_or_default(),
-            runs: runs.len(),
-            last: runs.last().map(|k| summary(p, k)),
-            changed: if runs.is_empty() { vec![] } else { changed_since(p, &shelf, &folder, suite, &suites).unwrap_or_default() },
-            tests: states(p, &runs),
-            folder,
+        let last = runs.last().map_or(0, |k| k.run.at);
+        runs.extend(suite.and_then(|s| unsaved(p, &rules, &shelf, s, &suites, last)).map(|run| Kept { file: None, run }));
+        let mut save = suite.map(|s| s.save.clone()).unwrap_or_default();
+        let mut files: Vec<&ProjectFile> = test_files.iter().copied().filter(|f| suite_of(f).is_some_and(|s| s.folder == folder)).collect();
+        if suite.is_none() {
+            let had: BTreeSet<&String> = runs.iter().flat_map(|k| &k.run.files).filter_map(|f| f.path.as_ref()).collect();
+            files = test_files.iter().copied().filter(|f| suite_of(f).is_none() && had.contains(&f.path)).collect();
+            ran.extend(files.iter().map(|f| f.path.as_str()));
+            match &rules.usual_ways(&files)[..] {
+                [only] => save = only.clone(),
+                _ => unsure.extend(&files),
+            }
         }
-    });
-    let covered = |f: &&ProjectFile| suites.iter().any(|s| s.covers(f));
-    let test = |f: &&ProjectFile| f.kind == "prueba" && f.language.is_some() && f.points_to.is_none();
-    let loose: Vec<&ProjectFile> = p.files.values().filter(test).filter(|f| !covered(f)).collect();
+        list.push(SuiteView {
+            command: suite.map(|s| s.line.clone()),
+            save,
+            files: files.iter().map(|f| f.path.clone()).collect(),
+            last: runs.last().map(|k| summary(p, k)),
+            changed: match runs.last() {
+                None => vec![],
+                Some(Kept { file: None, run }) => changed_after(p, &shelf, &folder, suite, &suites, run.at),
+                Some(_) => changed_since(p, &shelf, &folder, suite, &suites).unwrap_or_default(),
+            },
+            tests: states(p, &runs),
+            runs: runs.iter().map(|k| RunMark { file: place_of(p, k), at: k.run.at, result: k.run.result() }).collect(),
+            folder,
+        });
+    }
+    let loose: Vec<&ProjectFile> = test_files.iter().copied().filter(|f| suite_of(f).is_none() && !ran.contains(f.path.as_str())).collect();
     Ok(TestsView {
-        usual_ways: rules.usual_ways(&loose),
+        usual_ways: rules.usual_ways(&[&loose[..], &unsure].concat()),
         loose: loose.iter().map(|f| f.path.clone()).collect(),
-        suites: list.collect(),
+        suites: list,
         unreadable,
     })
 }
 
+/// A file with code that is only for tests.
+pub(super) fn is_test(f: &ProjectFile) -> bool {
+    f.kind == "prueba" && f.language.is_some() && f.points_to.is_none()
+}
+
+fn place_of(p: &Project, k: &Kept) -> Option<String> {
+    k.file.as_ref().map(|f| shown(p, &with(f, "md")))
+}
+
+/// A run as a document, by where it is or, without that, the one that isn't saved. The `.md` that is there isn't read:
+/// somebody may have changed it.
+pub fn report(p: &Project, personal: &Path, folder: &str, file: Option<&str>) -> Result<String, Error> {
+    let shelf = Shelf::of(p, personal);
+    let (runs, _) = shelf.runs();
+    let own = |k: &&Kept| k.run.folder == folder;
+    let run = match file {
+        Some(_) => runs.iter().filter(own).find(|k| place_of(p, k).as_deref() == file).map(|k| k.run.clone()),
+        None => {
+            let (rules, last) = (Rules::load()?, runs.iter().rfind(own).map_or(0, |k| k.run.at));
+            let suites = rules.suites(p);
+            suites.iter().find(|s| s.folder == folder).and_then(|s| unsaved(p, &rules, &shelf, s, &suites, last))
+        }
+    };
+    let run = run.ok_or_else(|| Error::Tests(say!("Esa corrida ya no está.", "That run is no longer there.")))?;
+    Ok(written::document(p, &run))
+}
+
 fn summary(p: &Project, k: &Kept) -> RunSummary {
     let r = &k.run;
-    let mut file = k.file.as_os_str().to_owned();
-    file.push(".md");
     RunSummary {
-        file: shown(p, Path::new(&file)),
+        file: place_of(p, k),
         at: r.at,
         result: r.result(),
         passed: r.passed(),
@@ -203,6 +274,7 @@ fn state(runs: &[Kept], file: &Option<String>, name: &str, came: &Story, left_ou
             Came::Failed { .. } if came.iter().any(|(_, c)| *c == Came::Passed) => Signal::Broke,
             Came::Failed { .. } => Signal::Fails,
         },
+        came: letters(runs.len(), came),
         since: runs[first].run.at,
         passed_at: passed.map(|n| runs[n].run.at),
         changed: changed.into_iter().cloned().collect(),
@@ -211,6 +283,18 @@ fn state(runs: &[Kept], file: &Option<String>, name: &str, came: &Story, left_ou
         from_start: came[0].0 == 0,
         message,
     }
+}
+
+fn letters(runs: usize, came: &Story) -> String {
+    let mut all = vec!['-'; runs];
+    for (n, c) in came {
+        all[*n] = match c {
+            Came::Passed => 'p',
+            Came::Skipped => 's',
+            Came::Failed { .. } => 'f',
+        };
+    }
+    all.into_iter().collect()
 }
 
 /// A test that isn't in the last run may have been left out, or it may not exist anymore.

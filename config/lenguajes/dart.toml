@@ -4,6 +4,7 @@ marca = "Da"
 color = "azul"
 extensiones = ["dart"]
 pruebas = ["{}_test"]
+importa = ['''^\s*import\s+["']([^"'\n]+)["']''']
 gramatica = "dart"
 visibilidad = "publico"
 guion_es_privado = true

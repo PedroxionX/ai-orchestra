@@ -1,8 +1,8 @@
 //! How the tests came out. They are never run from here: a person or an agent runs them, and hands over the report.
 
-use super::{Answer, Args, Failure, count, personal_folder, project_root};
+use super::{Answer, Args, Failure, count, made_text, notebooks, personal_folder, project_root};
 use app_core::Project;
-use app_core::runs::{self, RunResult, SavedRun, Signal, Source, SuiteView, TestState, TestsView, clock};
+use app_core::runs::{self, RunResult, SavedRun, Signal, Source, SuiteView, TestState, TestsRequest, TestsTask, TestsView, clock};
 use serde_json::json;
 use std::io::IsTerminal;
 use std::path::Path;
@@ -35,14 +35,74 @@ pub fn show(args: &Args) -> Result<Answer, Failure> {
     } else if !how.is_empty() {
         text += &format!("To save a run\n{how}");
     }
-    if !v.loose.is_empty() {
+    if !v.usual_ways.is_empty() || !v.loose.is_empty() {
         let gap = if how.is_empty() { "" } else { "\n" };
-        text += &format!("{gap}How these are run isn't known: {}\n{}", listed(&v.loose), usual_ways(&v));
+        let ran = v.suites.iter().filter(|s| s.save.is_empty()).flat_map(|s| &s.files);
+        let files: Vec<String> = v.loose.iter().chain(ran).cloned().collect();
+        text += &format!("{gap}How these are run isn't known: {}\n{}", listed(&files), usual_ways(&v));
     }
     if v.unreadable > 0 {
         text += &format!("\n{} can't be read.\n", count(v.unreadable, "saved run"));
     }
     Ok(Answer { text, data: json!(v), ok: true })
+}
+
+/// The text that asks for a fix. Part of the name is enough, if it is only of one that fails.
+pub fn fix(args: &Args, name: Option<&str>) -> Result<Answer, Failure> {
+    let (project, _) = here(args)?;
+    let personal = personal_folder()?;
+    let v = runs::view(&project, &personal)?;
+    let library = notebooks(args)?.library();
+    let failing: Vec<(&SuiteView, &TestState)> = v.suites.iter().flat_map(|s| s.tests.iter().filter(fails).map(move |t| (s, t))).collect();
+    let broken = v.suites.iter().find(|s| s.last.as_ref().is_some_and(|r| !r.broken.is_empty()));
+    let task = match (name, broken) {
+        (None, Some(s)) => TestsTask::Compile { folder: s.folder.clone() },
+        _ => {
+            let (s, t) = chosen(name, &failing, &v)?;
+            TestsTask::Fix { folder: s.folder.clone(), file: t.file.clone(), name: t.name.clone() }
+        }
+    };
+    let pieces = if args.pieces.is_empty() { runs::usual_pieces(&library) } else { args.pieces.clone() };
+    let made = runs::prepare(&project, &personal, &library, &TestsRequest { task, pieces: pieces.clone() })?;
+    made_text(args, made, json!({ "pieces": pieces }))
+}
+
+fn fails(t: &&TestState) -> bool {
+    matches!(t.signal, Signal::Broke | Signal::Fails)
+}
+
+fn chosen<'a>(
+    name: Option<&str>,
+    failing: &[(&'a SuiteView, &'a TestState)],
+    v: &TestsView,
+) -> Result<(&'a SuiteView, &'a TestState), Failure> {
+    if failing.is_empty() && v.suites.iter().all(|s| s.last.is_none()) {
+        return Err(Failure::Other("No run is saved, so what fails isn't known. `ai-orchestra tests` says how to save one.".into()));
+    }
+    let asked = name.unwrap_or_default().to_lowercase();
+    let exact: Vec<_> = failing.iter().filter(|(_, t)| t.name.to_lowercase() == asked).collect();
+    // Two may be called the same: then, the file says which.
+    let has = |t: &TestState| [Some(&t.name), t.file.as_ref()].into_iter().flatten().any(|x| x.to_lowercase().contains(&asked));
+    let found = if exact.is_empty() { failing.iter().filter(|(_, t)| has(t)).collect() } else { exact };
+    match (&found[..], name) {
+        ([one], _) => Ok(**one),
+        ([], Some(name)) if v.suites.iter().flat_map(|s| &s.tests).any(has) => {
+            Err(Failure::Other(format!("`{name}` doesn't fail in the last run that had it.")))
+        }
+        ([], Some(name)) => Err(Failure::Other(format!("No test that fails is called like `{name}`. To see them: `ai-orchestra tests`."))),
+        ([], None) => Err(Failure::Other("Nothing fails in the last runs.".into())),
+        (several, _) => {
+            let list: Vec<String> = several.iter().map(|(_, t)| format!("  {}{}", t.name, in_file(t))).collect();
+            let list = indented(&list.iter().map(String::as_str).take(MAX_SHOWN).collect::<Vec<_>>(), "");
+            Err(Failure::Other(format!(
+                "Several fail. Say which one, by its name or its file, as in `ai-orchestra tests name --fix`:\n{list}"
+            )))
+        }
+    }
+}
+
+fn in_file(t: &TestState) -> String {
+    t.file.as_ref().map(|f| format!(", in {f}")).unwrap_or_default()
 }
 
 /// From the folder where the tests are run. The tool has to be one that can be read.
@@ -115,7 +175,8 @@ fn suite_text(s: &SuiteView) -> String {
         _ => format!("{} passed", last.passed),
     };
     let skipped = if last.skipped > 0 { format!(", {} skipped", last.skipped) } else { String::new() };
-    let mut text = format!("{}: {result}{skipped}\n  Last run: {}, in {}\n", place(&s.folder), clock(last.at), last.file);
+    let file = last.file.as_ref().map_or("not saved yet: `ai-orchestra tests --save` keeps it".into(), |f| format!("in {f}"));
+    let mut text = format!("{}: {result}{skipped}\n  Last run: {}, {file}\n", place(&s.folder), clock(last.at));
     if !s.changed.is_empty() {
         text += &format!("  The code changed after it, so run them again: {}\n", listed(&s.changed));
     }
@@ -132,7 +193,7 @@ fn suite_text(s: &SuiteView) -> String {
         let line = b.line.map(|n| format!(":{n}")).unwrap_or_default();
         text += &format!("\n  Didn't compile or load: {}{line}\n{}\n", b.file, message(&b.message));
     }
-    let failing: Vec<&TestState> = s.tests.iter().filter(|t| matches!(t.signal, Signal::Broke | Signal::Fails)).collect();
+    let failing: Vec<&TestState> = s.tests.iter().filter(fails).collect();
     if !failing.is_empty() && last.passed + last.failed + last.skipped == 0 {
         text += "\n  It says nothing about these, which failed the time before:\n";
     }

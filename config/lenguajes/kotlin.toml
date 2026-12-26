@@ -3,6 +3,7 @@ nombre = "Kotlin"
 marca = "Kt"
 color = "ciruela"
 extensiones = ["kt", "kts"]
+importa = ['^\s*import\s+([\w.]+)']
 gramatica = "kotlin"
 visibilidad = "publico"
 consulta = '''

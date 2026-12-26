@@ -17,6 +17,7 @@ use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProje
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::received::{self, DroppedFiles, ReceivedFile};
+use app_core::runs::{self, CareZone, TestsRequest, TestsView};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Pending, Project, ProjectView, fingerprint};
@@ -42,6 +43,8 @@ pub struct Startup {
     pub appearance: Appearance,
     /// Whether what was made with Spec Kit is shown.
     pub show_specs: bool,
+    /// Whether how the tests came out is shown.
+    pub show_tests: bool,
     /// The column with the open projects shows only their initials.
     pub narrow_column: bool,
     /// The user's home folder, so paths can be shown with `~`.
@@ -137,6 +140,7 @@ impl App {
             recent: p.recent(),
             appearance: p.state.appearance.clone(),
             show_specs: !p.state.hide_specs,
+            show_tests: !p.state.hide_tests,
             narrow_column: p.state.narrow_column,
             home: home().map(|c| c.display().to_string()).unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION").into(),
@@ -312,6 +316,7 @@ requests! {
         set_permission(place, allowed),
         save_appearance(appearance),
         save_show_specs(show),
+        save_show_tests(show),
         save_narrow_column(narrow),
         save_open_projects(open, current),
         save_canvas(canvas),
@@ -331,6 +336,9 @@ requests! {
         add_comment(asked),
         change_comment(id, change),
         prepare_fix(asked),
+        tests(),
+        run_report(folder, file),
+        prepare_tests(asked),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -421,6 +429,12 @@ fn save_appearance(app: &Context, appearance: Appearance) -> Reply<()> {
 fn save_show_specs(app: &Context, show: bool) -> Reply<()> {
     let mut p = app.personal();
     p.state.hide_specs = !show;
+    p.save().map_err(text)
+}
+
+fn save_show_tests(app: &Context, show: bool) -> Reply<()> {
+    let mut p = app.personal();
+    p.state.hide_tests = !show;
     p.save().map_err(text)
 }
 
@@ -552,6 +566,35 @@ fn prepare_fix(app: &Context, asked: FixRequest) -> Reply<PreparedStep> {
     let library = app.notebooks()?.library();
     let personal = app.personal();
     specs::prepare_fix(app.project()?, personal.folder(), &library, &asked).map_err(text)
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct TestsState {
+    view: TestsView,
+    /// Which tests look after each file.
+    care: Vec<CareZone>,
+}
+
+/// How the tests came out, from the reports that were saved. They are never run from here.
+fn tests(app: &Context) -> Reply<TestsState> {
+    let personal = app.personal().folder().to_path_buf();
+    let view = runs::view(app.project()?, &personal).map_err(text)?;
+    let care = runs::care(app.project()?, &view).map_err(text)?;
+    Ok(TestsState { view, care })
+}
+
+/// One run as a document. Without `file`, the one that a tool left and nobody has saved.
+fn run_report(app: &Context, folder: String, file: Option<String>) -> Reply<String> {
+    let personal = app.personal().folder().to_path_buf();
+    runs::report(app.project()?, &personal, &folder, file.as_deref()).map_err(text)
+}
+
+/// Something to ask for about the tests, as a prompt. Nothing is saved.
+fn prepare_tests(app: &Context, asked: TestsRequest) -> Reply<PreparedStep> {
+    let library = app.notebooks()?.library();
+    let personal = app.personal().folder().to_path_buf();
+    runs::prepare(app.project()?, &personal, &library, &asked).map_err(text)
 }
 
 fn preparation(app: &Context) -> Reply<Plan> {
@@ -715,6 +758,17 @@ mod tests {
         for show in [false, true] {
             app.call(None, "save_show_specs", serde_json::json!({ "show": show })).unwrap();
             assert_eq!(new().startup().show_specs, show);
+        }
+    }
+
+    #[test]
+    fn the_tests_are_shown_until_somebody_turns_them_off() {
+        let d = tempfile::tempdir().unwrap();
+        let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
+        assert!(new().startup().show_tests);
+        for show in [false, true] {
+            new().call(None, "save_show_tests", serde_json::json!({ "show": show })).unwrap();
+            assert_eq!((new().startup().show_tests, new().startup().show_specs), (show, true));
         }
     }
 

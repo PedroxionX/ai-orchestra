@@ -1,4 +1,4 @@
-import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, ClipboardCheck, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert, Workflow } from "lucide-react";
+import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, ClipboardCheck, FlaskConical, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert, Workflow } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,10 +15,10 @@ export const MODES: Record<ThemeMode, string> = { system: "Como el sistema", lig
 export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
 /** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
 export type Menu = "all" | "own" | "none";
-export type Section = "project" | "notebook" | "architecture" | "specs" | "proposals";
-const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow], ["specs", "Specs", ClipboardCheck]] as const;
+export type Section = "project" | "notebook" | "architecture" | "specs" | "tests" | "proposals";
+const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow], ["specs", "Specs", ClipboardCheck], ["tests", "Pruebas", FlaskConical]] as const;
 
-export function TopBar({ project, home, recent, menu, appearance, narrow, section, proposals, specs, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, menu, appearance, narrow, section, proposals, specs, tests, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -30,6 +30,8 @@ export function TopBar({ project, home, recent, menu, appearance, narrow, sectio
   proposals: number;
   /** Whether there is something of Spec Kit to see. */
   specs: boolean;
+  /** Whether it has code that could be tested. */
+  tests: boolean;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onSettings: () => void;
@@ -50,7 +52,7 @@ export function TopBar({ project, home, recent, menu, appearance, narrow, sectio
       </ProjectMenu>}
 
       <nav className="glass bar" aria-label="Secciones">
-        {SECTIONS.filter(([id]) => id !== "specs" || specs).map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
+        {SECTIONS.filter(([id]) => (id !== "specs" || specs) && (id !== "tests" || tests)).map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
       </nav>
 
       <div className="glass bar justify-self-end">

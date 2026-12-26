@@ -8,11 +8,13 @@ import type { ThemeMode } from "@/types/ThemeMode";
 import { MODES, PALETTES } from "./TopBar";
 
 /** What is of the person and not of a project. Each thing is saved as it is chosen. */
-export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpecs, name, specs, version, onUpdate, onClose }: {
+export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, name, specs, version, onUpdate, onClose }: {
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
   showSpecs: boolean;
   onShowSpecs: (show: boolean) => void;
+  showTests: boolean;
+  onShowTests: (show: boolean) => void;
   /** The open project, and how many specs it has: `null` if it does not use Spec Kit or it is not known. */
   name: string;
   specs: number | null;
@@ -45,6 +47,11 @@ export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpec
             : specs === null ? <><EyeOff />{name} no usa Spec Kit.</>
             : <><ClipboardCheck />{name} usa Spec Kit: {specs ? plural(specs, "spec") : "todavía sin specs"}.</>}
         </p>
+        <h3 className="heading">Pruebas</h3>
+        <div>
+          <span><label htmlFor="set-tests">Mostrar las pruebas</label><small>La sección Pruebas, con sus vistas Corridas y Código, en los proyectos con código. Apagada, la pantalla no lee los reportes, y se conservan.</small></span>
+          <Switch id="set-tests" checked={showTests} onCheckedChange={onShowTests} />
+        </div>
         <h3 className="heading">Versión</h3>
         <div>
           <span className="tabular-nums">AI Orchestra {version}</span>

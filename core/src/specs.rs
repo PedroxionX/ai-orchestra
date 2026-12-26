@@ -5,6 +5,7 @@ mod comments;
 mod prepare;
 
 pub use comments::{Comment, CommentChange, CommentState, FixRequest, NewComment, add_comment, change_comment, comments, prepare_fix};
+pub(crate) use prepare::with_pieces;
 pub use prepare::{CommandForm, PreparedStep, StepChoice, StepRequest, prepare};
 
 use crate::claude::{self, Permissions, When};

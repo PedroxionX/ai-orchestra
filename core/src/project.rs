@@ -462,11 +462,11 @@ impl Project {
     }
 }
 
-fn family<'a>(p: &'a Project, language: &str) -> &'a str {
+pub(crate) fn family<'a>(p: &'a Project, language: &str) -> &'a str {
     p.config.languages.get(language).map_or("", |l| l.family.as_ref().unwrap_or(&l.badge))
 }
 
-fn stem(path: &str) -> &str {
+pub(crate) fn stem(path: &str) -> &str {
     let n = paths::name(path);
     n.rsplit_once('.').map_or(n, |(a, _)| a)
 }

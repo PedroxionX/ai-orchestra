@@ -220,7 +220,7 @@ pub fn prepare(p: &Project, library: &Library, asked: &StepRequest) -> Result<Pr
 }
 
 /// What goes first and then the pieces, with how it would be copied. `own` says how many blocks the first parts already have.
-pub(super) fn with_pieces(
+pub(crate) fn with_pieces(
     command: Option<&str>,
     mut parts: Vec<String>,
     own: usize,

@@ -20,6 +20,7 @@ import { useTray } from "@/proposals/Proposals";
 import { ProposalsSection, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
+import { TestsSection, useTests } from "@/tests/TestsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
@@ -46,6 +47,8 @@ export interface Props {
   onAppearance: (a: Appearance) => void;
   showSpecs: boolean;
   onShowSpecs: (show: boolean) => void;
+  showTests: boolean;
+  onShowTests: (show: boolean) => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
   onUpdate?: () => void;
@@ -61,7 +64,7 @@ export interface Props {
   onLooked: (root: string) => void;
 }
 
-export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked }: Props) {
+export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked }: Props) {
   const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -74,7 +77,9 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   /** A step to keep in the notebook. */
   const [made, setMade] = useState<PreparedStep | null>(null);
   // The specs may be turned off, or deleted, while looking at them.
-  const section = chosen === "specs" && !specs.view ? "project" : chosen;
+  const canTest = useMemo(() => showTests && [...project.files.values()].some((f) => f.language !== null), [showTests, project]);
+  const section = (chosen === "specs" && !specs.view) || (chosen === "tests" && !canTest) ? "project" : chosen;
+  const tests = useTests(project, section === "tests", onNotice);
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
   const [architectureOpened, setArchitectureOpened] = useState(false);
@@ -148,6 +153,13 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
     });
     canvas.current?.reveal(found.id);
   }, [project]);
+
+  /** Its text, at that line. */
+  const goToLine = useCallback((path: string, line?: number) => {
+    go(path);
+    setOutline((o) => ({ ...o, at: line === undefined ? null : { path, line } }));
+    setView("reading");
+  }, [go]);
 
   const show = (v: View) => {
     setView(v);
@@ -255,6 +267,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
     return c.type === "file" ? !kinds.has(c.file.kind) : c.type === "group" ? !kinds.has(c.group.kind) : c.type === "missing" || c.type === "outside";
   }, [kinds]);
 
+  /** What was prepared goes to the notebook, where it is given a name. */
+  const keep = (p: PreparedStep) => { setNotebookOpened(true); setMade({ ...p }); };
   const common = { project, onOpen: go, onNotice };
   const note = specs.view && item.type !== "group" ? <SpecNote view={specs.view} path={item.id} onGo={goToSpec} /> : null;
   const showPanel = shownView === "canvas" || shownView === "tiles";
@@ -348,15 +362,18 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las specs solo se leen. Aquí no se sueltan archivos.">
-      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={(p) => { setNotebookOpened(true); setMade({ ...p }); }} onNotice={onNotice} />}
+      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="Los reportes se guardan desde la terminal. Aquí no se sueltan archivos.">
+      {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
       {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
       </div>
       <div className="contents" inert={covered}>
-      <TopBar section={section} specs={specs.view !== null} onSettings={() => onSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar section={section} specs={specs.view !== null} tests={canTest} onSettings={() => onSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
-      {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
+      {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} showTests={showTests} onShowTests={onShowTests} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
   );

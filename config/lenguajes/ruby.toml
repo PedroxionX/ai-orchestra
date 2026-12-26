@@ -4,6 +4,7 @@ marca = "Rb"
 color = "rojo"
 extensiones = ["rb"]
 pruebas = ["{}_test"]
+importa = ['''^\s*require(?:_relative)?\s*\(?\s*["']([^"'\n]+)["']''']
 gramatica = "ruby"
 visibilidad = "publico"
 consulta = '''

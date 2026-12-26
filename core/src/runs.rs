@@ -1,15 +1,19 @@
 //! What the test tools say, kept run by run. Nothing is run here: it reads the report that each tool leaves, or what it
 //! wrote in the terminal, and compares it with the ones before.
 
+mod care;
 mod cargo;
 mod history;
 mod junit;
 mod place;
+mod prepare;
 mod report;
 mod save;
 mod written;
 
-pub use history::{RunSummary, Signal, SuiteView, TestState, TestsView, view};
+pub use care::{CareZone, CaredFile, care};
+pub use history::{RunMark, RunSummary, Signal, SuiteView, TestState, TestsView, report, view};
+pub use prepare::{TestsRequest, TestsTask, prepare, usual_pieces};
 pub use save::{SavedRun, Source, save};
 
 use crate::files;
@@ -18,6 +22,7 @@ use crate::project::Project;
 use chrono::{Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
 const FOLDER: &str = "pruebas";
 const FORMAT: u32 = 1;
@@ -42,7 +47,7 @@ pub struct Run {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<TestFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub broken: Vec<Broken>,
+    pub broken: Vec<NotLoaded>,
     /// How many passed without saying their name.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub unnamed: usize,
@@ -87,16 +92,18 @@ pub struct FailedTest {
 }
 
 /// A file that doesn't compile or can't be loaded: its tests didn't run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Broken {
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NotLoaded {
     /// As the tool wrote it, if it isn't one of the project.
     pub file: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub line: Option<usize>,
     pub message: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum RunResult {
     Passed,
@@ -142,9 +149,9 @@ struct Shelf {
     folders: Vec<PathBuf>,
 }
 
-/// A run and where it is, without the extension.
+/// A run and where it is, without the extension. `None` if the tool left it and nobody has saved it.
 struct Kept {
-    file: PathBuf,
+    file: Option<PathBuf>,
     run: Run,
 }
 
@@ -175,13 +182,18 @@ impl Shelf {
             }
             let run = std::fs::read(&path).ok().and_then(|t| serde_json::from_slice::<Run>(&t).ok()).filter(|r| r.format == FORMAT);
             match run {
-                Some(run) => list.push(Kept { file: path.with_extension(""), run }),
+                Some(run) => list.push(Kept { file: Some(path.with_extension("")), run }),
                 None => unreadable += 1,
             }
         }
         list.sort_by(|a, b| (a.run.at, &a.file).cmp(&(b.run.at, &b.file)));
         (list, unreadable)
     }
+}
+
+/// Where the ones of the project are, from its root. Git doesn't see it.
+pub fn folder_in_project() -> String {
+    format!("{}/{FOLDER}", places::FOLDER)
 }
 
 /// What the files of a folder were in its last run.

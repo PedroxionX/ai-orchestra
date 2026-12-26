@@ -5,6 +5,7 @@ marca = "Ja"
 color = "rojo"
 extensiones = ["java"]
 pruebas = ["{}Test", "{}Tests"]
+importa = ['^\s*import\s+(?:static\s+)?([\w.]+)']
 gramatica = "java"
 visibilidad = "paquete"
 consulta = '''

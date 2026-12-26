@@ -48,6 +48,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra specs spec --fix spec.md
                                     The text that asks to correct a document with what the person said about it in the window
   ai-orchestra tests                How the tests came out the last time, since when each one fails, and how to save another run
+  ai-orchestra tests name --fix     The text that asks an agent to fix a test, the same that the window copies. Part of its name is
+                                    enough. Without a name, for what doesn't compile or for the only one that fails
   ai-orchestra tests --save [path]  Keeps the run that was just made: from the report that the tool left or, with -, from what
                                     it writes. It never runs them. The exact line for each folder is in `ai-orchestra tests`
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
@@ -56,12 +58,12 @@ Nothing is changed unless a person accepts it.
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
 
-  --plain                           For build and specs: without tags
+  --plain                           For build, specs and tests: without tags
   --author \"name\"                 For propose and mockup: who does it
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --about, --option, --with, --run  For mockup: run it alone to see what they are for
-  --piece name                      For specs: a piece that the text also carries. Once for each one
+  --piece name                      For specs: a piece that the text also carries. Once for each one. For tests: instead of `tdd`
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
   --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
@@ -231,6 +233,8 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--with" => args.with.push(list.next().ok_or("--with needs a file.")?.into()),
             "--run" => args.run = Some(list.next().ok_or("--run needs a command.")?),
             "--next" => args.next = true,
+            // There, what goes before says what to fix.
+            "--fix" if args.order.first().is_some_and(|o| o == "tests") => args.fix = Some(String::new()),
             "--fix" => args.fix = Some(list.next().ok_or("--fix needs a document of the spec, such as spec.md.")?),
             "--piece" => args.pieces.push(list.next().ok_or("--piece needs a name.")?),
             "--ask" => args.ask = Some(list.next().ok_or("--ask needs a text.")?),
@@ -258,10 +262,13 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     let step = args.next || args.step.is_some();
     let preparing = step || args.fix.is_some();
     if args.only_text && order.first() != Some(&"build") && !preparing {
-        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs` to prepare a text.".into()));
+        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs` and `tests` to prepare a text.".into()));
     }
-    if (preparing || !args.pieces.is_empty() || args.ask.is_some() || args.agent.is_some()) && order.first() != Some(&"specs") {
-        return Err(Failure::Usage("`--next`, `--step`, `--fix`, `--piece`, `--ask` and `--agent` only work with `specs`.".into()));
+    if (step || args.ask.is_some() || args.agent.is_some()) && order.first() != Some(&"specs") {
+        return Err(Failure::Usage("`--next`, `--step`, `--ask` and `--agent` only work with `specs`.".into()));
+    }
+    if (args.fix.is_some() || !args.pieces.is_empty()) && !matches!(order.first(), Some(&("specs" | "tests"))) {
+        return Err(Failure::Usage("`--fix` and `--piece` only work with `specs` and `tests`.".into()));
     }
     if !args.pieces.is_empty() && !preparing {
         return Err(Failure::Usage("`--piece` needs `--next`, `--step` or `--fix`.".into()));
@@ -294,6 +301,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.save && order.first() != Some(&"tests") {
         return Err(Failure::Usage("`--save` only works with `tests`.".into()));
     }
+    if args.save && preparing {
+        return Err(Failure::Usage("Use `--save` first, and then `--fix`.".into()));
+    }
     match order[..] {
         ["version"] => {
             let version = env!("CARGO_PKG_VERSION");
@@ -323,8 +333,12 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["specs", spec] => show_spec(args, spec),
         ["tests"] if args.save => tests::save(args, None),
         ["tests", path] if args.save => tests::save(args, Some(path)),
+        ["tests"] if preparing => tests::fix(args, None),
+        ["tests", name] if preparing => tests::fix(args, Some(name)),
         ["tests"] => tests::show(args),
-        ["tests", ..] => Err(Failure::Usage("`tests` takes no arguments. To keep a run: `ai-orchestra tests --save report.xml`.".into())),
+        ["tests", ..] => Err(Failure::Usage(
+            "To fix a test: `ai-orchestra tests name --fix`. To keep a run: `ai-orchestra tests --save report.xml`.".into(),
+        )),
         ["web"] => serve(args, None),
         ["web", folder] => serve(args, Some(folder)),
         ["devices"] => list_devices(),

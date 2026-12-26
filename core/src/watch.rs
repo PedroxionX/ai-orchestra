@@ -4,6 +4,7 @@ use crate::model::Error;
 use crate::notebook::showcase;
 use crate::places;
 use crate::project::Project;
+use crate::runs;
 use crate::specs;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::BTreeSet;
@@ -31,7 +32,7 @@ impl Drop for ProjectWatcher {
 }
 
 /// Calls `on_change` with the updated project every time something changes, or with why it can't be read anymore.
-/// Only watches folders the project shows: neither ignored nor outside ones, except for the trays and the specs.
+/// Only watches folders the project shows: neither ignored nor outside ones, except for the trays, the runs of the tests and the specs.
 pub fn watch(project: &Project, on_change: impl Fn(Result<Project, Error>) + Send + 'static) -> Result<ProjectWatcher, Error> {
     let fail = |e: notify::Error| Error::Watch(e.to_string());
     let (tx, rx) = channel();
@@ -69,9 +70,12 @@ pub fn watch(project: &Project, on_change: impl Fn(Result<Project, Error>) + Sen
 
 /// Returns whether it started watching any new folder.
 fn watch_new(os_watcher: &mut RecommendedWatcher, root: &Path, watched: &mut BTreeSet<String>, p: &Project) -> bool {
-    // Git ignores the trays, and it may ignore the specs: then they are not among the project's folders.
+    // Git ignores the trays and the runs, and it may ignore the specs: then they are not among the project's folders.
     let mut others = showcase::trays(p);
     others.push(format!("{}/propuestas", places::in_project(root).notebook));
+    // Git may ignore all of the app's folder, and there the first run creates its own.
+    others.push(places::FOLDER.into());
+    others.push(runs::folder_in_project());
     others.extend(specs::folders(p));
     others.retain(|f| root.join(f).is_dir());
     let folders = || p.folders.iter().chain(&others);
