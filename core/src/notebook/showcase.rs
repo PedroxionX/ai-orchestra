@@ -210,6 +210,8 @@ pub struct Delivered {
     pub mockup: Mockup,
     pub again: bool,
     pub notes: Vec<String>,
+    /// Where it should be, if the project has a folder for them and this one is somewhere else.
+    pub belongs: Option<String>,
 }
 
 /// Leaves a note of where a mockup is. Nothing is copied nor changed. If it was already there, it is to be reviewed again.
@@ -274,7 +276,11 @@ pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Res
     };
     let personal = notebooks.base(Origin::Personal).unwrap_or_default();
     let mine = |p: &Place| p.root == root && p.read().is_some_and(|d| d.file == delivery.file);
-    let before = everywhere(&personal, project).into_iter().find(mine);
+    // It was moved: with the same name, and nothing where it was.
+    let base = |d: &Delivery| paths::name(d.folder.as_deref().unwrap_or(&d.file)).to_string();
+    let moved = |p: &Place| p.root == root && p.read().is_some_and(|d| base(&d) == base(&delivery) && !root.join(&d.file).exists());
+    let all = everywhere(&personal, project);
+    let before = all.iter().find(|p| mine(p)).or_else(|| all.iter().find(|p| moved(p))).cloned();
     let again = before.is_some();
     let place = match before {
         Some(p) => p,
@@ -283,7 +289,9 @@ pub fn deliver(notebooks: &Notebooks, project: &Project, new: &NewMockup) -> Res
     delivery.project = place.file.starts_with(&personal).then(|| root.display().to_string());
     write(&place, &delivery)?;
     let notes = look(project, &delivery);
-    Ok(Delivered { mockup: view(project, place, delivery), again, notes })
+    let outside = root.join(places::FOLDER).is_dir() && !paths::inside(&delivery.file, places::MOCKUPS);
+    let belongs = outside.then(|| format!("{}/{}", places::MOCKUPS, base(&delivery)));
+    Ok(Delivered { mockup: view(project, place, delivery), again, notes, belongs })
 }
 
 /// The ones of this project and of any other inside its folder. The most recent goes first.

@@ -925,7 +925,13 @@ fn deliver_mockup(args: &Args, path: &str) -> Result<Answer, Failure> {
     if !done.notes.is_empty() {
         text.push_str(&format!("\nThis may not look right there. Fix it and deliver it again:\n{}", list_lines(&done.notes)));
     }
-    Ok(Answer { text, data: json!({ "mockup": mockup_data(m), "again": done.again, "to_fix": done.notes }), ok: true })
+    if let Some(place) = &done.belongs {
+        text.push_str(&format!(
+            "\nMockups of this project go in `{place}`. Move it there and deliver it again: it keeps its place in the list.\n"
+        ));
+    }
+    let data = json!({ "mockup": mockup_data(m), "again": done.again, "to_fix": done.notes, "move_to": done.belongs });
+    Ok(Answer { text, data, ok: true })
 }
 
 fn list_lines(list: &[String]) -> String {

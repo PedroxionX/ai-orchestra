@@ -5,7 +5,7 @@ descripcion = "Guardar y subir cada parte, y seguir si la apruebo"
 proposito = "instrucciones"
 +++
 
-Al cerrar cada parte haz commit y push, sin pedirme permiso cada vez:
+Al cerrar cada parte haz commit y push, sin pedirme permiso cada vez. Si las reglas del proyecto dicen otra cosa, como no subir, mandan ellas y me lo dices.
 
 - Antes, corre las pruebas. Si algo falla, no lo subas: dime qué pasó.
 - Revisa qué archivos van. No incluyas contraseñas, llaves, datos personales ni archivos ajenos al cambio.

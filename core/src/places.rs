@@ -15,6 +15,10 @@ pub const FOLDER: &str = ".ai-orchestra";
 pub const INDEX: &str = ".ai-orchestra/INDICE.md";
 /// How an agent uses and designs pieces.
 pub const GUIDE: &str = ".ai-orchestra/cuaderno/CUADERNO.md";
+/// Where an agent leaves its mockups, each one in its folder.
+pub const MOCKUPS: &str = ".ai-orchestra/mockups";
+/// Where an agent writes what it will propose. Git doesn't see it.
+pub const DRAFTS: &str = ".ai-orchestra/borradores";
 const OLD_FOLDER: &str = ".cuaderno";
 /// The app's folder inside the user's data folder.
 const PERSONAL: &str = "ai-orchestra";

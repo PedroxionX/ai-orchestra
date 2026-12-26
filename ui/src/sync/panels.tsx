@@ -107,7 +107,7 @@ export function FirstPanel({ sync, view, onClose, onDone }: { sync: Sync; view: 
                   <details><summary>Ver cuáles</summary><pre className="exact">{plan.files.join("\n")}</pre></details></Will>
               : <Will icon={ArrowDown}>Aquí no hay nada en la carpeta. Se trae lo que haya en la rama <code>ai-orchestra</code> de {plan.address}.</Will>}
             <Will icon={GitMerge}>Si esa rama ya está en línea, se junta con lo que tienes aquí. Si algo choca, no se toca y te avisa.</Will>
-            <Will icon={Lock}><b>No se suben</b> <code>propuestas/</code>, <code>usados/</code>, <code>vitrina/</code> ni <code>pruebas/</code>.</Will>
+            <Will icon={Lock}><b>No se suben</b> <code>propuestas/</code>, <code>usados/</code>, <code>vitrina/</code>, <code>pruebas/</code> ni <code>borradores/</code>.</Will>
             <Will icon={Folder}><b>Una sola carpeta para todas las ramas.</b> Cambiar de rama ya no cambia tus prompts.</Will>
             {plan.carried.length > 0 && <Will icon={GitBranch}><b>Falta un paso después:</b> {names(plan.carried)} {plan.carried.length === 1 ? "tiene su propia copia" : "tienen su propia copia"}. Al prender te ofrecemos sacarla.</Will>}
           </ul>

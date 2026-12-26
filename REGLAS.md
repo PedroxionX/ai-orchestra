@@ -22,6 +22,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Qué pieza se ve en la vitrina lo dice su encabezado, y qué tipos de archivo se pueden mostrar, `config/vitrina.toml`. El código no busca nombres.
 - Los archivos de Spec Kit y las specs se leen, no se modifican: marcar tareas le toca al agente. Lo que no se pueda saber con ellos se dice así, no se adivina. Sus rutas y nombres están en `config/spec-kit.toml`.
 - Qué secciones salen en la barra de arriba, y en qué orden, lo escoge la persona en Ajustes. Vale para todos sus proyectos. Proyecto siempre está, y apagar una no borra nada.
+- El diagrama de arquitectura se guarda en `.ai-orchestra/arquitectura.toml` y se versiona, igual que el índice, el contexto, las piezas, los prompts y los mockups. No se rehace: se corrige cuando una de sus fuentes cambia.
 - Los mockups se guardan en `.ai-orchestra/mockups/`, cada uno en su carpeta. Si el proyecto no tiene `.ai-orchestra/`, en otra carpeta suya.
 - Los mockups tienen su sección, Mockups. En Propuestas solo están los textos por aceptar.
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
@@ -30,7 +31,8 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - La aplicación no corre las pruebas de un proyecto: lee el reporte que deja la herramienta o lo que escribió en la terminal, nunca lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
 - En TDD, el paso de un cambio sale de las corridas, no de lo que diga un agente. Si no se sabe cuál es su prueba, se le pide a la persona. Terminarlo también le toca a ella.
 - Cada corrida se guarda en `.ai-orchestra/pruebas/`, que no se sube a Git; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
-- Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró.
+- Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró. La única excepción es la guía del cuaderno, `CUADERNO.md`: si es la copia de una versión anterior y nadie la cambió, ofrece actualizarla.
+- Un agente escribe lo que va a proponer en `.ai-orchestra/borradores/`, que no se sube a Git.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 

@@ -117,3 +117,18 @@ fn where_it_asks_to_put_it_works() {
     let data = c.json(&["mockups", "--json"]);
     assert_eq!((data["mockups"].as_array().unwrap().len(), data["mockups"][0]["can_be_shown"].as_bool()), (1, Some(true)));
 }
+
+#[test]
+fn from_another_folder_it_says_where_to_move_it_and_keeps_its_place() {
+    let c = Case::new();
+    assert!(!c.run("p", &["mockup", "drafts/home"]).0.contains("Move it there"), "this project has no folder for them");
+    let c = Case::new();
+    let place = c.0.path().join("p/.ai-orchestra/mockups");
+    std::fs::create_dir_all(&place).unwrap();
+    let (out, _, code) = c.run("p", &["mockup", "drafts/home"]);
+    assert!(code == 0 && out.contains("go in `.ai-orchestra/mockups/home`. Move it there"), "{out}");
+    std::fs::rename(c.0.path().join("p/drafts/home"), place.join("home")).unwrap();
+    let (out, _, _) = c.run("p", &["mockup", ".ai-orchestra/mockups/home"]);
+    assert!(out.starts_with("Delivered again") && !out.contains("Move it there"), "{out}");
+    assert_eq!(c.json(&["mockups", "--json"])["mockups"].as_array().unwrap().len(), 1);
+}

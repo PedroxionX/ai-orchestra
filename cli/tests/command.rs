@@ -337,7 +337,10 @@ fn shows_the_architecture_and_how_to_make_it() {
     std::fs::write(folder.path().join("AGENTS.md"), "# Guía\n").unwrap();
     let project = folder.path().to_str().unwrap();
     let (out, _, code) = run(&["architecture", "--project", project], "");
-    assert!(code == 0 && out.contains("has no architecture diagram yet") && out.contains("propose arquitectura.toml"), "{out}");
+    assert!(
+        code == 0 && out.contains("has no architecture diagram yet") && out.contains("propose .ai-orchestra/borradores/arquitectura.toml"),
+        "{out}"
+    );
     let (out, _, _) = run(&["architecture", "--project", project, "--json"], "");
     let data: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert!(data["architecture"].is_null() && data["assignment"].is_string(), "{out}");

@@ -322,3 +322,16 @@ fn says_what_would_stop_working() {
     c.write("mine/propuestas/x/archivo.md", &options("otra"));
     assert_eq!(c.list().iter().find(|p| p.tray == Origin::Personal).unwrap().breaks, []);
 }
+
+#[test]
+fn a_draft_is_left_out_of_git_when_it_is_proposed() {
+    let draft = ".ai-orchestra/borradores/tope.md";
+    let text = LIMITS.replace("tres", "cinco");
+    let c = Case::new(true, &[(&format!("p/{draft}"), &text)]);
+    c.propose(draft, None, &text).unwrap();
+    assert_eq!((c.read("p/.ai-orchestra/borradores/.gitignore").as_str(), c.read(&format!("p/{draft}"))), ("*\n", text));
+    // Without that folder, none is made.
+    let c = Case::new(true, &[]);
+    c.propose("/tmp/tope.md", None, &LIMITS.replace("tres", "cinco")).unwrap();
+    assert!(!c.path("p/.ai-orchestra/borradores").exists());
+}

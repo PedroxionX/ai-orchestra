@@ -373,6 +373,8 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
+- **Borradores:** lo que un agente va a proponer lo escribe en `.ai-orchestra/borradores/`. No se sube: al proponer, la carpeta recibe su `.gitignore`.
+- **La guía:** `CUADERNO.md` se copia al preparar un proyecto. Si después queda vieja y nadie la cambió, preparar otra vez ofrece actualizarla. Se sabe por su huella, en `config/guias-anteriores.txt`. Una con cambios no se toca y se dice.
 - **Git:** `propuestas/`, `vitrina/` y `usados/` se ignoran por defecto, con un `.gitignore` dentro de cada una; lo demás se puede versionar.
 
 ### Bitácora
@@ -431,7 +433,7 @@ se_ve_en = "vitrina"
 
 Al armar el prompt, esa pieza termina con la indicación de cómo entregar. El texto sale de `config/vitrina.toml` y se ve en el resultado, como todo lo que se copia. Cualquier pieza puede llevar la marca: el código no busca ningún nombre.
 
-**Cómo entrega un agente.** Trabaja en su propia carpeta, dentro de `.ai-orchestra/mockups/`, y, al terminar, avisa con una orden. Si el proyecto no tiene `.ai-orchestra/`, usa otra carpeta suya. Es lo que se le pide; una entregada desde otro lugar también se ve.
+**Cómo entrega un agente.** Trabaja en su propia carpeta, dentro de `.ai-orchestra/mockups/`, y, al terminar, avisa con una orden. Si el proyecto no tiene `.ai-orchestra/`, usa otra carpeta suya. Una entregada desde otro lugar también se ve, y el comando dice a dónde moverla. Al entregarla otra vez conserva su lugar en la lista.
 
 ```bash
 ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente" \

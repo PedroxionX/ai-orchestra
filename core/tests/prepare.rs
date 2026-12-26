@@ -342,7 +342,10 @@ fn a_project_chooses_the_language_of_its_documents() {
     assert!(written.contains("- Test: ") && file(&seen, GUIDE).text.starts_with("# Notebook\n"), "{written}");
     assert!(file(&seen, "AGENTS.md").text.contains("Before changing anything, find your task in"));
     let assignment = seen.assignment.as_ref().unwrap();
-    assert!(assignment.contains("what tasks lead there") && assignment.contains("ai-orchestra propose INDICE.md"), "{assignment}");
+    assert!(
+        assignment.contains("what tasks lead there") && assignment.contains("ai-orchestra propose .ai-orchestra/borradores/INDICE.md"),
+        "{assignment}"
+    );
     for f in &seen.files {
         assert!(!f.text.contains(['á', 'é', 'í', 'ó', 'ú', 'ñ', '¿', '«']), "{}: {}", f.path, f.text);
     }
@@ -371,4 +374,44 @@ fn a_project_chooses_the_language_of_its_documents() {
     let now = std::fs::read_to_string(d.path().join(SETTINGS)).unwrap();
     assert!(now.starts_with("# Mine\nformato = 1\nidioma = \"es\"") && now.contains("[tipos.contexto]\nagregar = [\"x.md\"]"), "{now}");
     assert_eq!(std::fs::read_to_string(d.path().join(INDEX)).unwrap(), after);
+}
+
+#[test]
+fn an_earlier_guide_is_updated_only_if_nobody_changed_it() {
+    let d = temp_project(&[("a/x.rs", "")]);
+    prepare(&d);
+    let now = std::fs::read_to_string(d.path().join(GUIDE)).unwrap();
+    // One that a person changed stays, and it's said.
+    let mine = format!("{now}\nLo mío.\n");
+    std::fs::write(d.path().join(GUIDE), &mine).unwrap();
+    let p = plan(&open(&d), None).unwrap();
+    assert!(p.files.is_empty() && p.notes.iter().any(|n| n.contains("tiene cambios tuyos")), "{p:#?}");
+    // The one that this version brings needs nothing, in either language.
+    std::fs::write(d.path().join(GUIDE), include_str!("../../config/CUADERNO.en.md")).unwrap();
+    let p = plan(&open(&d), None).unwrap();
+    assert!(p.files.is_empty() && p.notes.is_empty(), "{p:#?}");
+
+    // Every one that was ever committed is known. A copy of the project without its history can't tell.
+    let git = |args: &[&str]| {
+        let o = std::process::Command::new("git").args(args).current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).output().ok()?;
+        o.status.success().then(|| String::from_utf8(o.stdout).ok()).flatten()
+    };
+    for (path, current) in [
+        ("config/CUADERNO.md", include_str!("../../config/CUADERNO.md")),
+        ("config/CUADERNO.en.md", include_str!("../../config/CUADERNO.en.md")),
+    ] {
+        for commit in git(&["log", "--format=%H", "--", path]).unwrap_or_default().lines() {
+            let Some(old) = git(&["show", &format!("{commit}:{path}")]).filter(|o| o != current) else { continue };
+            std::fs::write(d.path().join(GUIDE), &old).unwrap();
+            let p = plan(&open(&d), None).unwrap();
+            assert_eq!(
+                (paths(&p), p.action.as_str()),
+                (vec![GUIDE], "Actualizar la guía"),
+                "falta en config/guias-anteriores.txt: {path} en {commit}"
+            );
+            assert!(file(&p, GUIDE).text == current && !file(&p, GUIDE).added.is_empty());
+            accept(d.path(), &p.files, None).unwrap();
+            assert_eq!(std::fs::read_to_string(d.path().join(GUIDE)).unwrap(), current);
+        }
+    }
 }

@@ -30,7 +30,7 @@ const BEFORE: &str = "refs/ai-orchestra/before";
 /// In the first commit of the branch, to tell it from another one with the same name.
 const MARK: &str = "AI-Orchestra: folder";
 /// They stay in this computer, whatever their `.gitignore` says.
-const STAYS: [&str; 4] = ["cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/"];
+const STAYS: [&str; 5] = ["cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/", "borradores/"];
 /// Online repositories refuse big files, and here everything is text.
 const MAX_SIZE: u64 = 10_000_000;
 /// What came and nobody has said that they saw.

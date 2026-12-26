@@ -78,9 +78,9 @@ Tipos de opción: `texto`, `texto_largo`, `numero` (con `minimo` y `maximo`), `s
 
 ## Validar y proponer
 
-1. Escribe la versión completa en un archivo aparte, fuera de `.ai-orchestra/`. Para cambiar algo que ya existe, parte de una copia con el mismo nombre.
-2. `ai-orchestra validate resumen-corto.md` dice qué corregir, con su línea.
-3. `ai-orchestra propose resumen-corto.md --author "tu nombre" --reason "por qué hace falta"` la deja en la bandeja.
+1. Escribe la versión completa en `.ai-orchestra/borradores/`, que no se sube a Git; si el proyecto no tiene `.ai-orchestra/`, en una carpeta temporal. Para cambiar algo que ya existe, parte de una copia con el mismo nombre.
+2. `ai-orchestra validate .ai-orchestra/borradores/resumen-corto.md` dice qué corregir, con su línea.
+3. `ai-orchestra propose .ai-orchestra/borradores/resumen-corto.md --author "tu nombre" --reason "por qué hace falta"` la deja en la bandeja.
 4. Avisa a la persona y espera. La revisa en AI Orchestra, en Propuestas. `ai-orchestra proposals` dice cuáles siguen ahí.
 
 También se proponen así el índice, con un archivo `INDICE.md`, y el contexto del proyecto: `--target contexto/nombre.md`. Enlaza el contexto desde «Lee antes» en el índice; si no, nadie lo va a encontrar.

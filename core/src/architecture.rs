@@ -6,6 +6,7 @@ use crate::detect::Rules;
 use crate::language::{say, write_in};
 use crate::model::Error;
 use crate::notebook::{Diagnostic, is_name};
+use crate::places::DRAFTS;
 use crate::project::Project;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -539,20 +540,20 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 ## Cómo hacerlo
 
 1. Lee `AGENTS.md`, lo que enlaza y los archivos que declaran tecnologías y servicios.
-2. Escribe `arquitectura.toml` aparte, fuera de `.ai-orchestra/`, con este formato:
+2. Escríbelo en `{DRAFTS}/arquitectura.toml`, con este formato:
 
 ```toml
 {example}```
 
 3. `tipo` puede ser `propio`, que es lo normal, `datos`, `externo` o `usuario`. Con `icono` puedes elegir uno de lucide.dev.
-4. Entrégalo: `ai-orchestra propose arquitectura.toml --author \"tu nombre\" --reason \"por qué\"`. Si algo está mal, te dice qué corregir. Yo decido en AI Orchestra.
+4. Entrégalo: `ai-orchestra propose {DRAFTS}/arquitectura.toml --author \"tu nombre\" --reason \"por qué\"`. Si algo está mal, te dice qué corregir. Yo decido en AI Orchestra.
 
 ## Límites
 
 - No inventes. Cada parte propia lleva como `fuente` el archivo donde se comprueba, y cada versión se escribe como está en el suyo. Lo que no encuentres, dilo y pregúntame.
 - Una parte es algo que se ejecuta, se guarda o se usa por separado; no una carpeta ni una clase. Lo normal son menos de doce.
 - No escribas `[hecho]`: lo anota la aplicación.
-- No cambies código ni escribas directo en `.ai-orchestra/`.
+- No cambies código. Fuera de `{DRAFTS}/`, no escribas directo en `.ai-orchestra/`.
 ",
         "{what} the architecture diagram of \"{}\": `{PATH}`. You write the data; the app draws it.
 {changed}
@@ -562,20 +563,20 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 ## How to do it
 
 1. Read `AGENTS.md`, what it links to and the files that declare technologies and services.
-2. Write `arquitectura.toml` separately, outside `.ai-orchestra/`, in this format. Its keys are always in Spanish:
+2. Write it in `{DRAFTS}/arquitectura.toml`, in this format. Its keys are always in Spanish:
 
 ```toml
 {example}```
 
 3. `tipo` can be `propio` (the project's own, which is the usual one), `datos` (data), `externo` (external) or `usuario` (user). With `icono` you can choose one from lucide.dev.
-4. Hand it in: `ai-orchestra propose arquitectura.toml --author \"your name\" --reason \"why\"`. If something is wrong, it tells you what to fix. I decide in AI Orchestra.
+4. Hand it in: `ai-orchestra propose {DRAFTS}/arquitectura.toml --author \"your name\" --reason \"why\"`. If something is wrong, it tells you what to fix. I decide in AI Orchestra.
 
 ## Limits
 
 - Don't make things up. Each part of the project has as its `fuente` the file where it can be checked, and each version is written as it is in its own. If you can't find something, say so and ask me.
 - A part is something that runs, is stored or is used separately; not a folder or a class. Usually there are fewer than twelve.
 - Don't write `[hecho]`: the app adds it.
-- Don't change code or write directly in `.ai-orchestra/`.
+- Don't change code. Outside `{DRAFTS}/`, don't write directly in `.ai-orchestra/`.
 ",
         p.name()
     ))

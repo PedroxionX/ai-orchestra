@@ -224,6 +224,10 @@ impl<'a> Tray<'a> {
             base: current.map(|c| files::fingerprint(c.as_bytes())),
         };
         let id = self.write(tray, target.name(), &about, &text)?;
+        // It was written there to be proposed: Git has no reason to see it.
+        if let Some(drafts) = self.project.map(|p| p.root().join(places::DRAFTS)).filter(|d| d.is_dir()) {
+            only_here(&drafts)?;
+        }
         self.view(tray, &id).ok_or(Error::Unavailable(id))
     }
 

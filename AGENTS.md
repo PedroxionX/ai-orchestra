@@ -2,6 +2,8 @@
 
 Aplicación local para ver qué contexto recibe un agente y armar prompts con piezas reutilizables.
 
+`.ai-orchestra/` vive en la rama `ai-orchestra`, no en `main`. Si no la tienes, tráela desde la raíz: `git worktree add .ai-orchestra ai-orchestra`. Lo que se guarda ahí puede subirse solo a GitHub, que es público.
+
 - Antes de cambiar algo, lee [REGLAS.md](REGLAS.md): decisiones tomadas y forma de trabajar.
 - Al terminar un encargo, agrega una fila a [BITACORA.md](BITACORA.md).
 - Al terminar un encargo, propón si sube la versión y espera la respuesta. Las reglas están en [VERSIONADO.md](VERSIONADO.md).
@@ -11,6 +13,7 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - El de la estructura de un archivo está en la etiqueta `mockup-estructura-aprobado`: `git show mockup-estructura-aprobado:mockups/estructura.html > /tmp/mockup.html`.
 - El de leer y escribir Markdown con formato está en la etiqueta `mockup-editor-aprobado`: `git show mockup-editor-aprobado:mockups/editor-markdown.html > /tmp/mockup.html`.
 - El de ver mockups está en la etiqueta `mockup-vitrina-aprobado`. Lee sus muestras de proyectos vecinos, así que se abre aquí mismo: `git archive mockup-vitrina-aprobado mockups | tar -x`, y luego `mockups/visor/index.html`. No lo subas.
+- Al cambiar una guía del cuaderno, agrega la huella de la anterior a `config/guias-anteriores.txt`; el archivo dice cómo.
 - Para usar piezas, o proponer cambios a ellas: [.ai-orchestra/cuaderno/CUADERNO.md](.ai-orchestra/cuaderno/CUADERNO.md). Se cambia en `config/CUADERNO.md`, que es la que `init` copia en otros proyectos, junto con la de inglés, `config/CUADERNO.en.md`; luego se copia aquí.
 - El de las pantallas para teléfono está en la etiqueta `mockup-telefono-aprobado`: `git show mockup-telefono-aprobado:mockups/telefono.html > /tmp/mockup.html`. Se aprobó «Taller», con el panel de «Mesa». Su código está en `ui/src/phone/`; lo demás se comparte con la ventana.
 - El de seguir specs de Spec Kit está en la etiqueta `mockup-specs-aprobado`. Son tres páginas, una por vista: `git archive mockup-specs-aprobado mockups/specs | tar -x -C /tmp`, y luego `/tmp/mockups/specs/index.html`. Su código está en `core/src/specs.rs`, `core/src/specs/prepare.rs`, `core/src/specs/comments.rs` y `ui/src/specs/`.

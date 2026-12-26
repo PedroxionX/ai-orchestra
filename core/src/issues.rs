@@ -4,6 +4,7 @@ use crate::claude;
 use crate::language::say;
 use crate::model::*;
 use crate::paths;
+use crate::places;
 use crate::project::Project;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,6 +33,12 @@ fn broken_links(p: &Project, v: &mut Vec<Issue>) {
                 Some(r) => say!(
                     "Hay un archivo con ese nombre en `{r}`. Corrige la ruta.",
                     "There is a file with that name in `{r}`. Fix the path."
+                ),
+                // It may live in its own branch, and a fresh copy of the project doesn't have it.
+                None if paths::inside(&c.to, places::FOLDER) && !p.root().join(places::in_project(p.root()).notebook).exists() => say!(
+                    "Si el proyecto guarda `{0}/` en su propia rama, tráela: `git worktree add {0} ai-orchestra`. Si no, corrige la ruta.",
+                    "If the project keeps `{0}/` in its own branch, bring it: `git worktree add {0} ai-orchestra`. If not, fix the path.",
+                    places::FOLDER
                 ),
                 None => say!("Corrige la ruta, crea el archivo o quita el enlace.", "Fix the path, create the file or remove the link."),
             },

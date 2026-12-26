@@ -9,7 +9,7 @@ use crate::language::{Language, say, spoken, write_in};
 use crate::links;
 use crate::model::*;
 use crate::paths;
-use crate::places::{self, GUIDE, INDEX};
+use crate::places::{self, DRAFTS, GUIDE, INDEX};
 use crate::project::Project;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -20,6 +20,8 @@ const AGENTS: &str = "AGENTS.md";
 /// The same one this project uses.
 const GUIDE_SPANISH: &str = include_str!("../../config/CUADERNO.md");
 const GUIDE_ENGLISH: &str = include_str!("../../config/CUADERNO.en.md");
+/// Fingerprints of the guides that were copied before: a copy with one of them has nobody's changes.
+const EARLIER_GUIDES: &str = include_str!("../../config/guias-anteriores.txt");
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -97,6 +99,8 @@ pub fn plan(p: &Project, asked: Option<Language>) -> Result<Plan, Error> {
             say!("Cómo usar, diseñar y proponer piezas", "How to use, design and propose pieces"),
             l.of(GUIDE_SPANISH, GUIDE_ENGLISH).into(),
         ));
+    } else {
+        plan_guide(p, &mut plan);
     }
     plan.findings = findings(p, rules.technologies(p, spoken()), &commands, &index);
     plan.action = action(&plan.files);
@@ -141,7 +145,51 @@ pub fn accept(root: &Path, seen: &[PlannedFile], asked: Option<Language>) -> Res
     Ok(())
 }
 
+/// Brings an earlier copy of the guide up to date, in its own language. One that somebody changed is left alone.
+fn plan_guide(p: &Project, plan: &mut Plan) {
+    let Ok(Some((path, text, hash))) = editable(p, GUIDE) else { return };
+    let same = text.replace("\r\n", "\n");
+    if [GUIDE_SPANISH, GUIDE_ENGLISH].contains(&same.as_str()) {
+        return;
+    }
+    let print = files::fingerprint(same.as_bytes());
+    if !EARLIER_GUIDES.lines().any(|l| l == print) {
+        plan.notes.push(say!(
+            "`{path}` tiene cambios tuyos y no la toco, aunque esta versión trae otra. Si no los necesitas, bórrala y prepara otra vez.",
+            "`{path}` has changes of yours and it won't be touched, though this version brings another one. If you don't need them, delete it and prepare again."
+        ));
+        return;
+    }
+    let new = if same.starts_with("# Notebook") { GUIDE_ENGLISH } else { GUIDE_SPANISH };
+    let old: Vec<&str> = same.lines().collect();
+    let added = new.lines().enumerate().filter(|(_, l)| !old.contains(l)).map(|(n, _)| n).collect();
+    plan.files.push(PlannedFile {
+        change: say!("Se actualiza", "Updated"),
+        ..PlannedFile::edited(
+            path,
+            say!(
+                "La tuya es de una versión anterior y no tiene cambios tuyos",
+                "Yours is from an earlier version and has no changes of yours"
+            ),
+            like(&text, new),
+            added,
+            hash,
+        )
+    });
+}
+
 fn action(files: &[PlannedFile]) -> String {
+    let (guide, files): (Vec<&PlannedFile>, Vec<_>) = files.iter().partition(|f| f.path == GUIDE && f.current.is_some());
+    if guide.is_empty() {
+        return write_action(&files);
+    }
+    if files.is_empty() {
+        return say!("Actualizar la guía", "Update the guide");
+    }
+    say!("{} y actualizar la guía", "{} and update the guide", write_action(&files))
+}
+
+fn write_action(files: &[&PlannedFile]) -> String {
     let new = files.iter().filter(|f| f.current.is_none()).count();
     let added: usize = files.iter().map(|f| f.added.len()).sum();
     let files = |n| count(n, spoken().of("archivo", "file"));
@@ -552,7 +600,7 @@ fn assignment(p: &Project, commands: &[Command], index: &Index, l: Language) -> 
 - Prueba: una orden, o qué revisar
 - Límite: lo que no se debe hacer
 
-4. Escribe el índice completo en un archivo `INDICE.md` aparte, fuera de `.ai-orchestra/`, y entrégalo: `ai-orchestra propose INDICE.md --author \"tu nombre\" --reason \"por qué\"`. Yo lo comparo y decido en AI Orchestra.
+4. Escribe el índice completo en `{DRAFTS}/INDICE.md` y entrégalo: `ai-orchestra propose {DRAFTS}/INDICE.md --author \"tu nombre\" --reason \"por qué\"`. Yo lo comparo y decido en AI Orchestra.
 5. Si hay arquitectura, convenciones o decisiones que otro agente no descubriría leyendo el proyecto, propónlas igual, con `--target contexto/nombre.md`, y enlázalas desde «Lee antes» en el índice. Primero el contexto: el índice no puede llevar a un archivo que todavía no existe.
 6. Si a `AGENTS.md` le falta el objetivo del proyecto o sus reglas, enséñame las líneas y espera mi sí. Que siga corto.
 
@@ -561,7 +609,7 @@ fn assignment(p: &Project, commands: &[Command], index: &Index, l: Language) -> 
 - No inventes. Lo que no encuentres, dilo y pregúntame.
 - Un límite solo se anota si ya está en una guía del proyecto o si te lo digo yo.
 - No cambies código ni borres lo que ya está escrito.
-- No escribas directo en `.ai-orchestra/`: usa `ai-orchestra propose`.
+- Fuera de `{DRAFTS}/`, no escribas directo en `.ai-orchestra/`: usa `ai-orchestra propose`.
 ",
         "Complete the work index of \"{}\": `{INDEX}`. An agent reads it before touching anything, to know where to go.
 
@@ -583,7 +631,7 @@ Commands the app found: {known}
 - Test: a command, or what to check
 - Limit: what must not be done
 
-4. Write the complete index in a separate `INDICE.md` file, outside `.ai-orchestra/`, and hand it in: `ai-orchestra propose INDICE.md --author \"your name\" --reason \"why\"`. I compare it and decide in AI Orchestra.
+4. Write the complete index in `{DRAFTS}/INDICE.md` and hand it in: `ai-orchestra propose {DRAFTS}/INDICE.md --author \"your name\" --reason \"why\"`. I compare it and decide in AI Orchestra.
 5. If there is architecture, conventions or decisions that another agent wouldn't discover by reading the project, propose them too, with `--target contexto/name.md`, and link them from \"Read first\" in the index. The context goes first: the index can't lead to a file that doesn't exist yet.
 6. If `AGENTS.md` is missing the goal of the project or its rules, show me the lines and wait for my yes. Keep it short.
 
@@ -592,7 +640,7 @@ Commands the app found: {known}
 - Don't make things up. If you can't find something, say so and ask me.
 - A limit is only added if it's already in a guide of the project or if I tell you.
 - Don't change code or delete what is already written.
-- Don't write directly in `.ai-orchestra/`: use `ai-orchestra propose`.
+- Outside `{DRAFTS}/`, don't write directly in `.ai-orchestra/`: use `ai-orchestra propose`.
 ",
         title(p)
     ))

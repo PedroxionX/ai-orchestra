@@ -106,6 +106,9 @@ fn turning_it_on_moves_no_file_and_uploads_only_the_folder() {
             (".ai-orchestra/cuaderno/vitrina/a.toml", "x"),
             (".ai-orchestra/cuaderno/usados/a.md", "x"),
             (".ai-orchestra/pruebas/a.toml", "x"),
+            (".ai-orchestra/borradores/a.md", "x"),
+            (".ai-orchestra/arquitectura.toml", "formato = 1\n"),
+            (".ai-orchestra/mockups/inicio/index.html", "<p>x"),
             (".ai-orchestra/.env", "CLAVE=1"),
             ("src/a.txt", "sin guardar\n"),
             ("src/lista.txt", "lista\n"),
@@ -127,7 +130,10 @@ fn turning_it_on_moves_no_file_and_uploads_only_the_folder() {
     assert_eq!(git(&w.ana, &["status", "--porcelain", "src"]), state);
     assert_eq!(git(&w.ana, &["rev-parse", "HEAD"]), head);
     assert_eq!(git(&w.ana, &["branch", "--show-current"]), "main");
-    assert_eq!(w.online(), ["INDICE.md", "cuaderno/.gitignore", "cuaderno/prompts/uno.md"]);
+    assert_eq!(
+        w.online(),
+        ["INDICE.md", "arquitectura.toml", "cuaderno/.gitignore", "cuaderno/prompts/uno.md", "mockups/inicio/index.html"]
+    );
     assert_eq!(w.online(), plan.files);
     // The person's own branch wasn't uploaded.
     assert_eq!(git(&w.d.path().join("online.git"), &["rev-parse", "main"]), head);
