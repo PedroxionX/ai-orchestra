@@ -27,7 +27,7 @@ type Props = Pick<ExplorerProps, "project" | "home" | "recent" | "appearance" | 
 export function Phone({ project, home, recent, appearance, onAppearance, onOpen, onChoose, onNotice }: Props) {
   const { screen, show } = useScreens(project.view.root);
   const { tray, reload } = useTray(project, onNotice);
-  const mockups = useMockups(project, onNotice);
+  const mockups = useMockups(project, true, onNotice);
   const version = useMemo(() => ({ project, tray }), [project, tray]);
   const { edits, markUnsaved } = useEdits();
   const [searching, setSearching] = useState(false);

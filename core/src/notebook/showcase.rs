@@ -306,7 +306,7 @@ pub fn waiting(personal: &Path, project: &Project) -> usize {
 /// Only says how far its review is: the agent's files are never touched.
 pub fn set_state(place: &Place, state: MockupState) -> Result<(), Error> {
     let delivery = place.read().ok_or_else(|| {
-        Error::Proposal(say!("Ese mockup ya no está. Vuelve a abrir Propuestas.", "That mockup is no longer there. Open Propuestas again."))
+        Error::Proposal(say!("Ese mockup ya no está. Vuelve a abrir Mockups.", "That mockup is no longer there. Open Mockups again."))
     })?;
     write(place, &Delivery { state: state.written(), ..delivery })
 }

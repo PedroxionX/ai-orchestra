@@ -11,8 +11,9 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct Pending {
-    /// Texts and mockups to review. The ones for the personal notebook are not of a project: they would be in all of them.
+    /// Texts to review. The ones for the personal notebook are not of a project: they would be in all of them.
     pub proposals: usize,
+    pub mockups: usize,
     pub issues: usize,
     /// Some of those issues is an error.
     pub errors: bool,
@@ -22,7 +23,8 @@ impl Pending {
     pub fn of(project: &Project, personal: &Path) -> Self {
         let notebooks = Notebooks::open(personal.into(), Some(project.root()));
         Self {
-            proposals: Tray::new(&notebooks, Some(project)).waiting() + showcase::waiting(personal, project),
+            proposals: Tray::new(&notebooks, Some(project)).waiting(),
+            mockups: showcase::waiting(personal, project),
             issues: project.issues.len(),
             errors: project.issues.iter().any(|i| i.severity == Severity::Error),
         }

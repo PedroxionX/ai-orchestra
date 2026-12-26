@@ -126,7 +126,7 @@ export function PiecePanel({ pieces, offered, panel, own, search, disabled, onPi
           {chosen ? (
             <p className="mt-1.5 mb-4 text-[13px] text-soft">
               <span className="mb-1 block">{chosen.purpose ? <Purpose of={chosen.purpose} /> : "Todavía no dice qué es. Puedes decirlo al editarla."}</span>
-              {chosen.description}. {chosen.showcase && "Lo que haga el agente se ve en Propuestas, en Mockups. "} {uses > 0 && `La ${uses === 1 ? "usa" : "usan"} ${plural(uses, "prompt")}.`}{" "}
+              {chosen.description}. {chosen.showcase && "Lo que haga el agente se ve en la sección Mockups. "} {uses > 0 && `La ${uses === 1 ? "usa" : "usan"} ${plural(uses, "prompt")}.`}{" "}
               <button type="button" className="plain-link inline-flex items-center gap-1 text-brand" onClick={() => onEdit(chosen)}><Pencil className="size-3" />Editar la pieza</button>
             </p>
           ) : <p className="mt-1.5 mb-4 text-[13px] text-soft">Esta pieza no existe en tus cuadernos.</p>}

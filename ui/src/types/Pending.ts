@@ -2,9 +2,9 @@
 
 export type Pending = { 
 /**
- * Texts and mockups to review. The ones for the personal notebook are not of a project: they would be in all of them.
+ * Texts to review. The ones for the personal notebook are not of a project: they would be in all of them.
  */
-proposals: number, issues: number, 
+proposals: number, mockups: number, issues: number, 
 /**
  * Some of those issues is an error.
  */

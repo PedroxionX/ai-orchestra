@@ -1,5 +1,5 @@
 // The projects that are open, when there is more than one. The same one is never here twice.
-import { ArrowDown, CircleDashed, GitBranch, GitMerge, Inbox, Lock, PanelLeftClose, PanelLeftOpen, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
+import { ArrowDown, CircleDashed, GitBranch, GitMerge, Inbox, Lock, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,6 +18,8 @@ interface Props extends OpenerProps {
   over: boolean;
   /** A mockup takes the whole window. */
   hidden: boolean;
+  /** The section with the mockups is turned on. */
+  mockups: boolean;
   opening: boolean;
   onOpening: (open: boolean) => void;
   /** The one that is asked about before closing it. */
@@ -39,7 +41,7 @@ export const WIDE = 240;
 const TIP_DELAY = 350;
 
 export function Column(props: Props) {
-  const { projects, current, wide, over, hidden, opening, onOpening, asking, onGo, onClose, onWide, onSettings, startup } = props;
+  const { projects, current, wide, over, hidden, mockups, opening, onOpening, asking, onGo, onClose, onWide, onSettings, startup } = props;
   const places = placesOf(projects);
   const initials = initialsOf(projects);
   const unsaved = useUnsavedList();
@@ -80,7 +82,9 @@ export function Column(props: Props) {
               const place = places.get(root);
               const lost = unsaved.some((u) => u.project === root);
               const full = place ? `${name}, de ${place}` : name;
-              const words = wordsOf(one);
+              const words = wordsOf(one, mockups);
+              /** What waits to be seen, of both kinds: with only the initials there is room for one number. */
+              const waiting = words.reduce((n, w) => n + (w.kind === "proposals" || w.kind === "mockups" ? (w.count ?? 0) : 0), 0);
               const spoken = [full, ...(lost ? ["sin guardar"] : []), ...words.map((w) => w.text.toLowerCase())].join(", ");
               return (
                 <Popover key={root} open={asking === root && !hidden} onOpenChange={(open) => !open && props.onKeep()}>
@@ -100,7 +104,8 @@ export function Column(props: Props) {
                             ) : (
                               <><b>{one.trouble !== null || !one.project ? <Sign kind={one.trouble !== null ? "gone" : "reading"} /> : initials.get(root)}</b>
                                 {lost && <i className="lost" />}
-                                {words.map((w) => (w.count !== undefined || w.kind.startsWith("sync")) && <span key={w.kind} className="mark" data-kind={w.kind}>{w.kind === "proposals" ? w.count : <Sign kind={w.kind} />}</span>)}</>
+                                {waiting > 0 && <span className="mark" data-kind="proposals">{waiting}</span>}
+                                {words.map((w) => (w.kind === "issues" || w.kind === "errors" || w.kind.startsWith("sync")) && <span key={w.kind} className="mark" data-kind={w.kind}><Sign kind={w.kind} /></span>)}</>
                             )}
                           </button>
                         </Tooltip.Trigger>
@@ -134,7 +139,7 @@ export function Column(props: Props) {
   );
 }
 
-const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, issues: TriangleAlert, errors: TriangleAlert, sync: ArrowDown, syncWarning: GitBranch, syncError: GitMerge };
+const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, mockups: PanelsTopLeft, issues: TriangleAlert, errors: TriangleAlert, sync: ArrowDown, syncWarning: GitBranch, syncError: GitMerge };
 
 function Sign({ kind }: { kind: Word["kind"] }) {
   const Icon = SIGNS[kind];

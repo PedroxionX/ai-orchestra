@@ -87,7 +87,7 @@ También se proponen así el índice, con un archivo `INDICE.md`, y el contexto 
 
 ## Entregar un mockup
 
-Una persona ve tus mockups en AI Orchestra, en Propuestas, tal como los hiciste. Ponlos en una carpeta del proyecto con un `index.html` que los abra, y entrégala:
+Una persona ve tus mockups en AI Orchestra, en la sección Mockups, tal como los hiciste. Ponlos en una carpeta del proyecto con un `index.html` que los abra, y entrégala:
 
 ```bash
 ai-orchestra mockup mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente"

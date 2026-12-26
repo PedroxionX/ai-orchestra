@@ -1,8 +1,8 @@
-# Lo que hace falta para ver mockups en Propuestas. Agregar un tipo de archivo es agregar un bloque aquí.
+# Lo que hace falta para ver mockups. Agregar un tipo de archivo es agregar un bloque aquí.
 formato = 1
 
 # Con esto termina el texto de una pieza marcada con `se_ve_en = "vitrina"`.
-entrega = "Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Propuestas. Esa orden sola, sin nada más, explica cómo."
+entrega = "Lo que hagas va en una carpeta del proyecto. Antes de avisar, entrégalo con `ai-orchestra mockup`: así se ve en AI Orchestra, en Mockups. Esa orden sola, sin nada más, explica cómo."
 
 # Un tipo sin `pagina` se abre tal cual. Con ella, se abre esa página, y `{{archivo}}` es la dirección del mockup.
 [tipos.pagina]

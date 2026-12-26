@@ -24,10 +24,14 @@ pub struct Personal {
 #[serde(default)]
 pub struct PersonalState {
     pub appearance: Appearance,
-    /// The user doesn't want to see what was made with Spec Kit.
-    pub hide_specs: bool,
-    /// Nor how the tests came out.
-    pub hide_tests: bool,
+    /// The sections of the bar, as they were left. Empty until somebody changes one: `sections()` gives all of them.
+    #[serde(deserialize_with = "known_sections")]
+    sections: Vec<SectionChoice>,
+    /// How two of them were turned off before the rest could be. Only read, for who comes from an earlier version.
+    #[serde(skip_serializing)]
+    hide_specs: bool,
+    #[serde(skip_serializing)]
+    hide_tests: bool,
     /// With several projects open, the user prefers to see only their initials.
     pub narrow_column: bool,
     /// The folders of the projects that are open in the window, in their order.
@@ -91,6 +95,62 @@ pub struct Device {
     pub added_at: u64,
 }
 
+/// A section of the bar. The proposals are not one: what waits for an answer is always at hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum SectionId {
+    Project,
+    Notebook,
+    Architecture,
+    Specs,
+    Tests,
+    Mockups,
+}
+
+impl SectionId {
+    /// In the order they come at first.
+    const ALL: [Self; 6] = [Self::Project, Self::Notebook, Self::Architecture, Self::Specs, Self::Tests, Self::Mockups];
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SectionChoice {
+    pub id: SectionId,
+    pub shown: bool,
+}
+
+/// One of a later version is skipped: it must not take with it everything else that is remembered.
+fn known_sections<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<SectionChoice>, D::Error> {
+    let all = Vec::<toml::Value>::deserialize(from)?;
+    Ok(all.into_iter().filter_map(|v| v.try_into().ok()).collect())
+}
+
+impl PersonalState {
+    /// All of them, in the order the user wants. One that is new since they were saved goes last, and shown.
+    pub fn sections(&self) -> Vec<SectionChoice> {
+        let hidden =
+            |id| self.sections.is_empty() && ((id == SectionId::Specs && self.hide_specs) || (id == SectionId::Tests && self.hide_tests));
+        let mut all: Vec<SectionChoice> = vec![];
+        for one in self.sections.iter().copied().chain(SectionId::ALL.map(|id| SectionChoice { id, shown: !hidden(id) })) {
+            if !all.iter().any(|s| s.id == one.id) {
+                // There must be somewhere to be.
+                all.push(SectionChoice { shown: one.shown || one.id == SectionId::Project, ..one });
+            }
+        }
+        all
+    }
+
+    pub fn set_sections(&mut self, sections: Vec<SectionChoice>) {
+        self.sections = sections;
+        self.sections = self.sections();
+    }
+
+    pub fn shows(&self, id: SectionId) -> bool {
+        self.sections().iter().any(|s| s.id == id && s.shown)
+    }
+}
+
 /// Places outside a project the user allowed to be read. Asked once.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -132,7 +192,10 @@ impl Personal {
     }
 
     pub fn open(folder: PathBuf) -> Self {
-        let state = read(&folder.join("state.toml"));
+        let mut state: PersonalState = read(&folder.join("state.toml"));
+        if state.sections.is_empty() && (state.hide_specs || state.hide_tests) {
+            state.sections = state.sections();
+        }
         Self { folder, state }
     }
 

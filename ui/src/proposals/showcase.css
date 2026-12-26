@@ -1,7 +1,5 @@
 /* The showcase of mockups. Its look is the one approved in `mockup-vitrina-aprobado`. */
 .mock-tools { position: absolute; inset: 78px 28px auto; z-index: 5; display: flex; align-items: center; gap: 12px; min-width: 0; }
-.mock-tools > .seg { flex: none; }
-.mock-tools > .seg button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; font-size: 13.5px; }
 .mock-find { flex: 0 1 380px; min-width: 200px; height: 36px; padding-right: 4px; }
 .mock-find input { flex: 1; min-width: 0; outline: none; background: none; color: var(--ink); }
 .mock-find input::placeholder { color: var(--soft); opacity: 1; }

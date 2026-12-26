@@ -218,7 +218,7 @@ mod tests {
         let (all, told) = open();
         std::fs::write(roots[0].join("CLAUDE.md"), "[a](a.md)\n").unwrap();
         let first = all.open(&roots[0], true).unwrap().0.number;
-        assert_eq!(all.now(&roots[0]).unwrap().change(dir.path()).pending, Pending { proposals: 0, issues: 1, errors: true });
+        assert_eq!(all.now(&roots[0]).unwrap().change(dir.path()).pending, Pending { issues: 1, errors: true, ..Pending::default() });
         std::fs::rename(&roots[0], dir.path().join("away")).unwrap();
         // The window may ask before it is told.
         assert!(all.now(&roots[0]).unwrap().change(dir.path()).gone);

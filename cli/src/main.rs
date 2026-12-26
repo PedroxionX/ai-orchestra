@@ -89,7 +89,7 @@ Exits with 0 if everything is right, 1 if there is something to fix and 2 if the
 ";
 
 const HOW_TO_MOCKUP: &str = "\
-Shows a person what you designed. They see it in AI Orchestra, in Propuestas > Mockups, just as you made it.
+Shows a person what you designed. They see it in AI Orchestra, in its Mockups section, just as you made it.
 
   ai-orchestra mockup drafts/home --title \"Home screen\" --about \"Three ways to arrange what is pending\"
 
@@ -705,7 +705,7 @@ fn describe(s: &Stored<Piece>) -> String {
         p.options.iter().map(|o| format!("  {}: {}\n", o.name, describe_option(o, p.primary.as_ref() == Some(&o.name)))).collect();
     let example: String = p.example_block().lines().map(|l| format!("  {l}\n")).collect();
     let purpose = p.purpose.as_ref().map(|p| format!("  What it is: {p}\n")).unwrap_or_default();
-    let seen = if p.showcase { "  Its result is seen in: Propuestas > Mockups, with `ai-orchestra mockup`\n" } else { "" };
+    let seen = if p.showcase { "  Its result is seen in: the Mockups section, with `ai-orchestra mockup`\n" } else { "" };
     format!("{head}: {}\n{purpose}{seen}{options}{example}", p.description)
 }
 
@@ -913,7 +913,7 @@ fn deliver_mockup(args: &Args, path: &str) -> Result<Answer, Failure> {
     let done = showcase::deliver(&notebooks, &project, &new)?;
     let m = &done.mockup;
     let mut text = format!(
-        "{}: \"{}\", in `{}`.\nA person sees it in AI Orchestra, in Propuestas > Mockups. Don't delete its files: nothing was copied.\n",
+        "{}: \"{}\", in `{}`.\nA person sees it in AI Orchestra, in its Mockups section. Don't delete its files: nothing was copied.\n",
         if done.again { "Delivered again" } else { "Delivered" },
         m.title,
         m.file

@@ -89,7 +89,7 @@ The index is proposed the same way, with an `INDICE.md` file, and so is the proj
 
 ## Deliver a mockup
 
-A person sees your mockups in AI Orchestra, in Propuestas, just as you made them. Put them in a folder of the project with an `index.html` that opens them, and deliver it:
+A person sees your mockups in AI Orchestra, in its Mockups section, just as you made them. Put them in a folder of the project with an `index.html` that opens them, and deliver it:
 
 ```bash
 ai-orchestra mockup mockups/home --title "Home screen" --about "Three ways to arrange what is pending"

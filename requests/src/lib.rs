@@ -14,7 +14,7 @@ use app_core::notebook::{
     BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
     SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
 };
-use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, home};
+use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, SectionChoice, home};
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::received::{self, DroppedFiles, ReceivedFile};
@@ -43,10 +43,8 @@ pub type Reply<T> = Result<T, String>;
 pub struct Startup {
     pub recent: Vec<RecentProject>,
     pub appearance: Appearance,
-    /// Whether what was made with Spec Kit is shown.
-    pub show_specs: bool,
-    /// Whether how the tests came out is shown.
-    pub show_tests: bool,
+    /// The sections of the bar, in the order the user wants, and which ones they want to see.
+    pub sections: Vec<SectionChoice>,
     /// The column with the open projects shows only their initials.
     pub narrow_column: bool,
     /// The user's home folder, so paths can be shown with `~`.
@@ -141,8 +139,7 @@ impl App {
         Startup {
             recent: p.recent(),
             appearance: p.state.appearance.clone(),
-            show_specs: !p.state.hide_specs,
-            show_tests: !p.state.hide_tests,
+            sections: p.state.sections(),
             narrow_column: p.state.narrow_column,
             home: home().map(|c| c.display().to_string()).unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION").into(),
@@ -203,7 +200,7 @@ impl App {
     }
 
     fn shown(&self, name: &str) -> Reply<Place> {
-        lock(&self.shown).get(name).cloned().ok_or("Ese mockup ya no está. Vuelve a abrir Propuestas.".into())
+        lock(&self.shown).get(name).cloned().ok_or("Ese mockup ya no está. Vuelve a abrir Mockups.".into())
     }
 
     /// A file of a mockup, for its frame: this is all that a frame can ask for. `asked` is `<name>/<file>`, and `address`
@@ -317,8 +314,7 @@ requests! {
         outline(folder),
         set_permission(place, allowed),
         save_appearance(appearance),
-        save_show_specs(show),
-        save_show_tests(show),
+        save_sections(sections),
         save_narrow_column(narrow),
         save_open_projects(open, current),
         save_canvas(canvas),
@@ -442,15 +438,9 @@ fn save_appearance(app: &Context, appearance: Appearance) -> Reply<()> {
     p.save().map_err(text)
 }
 
-fn save_show_specs(app: &Context, show: bool) -> Reply<()> {
+fn save_sections(app: &Context, sections: Vec<SectionChoice>) -> Reply<()> {
     let mut p = app.personal();
-    p.state.hide_specs = !show;
-    p.save().map_err(text)
-}
-
-fn save_show_tests(app: &Context, show: bool) -> Reply<()> {
-    let mut p = app.personal();
-    p.state.hide_tests = !show;
+    p.state.set_sections(sections);
     p.save().map_err(text)
 }
 
@@ -785,26 +775,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_specs_are_shown_until_somebody_turns_them_off() {
+    fn the_sections_stay_as_they_were_left() {
         let d = tempfile::tempdir().unwrap();
         let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
-        let app = new();
-        assert!(app.startup().show_specs);
-        for show in [false, true] {
-            app.call(None, "save_show_specs", serde_json::json!({ "show": show })).unwrap();
-            assert_eq!(new().startup().show_specs, show);
-        }
+        let said = || new().startup().sections.iter().map(|s| format!("{:?} {}", s.id, s.shown)).collect::<Vec<_>>().join(", ");
+        assert_eq!(said(), "Project true, Notebook true, Architecture true, Specs true, Tests true, Mockups true");
+        // Whatever is missing goes last, nothing is twice, and the project can't be turned off.
+        let sections = serde_json::json!([
+            { "id": "mockups", "shown": true }, { "id": "project", "shown": false }, { "id": "tests", "shown": false }, { "id": "mockups", "shown": false },
+        ]);
+        new().call(None, "save_sections", serde_json::json!({ "sections": sections })).unwrap();
+        assert_eq!(said(), "Mockups true, Project true, Tests false, Notebook true, Architecture true, Specs true");
     }
 
     #[test]
-    fn the_tests_are_shown_until_somebody_turns_them_off() {
+    fn what_an_earlier_version_turned_off_stays_off() {
         let d = tempfile::tempdir().unwrap();
-        let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
-        assert!(new().startup().show_tests);
-        for show in [false, true] {
-            new().call(None, "save_show_tests", serde_json::json!({ "show": show })).unwrap();
-            assert_eq!((new().startup().show_tests, new().startup().show_specs), (show, true));
-        }
+        let state = app_core::places::personal(d.path()).join("state.toml");
+        std::fs::create_dir_all(state.parent().unwrap()).unwrap();
+        let app = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
+        let off = || app().startup().sections.iter().filter(|s| !s.shown).map(|s| format!("{:?}", s.id)).collect::<Vec<_>>().join(", ");
+        std::fs::write(&state, "hide_tests = true\nnarrow_column = true\n").unwrap();
+        assert_eq!(off(), "Tests");
+        // Also once something else is saved.
+        app().call(None, "save_narrow_column", serde_json::json!({ "narrow": false })).unwrap();
+        assert_eq!(off(), "Tests");
+        // A section of a later version doesn't make it forget the rest.
+        std::fs::write(
+            &state,
+            "narrow_column = true\n[[sections]]\nid = \"garden\"\nshown = true\n[[sections]]\nid = \"specs\"\nshown = false\n",
+        )
+        .unwrap();
+        assert_eq!((off().as_str(), app().startup().narrow_column), ("Specs", true));
     }
 
     #[test]

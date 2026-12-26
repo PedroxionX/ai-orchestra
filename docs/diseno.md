@@ -409,9 +409,19 @@ huella = "…"
 - **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
 - **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. `init` la copia de `config/CUADERNO.md`, y una prueba comprueba sus ejemplos y que la de este repositorio sea igual.
 
+### Las secciones de la barra
+
+Ajustes tiene una lista con todas: cada una se prende, se apaga y se mueve de lugar. El orden y lo apagado se guardan en `state.toml`, en la carpeta personal, y la lógica está en `core/src/personal.rs` y `ui/src/lib/order.ts`.
+
+- **Proyecto** se puede mover, pero no apagar. **Propuestas** no es una sección: su botón siempre está.
+- **Apagar** no borra nada. Specs, Pruebas y Mockups, apagadas, tampoco se leen, y la columna deja de contar los mockups.
+- **Si algo lleva a una apagada**, como «Abrir en el Cuaderno», se abre y sale en la barra mientras estás ahí.
+- **Una versión nueva** con otra sección la pone al final, prendida. Lo que ya estaba apagado en una versión anterior sigue apagado.
+- En el teléfono no cambia nada.
+
 ### Vitrina: ver mockups
 
-En Propuestas, junto a los textos, se ven los mockups que entregan los agentes. Cada uno se abre tal como lo hizo el agente, con su propio estilo; AI Orchestra solo pone el marco. La lógica está en `core/src/notebook/showcase.rs`.
+En la sección Mockups se ven los que entregan los agentes. Antes estaban en Propuestas, junto a los textos; en el teléfono siguen ahí. Cada uno se abre tal como lo hizo el agente, con su propio estilo; AI Orchestra solo pone el marco. La lógica está en `core/src/notebook/showcase.rs`.
 
 **La marca.** Una pieza dice que su resultado se ve ahí con una línea en su encabezado:
 
@@ -923,7 +933,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 | `ai-orchestra build archivo.md` | Muestra el texto final, igual al que copia la pantalla. Con `--plain`, sin etiquetas. |
 | `ai-orchestra propose archivo.md --reason "…"` | Valida y lo deja en la bandeja, sin tocar el original. También recibe `--author` y `--target`. |
 | `ai-orchestra proposals` | Lo que hay en la bandeja, quién lo propuso y por qué. |
-| `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en Propuestas. Ver arriba. |
+| `ai-orchestra mockup ruta --title "…"` | Entrega un mockup para verlo en la sección Mockups. Ver arriba. |
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
 | `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |

@@ -7,18 +7,20 @@ import { AgentText, FileInspector, FolderInspector, GroupInspector } from "@/com
 import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
-import { type Menu, type Section, TopBar } from "@/components/TopBar";
+import { type Menu, TopBar } from "@/components/TopBar";
 import { core as every, messageOf, useCore } from "@/lib/core";
 import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
+import { shows } from "@/lib/order";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { useRoom } from "@/lib/room";
+import type { Section } from "@/lib/sections";
 import type { Word } from "@/lib/entries";
 import type { Place } from "@/lib/unsaved";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
-import { useTray } from "@/proposals/Proposals";
-import { ProposalsSection, useMockups } from "@/proposals/Showcase";
+import { Proposals, useTray } from "@/proposals/Proposals";
+import { Showcase, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { SyncBar } from "@/sync/SyncBar";
@@ -28,6 +30,7 @@ import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { RecentProject } from "@/types/RecentProject";
+import type { SectionChoice } from "@/types/SectionChoice";
 import { FileReading, useEdits } from "./FileReading";
 import { FolderReading } from "./FolderReading";
 import { FolderTiles } from "./FolderTiles";
@@ -47,10 +50,9 @@ export interface Props {
   theme: string;
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
-  showSpecs: boolean;
-  onShowSpecs: (show: boolean) => void;
-  showTests: boolean;
-  onShowTests: (show: boolean) => void;
+  /** The sections of the bar, in the order the person wants. */
+  sections: SectionChoice[];
+  onSections: (sections: SectionChoice[]) => void;
   onOpen: (path: string) => void;
   onChoose: () => void;
   onUpdate?: () => void;
@@ -68,7 +70,7 @@ export interface Props {
   onSync: (root: string, word: Word | null) => void;
 }
 
-export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked, onSync }: Props) {
+export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, sections, onSections, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked, onSync }: Props) {
   const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -77,19 +79,26 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const panel = narrow ? 304 : 360;
 
   const [chosen, setSection] = useState<Section>("project");
-  const specs = useSpecs(project, showSpecs, onNotice);
+  const specs = useSpecs(project, shows(sections, "specs"), onNotice);
   /** A step to keep in the notebook. */
   const [made, setMade] = useState<PreparedStep | null>(null);
   // The specs may be turned off, or deleted, while looking at them.
-  const canTest = useMemo(() => showTests && [...project.files.values()].some((f) => f.language !== null), [showTests, project]);
+  const showsTests = shows(sections, "tests");
+  const canTest = useMemo(() => showsTests && [...project.files.values()].some((f) => f.language !== null), [showsTests, project]);
   const section = (chosen === "specs" && !specs.view) || (chosen === "tests" && !canTest) ? "project" : chosen;
+  /** One that is turned off is still in the bar while something else led there, like «Abrir en el Cuaderno». */
+  const inBar = useMemo(() => sections.filter((s) => (s.shown || s.id === section) && (s.id !== "specs" || specs.view) && (s.id !== "tests" || canTest)).map((s) => s.id), [sections, section, specs.view, canTest]);
+  // Turned off while looking at it, it leaves.
+  const off = sections.filter((s) => !s.shown).map((s) => s.id).join();
+  useEffect(() => setSection((now) => (off.split(",").includes(now) ? "project" : now)), [off]);
   const tests = useTests(project, section === "tests", onNotice);
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
+  const [mockupsOpened, setMockupsOpened] = useState(false);
   const [architectureOpened, setArchitectureOpened] = useState(false);
   const { tray, reload } = useTray(project, onNotice);
-  const mockups = useMockups(project, onNotice);
-  useEffect(() => { if (tray && mockups.list) onLooked(core.root); }, [core, tray, mockups.list, onLooked]);
+  const mockups = useMockups(project, shows(sections, "mockups") || section === "mockups", onNotice);
+  useEffect(() => { if (tray) onLooked(core.root); }, [core, tray, mockups.list, onLooked]);
   /** A mockup takes the whole window. */
   const [covered, setCovered] = useState(false);
   const cover = useCallback((on: boolean) => { setCovered(on); onCover(on); }, [onCover]);
@@ -195,10 +204,14 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
     setSection(s);
     if (s === "notebook") setNotebookOpened(true);
     if (s === "architecture") setArchitectureOpened(true);
-    if (s !== "proposals") return;
-    setTrayOpened(true);
-    void reload();
-    void mockups.reload();
+    if (s === "proposals") {
+      setTrayOpened(true);
+      void reload();
+    }
+    if (s === "mockups") {
+      setMockupsOpened(true);
+      void mockups.reload();
+    }
   };
 
   const goToSpec = (at: At) => {
@@ -373,12 +386,15 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
-      {trayOpened && <ProposalsSection tray={tray} mockups={mockups} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
+      {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="Los mockups los entrega un agente. Aquí no se sueltan archivos.">
+      {mockupsOpened && <Showcase mockups={mockups} hidden={section !== "mockups"} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
       </div>
       <div className="contents" inert={covered}>
-      <TopBar section={section} specs={specs.view !== null} tests={canTest} onSettings={() => onSettings(true)} proposals={(tray?.proposals.length ?? 0) + mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar section={section} sections={inBar} onSettings={() => onSettings(true)} proposals={tray?.proposals.length ?? 0} mockups={mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} roomy={width >= 1320} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
-      {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} showTests={showTests} onShowTests={onShowTests} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
+      {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} sections={sections} onSections={onSections} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
     {every.syncs && <SyncBar project={project} hidden={covered} onNotice={onNotice} onWord={onSync} />}

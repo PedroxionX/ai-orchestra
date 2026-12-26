@@ -1,13 +1,15 @@
-import { BookOpen, Boxes, Check, ChevronDown, CircleArrowUp, ClipboardCheck, FlaskConical, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert, Workflow } from "lucide-react";
+import { Check, ChevronDown, CircleArrowUp, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { withTilde } from "@/lib/look";
 import type { Project } from "@/lib/project";
+import { type Section, SECTIONS } from "@/lib/sections";
 import type { Appearance } from "@/types/Appearance";
 import type { Palette } from "@/types/Palette";
 import type { Issue } from "@/types/Issue";
 import type { RecentProject } from "@/types/RecentProject";
+import type { SectionId } from "@/types/SectionId";
 import type { ThemeMode } from "@/types/ThemeMode";
 import { IssueRow } from "./IssueList";
 
@@ -15,23 +17,24 @@ export const MODES: Record<ThemeMode, string> = { system: "Como el sistema", lig
 export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", "#00726f"], cobalt: ["Cobalto", "#2450bd"], plum: ["Ciruela", "#86285f"], graphite: ["Grafito", "#5b676b"] };
 /** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
 export type Menu = "all" | "own" | "none";
-export type Section = "project" | "notebook" | "architecture" | "specs" | "tests" | "proposals";
-const SECTIONS = [["project", "Proyecto", Boxes], ["notebook", "Cuaderno", BookOpen], ["architecture", "Arquitectura", Workflow], ["specs", "Specs", ClipboardCheck], ["tests", "Pruebas", FlaskConical]] as const;
 
-export function TopBar({ project, home, recent, menu, appearance, narrow, section, proposals, specs, tests, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, mockups, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
   menu: Menu;
   appearance: Appearance;
+  /** There is room for everything. Otherwise, the first to lose their words are the sides. */
+  roomy: boolean;
+  /** There is no room for the names of the sections either. */
   narrow: boolean;
   section: Section;
+  /** The ones in the bar, in their order. */
+  sections: SectionId[];
   /** How many wait for an answer. */
   proposals: number;
-  /** Whether there is something of Spec Kit to see. */
-  specs: boolean;
-  /** Whether it has code that could be tested. */
-  tests: boolean;
+  /** How many wait to be seen. */
+  mockups: number;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onSettings: () => void;
@@ -48,15 +51,23 @@ export function TopBar({ project, home, recent, menu, appearance, narrow, sectio
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
       {menu === "none" ? <span /> : <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} alone={menu === "all"} appearance={appearance} onAppearance={onAppearance} onSettings={onSettings} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
         <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
-        {!narrow && <span className="tag"><Lock />Solo lectura</span>}
+        {roomy && <span className="tag"><Lock />Solo lectura</span>}
       </ProjectMenu>}
 
       <nav className="glass bar" aria-label="Secciones">
-        {SECTIONS.filter(([id]) => (id !== "specs" || specs) && (id !== "tests" || tests)).map(([id, label, Icon]) => <button type="button" key={id} className="nav" aria-current={section === id ? "page" : undefined} aria-label={label} onClick={() => onSection(id)}><Icon className="size-4" />{(!narrow || section === id) && label}</button>)}
+        {sections.map((id) => {
+          const { name, icon: Icon } = SECTIONS[id];
+          const waiting = id === "mockups" ? mockups : 0;
+          return (
+            <button type="button" key={id} className="nav" title={narrow ? name : undefined} aria-current={section === id ? "page" : undefined} aria-label={waiting ? `${name}: ${waiting} por revisar` : name} onClick={() => onSection(id)}>
+              <Icon className="size-4" />{(!narrow || section === id) && name}{waiting > 0 && <span className="count brand">{waiting}</span>}
+            </button>
+          );
+        })}
       </nav>
 
       <div className="glass bar justify-self-end">
-        <button type="button" className="nav" onClick={onSearch} aria-label="Buscar"><Search className="size-4" />{!narrow && "Buscar"} <kbd>Ctrl K</kbd></button>
+        <button type="button" className="nav" onClick={onSearch} aria-label="Buscar"><Search className="size-4" />{roomy && "Buscar"} <kbd>Ctrl K</kbd></button>
         <Popover open={showIssues} onOpenChange={setShowIssues}>
           <PopoverTrigger className="nav px-2!" title="Problemas" aria-label={`Problemas: ${issues.length}`}>
             {issues.length ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{issues.length}</span>

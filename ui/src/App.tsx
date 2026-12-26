@@ -13,12 +13,14 @@ import { core, coreOf, messageOf } from "@/lib/core";
 import { type Entry, GONE, placed, told, troubleOf, unread, type Word } from "@/lib/entries";
 import { focusAgain, useTheme, useWindowWidth } from "@/lib/hooks";
 import { placesOf } from "@/lib/names";
+import { shows } from "@/lib/order";
 import { under } from "@/lib/room";
 import { isUnsaved, type Place, type Unsaved, unsavedOf } from "@/lib/unsaved";
 import { OnPhone, useSmallScreen } from "@/phone/screens";
 import type { Appearance } from "@/types/Appearance";
 import type { Move } from "@/types/Move";
 import type { ProjectChange } from "@/types/ProjectChange";
+import type { SectionChoice } from "@/types/SectionChoice";
 import type { Startup } from "@/types/Startup";
 import { Absent, Reading } from "@/views/Absent";
 import { Stage } from "@/views/Stage";
@@ -385,13 +387,9 @@ export function App() {
     setStartup((s) => s && { ...s, appearance: next });
     core.saveAppearance(next).catch(fail);
   }, [fail]);
-  const setShowSpecs = useCallback((show: boolean) => {
-    setStartup((s) => s && { ...s, show_specs: show });
-    core.saveShowSpecs(show).catch(fail);
-  }, [fail]);
-  const setShowTests = useCallback((show: boolean) => {
-    setStartup((s) => s && { ...s, show_tests: show });
-    core.saveShowTests(show).catch(fail);
+  const setSections = useCallback((sections: SectionChoice[]) => {
+    setStartup((s) => s && { ...s, sections });
+    core.saveSections(sections).catch(fail);
   }, [fail]);
   const setWide = (wide: boolean) => {
     // Only what is chosen with room for both is remembered.
@@ -401,8 +399,8 @@ export function App() {
   };
 
   const common = {
-    home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", showSpecs: startup?.show_specs ?? false, showTests: startup?.show_tests ?? false, menu, theme, settings, appearance,
-    onLooked: count, onSync, onAppearance: setAppearance, onShowSpecs: setShowSpecs, onShowTests: setShowTests, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
+    home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", sections: startup?.sections ?? NONE, menu, theme, settings, appearance,
+    onLooked: count, onSync, onAppearance: setAppearance, onSections: setSections, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
   };
   const opener = startup && { startup, open: opened.map((o) => o.root), onOpen: open, ...(core.picksFolders && { onChoose: () => { setChoosing(false); void choose(); } }) };
 
@@ -410,7 +408,7 @@ export function App() {
     <OnPhone value={phone}>
       <div className="frame">
         {several && opener && root !== null && (
-          <Column {...opener} projects={opened} current={root} wide={small ? over : !narrow} over={small && over} hidden={hidden} opening={choosing} onOpening={setChoosing} asking={closing} onKeep={keep}
+          <Column {...opener} projects={opened} current={root} wide={small ? over : !narrow} over={small && over} hidden={hidden} mockups={shows(startup?.sections ?? NONE, "mockups")} opening={choosing} onOpening={setChoosing} asking={closing} onKeep={keep}
             onGo={go} onClose={close} onDrop={drop} onSee={seeFirst} onWide={setWide} onSettings={() => setSettings(true)} />
         )}
         <div className="stages" onPointerDownCapture={() => setOver(false)}>

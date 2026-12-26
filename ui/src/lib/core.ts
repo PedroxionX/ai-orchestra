@@ -55,6 +55,7 @@ import type { Update } from "@/types/Update";
 import type { Zone } from "@/types/Zone";
 import type { ZoneReview } from "@/types/ZoneReview";
 import type { DocumentReview } from "@/types/DocumentReview";
+import type { SectionChoice } from "@/types/SectionChoice";
 import type { Structure } from "@/types/Structure";
 import { connect, isDevice as cameFromOutside, type Entry } from "./web";
 
@@ -96,8 +97,7 @@ export const core = {
   tellsOfFiles: !web,
   onFilesDragged: (listener: (what: DraggedFiles) => void) => listen<DraggedFiles>("files-dragged", (e) => listener(e.payload)),
   saveAppearance: (appearance: Appearance) => ask<void>("save_appearance", { appearance }),
-  saveShowSpecs: (show: boolean) => ask<void>("save_show_specs", { show }),
-  saveShowTests: (show: boolean) => ask<void>("save_show_tests", { show }),
+  saveSections: (sections: SectionChoice[]) => ask<void>("save_sections", { sections }),
   /** Each tab of the browser has its own. */
   saveNarrowColumn: async (narrow: boolean) => (web ? web.saveNarrowColumn(narrow) : ask<void>("save_narrow_column", { narrow })),
   /** Which ones are open, and the one on screen, to come back to them. Each tab of the browser has its own. */

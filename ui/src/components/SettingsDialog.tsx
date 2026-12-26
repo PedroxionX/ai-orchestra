@@ -1,20 +1,21 @@
-import { CircleArrowUp, ClipboardCheck, EyeOff } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleArrowUp } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { plural } from "@/lib/look";
+import { moved, turned } from "@/lib/order";
+import { SECTIONS } from "@/lib/sections";
 import { Frame } from "@/notebook/dialogs";
 import type { Appearance } from "@/types/Appearance";
 import type { Palette } from "@/types/Palette";
+import type { SectionChoice } from "@/types/SectionChoice";
 import type { ThemeMode } from "@/types/ThemeMode";
 import { MODES, PALETTES } from "./TopBar";
 
 /** What is of the person and not of a project. Each thing is saved as it is chosen. */
-export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, name, specs, version, onUpdate, onClose }: {
+export function SettingsDialog({ appearance, onAppearance, sections, onSections, name, specs, version, onUpdate, onClose }: {
   appearance: Appearance;
   onAppearance: (a: Appearance) => void;
-  showSpecs: boolean;
-  onShowSpecs: (show: boolean) => void;
-  showTests: boolean;
-  onShowTests: (show: boolean) => void;
+  sections: SectionChoice[];
+  onSections: (sections: SectionChoice[]) => void;
   /** The open project, and how many specs it has: `null` if it does not use Spec Kit or it is not known. */
   name: string;
   specs: number | null;
@@ -37,21 +38,23 @@ export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpec
             {(Object.entries(PALETTES) as [Palette, [string, string]][]).map(([id, [label, color]]) => <button type="button" key={id} aria-pressed={appearance.palette === id} onClick={() => onAppearance({ ...appearance, palette: id })}><i style={{ background: color }} />{label}</button>)}
           </div>
         </div>
-        <h3 className="heading">Spec Kit</h3>
-        <div>
-          <span><label htmlFor="set-specs">Mostrar las specs</label><small>Agrega la sección Specs en los proyectos que usan Spec Kit. En los demás no cambia nada.</small></span>
-          <Switch id="set-specs" checked={showSpecs} onCheckedChange={onShowSpecs} />
-        </div>
-        <p role="status">
-          {!showSpecs ? <><EyeOff />Apagado: la pantalla no lee las specs de ningún proyecto.</>
-            : specs === null ? <><EyeOff />{name} no usa Spec Kit.</>
-            : <><ClipboardCheck />{name} usa Spec Kit: {specs ? plural(specs, "spec") : "todavía sin specs"}.</>}
-        </p>
-        <h3 className="heading">Pruebas</h3>
-        <div>
-          <span><label htmlFor="set-tests">Mostrar las pruebas</label><small>La sección Pruebas, con sus vistas Corridas, Código y TDD, en los proyectos con código. Apagada, la pantalla no lee los reportes, y se conservan.</small></span>
-          <Switch id="set-tests" checked={showTests} onCheckedChange={onShowTests} />
-        </div>
+        <h3 className="heading">Secciones de la barra<small>Apagar una la quita de la barra. No borra nada.</small></h3>
+        <ul className="set-sections">
+          {sections.map(({ id, shown }, at) => {
+            const { name: called, icon: Icon, about } = SECTIONS[id];
+            return (
+              <li key={id} data-off={!shown || undefined}>
+                <span className="set-move">
+                  <button type="button" className="icon-btn" disabled={at === 0} aria-label={`Mover ${called} antes`} onClick={() => onSections(moved(sections, id, -1))}><ChevronUp className="size-4" /></button>
+                  <button type="button" className="icon-btn" disabled={at === sections.length - 1} aria-label={`Mover ${called} después`} onClick={() => onSections(moved(sections, id, 1))}><ChevronDown className="size-4" /></button>
+                </span>
+                <Icon className="size-4" />
+                <span>{id === "project" ? <b>{called}</b> : <label htmlFor={`set-${id}`}>{called}</label>}<small>{about}{id === "specs" && shown && (specs === null ? `. ${name} no lo usa` : `. ${name} tiene ${plural(specs, "spec")}`)}</small></span>
+                {id === "project" ? <small>Siempre</small> : <Switch id={`set-${id}`} checked={shown} onCheckedChange={(on) => onSections(turned(sections, id, on))} />}
+              </li>
+            );
+          })}
+        </ul>
         <h3 className="heading">Versión</h3>
         <div>
           <span className="tabular-nums">AI Orchestra {version}</span>

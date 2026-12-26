@@ -13,8 +13,6 @@ import { Head, Row, Screen } from "@/phone/parts";
 import { goBack, type Screen as At } from "@/phone/screens";
 import type { Mockup } from "@/types/Mockup";
 import type { MockupState } from "@/types/MockupState";
-import type { TrayState } from "@/types/TrayState";
-import { Proposals } from "./Proposals";
 import { endingOf, foundBy, heard, lacks, matches, projectsOf, type Said } from "./showcase";
 
 /** A page draws itself for a screen this wide, and its thumbnail is that, smaller. */
@@ -31,9 +29,9 @@ export interface Mockups {
   reload: () => Promise<void>;
 }
 
-export function useMockups(version: unknown, onNotice: (text: string) => void): Mockups {
+export function useMockups(version: unknown, on: boolean, onNotice: (text: string) => void): Mockups {
   const core = useCore();
-  const read = useCallback(async () => ({ list: await core.mockups(), address: await core.mockupAddress() }), [core]);
+  const read = useCallback(async () => (on ? { list: await core.mockups(), address: await core.mockupAddress() } : null), [core, on]);
   const { value, setValue, reload } = useLatest(read, version, onNotice);
   const move = useCallback(async (m: Mockup, to: MockupState) => {
     setValue((v) => v && { ...v, list: v.list.flatMap((x) => (x.id !== m.id ? [x] : to === "removed" ? [] : [{ ...x, state: to }])) });
@@ -44,44 +42,17 @@ export function useMockups(version: unknown, onNotice: (text: string) => void): 
     }
     await reload();
   }, [core, setValue, reload, onNotice]);
-  const list = value?.list ?? null;
+  const list = (on && value?.list) || null;
   return { list, waiting: list?.filter((m) => m.state === "pending").length ?? 0, address: value?.address ?? "", move, reload };
 }
 
-/** Both kinds of proposals. The texts stay mounted, so what was being corrected is not lost. */
-export function ProposalsSection({ tray, mockups, home, hidden, reload, onNotice, onNotebook, onCover }: {
-  tray: TrayState | null;
+/** It stays mounted once opened, so coming back finds it where it was. */
+export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover }: {
   mockups: Mockups;
-  home: string;
   hidden: boolean;
-  reload: () => Promise<void>;
   onNotice: (text: string) => void;
   onNotebook: () => void;
   /** One mockup takes the whole window, or not anymore. */
-  onCover: (covered: boolean) => void;
-}) {
-  const texts = tray?.proposals.length ?? 0;
-  const [kind, setKind] = useState<"texts" | "mockups">(() => (!texts && mockups.waiting ? "mockups" : "texts"));
-  const names = [["texts", "Textos", texts], ["mockups", "Mockups", mockups.waiting]] as const;
-  return (
-    <>
-      <Proposals tray={tray} home={home} hidden={hidden || kind !== "texts"} reload={reload} onNotice={onNotice} />
-      <Showcase mockups={mockups} hidden={hidden} shown={kind === "mockups"} onNotice={onNotice} onNotebook={onNotebook} onCover={onCover}>
-        <div className="seg" role="group" aria-label="Propuestas">
-          {names.map(([id, name, n]) => <button type="button" key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{name}{n > 0 && <span className="count brand">{n}</span>}</button>)}
-        </div>
-      </Showcase>
-    </>
-  );
-}
-
-function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook, onCover }: {
-  mockups: Mockups;
-  hidden: boolean;
-  shown: boolean;
-  children: ReactNode;
-  onNotice: (text: string) => void;
-  onNotebook: () => void;
   onCover: (covered: boolean) => void;
 }) {
   const { list, address, move } = mockups;
@@ -106,8 +77,8 @@ function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook
   const visible = found.filter((m) => !project || m.project === project);
   const shelves = (["pending", "reviewed"] as const).map((state) => ({ state, all: all.filter((m) => m.state === state), visible: visible.filter((m) => m.state === state) }));
   const current = open && all.find((m) => m.id === open.id);
-  const covered = !!current && !hidden && shown;
-  const resting = hidden || !shown || (covered && settled);
+  const covered = !!current && !hidden;
+  const resting = hidden || (covered && settled);
 
   useLayoutEffect(() => onCover(covered), [covered, onCover]);
   // Hidden for real, so the mockups in it stop. Some browsers forget where it was.
@@ -155,8 +126,7 @@ function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook
   return (
     <div className="mocks" hidden={hidden}>
       <div className="mock-tools" inert={covered}>
-        {children}
-        {shown && all.length > 0 && (
+        {all.length > 0 && (
           <>
             <label className="field-box mock-find">
               <Search className="size-4 shrink-0" />
@@ -173,7 +143,7 @@ function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook
         )}
       </div>
 
-      <div className="mock-ground" hidden={!shown} />
+      <div className="mock-ground" />
       <div className="mock-wall" ref={wall} hidden={resting} inert={covered} onScroll={(e) => { if (!resting) left.current = e.currentTarget.scrollTop; }}>
         {shelves.map((shelf) => shelf.all.length > 0 && (
           <section key={shelf.state} className={`mock-shelf ${shelf.state}`} hidden={!shelf.visible.length} aria-label={shelf.state === "pending" ? "Por revisar" : "Revisados"}>
@@ -201,7 +171,7 @@ function Showcase({ mockups, hidden: away, shown, children, onNotice, onNotebook
       {covered && (
         <Full mockup={current} address={address} many={many} from={open.from} at={at} of={order.length} onGo={go} onBack={back} onChange={change} onNotice={onNotice} onSettled={() => { setSettled(true); setOpen((o) => o && { ...o, from: null }); }} />
       )}
-      {undo && shown && <p className="mock-undo" role="status">{undo.text}<button type="button" onClick={undo.back}>Deshacer</button></p>}
+      {undo && <p className="mock-undo" role="status">{undo.text}<button type="button" onClick={undo.back}>Deshacer</button></p>}
     </div>
   );
 }

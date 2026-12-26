@@ -68,8 +68,7 @@ async function review({ run }, root) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(root)});
     input.dispatchEvent(new Event("input", { bubbles: true }));`);
   await click("the path", `[...document.querySelectorAll("[cmdk-item], button")].filter((x) => x.textContent.includes("Abrir esta ruta")).at(-1)`);
-  await click("Propuestas", `document.querySelector("button[aria-label^=Propuestas]")`);
-  await click("Mockups", `[...document.querySelectorAll(".mock-tools .seg button")].find((x) => x.textContent.includes("Mockups"))`);
+  await click("Mockups", `document.querySelector("nav button[aria-label^=Mockups]")`);
   const heard = (n) => until(`what the page says, ${n}`, () => run(`return window.heard.length >= ${n} && window.heard.slice(0, ${n})`), 15000);
   await until("the search", () => run(`const e = document.querySelector(".mock-find input"); e?.focus(); return !!e;`));
   await heard(1);
@@ -77,7 +76,7 @@ async function review({ run }, root) {
   await click("the mockup", `document.querySelector('.mock-open[aria-label="Abrir Hostile"]')`);
   const said = await heard(2);
   await wait(1200);
-  const end = await run(`return { title: document.title, waiting: document.querySelector("button[aria-label^=Propuestas]").getAttribute("aria-label"), open: !!document.querySelector(".mock-full") }`);
+  const end = await run(`return { title: document.title, waiting: document.querySelector("nav button[aria-label^=Mockups]").getAttribute("aria-label"), open: !!document.querySelector(".mock-full") }`);
   return { said, thumbnail, end };
 }
 
@@ -91,7 +90,7 @@ function judge({ said, thumbnail, end }, arrived) {
   }
   assert.deepEqual(arrived, [], "what went out");
   assert.deepEqual(thumbnail, { focus: "Buscar un mockup", moved: [0, 0] }, "a thumbnail takes nothing from who is writing");
-  assert.deepEqual(end, { title: "AI Orchestra", waiting: "Propuestas: 2", open: true }, "the app stays as it was");
+  assert.deepEqual(end, { title: "AI Orchestra", waiting: "Mockups: 2 por revisar", open: true }, "the app stays as it was");
 }
 
 const missing = (...files) => { const gone = files.filter((f) => !existsSync(f)); return gone.length ? `Build it first: ${gone.join(", ")}` : false; };
