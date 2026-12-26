@@ -9,12 +9,16 @@ mod place;
 mod prepare;
 mod report;
 mod save;
+mod tdd;
 mod written;
 
 pub use care::{CareZone, CaredFile, care};
 pub use history::{RunMark, RunSummary, Signal, SuiteView, TestState, TestsView, report, view};
 pub use prepare::{TestsRequest, TestsTask, prepare, usual_pieces};
 pub use save::{SavedRun, Source, save};
+pub use tdd::{
+    ChangeKind, NewTddChange, TddChange, TddReason, TddStep, TddUpdate, TestName, add_tdd_change, tdd_changes, tie, update_tdd_change,
+};
 
 use crate::files;
 use crate::places;

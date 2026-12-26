@@ -537,3 +537,76 @@ fn a_run_of_the_tests_is_kept_and_told() {
         assert_eq!(run(wrong, "").2, 2, "{wrong:?}");
     }
 }
+
+#[test]
+fn a_change_is_built_with_its_test_first() {
+    let project = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (".ai-orchestra/ajustes.toml", "formato = 1\n"),
+        ("Cargo.toml", "[package]\nname = \"a\"\n"),
+        ("src/lib.rs", "mod tests {\n fn cobra() {}\n fn suma() {}\n}\n"),
+    ] {
+        let path = project.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let run = |args: &[&str], input: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.args(args).current_dir(project.path().join("src")).env("XDG_DATA_HOME", home.path()).env("HOME", home.path());
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let o = child.wait_with_output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    let none = "There are no changes with tests first. A person adds them in the window, in Pruebas > TDD.\n";
+    assert_eq!(run(&["tdd"], ""), (none.into(), String::new(), 0));
+
+    // The run is worth keeping even if the change isn't there.
+    let only_suma = "     Running unittests src/lib.rs (target/debug/deps/a-1f)\n\nrunning 1 test\ntest tests::suma ... ok\n\n\
+                     test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+    let (out, _, code) = run(&["tests", "--save", "-", "--change", "1"], only_suma);
+    assert_eq!(code, 1);
+    assert!(out.starts_with("Saved.") && out.ends_with("\nThere is no change 1. The run was saved anyway.\n"), "{out}");
+
+    // The window adds them: here, its file is written as the window does.
+    let personal = home.path().join("ai-orchestra");
+    let p = app_core::Project::open(&project.path().canonicalize().unwrap()).unwrap();
+    let new = app_core::runs::NewTddChange { kind: app_core::runs::ChangeKind::Bug, text: "Cobra de más".into() };
+    assert_eq!(app_core::runs::add_tdd_change(&p, &personal, &new).unwrap(), 1);
+    let (out, _, code) = run(&["tdd"], "");
+    assert_eq!(
+        (code, out.as_str()),
+        (
+            0,
+            "1  Cobra de más (a bug)\n   Write the test: it has no test yet\n\nThe text of what comes next in one of them: `ai-orchestra tdd 1 --next`\n"
+        )
+    );
+    let (out, _, _) = run(&["tdd", "1", "--next"], "");
+    assert!(
+        out.starts_with("<tarea>\nHay una falla: Cobra de más.\n") && out.contains("--change 1\n") && out.contains("pieza=\"tdd\""),
+        "{out}"
+    );
+    let (plain, _, _) = run(&["tdd", "1", "--next", "--plain", "--piece", "limites"], "");
+    assert!(plain.starts_with("Hay una falla") && plain.contains("Haz lo que pido") && !plain.contains("pruebas primero"), "{plain}");
+
+    let (out, _, code) = run(&["tests", "--save", "-", "--change", "1"], CARGO_FAILS);
+    assert_eq!(code, 1, "its test fails, as it should");
+    let told = "\n1  Cobra de más (a bug)\n   Make it pass: it fails since ";
+    assert!(out.contains(told) && out.contains("\n   Its test: tests::cobra, in src/lib.rs\n"), "{out}");
+    let data: serde_json::Value = serde_json::from_str(&run(&["tdd", "1", "--json"], "").0).unwrap();
+    assert_eq!((&data["step"], &data["test"]["name"]), (&"pass".into(), &"tests::cobra".into()));
+
+    assert_eq!(run(&["tdd", "8"], "").1, "There is no change 8. To see them: `ai-orchestra tdd`.\n");
+    for wrong in [
+        &["tdd", "uno"][..],
+        &["tdd", "--next"],
+        &["tdd", "1", "--fix", "x"],
+        &["tdd", "1", "--piece", "limites"],
+        &["tdd", "1", "--plain"],
+        &["tests", "--change", "1"],
+        &["tests", "--save", "--change", "uno"],
+    ] {
+        assert_eq!(run(wrong, "").2, 2, "{wrong:?}");
+    }
+}

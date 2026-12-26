@@ -444,7 +444,7 @@ export function App() {
             setNotice("Listo. Quedó todo en su lugar.");
           }} />
       )}
-      <div role="status" className="pointer-events-none fixed right-0 bottom-20 z-50 grid place-items-center" style={{ left: column }}>
+      <div role="status" className="app-notice pointer-events-none fixed right-0 bottom-20 z-50 grid place-items-center" style={{ left: column }}>
         {(notice || (opening > 0 && visible)) && (
           <div className="glass pointer-events-auto flex max-w-[440px] items-center gap-3 py-2.5 pr-2 pl-4">
             <span className="selectable">{notice ?? "Abriendo el proyecto…"}</span>

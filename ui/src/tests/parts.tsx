@@ -11,6 +11,7 @@ import type { SuiteView } from "@/types/SuiteView";
 import type { TestsState } from "@/types/TestsState";
 import type { TestState } from "@/types/TestState";
 import type { TestsView } from "@/types/TestsView";
+import type { Bench } from "./tdd";
 import { type Came, isOld, listed, type Pick, stateName } from "./tests";
 
 /** What both views receive. */
@@ -33,6 +34,8 @@ export interface PanelProps extends Omit<ViewProps, "open" | "onToggle"> {
   onOpenFile: (path: string, line?: number) => void;
   onNotice: (text: string) => void;
   onNotebook: (made: PreparedStep) => void;
+  /** Opens something in TDD. */
+  onBench: (bench: Bench) => void;
 }
 
 const MARKS: Record<Came, [typeof Check | null, string]> = { f: [X, "Falló"], p: [Check, "Pasó"], s: [Minus, "Se saltó"], "-": [null, "No se sabe"] };
@@ -69,7 +72,7 @@ export const Head = ({ title, note, children }: { title: string; note: string; c
 );
 
 /** What has to be known before believing what is seen: some couldn't run, or the code changed. */
-export function Warnings({ view, pick, onPick }: { view: TestsView } & Omit<ViewProps, "project" | "state" | "open" | "onToggle">) {
+export function Warnings({ view, pick, onPick }: { view: TestsView; pick: Pick | null; onPick: ViewProps["onPick"] }) {
   const stuck = view.suites.filter((s) => s.last?.broken.length);
   const old = view.suites.filter((s) => s.last && s.changed.length), changed = old.flatMap((s) => s.changed);
   const where = (s: SuiteView) => (s.folder ? ` en \`${s.folder}\`` : "");
@@ -78,13 +81,13 @@ export function Warnings({ view, pick, onPick }: { view: TestsView } & Omit<View
       {stuck.map((s) => (
         <div key={s.folder} className="test-tip stuck"><TriangleAlert aria-hidden /><span>
           <b><Code text={s.last?.result === "not_compiled" ? `No se pudieron correr las pruebas${where(s)}.` : `Algunas pruebas${where(s)} no se corrieron.`} /></b> <Code text={cannotLoad(s)} /></span>
-          <button type="button" className="btn small" aria-pressed={pick.kind === "stuck" && pick.folder === s.folder} onClick={() => onPick({ kind: "stuck", folder: s.folder })}>Ver qué pasó</button>
+          <button type="button" className="btn small" aria-pressed={pick?.kind === "stuck" && pick.folder === s.folder} onClick={() => onPick({ kind: "stuck", folder: s.folder })}>Ver qué pasó</button>
         </div>
       ))}
       {changed.length > 0 && (
         <div className="test-tip"><TriangleAlert aria-hidden /><span>
           <b><Code text={`El código${old.length === 1 && view.suites.length > 1 && old[0] ? where(old[0]) : ""} cambió después de la última corrida.`} /></b> <Code text={`${changed.length === 1 ? "Cambió" : "Cambiaron"} ${listed(changed)}. Lo que ves es de antes.`} /></span>
-          <button type="button" className="btn small" aria-pressed={pick.kind === "run"} onClick={() => onPick({ kind: "run" })}>Preparar otra corrida</button>
+          <button type="button" className="btn small" aria-pressed={pick?.kind === "run"} onClick={() => onPick({ kind: "run" })}>Preparar otra corrida</button>
         </div>
       )}
     </>

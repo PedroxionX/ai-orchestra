@@ -1,6 +1,6 @@
 //! How the tests came out. They are never run from here: a person or an agent runs them, and hands over the report.
 
-use super::{Answer, Args, Failure, count, made_text, notebooks, personal_folder, project_root};
+use super::{Answer, Args, Failure, count, made_text, notebooks, personal_folder, project_root, tdd};
 use app_core::Project;
 use app_core::runs::{self, RunResult, SavedRun, Signal, Source, SuiteView, TestState, TestsRequest, TestsTask, TestsView, clock};
 use serde_json::json;
@@ -13,7 +13,7 @@ const MAX_LINES: usize = 12;
 const MAX_UNREAD: usize = 40;
 
 /// The project, and the folder of it where the person or the agent is.
-fn here(args: &Args) -> Result<(Project, String), Failure> {
+pub fn here(args: &Args) -> Result<(Project, String), Failure> {
     let here = Path::new(".").canonicalize()?;
     let root = project_root(args, &here)?.map_or_else(|| Ok(here.clone()), |r| r.canonicalize())?;
     let inside = here.strip_prefix(&root).unwrap_or(Path::new(""));
@@ -118,7 +118,7 @@ fn how_to_save(s: &SuiteView) -> String {
     format!("  From {}:\n    {}\n", place(&s.folder), s.save.join("\n    "))
 }
 
-fn place(folder: &str) -> &str {
+pub fn place(folder: &str) -> &str {
     if folder.is_empty() { "the project's root" } else { folder }
 }
 
@@ -143,13 +143,16 @@ pub fn save(args: &Args, path: Option<&str>) -> Result<Answer, Failure> {
         let suite = v.suites.iter().find(|s| s.folder == r.run.folder);
         format!("Saved.{}\n\n{}{}", older(r), suite.map(suite_text).unwrap_or_default(), unread(r, &v))
     });
-    let text = text.collect::<Vec<_>>().join("\n");
-    let ok = saved.iter().all(|r| r.run.is_good() && r.older_than.is_none());
-    Ok(Answer {
-        text,
-        data: json!({ "saved": v.suites, "older_than": saved.iter().filter_map(|r| r.older_than.as_ref()).collect::<Vec<_>>() }),
-        ok,
-    })
+    let mut text = text.collect::<Vec<_>>().join("\n");
+    let mut ok = saved.iter().all(|r| r.run.is_good() && r.older_than.is_none());
+    let mut data = json!({ "saved": v.suites, "older_than": saved.iter().filter_map(|r| r.older_than.as_ref()).collect::<Vec<_>>() });
+    if let Some(number) = args.change {
+        let (told, change) = tdd::tie(args, number, &saved);
+        text += &told;
+        ok &= change.is_some();
+        data["change"] = json!(change);
+    }
+    Ok(Answer { text, data, ok })
 }
 
 fn older(r: &SavedRun) -> String {
@@ -234,7 +237,7 @@ fn message(text: &str) -> String {
     indented(&lines[..lines.len().min(MAX_LINES)], "    | ") + more
 }
 
-fn indented(lines: &[&str], indent: &str) -> String {
+pub fn indented(lines: &[&str], indent: &str) -> String {
     lines.iter().map(|l| format!("{indent}{l}").trim_end().to_string()).collect::<Vec<_>>().join("\n")
 }
 

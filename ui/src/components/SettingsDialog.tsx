@@ -49,7 +49,7 @@ export function SettingsDialog({ appearance, onAppearance, showSpecs, onShowSpec
         </p>
         <h3 className="heading">Pruebas</h3>
         <div>
-          <span><label htmlFor="set-tests">Mostrar las pruebas</label><small>La sección Pruebas, con sus vistas Corridas y Código, en los proyectos con código. Apagada, la pantalla no lee los reportes, y se conservan.</small></span>
+          <span><label htmlFor="set-tests">Mostrar las pruebas</label><small>La sección Pruebas, con sus vistas Corridas, Código y TDD, en los proyectos con código. Apagada, la pantalla no lee los reportes, y se conservan.</small></span>
           <Switch id="set-tests" checked={showTests} onCheckedChange={onShowTests} />
         </div>
         <h3 className="heading">Versión</h3>

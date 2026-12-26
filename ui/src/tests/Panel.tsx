@@ -1,6 +1,6 @@
 // On the right, the same in both views: what happened, since when, and the text ready to copy.
 import { BookOpen, Check, Copy, Plus, X } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { Markdown } from "@/components/Markdown";
 import { useCore } from "@/lib/core";
@@ -13,6 +13,14 @@ import type { SuiteView } from "@/types/SuiteView";
 import type { TestsRequest } from "@/types/TestsRequest";
 import { type PanelProps, StateTag } from "./parts";
 import { fails, groupOf, isOld, isPicked, known, type Known, type Pick, reportOf, snippetOf, stageOf, story, taskOf, words } from "./tests";
+import { changeOf, nameOfTest, titleOf } from "./tdd";
+
+/** What else can be done with a test, in the view of TDD. */
+function InTdd({ known: k, state: { changes }, onBench }: PanelProps & { known: Known }) {
+  const change = changeOf(changes, k);
+  if (change) return <p className="test-why">Es la prueba de un cambio: <button type="button" className="test-link" onClick={() => onBench({ at: "change", number: change.number })}>{titleOf(change.text)}</button>.</p>;
+  return k.test.signal === "broke" ? <button type="button" className="test-link justify-self-start" onClick={() => onBench({ at: "test", ...nameOfTest(k) })}>Trabajarla paso por paso en TDD</button> : null;
+}
 
 /** The piece that these texts carry unless somebody takes it out, as in the terminal. */
 const USUAL = "tdd";
@@ -50,7 +58,7 @@ function useAbout(props: PanelProps): About {
   const { state: { view }, pick } = props;
   const it = useMemo(() => (pick.kind === "test" ? known(view).find((k) => isPicked(pick, k)) : undefined), [view, pick]);
   const suite = pick.kind === "report" || pick.kind === "stuck" ? view.suites.find((s) => s.folder === pick.folder) : undefined;
-  if (it) return [words(it.test.name), `\`${it.test.name}\``, <StateTag key="tag" {...it} />, <AboutTest key="test" {...props} known={it} />];
+  if (it) return [words(it.test.name), `\`${it.test.name}\``, <StateTag key="tag" {...it} />, <Fragment key="test"><AboutTest {...props} known={it} /><InTdd {...props} known={it} /></Fragment>];
   if (pick.kind === "bare") return [nameOf(pick.path), parentOf(pick.path) && `\`${parentOf(pick.path)}\``, null, <p key="bare" className="test-why">Ninguna prueba lo nombra. Puede que otra lo use sin decirlo. <Go path={pick.path} onOpenFile={props.onOpenFile}>Ver el archivo</Go></p>];
   if (pick.kind === "report" && suite) {
     const run = suite.runs.find((r) => r.file === pick.file);
@@ -64,16 +72,20 @@ function useAbout(props: PanelProps): About {
 
 const Go = ({ path, line, onOpenFile, children }: { path: string; line?: number; onOpenFile: PanelProps["onOpenFile"]; children: ReactNode }) => <button type="button" className="test-link" title={path} onClick={() => onOpenFile(path, line)}>{children}</button>;
 
-function AboutTest({ known: it, project, onOpenFile, state }: PanelProps & { known: Known }) {
+function AboutTest(props: PanelProps & { known: Known }) {
+  const group = groupOf(props.known.test.name);
+  return <><div className="test-why">{story(props.known).map((s) => <p key={s}><Code text={s} /></p>)}{group && <p>Está en {group}.</p>}</div><Evidence {...props} /></>;
+}
+
+/** What the tool said and the code of the test. */
+export function Evidence({ known: it, project, onOpenFile, state }: AskProps & { known: Known }) {
   const core = useCore();
   const { test, suite } = it, { file } = test;
   const has = file !== null && project.files.has(file);
   const { data } = useLoaded(async () => (has ? core.read(file) : null), file ?? "", [state]) as Loaded<FileContent>;
   const around = useMemo(() => (data?.text ? snippetOf(data.text, test) : null), [data, test]);
-  const group = groupOf(test.name);
   return (
     <>
-      <div className="test-why">{story(it).map((s) => <p key={s}><Code text={s} /></p>)}{group && <p>Está en {group}.</p>}</div>
       {fails(test) && test.message && <pre className="test-said selectable">{test.message}</pre>}
       {around && file !== null && (
         <div className="test-source">
@@ -135,19 +147,22 @@ function Report({ pick, suite, version }: { pick: Extract<Pick, { kind: "report"
 
 /* ===== The text ===== */
 
-function useAsk({ state, pieces, chosen }: PanelProps, task: TestsRequest["task"] | null) {
+export type AskProps = Omit<PanelProps, "pick" | "onPick">;
+
+/** `step` is how far it is: the text of the one before is not left there to be copied. */
+export function useAsk({ state, pieces, chosen }: AskProps, task: TestsRequest["task"] | null, step = "") {
   const core = useCore();
   // To run them, or to start, there is nothing to say about how to work.
   const takes = task !== null && typeof task !== "string";
   const has = (name: string) => pieces?.some((p) => p.name === name) ?? false;
   const names = (chosen ?? [USUAL]).filter(has);
   const wait = task === null || (takes && pieces === null);
-  const made = useLoaded(async () => (wait ? null : core.prepareTests({ task, pieces: takes ? names : [] })), JSON.stringify(task), [state, pieces, names.join("\n"), wait]);
+  const made = useLoaded(async () => (wait ? null : core.prepareTests({ task, pieces: takes ? names : [] })), `${step}\n${JSON.stringify(task)}`, [state, pieces, names.join("\n"), wait]);
   return { made, names, takes };
 }
-type Asked = ReturnType<typeof useAsk>;
+export type Asked = ReturnType<typeof useAsk>;
 
-function Ask({ of: { made: { data, error }, names, takes }, pieces, onChosen }: PanelProps & { of: Asked }) {
+export function Ask({ of: { made: { data, error }, names, takes }, pieces, onChosen }: AskProps & { of: Asked }) {
   const [all, setAll] = useState(false);
   const list = useMemo(() => [...(pieces ?? [])].sort((a, b) => place(a.name) - place(b.name) || purposeOrder(a.purpose) - purposeOrder(b.purpose) || a.name.localeCompare(b.name)), [pieces]);
   const shown = all ? list : list.filter((p) => AT_HAND.includes(p.name) || names.includes(p.name));
@@ -171,7 +186,7 @@ function Ask({ of: { made: { data, error }, names, takes }, pieces, onChosen }: 
 }
 const place = (name: string) => { const i = AT_HAND.indexOf(name); return i < 0 ? AT_HAND.length : i; };
 
-function Buttons({ of: { made: { data } }, onNotebook, onNotice }: PanelProps & { of: Asked }) {
+export function Buttons({ of: { made: { data } }, onNotebook, onNotice }: AskProps & { of: Asked }) {
   const text = data?.preview.text ?? null;
   const take = async () => {
     if (text !== null) onNotice((await copy(text)) ? "Copiado. Pégalo en tu agente." : "No pude copiar el texto.");

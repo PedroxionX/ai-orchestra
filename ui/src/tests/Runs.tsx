@@ -1,11 +1,12 @@
 // Corridas: a row for each test and a column for each run. The thread says when it failed and when it passed.
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { plural } from "@/lib/look";
-import { nameOf, parentOf } from "@/lib/project";
+import { nameOf, parentOf, type Project } from "@/lib/project";
+import type { TestsView } from "@/types/TestsView";
 import { Badge, FileName, Head, Mark, markName, RunBadge, StateTag, useFirst, type ViewProps, Warnings } from "./parts";
-import { type Cell, cellsOf, type Column, columnsOf, dayOf, failing, type FileRow, fileRows, fileState, fit, groupOf, headline, isOld, isPicked, keyOf, type Known, moment, pickOf, stageOf, threadOf, timeOf, words } from "./tests";
+import { type Cell, cellsOf, type Column, columnsOf, dayOf, failing, type FileRow, fileRows, fileState, fit, groupOf, headline, isOld, isPicked, keyOf, type Known, moment, type Pick, pickOf, stageOf, threadOf, timeOf, words } from "./tests";
 
 const TONES = { p: "--ok", f: "--error", s: "--line-2", "-": "--line-2" };
 /** What the name and how it is now need, on both sides of the runs. */
@@ -13,66 +14,83 @@ const sides = (width: number) => (width > 1300 ? { name: 380, state: 164 } : wid
 /** Both margins, the two gaps and the scrollbar. */
 const EDGES = 36 + 24 + 12;
 
-interface Grid {
+export interface Grid {
   /** All of them, also the first ones, which may not fit. */
   columns: Column[];
   hidden: number;
   width: number;
+  /** For the state, at the end of each row. */
+  state: number;
+}
+
+export function useGrid(view: TestsView, width: number, { name, state }: { name: number; state: number }): Grid {
+  const columns = useMemo(() => columnsOf(view), [view]);
+  const { shown, width: each } = fit(width - EDGES - state - name, columns.length);
+  return { columns, hidden: columns.length - shown, width: each, state };
+}
+
+/** The sheet with a column for each run. `on` is the one that is picked. */
+export function Sheet({ label, grid, on = -1, children }: { label: string; grid: Grid; on?: number; children: ReactNode }) {
+  const shown = grid.columns.length - grid.hidden;
+  return (
+    <section className="sheet test-sheet" aria-label={label}>
+      <div className="test-grid" data-clip style={{ "--on": on, "--room": `${shown * grid.width || 200}px`, "--col": `${grid.width}px`, "--state": `${grid.state}px` } as CSSProperties}>{children}</div>
+    </section>
+  );
+}
+
+/** When each run was. Each one opens its report. */
+export function Heads({ project, grid, on = -1, onPick }: { project: Project; grid: Grid; on?: number; onPick: (pick: Pick | null) => void }) {
+  const visible = grid.columns.slice(grid.hidden);
+  return (
+    <div className="test-line heads">
+      <small>{grid.hidden ? `${plural(grid.hidden, "corrida")} antes de ${visible.length === 1 ? "esta" : "estas"}` : "Cada columna es una corrida"}</small>
+      <div className="test-heads">
+        {visible.map(({ suite, run }, i) => {
+          const day = dayOf(run.at), before = visible[i - 1];
+          return (
+            <button type="button" key={`${suite.folder}\n${run.file}`} aria-pressed={i === on} title={`Ver el reporte: ${suite.folder || project.view.name}, ${moment(run.at)}${run.file ? "" : ". Sin guardar"}`} onClick={() => onPick(i === on ? null : { kind: "report", folder: suite.folder, file: run.file })}>
+              <em>{!before || dayOf(before.run.at) !== day ? day : ""}</em><b>{timeOf(run.at)}</b><RunBadge project={project} suite={suite} run={run} />
+            </button>
+          );
+        })}
+      </div>
+      <small>Ahora</small>
+    </div>
+  );
 }
 
 /** `width` is what the whole sheet has. */
 export function Runs(props: ViewProps & { width: number }) {
   const { project, state: { view }, pick, onPick, open, width } = props;
   const [only, setOnly] = useState(false);
-  const columns = useMemo(() => columnsOf(view), [view]);
   const rows = useMemo(() => fileRows(view), [view]);
   const bad = useMemo(() => failing(view), [view]);
   const [title, note] = headline(view);
   const [shownBad, moreBad] = useFirst(bad, 40);
   const [shownRows, moreRows] = useFirst(rows, 150);
-  const { name, state } = sides(width);
-  const { shown, width: each } = fit(width - EDGES - state - name, columns.length);
-  const grid: Grid = { columns, hidden: columns.length - shown, width: each };
-  const visible = columns.slice(grid.hidden);
-  const on = visible.findIndex(({ suite, run }) => pick.kind === "report" && pick.folder === suite.folder && pick.file === run.file);
+  const grid = useGrid(view, width, sides(width));
+  const on = grid.columns.slice(grid.hidden).findIndex(({ suite, run }) => pick.kind === "report" && pick.folder === suite.folder && pick.file === run.file);
   const row = (k: Known, inside = false) => <TestRow key={keyOf(k)} known={k} grid={grid} inside={inside} picked={isPicked(pick, k)} onPick={() => onPick(pickOf(k))} />;
   const old = bad.length > 0 && bad.every(({ suite }) => isOld(suite));
-  const ready = stageOf(view) === "ready";
   return (
-    <section className="sheet test-sheet" aria-label="Corridas">
-      <div className="test-grid" data-clip style={{ "--on": on, "--room": `${shown * each || 200}px`, "--col": `${each}px`, "--state": `${state}px` } as CSSProperties}>
-        <Head title={title} note={note}>
-          {bad.length > 0 && (
-            <div className="seg shrink-0" role="group" aria-label="Cuáles ver">
-              <button type="button" aria-pressed={!only} onClick={() => setOnly(false)}>Todas</button>
-              <button type="button" aria-pressed={only} onClick={() => setOnly(true)}>Solo las que fallan</button>
-            </div>
-          )}
-        </Head>
-        {ready && (
-          <div className="test-line heads">
-            <small>{grid.hidden ? `${plural(grid.hidden, "corrida")} antes de ${shown === 1 ? "esta" : "estas"}` : "Cada columna es una corrida"}</small>
-            <div className="test-heads">
-              {visible.map(({ suite, run }, i) => {
-                const day = dayOf(run.at), before = visible[i - 1];
-                return (
-                  <button type="button" key={`${suite.folder}\n${run.file}`} aria-pressed={i === on} title={`Ver el reporte: ${suite.folder || project.view.name}, ${moment(run.at)}${run.file ? "" : ". Sin guardar"}`} onClick={() => onPick(i === on ? null : { kind: "report", folder: suite.folder, file: run.file })}>
-                    <em>{!before || dayOf(before.run.at) !== day ? day : ""}</em><b>{timeOf(run.at)}</b><RunBadge project={project} suite={suite} run={run} />
-                  </button>
-                );
-              })}
-            </div>
-            <small>Ahora</small>
+    <Sheet label="Corridas" grid={grid} on={on}>
+      <Head title={title} note={note}>
+        {bad.length > 0 && (
+          <div className="seg shrink-0" role="group" aria-label="Cuáles ver">
+            <button type="button" aria-pressed={!only} onClick={() => setOnly(false)}>Todas</button>
+            <button type="button" aria-pressed={only} onClick={() => setOnly(true)}>Solo las que fallan</button>
           </div>
         )}
-        <Warnings view={view} pick={pick} onPick={onPick} />
-        {bad.length > 0 && <><h2 className="test-shelf">{old ? "Fallaban" : "Fallan"}</h2>{shownBad.map((k) => row(k))}{moreBad}</>}
-        {!(only && bad.length) && rows.length > 0 && <><h2 className="test-shelf">Todas, por archivo</h2>{shownRows.map((r) => {
-          const id = `${r.suite?.folder}\n${r.path}`;
-          return <FileLine key={id} {...props} row={r} grid={grid} opened={open.has(id)} onOpen={() => (r.tests.length ? props.onToggle(id) : onPick({ kind: "run" }))} drawn={row} />;
-        })}{moreRows}</>}
-      </div>
-    </section>
+      </Head>
+      {stageOf(view) === "ready" && <Heads project={project} grid={grid} on={on} onPick={onPick} />}
+      <Warnings view={view} pick={pick} onPick={onPick} />
+      {bad.length > 0 && <><h2 className="test-shelf">{old ? "Fallaban" : "Fallan"}</h2>{shownBad.map((k) => row(k))}{moreBad}</>}
+      {!(only && bad.length) && rows.length > 0 && <><h2 className="test-shelf">Todas, por archivo</h2>{shownRows.map((r) => {
+        const id = `${r.suite?.folder}\n${r.path}`;
+        return <FileLine key={id} {...props} row={r} grid={grid} opened={open.has(id)} onOpen={() => (r.tests.length ? props.onToggle(id) : onPick({ kind: "run" }))} drawn={row} />;
+      })}{moreRows}</>}
+    </Sheet>
   );
 }
 
@@ -88,7 +106,7 @@ function TestRow({ known: { suite, test }, grid, inside, picked, onPick }: { kno
   );
 }
 
-function FileLine({ project, row, grid, opened, onOpen, drawn }: ViewProps & { row: FileRow; grid: Grid; opened: boolean; onOpen: () => void; drawn: (k: Known, inside: boolean) => React.ReactNode }) {
+function FileLine({ project, row, grid, opened, onOpen, drawn }: ViewProps & { row: FileRow; grid: Grid; opened: boolean; onOpen: () => void; drawn: (k: Known, inside: boolean) => ReactNode }) {
   const { path, suite, tests } = row;
   const [shown, more] = useFirst(tests, 60);
   const { tone, text } = fileState(row);
@@ -109,7 +127,7 @@ function FileLine({ project, row, grid, opened, onOpen, drawn }: ViewProps & { r
   );
 }
 
-function Thread({ grid: { columns, hidden, width }, cells, old }: { grid: Grid; cells: Cell[]; old: boolean }) {
+export function Thread({ grid: { columns, hidden, width }, cells, old }: { grid: Grid; cells: Cell[]; old: boolean }) {
   const x = (n: number) => n * width;
   return (
     <span className={`test-track ${old ? "old" : ""}`} style={{ width: x(columns.length - hidden) }}>

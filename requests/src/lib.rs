@@ -17,7 +17,7 @@ use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProje
 use app_core::places::{self, Move};
 use app_core::prepare::{self, Plan, PlannedFile};
 use app_core::received::{self, DroppedFiles, ReceivedFile};
-use app_core::runs::{self, CareZone, TestsRequest, TestsView};
+use app_core::runs::{self, CareZone, NewTddChange, TddChange, TddUpdate, TestsRequest, TestsView};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
 use app_core::{FileContent, Pending, Project, ProjectView, fingerprint};
@@ -339,6 +339,8 @@ requests! {
         tests(),
         run_report(folder, file),
         prepare_tests(asked),
+        add_tdd_change(asked),
+        update_tdd_change(number, update),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -574,6 +576,10 @@ pub struct TestsState {
     view: TestsView,
     /// Which tests look after each file.
     care: Vec<CareZone>,
+    /// What is built with tests first.
+    changes: Vec<TddChange>,
+    /// Why they couldn't be read. The rest is still worth seeing.
+    changes_error: Option<String>,
 }
 
 /// How the tests came out, from the reports that were saved. They are never run from here.
@@ -581,7 +587,22 @@ fn tests(app: &Context) -> Reply<TestsState> {
     let personal = app.personal().folder().to_path_buf();
     let view = runs::view(app.project()?, &personal).map_err(text)?;
     let care = runs::care(app.project()?, &view).map_err(text)?;
-    Ok(TestsState { view, care })
+    let (changes, changes_error) = match runs::tdd_changes(app.project()?, &personal, &view) {
+        Ok(list) => (list, None),
+        Err(e) => (vec![], Some(e.to_string())),
+    };
+    Ok(TestsState { view, care, changes, changes_error })
+}
+
+/// Returns its number.
+fn add_tdd_change(app: &Context, asked: NewTddChange) -> Reply<u32> {
+    let personal = app.personal();
+    runs::add_tdd_change(app.project()?, personal.folder(), &asked).map_err(text)
+}
+
+fn update_tdd_change(app: &Context, number: u32, update: TddUpdate) -> Reply<()> {
+    let personal = app.personal();
+    runs::update_tdd_change(app.project()?, personal.folder(), number, &update).map_err(text)
 }
 
 /// One run as a document. Without `file`, the one that a tool left and nobody has saved.

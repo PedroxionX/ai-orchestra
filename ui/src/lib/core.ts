@@ -27,6 +27,7 @@ import type { NewComment } from "@/types/NewComment";
 import type { NotebookState } from "@/types/NotebookState";
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Origin } from "@/types/Origin";
+import type { NewTddChange } from "@/types/NewTddChange";
 import type { OutsidePlace } from "@/types/OutsidePlace";
 import type { Plan } from "@/types/Plan";
 import type { PlannedFile } from "@/types/PlannedFile";
@@ -40,6 +41,7 @@ import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
 import type { StepRequest } from "@/types/StepRequest";
 import type { Startup } from "@/types/Startup";
+import type { TddUpdate } from "@/types/TddUpdate";
 import type { TestsRequest } from "@/types/TestsRequest";
 import type { TestsState } from "@/types/TestsState";
 import type { TrayState } from "@/types/TrayState";
@@ -147,6 +149,9 @@ const requestsOf = (root: string) => {
     runReport: (folder: string, file: string | null) => ask<string>("run_report", { folder, file }),
     /** Something to ask for about the tests, just as the terminal gives it. Nothing is saved. */
     prepareTests: (asked: TestsRequest) => ask<PreparedStep>("prepare_tests", { asked }),
+    /** Something to build with tests first. It is of the person: nothing is written in the project. Returns its number. */
+    addTddChange: (asked: NewTddChange) => ask<number>("add_tdd_change", { asked }),
+    updateTddChange: (number: number, update: TddUpdate) => ask<void>("update_tdd_change", { number, update }),
     preparation: () => ask<Plan>("preparation"),
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),

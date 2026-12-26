@@ -1,7 +1,7 @@
 //! What is asked of an agent about the tests, with the exact lines to run them and keep the report. The window and the
 //! terminal both use this, so they give the same text.
 
-use super::{RunResult, Signal, SuiteView, TestState, TestsView, clock, view};
+use super::{NewTddChange, RunResult, Signal, SuiteView, TestState, TestsView, clock, tdd, view};
 use crate::language::{Language, say, write_in};
 use crate::model::Error;
 use crate::notebook::Library;
@@ -29,6 +29,10 @@ pub enum TestsTask {
     Compile { folder: String },
     /// The first test of a file that has none.
     Cover { path: String },
+    /// What comes next in a change that is built with tests first.
+    Change { number: u32 },
+    /// The same for one that isn't added yet.
+    NewChange(NewTddChange),
     /// To run them all again.
     Run,
     /// To choose how to test a project without any.
@@ -63,7 +67,7 @@ pub fn prepare(p: &Project, personal: &Path, library: &Library, asked: &TestsReq
         }
         TestsTask::Compile { folder } => {
             let suite = suite_in(&v, folder)?;
-            let text = compile(suite, l).ok_or_else(|| {
+            let text = compile(suite, None, l).ok_or_else(|| {
                 Error::Tests(say!("En la última corrida todo se pudo cargar.", "In the last run everything could be loaded."))
             })?;
             (write_in!(l, "Arreglar lo que no compila", "Fix what doesn't compile"), text)
@@ -73,6 +77,8 @@ pub fn prepare(p: &Project, personal: &Path, library: &Library, asked: &TestsReq
             let suite = v.suites.iter().filter(|s| crate::paths::inside(&file.path, &s.folder)).max_by_key(|s| s.folder.len());
             (write_in!(l, "Primera prueba de {}", "First test of {}", crate::paths::name(path)), cover(path, suite, l))
         }
+        TestsTask::Change { number } => tdd::next(p, personal, &v, *number, l)?,
+        TestsTask::NewChange(new) => tdd::first_of(p, personal, &v, new, l)?,
         TestsTask::Run => (l.of("Correr las pruebas", "Run the tests").into(), run(&v, l)),
         TestsTask::Start => (l.of("Empezar con las pruebas", "Start testing").into(), start(l)),
     };
@@ -84,7 +90,7 @@ fn suite_in<'a>(v: &'a TestsView, folder: &str) -> Result<&'a SuiteView, Error> 
     v.suites.iter().find(|s| s.folder == folder).ok_or_else(|| Error::Unavailable(folder.into()))
 }
 
-fn fix(s: &SuiteView, t: &TestState, l: Language) -> String {
+pub(super) fn fix(s: &SuiteView, t: &TestState, l: Language) -> String {
     let mut parts = vec![];
     if !s.changed.is_empty() {
         let command = s.command.as_ref().map(|c| format!(" `{c}`")).unwrap_or_default();
@@ -130,11 +136,12 @@ fn fix(s: &SuiteView, t: &TestState, l: Language) -> String {
         )
         .into(),
     );
-    parts.push(ends(Some(s), l));
+    parts.push(ends(Some(s), None, l));
     parts.join("\n\n")
 }
 
-fn compile(s: &SuiteView, l: Language) -> Option<String> {
+/// `change` is the one that the next run may bring a test for.
+pub(super) fn compile(s: &SuiteView, change: Option<u32>, l: Language) -> Option<String> {
     let last = s.last.as_ref().filter(|r| !r.broken.is_empty())?;
     let mut parts = vec![if last.result == RunResult::NotCompiled {
         write_in!(
@@ -165,7 +172,7 @@ fn compile(s: &SuiteView, l: Language) -> Option<String> {
         parts.push(write_in!(l, "Y {more} más, que salen al correrlas.", "And {more} more, which come out when they run."));
     }
     parts.push(l.of("Cambia solo lo necesario para que se puedan correr.", "Change only what is needed so that they can run.").into());
-    parts.push(ends(Some(s), l));
+    parts.push(ends(Some(s), change, l));
     Some(parts.join("\n\n"))
 }
 
@@ -177,7 +184,7 @@ fn cover(path: &str, s: Option<&SuiteView>, l: Language) -> String {
             "No test names `{path}`. Read it and tell me what would be worth checking first, and why."
         ),
         l.of("Cuando te diga cuál, escribe solo esa prueba.", "When I tell you which one, write only that test.").into(),
-        ends(s, l),
+        ends(s, None, l),
     ]
     .join("\n\n")
 }
@@ -217,23 +224,32 @@ fn start(l: Language) -> String {
 }
 
 /// Empty in the root.
-fn within(folder: &str, l: Language) -> String {
+pub(super) fn within(folder: &str, l: Language) -> String {
     if folder.is_empty() { String::new() } else { write_in!(l, " en `{folder}`", " in `{folder}`") }
 }
 
 /// As Markdown writes what is meant to be copied.
-fn commands(lines: &[String]) -> String {
+pub(super) fn commands(lines: &[String]) -> String {
     lines.iter().map(|c| format!("    {c}")).collect::<Vec<_>>().join("\n")
 }
 
-fn ends(s: Option<&SuiteView>, l: Language) -> String {
+/// The lines that save a run, so that it is known which change it is for.
+pub(super) fn for_change(lines: &[String], number: u32) -> Vec<String> {
+    let mut lines = lines.to_vec();
+    if let Some(last) = lines.last_mut() {
+        *last += &format!(" --change {number}");
+    }
+    lines
+}
+
+pub(super) fn ends(s: Option<&SuiteView>, change: Option<u32>, l: Language) -> String {
     match s.filter(|s| !s.save.is_empty()) {
         Some(s) => write_in!(
             l,
             "Al terminar, corre las pruebas{} y guarda el reporte:\n{}",
             "When you finish, run the tests{} and save the report:\n{}",
             within(&s.folder, l),
-            commands(&s.save)
+            commands(&change.map_or_else(|| s.save.clone(), |n| for_change(&s.save, n)))
         ),
         None => l
             .of(
@@ -244,7 +260,7 @@ fn ends(s: Option<&SuiteView>, l: Language) -> String {
     }
 }
 
-fn said(message: &str, l: Language) -> Vec<String> {
+pub(super) fn said(message: &str, l: Language) -> Vec<String> {
     let text = quoted(message);
     let title = l.of("Esto dijo la herramienta:", "This is what the tool said:");
     text.map(|t| format!("{title}\n{t}")).into_iter().collect()
@@ -252,18 +268,23 @@ fn said(message: &str, l: Language) -> Vec<String> {
 
 /// It comes from whatever the tests print: as a quote, nothing in it can be taken for a piece or for a title.
 fn quoted(text: &str) -> Option<String> {
-    let lines: Vec<&str> = text.trim_end().lines().collect();
-    let more = (lines.len() > MAX_LINES).then_some("[…]");
-    let kept = lines.iter().take(MAX_LINES).copied().chain(more);
+    let mut lines: Vec<&str> = text.trim_end().lines().collect();
+    if lines.len() > MAX_LINES {
+        lines.truncate(MAX_LINES);
+        lines.push("[…]");
+    }
+    (!lines.is_empty()).then(|| open_quote(&lines))
+}
+
+pub(super) fn open_quote(lines: &[&str]) -> String {
     // It may print something that opens a block of its own, even one that names a piece: further in, it opens nothing.
     let opens = lines.iter().any(|t| ["```", "~~~"].iter().any(|f| t.contains(f)));
     let margin = if opens { ">     " } else { "> " };
-    let quoted: Vec<String> = kept.map(|t| format!("{margin}{t}").trim_end().to_string()).collect();
-    (!quoted.is_empty()).then(|| quoted.join("\n"))
+    lines.iter().map(|t| format!("{margin}{t}").trim_end().to_string()).collect::<Vec<_>>().join("\n")
 }
 
 /// `a`, `b` y 3 más.
-fn listed(files: &[String], l: Language) -> Option<String> {
+pub(super) fn listed(files: &[String], l: Language) -> Option<String> {
     let mut names: Vec<String> = files.iter().take(MAX_LISTED).map(|f| format!("`{f}`")).collect();
     if files.len() > MAX_LISTED {
         let more = files.len() - MAX_LISTED;

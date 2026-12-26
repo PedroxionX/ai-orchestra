@@ -656,7 +656,7 @@ Cambiar de proyecto tarda alrededor de 0.3 segundos en la ventana con cuatro car
 
 ### Pruebas y TDD
 
-**Aprobado. Hechas dos de tres partes; falta TDD.** El mockup está en la etiqueta `mockup-pruebas-aprobado`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
+**Aprobado y hecho.** El mockup está en la etiqueta `mockup-pruebas-aprobado`. Eran dos propuestas; se quedan las dos, conciliadas en una sola sección.
 
 Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
 
@@ -720,16 +720,24 @@ Si el código cambió después de la última corrida, las señales se dicen en p
 
 | Lo que hay | Siguiente paso |
 |---|---|
+| La persona dijo «Así se queda» | Terminado. Cambiar el código no lo regresa; si su prueba vuelve a fallar, sale en «Se rompió» y toca arreglarlo |
 | No tiene prueba | Escribir la prueba. Si es una falla, una que la repita |
+| No se sabe cuál es su prueba, o ya no está | Escogerla. Las que fallan salen primero |
 | No hay reporte, o el código de su carpeta cambió después | Correr las pruebas |
 | La última corrida no compiló | Arreglar lo que no compila. No cuenta como que la prueba falló |
 | Su prueba falla | Hacer que pase |
+| Su prueba se salta | Revisar la prueba: así no comprueba nada |
 | Pasó desde la primera vez, y ya había corridas sin ella | Revisar la prueba: puede no estar comprobando nada |
 | Pasa, y no se sabe si antes falló | Ordenar el código, y lo dice |
 | Falló y después pasó | Ordenar el código |
-| La persona dijo «Así se queda» | Terminado. Si vuelve a fallar, sale en «Se rompió» |
 
-**Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en tu carpeta personal, en `cambios/`, un archivo por proyecto, como los comentarios de las specs. Para unir un cambio con su prueba, el texto termina con `ai-orchestra tests --save --change 7`: la prueba que no estaba en la corrida anterior es la suya. Si no aparece ninguna, o hay varias, la pantalla pide escogerla.
+Que una prueba falle no quiere decir que falle por lo que debe, y eso la aplicación no lo sabe. Dice cuándo falló, enseña lo que dijo la herramienta y te deja revisarlo.
+
+**Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en tu carpeta personal, en `cambios/`, un archivo por proyecto, como los comentarios de las specs. Se pueden corregir y quitar; quitar uno no toca su prueba ni su código. Un número que ya se usó no se repite, porque un texto copiado antes puede seguir diciéndolo.
+
+Para unir un cambio con su prueba, el texto termina con `ai-orchestra tests --save --change 7`: la prueba que no estaba en ninguna corrida anterior es la suya. Si no aparece ninguna, si hay varias o si es la primera corrida, no se adivina: la pantalla pide escogerla. Si ese cambio ya no está, la corrida se guarda igual y se dice.
+
+En «Se rompió» salen también las pruebas que dejaron de pasar y no son de ningún cambio. Se trabajan igual, directo en «Que pase».
 
 **Qué prueba cuida cada archivo.** Se juntan tres pistas, y ninguna se adivina:
 
@@ -789,22 +797,23 @@ ai-orchestra tests                          # cómo salieron, desde cuándo fall
 ai-orchestra tests cobra_por_noche --fix    # el texto para corregirla. Basta parte del nombre, o su archivo
 ai-orchestra tests --fix                    # lo que no compiló, o la única que falla
 ai-orchestra tests --save [ruta]            # guarda la corrida que se acaba de hacer; con -, la lee de la entrada
-ai-orchestra tdd                            # los cambios y qué sigue en cada uno
+ai-orchestra tests --save - --change 7      # lo mismo, y dice cuál es la prueba de ese cambio
+ai-orchestra tdd                            # los cambios, qué sigue en cada uno y lo que se rompió. Con un número, solo ese
 ai-orchestra tdd 7 --next --piece limites   # el texto del siguiente paso
 ```
 
-Todas aceptan `--json`. Las que dan un texto aceptan también `--plain` y `--piece`; en `tests`, las piezas que digas van en lugar de `tdd`. `--save` escribe sin preguntar, igual que `propose`, y solo en su carpeta.
+Todas aceptan `--json`. Las que dan un texto aceptan también `--plain` y `--piece`; en `tests` y `tdd`, las piezas que digas van en lugar de la pieza `tdd`. Los cambios se agregan, se corrigen y se terminan solo en la pantalla: eso lo decide la persona. `--save` escribe sin preguntar, igual que `propose`, y solo en su carpeta.
 
 **Dónde va cada cosa**
 
 | Parte | Nuevo | Se reutiliza |
 |---|---|---|
-| `core/` | `runs.rs`: qué es una corrida. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `runs/place.rs`: en qué archivo está cada prueba. `runs/save.rs`: guardar. `runs/history.rs`: comparar. `runs/care.rs`: qué prueba cuida cada archivo. `runs/prepare.rs`: los textos. `runs/written.rs`: el `.md`. `tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
+| `core/` | `runs.rs`: qué es una corrida. `runs/junit.rs` y `runs/cargo.rs`: los dos lectores. `runs/place.rs`: en qué archivo está cada prueba. `runs/save.rs`: guardar. `runs/history.rs`: comparar. `runs/care.rs`: qué prueba cuida cada archivo. `runs/prepare.rs`: los textos. `runs/written.rs`: el `.md`. `runs/tdd.rs`: los cambios, el paso y su texto | La relación «Lo prueba», las órdenes de prueba que ya detecta, la vigilancia y el armado del prompt |
 | `config/tecnologias.toml` | Cómo pedirle su reporte a cada herramienta y dónde lo deja | Las órdenes que ya están |
 | `config/lenguajes/` | `importa`: cómo dice cada lenguaje lo que usa | Sus colores y marcas |
 | `pieces/` | `tdd.md` y `sdd.md` | |
 | `requests/` y `cli/` | Las corridas, los cambios y el ajuste. `tests` y `tdd` | Armar la vista previa y crear un prompt |
-| `ui/` | `ui/src/tests/`: `tests.ts`, lo que se dice; `Runs.tsx`, `CodeMap.tsx` y `Panel.tsx`, lo que se ve | El texto exacto y el Cuaderno, los colores de los cuadros, y Ajustes |
+| `ui/` | `ui/src/tests/`: `tests.ts` y `tdd.ts`, lo que se dice; `Runs.tsx`, `CodeMap.tsx`, `Tdd.tsx` y `Panel.tsx`, lo que se ve | El texto exacto y el Cuaderno, los colores de los cuadros, y Ajustes |
 
 Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para escribir la hora de tu reloj, `chrono`.
 
@@ -812,7 +821,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 1. **Reportes y piezas** (hecha): `ai-orchestra tests`, guardar corridas, el `.md`, y las piezas `tdd` y `sdd`. Con las pruebas de este mismo repositorio, cada una quedó en su archivo.
 2. **Corridas y Código** (hecha): las dos vistas, el panel, el texto para corregir y Ajustes. Con este repositorio y 100 corridas guardadas, la sección abre en 0.6 segundos.
-3. **TDD:** los cambios, sus pasos y `ai-orchestra tdd`.
+3. **TDD** (hecha): los cambios, sus pasos, `--change` y `ai-orchestra tdd`.
 
 **Falta en Windows:** ahí no existe `/dev/stdout`, y las órdenes de pytest, Vitest y Node se escriben distinto. Mientras, sirve `ai-orchestra tests --save reporte.xml`. **En teléfono** no se agrega nada en esta versión.
 
@@ -829,6 +838,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 | `ai-orchestra mockups` | Los mockups que hay, dónde están y cuáles faltan por revisar. |
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
 | `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |
+| `ai-orchestra tdd [número]` | Los cambios con pruebas primero, en qué paso va cada uno y las pruebas que se rompieron. Con `--next`, el texto de lo que sigue; recibe `--piece`. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

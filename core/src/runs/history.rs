@@ -298,7 +298,7 @@ fn letters(runs: usize, came: &Story) -> String {
 }
 
 /// A test that isn't in the last run may have been left out, or it may not exist anymore.
-fn still_there(p: &Project, file: Option<&str>, name: &str, texts: &mut BTreeMap<String, String>) -> bool {
+pub(super) fn still_there(p: &Project, file: Option<&str>, name: &str, texts: &mut BTreeMap<String, String>) -> bool {
     let Some(file) = file else { return false };
     if !p.files.contains_key(file) {
         return false;
