@@ -87,10 +87,10 @@ También se proponen así el índice, con un archivo `INDICE.md`, y el contexto 
 
 ## Entregar un mockup
 
-Una persona ve tus mockups en AI Orchestra, en la sección Mockups, tal como los hiciste. Ponlos en una carpeta del proyecto con un `index.html` que los abra, y entrégala:
+Una persona ve tus mockups en AI Orchestra, en la sección Mockups, tal como los hiciste. Ponlos en su propia carpeta, dentro de `.ai-orchestra/mockups/`, con un `index.html` que los abra, y entrégala:
 
 ```bash
-ai-orchestra mockup mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente"
+ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente"
 ```
 
 La carpeta lleva todo lo que usan, porque ahí no hay internet. Si algo va a faltar, el comando dice qué y cómo arreglarlo. `ai-orchestra mockup`, sin nada más, explica el resto, también qué hacer si no es una página. `ai-orchestra mockups` dice cuáles faltan por revisar.
