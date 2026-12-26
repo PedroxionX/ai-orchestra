@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.7.0**, del 2026-12-25.
+**Versión actual: 0.8.0**, del 2026-12-26.
 
 ## Cómo se numera
 
@@ -20,6 +20,15 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.8.0 (2026-12-26)
+
+- **`.ai-orchestra/` al día con Git:** la carpeta con tus prompts, piezas e índice puede ser la misma en todas tus ramas y computadoras. Vive en una rama aparte, `ai-orchestra`; tu código y tu rama no cambian. Viene apagado, y antes de prenderlo dice qué se sube y qué se queda.
+- **Un renglón abajo**, en la ventana y en el navegador, dice si está al día, qué falta traer o subir y qué falló. Al tocarlo se ven los cambios. Traer y Subir se escogen aparte: automático, con un botón o nunca.
+- **En la terminal:** `ai-orchestra sync` dice cómo va; con `on`, `pull`, `push`, `clean` y `off` se maneja desde ahí.
+- **Lo que parece una contraseña no se sube** hasta que digas que no es un secreto. Usa la sesión de Git de tu computadora: no pide ni guarda contraseñas.
+- **Falta:** si algo cambió aquí y en línea en el mismo lugar, avisa y conserva tu versión, pero todavía se decide con Git. Pide Git 2.38 o más nuevo; se probó con la 2.56.
+- Probado solo en Linux y con repositorios de prueba; todavía no se prueba subiendo a GitHub. No se maneja desde el teléfono.
 
 ### 0.7.0 (2026-12-25)
 
