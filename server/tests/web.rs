@@ -226,6 +226,8 @@ fn a_device_comes_in_once_it_is_accepted() {
     answer.send(true).unwrap();
     assert_eq!(s.outcome(key), "in");
     assert_eq!(s.ask_as(ANA, key, "startup", json!({})).status, 200);
+    let git = s.ask_as(ANA, key, "sync_on", json!({ "pull": "auto", "push": "auto" }));
+    assert!(git.status == 422 && git.body.as_str().unwrap().starts_with("Git se maneja solo desde la computadora"), "{}", git.body);
 
     let saved = std::fs::read_to_string(s.dir.path().join("data/ai-orchestra/state.toml")).unwrap();
     assert!(saved.contains("iPhone") && !saved.contains(key), "the key is only in the device");

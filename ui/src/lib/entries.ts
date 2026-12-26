@@ -11,6 +11,8 @@ export interface Entry {
   pending: Pending | null;
   /** Why it can't be read, to show it as is. */
   trouble: string | null;
+  /** What Git needs of the person, told by its screen. */
+  sync?: Word | null;
 }
 
 /** What is said when its folder is not there. Any other trouble says its own. */
@@ -23,8 +25,8 @@ export const entryOf = (project: OpenedProject): Entry => ({ root: project.view.
 
 /** With one that was just read, in the place of `from`. The same one is never there twice. */
 export function placed(all: readonly Entry[], project: OpenedProject, from = project.view.root): readonly Entry[] {
-  const mine = entryOf(project);
-  const before = all.find((e) => e.root === mine.root);
+  const before = all.find((e) => e.root === project.view.root);
+  const mine = { ...entryOf(project), ...(before?.sync && { sync: before.sync }) };
   // An answer that arrives late must not undo a later one.
   const now = before?.project && before.project.version > project.version ? before : mine;
   if (before) return all.filter((e) => e === before || e.root !== from).map((e) => (e === before ? now : e));
@@ -42,16 +44,17 @@ export function told(all: readonly Entry[], { root, pending, gone }: Pick<Projec
 }
 
 /** What a row says besides the name, the same for whoever sees it and for whoever hears it. */
-export type Word = { kind: "gone" | "reading" | "proposals" | "issues" | "errors"; count?: number; text: string };
+export type Word = { kind: "gone" | "reading" | "proposals" | "issues" | "errors" | "sync" | "syncWarning" | "syncError"; count?: number; text: string };
 
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function wordsOf({ project, pending, trouble }: Pick<Entry, "project" | "pending" | "trouble">): Word[] {
+export function wordsOf({ project, pending, trouble, sync }: Pick<Entry, "project" | "pending" | "trouble" | "sync">): Word[] {
   if (trouble !== null) return [{ kind: "gone", text: trouble === GONE ? "No se encuentra" : "No se pudo abrir" }];
   if (!project || !pending) return [{ kind: "reading", text: "Leyendo" }];
   const { proposals, issues, errors } = pending;
   return [
     ...(proposals ? [{ kind: "proposals", count: proposals, text: some(proposals, "propuesta") } as const] : []),
     ...(issues ? [{ kind: errors ? "errors" : "issues", count: issues, text: some(issues, "problema") } as const] : []),
+    ...(sync ? [sync] : []),
   ];
 }

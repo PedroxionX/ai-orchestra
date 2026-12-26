@@ -7,6 +7,7 @@ import type { Appearance } from "@/types/Appearance";
 import type { BlockView } from "@/types/BlockView";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Comment } from "@/types/Comment";
+import type { Cleaned } from "@/types/Cleaned";
 import type { CommentChange } from "@/types/CommentChange";
 import type { Diagnostic } from "@/types/Diagnostic";
 import type { CurrentView } from "@/types/CurrentView";
@@ -41,6 +42,11 @@ import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
 import type { StepRequest } from "@/types/StepRequest";
 import type { Startup } from "@/types/Startup";
+import type { SyncList } from "@/types/SyncList";
+import type { SyncMode } from "@/types/SyncMode";
+import type { SyncPlan } from "@/types/SyncPlan";
+import type { SyncText } from "@/types/SyncText";
+import type { SyncView } from "@/types/SyncView";
 import type { TddUpdate } from "@/types/TddUpdate";
 import type { TestsRequest } from "@/types/TestsRequest";
 import type { TestsState } from "@/types/TestsState";
@@ -63,6 +69,8 @@ const ask = <T>(name: string, args: Record<string, unknown> = {}, project: strin
 /** What is common to every project. */
 export const core = {
   startup: () => ask<Startup>("startup"),
+  /** Git uses the session of the computer where the project is: another device doesn't handle it. */
+  syncs: !isDevice,
   /** Whether something would be lost by closing the window now. */
   startsInside: !isDevice,
   /** Another device waits here until a person accepts it. */
@@ -181,6 +189,24 @@ const requestsOf = (root: string) => {
     saveLog: (change: LogChange, seen: LogPlan) => ask<void>("save_log", { change, seen }),
     markInLog: (change: LogChange, seen: LogPlan, content: string, when: string) => ask<void>("mark_in_log", { change, seen, content, when }),
     readUsed: (origin: Origin, file: string) => ask<string>("read_used", { origin, file }),
+    /** How `.ai-orchestra/` is with Git. It doesn't connect, and turned off it doesn't use Git. */
+    sync: () => ask<SyncView>("sync"),
+    /** What would happen when turning it on. */
+    syncPlan: () => ask<SyncPlan>("sync_plan"),
+    syncOn: (pull: SyncMode, push: SyncMode) => ask<SyncView>("sync_on", { pull, push }),
+    syncOff: () => ask<SyncView>("sync_off"),
+    syncSet: (pull: SyncMode, push: SyncMode) => ask<SyncView>("sync_set", { pull, push }),
+    /** Looks for what is new and, if the person chose that it comes by itself, brings it. */
+    syncCheck: () => ask<SyncView>("sync_check"),
+    syncPull: () => ask<SyncView>("sync_pull"),
+    syncPush: () => ask<SyncView>("sync_push"),
+    /** The person saw what came. */
+    syncSeen: () => ask<SyncView>("sync_seen"),
+    syncText: (list: SyncList, path: string) => ask<SyncText>("sync_text", { list, path }),
+    /** Takes the folder out of those branches, with a commit in each. */
+    syncClean: (branches: string[]) => ask<Cleaned[]>("sync_clean", { branches }),
+    /** Those lines aren't a password: the person says so. */
+    syncAllow: (fingerprints: string[]) => ask<SyncView>("sync_allow", { fingerprints }),
     exportText: (name: string, content: string) => (web ? web.download(name, content) : invoke<boolean>("export_text", { name, content })),
   };
 };

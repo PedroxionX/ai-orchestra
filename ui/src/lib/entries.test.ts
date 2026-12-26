@@ -42,6 +42,7 @@ test("a row says it with words", () => {
   assert.deepEqual(say({ ...unread("/a"), trouble: "AI Orchestra no responde." }), ["gone: No se pudo abrir"]);
   assert.deepEqual(say({ ...a, pending: { proposals: 1, issues: 2, errors: true } }), ["proposals: 1 propuesta", "errors: 2 problemas"]);
   assert.deepEqual(say({ ...a, pending: { proposals: 2, issues: 1, errors: false } }), ["proposals: 2 propuestas", "issues: 1 problema"]);
+  assert.deepEqual(say({ ...a, pending: { proposals: 1, issues: 0, errors: false }, sync: { kind: "sync", text: "2 por traer" } }), ["proposals: 1 propuesta", "sync: 2 por traer"]);
   assert.equal(unread("C:\\casa\\sitio\\").name, "sitio");
   assert.equal(troubleOf("No encuentro la carpeta «/a»."), GONE);
   assert.equal(troubleOf("AI Orchestra no responde."), "AI Orchestra no responde.");

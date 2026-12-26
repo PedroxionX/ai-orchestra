@@ -285,6 +285,10 @@ async fn api(State(web): State<Arc<Web>>, Name(name): Name<String>, request: Req
     if name == "changes" {
         return changes(web, asked).await;
     }
+    // It uses the Git session of this computer, so it is handled only from here.
+    if name.starts_with("sync") && matches!(origin, Origin::Device(_)) {
+        return reply(Err("Git se maneja solo desde la computadora donde está el proyecto.".into()));
+    }
     reply(tokio::task::spawn_blocking(move || web.answer(&name, asked)).await.unwrap_or_else(|e| Err(e.to_string())))
 }
 

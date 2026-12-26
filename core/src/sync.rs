@@ -6,6 +6,7 @@
 
 mod git;
 
+use crate::compare::{self, Stretch};
 use crate::files;
 use crate::language::{say, write_in};
 use crate::model::Error;
@@ -13,11 +14,12 @@ use crate::places::{self, FOLDER};
 use crate::project::{Project, with_slashes};
 use crate::secrets;
 use git::{Git, Pushed};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use ts_rs::TS;
 
 pub const BRANCH: &str = "ai-orchestra";
 const REF: &str = "refs/heads/ai-orchestra";
@@ -31,8 +33,37 @@ const MARK: &str = "AI-Orchestra: folder";
 const STAYS: [&str; 4] = ["cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/"];
 /// Online repositories refuse big files, and here everything is text.
 const MAX_SIZE: u64 = 10_000_000;
+/// What came and nobody has said that they saw.
+const ARRIVED: &str = "arrived.json";
+const CHECKED: &str = "checked";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Whether something happens by itself while the app is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncMode {
+    Auto,
+    Button,
+    Never,
+}
+
+/// What the user chose for one project, in this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SyncSettings {
+    pub on: bool,
+    pub pull: SyncMode,
+    pub push: SyncMode,
+}
+
+impl Default for SyncSettings {
+    fn default() -> Self {
+        Self { on: false, pull: SyncMode::Auto, push: SyncMode::Button }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncAction {
     Added,
@@ -41,7 +72,8 @@ pub enum SyncAction {
 }
 
 /// One file that is on one side and not on the other. `path` starts inside `.ai-orchestra/`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct SyncChange {
     pub path: String,
     pub action: SyncAction,
@@ -49,10 +81,32 @@ pub struct SyncChange {
     pub author: Option<String>,
     /// Milliseconds since 1970.
     pub at: Option<u64>,
+    /// How Git calls each version of its text.
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+/// Which of the lists of `SyncStatus` a change is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncList {
+    Incoming,
+    Outgoing,
+    Arrived,
+}
+
+/// What changes in one file. Without `before` it is new, and without `after` it is deleted.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct SyncText {
+    pub before: Option<Vec<Stretch>>,
+    pub after: Option<Vec<Stretch>>,
 }
 
 /// A file that isn't uploaded, and why.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct Held {
     pub path: String,
     pub why: String,
@@ -63,7 +117,8 @@ pub struct Held {
 }
 
 /// What would happen when turning it on. Making it doesn't change anything nor connect.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct SyncPlan {
     pub address: String,
     pub files: Vec<String>,
@@ -74,22 +129,32 @@ pub struct SyncPlan {
     pub ready: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct SyncStatus {
     pub address: String,
+    /// How Git calls that repository here.
+    pub remote: String,
+    /// The one the person is on. `None` in the middle of something.
+    pub branch: Option<String>,
     /// The branch the person is on, if it still has its own copy: until it is taken out, nothing comes in nor goes out.
     pub paused: Option<String>,
     pub carried: Vec<String>,
     /// As of the last time that it connected.
     pub incoming: Vec<SyncChange>,
     pub outgoing: Vec<SyncChange>,
+    /// What was brought to the folder, until the person says that they saw it.
+    pub arrived: Vec<SyncChange>,
+    /// When it last connected. Milliseconds since 1970.
+    pub checked: Option<u64>,
     /// Files that changed here and there, in the same place.
     pub conflicts: Vec<String>,
     pub held: Vec<Held>,
 }
 
 /// What happened with each branch when taking the folder out of it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
 pub struct Cleaned {
     pub branch: String,
     /// Why it couldn't be done.
@@ -135,11 +200,14 @@ pub fn plan(root: &Path, not_secrets: &[String]) -> Result<SyncPlan, Error> {
 }
 
 /// Puts the folder in its own branch without moving any of its files. If it can't, everything stays as it was.
-pub fn turn_on(root: &Path, not_secrets: &[String]) -> Result<(), Error> {
+/// Without `connect` it doesn't look for that branch online.
+pub fn turn_on(root: &Path, not_secrets: &[String], connect: bool) -> Result<(), Error> {
     let r = Repo::open(root, not_secrets)?;
     let _lock = r.lock()?;
     if !r.ready()? {
-        r.fetch()?;
+        if connect {
+            r.fetch()?;
+        }
         r.set_up()?;
     }
     r.settle()
@@ -157,9 +225,10 @@ pub fn status(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> 
 /// Asks the online repository what is new. It changes no file.
 pub fn check(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> {
     let r = Repo::open(root, not_secrets)?;
-    let _lock = r.lock()?;
     r.must_be_ready()?;
+    // Before asking for its turn: it may take long, and it only writes down what is there.
     r.fetch()?;
+    let _lock = r.lock()?;
     r.settle()?;
     r.status()
 }
@@ -174,8 +243,45 @@ pub fn pull(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> {
     r.status()
 }
 
-/// Uploads the folder. If someone uploaded before, that comes first.
-pub fn push(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> {
+/// The person already saw what came.
+pub fn seen(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> {
+    let r = Repo::open(root, not_secrets)?;
+    let _lock = r.lock()?;
+    r.must_be_ready()?;
+    match fs::remove_file(r.own_place()?.join(ARRIVED)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed(e)),
+        _ => r.status(),
+    }
+}
+
+/// What changes in one of the files of a list. Only of those: Git also keeps what isn't of the folder.
+pub fn text(root: &Path, not_secrets: &[String], list: SyncList, path: &str) -> Result<SyncText, Error> {
+    let r = Repo::open(root, not_secrets)?;
+    let _lock = r.lock()?;
+    r.must_be_ready()?;
+    let s = r.status()?;
+    let list = match list {
+        SyncList::Incoming => s.incoming,
+        SyncList::Outgoing => s.outgoing,
+        SyncList::Arrived => s.arrived,
+    };
+    let gone = || Error::Sync(say!("Ese cambio ya no está.", "That change is no longer there."));
+    let change = list.into_iter().find(|c| c.path == path).ok_or_else(gone)?;
+    if r.project.config.is_secret(path) {
+        return Err(Error::Secret(path.into()));
+    }
+    let read = |id: Option<String>| -> Result<Option<String>, Error> {
+        let Some(id) = id else { return Ok(None) };
+        let bytes = r.git.blobs(&[&id])?.pop().flatten().ok_or_else(gone)?;
+        String::from_utf8(bytes).map(Some).map_err(|_| Error::NotText(path.into()))
+    };
+    let (before, after) = (read(change.before)?, read(change.after)?);
+    let c = compare::compare(before.as_deref().unwrap_or_default(), after.as_deref().unwrap_or_default());
+    Ok(SyncText { before: before.map(|_| c.before), after: after.map(|_| c.after) })
+}
+
+/// Uploads the folder. If someone uploaded before, that comes first; without `may_bring`, it stops there.
+pub fn push(root: &Path, not_secrets: &[String], may_bring: bool) -> Result<SyncStatus, Error> {
     let r = Repo::open(root, not_secrets)?;
     let _lock = r.lock()?;
     r.must_be_ready()?;
@@ -184,7 +290,16 @@ pub fn push(root: &Path, not_secrets: &[String]) -> Result<SyncStatus, Error> {
     for _ in 0..3 {
         r.fetch()?;
         r.settle()?;
-        r.bring()?;
+        if may_bring {
+            r.bring()?;
+        } else if let Some(there) = r.there()?
+            && !r.contains(&r.head()?, &there)?
+        {
+            return Err(Error::Sync(say!(
+                "En línea hay algo que no tienes, y elegiste no traer nunca. Tráelo antes de subir.",
+                "There is something online that you don't have, and you chose never to pull. Pull it before pushing."
+            )));
+        }
         let (head, there) = (r.head()?, r.there()?);
         if there.as_ref() == Some(&head) {
             // Meanwhile what was saved isn't kept: saying that it is uploaded would be a lie.
@@ -396,14 +511,19 @@ impl Repo {
         if !self.git.fetch(&remote, &format!("+{REF}:{tracked}"))? {
             // It isn't there. That is only strange if it was.
             return match self.commit(&tracked)? {
-                None => Ok(()),
+                None => self.note_check(),
                 Some(_) => Err(Error::Sync(say!(
                     "Alguien borró la rama «{BRANCH}» en línea. Lo tuyo sigue aquí. Para volver a subirla: `git push {remote} {BRANCH}`.",
                     "Someone deleted the online branch `{BRANCH}`. Yours is still here. To upload it again: `git push {remote} {BRANCH}`."
                 ))),
             };
         }
-        self.must_be_ours(&tracked)
+        self.must_be_ours(&tracked)?;
+        self.note_check()
+    }
+
+    fn note_check(&self) -> Result<(), Error> {
+        fs::write(self.own_place()?.join(CHECKED), "").map_err(failed)
     }
 
     /// Another thing could have a branch with this name.
@@ -472,17 +592,19 @@ impl Repo {
     /// From one version to another. Without the first one, all of it is new.
     fn changes(&self, from: Option<&str>, to: &str) -> Result<Vec<SyncChange>, Error> {
         let nothing = self.git.feed(&["mktree"], b"")?.ok().map_err(|e| git::strange(&e))?;
-        let out = self.git.bytes(&["diff-tree", "-r", "-z", "--no-renames", "--name-status", from.unwrap_or(&nothing), to])?;
+        let out = self.git.bytes(&["diff-tree", "-r", "-z", "--no-renames", "--raw", "--no-abbrev", from.unwrap_or(&nothing), to])?;
         let parts = pieces(&out);
-        let change = |x: &[String; 2]| SyncChange {
-            path: x[1].clone(),
-            action: match x[0].as_str() {
-                "A" => SyncAction::Added,
-                "D" => SyncAction::Removed,
+        // `:mode mode id id what`, and then the path. An id of only zeros is of nothing.
+        let change = |[about, path]: &[String; 2]| {
+            let mut about = about.split(' ').skip(2);
+            let mut id = || about.next().filter(|id| id.bytes().any(|b| b != b'0')).map(String::from);
+            let (before, after) = (id(), id());
+            let action = match (&before, &after) {
+                (None, _) => SyncAction::Added,
+                (_, None) => SyncAction::Removed,
                 _ => SyncAction::Changed,
-            },
-            author: None,
-            at: None,
+            };
+            SyncChange { path: path.clone(), action, author: None, at: None, before, after }
         };
         Ok(parts.as_chunks().0.iter().map(change).collect())
     }
@@ -725,14 +847,42 @@ impl Repo {
         }
         match join {
             Join::Nothing => Ok(()),
-            Join::Forward => self.advance(&there),
-            Join::Merged(tree) => self.advance(&self.merged(&tree, &here, &there)?),
+            Join::Forward => self.take(&here, &there, &there),
+            Join::Merged(tree) => self.take(&here, &there, &self.merged(&tree, &here, &there)?),
             Join::Conflicts(paths) => Err(Error::Sync(say!(
                 "Cambió aquí y en línea, en el mismo lugar: {}. No toqué nada: tu versión sigue en la carpeta.",
                 "It changed here and online, in the same place: {}. Nothing was touched: your version is still in the folder.",
                 paths.join(", ")
             ))),
         }
+    }
+
+    /// Puts it in the folder, and remembers what came.
+    fn take(&self, here: &str, there: &str, to: &str) -> Result<(), Error> {
+        let came = self.signed(self.changes(Some(here), to)?, here, there)?;
+        self.advance(to)?;
+        let mut all = self.arrived()?;
+        for mut c in came {
+            // It came again before anybody saw it: what is new is all of it.
+            if let Some(n) = all.iter().position(|x| x.path == c.path) {
+                c.before = all.remove(n).before;
+            }
+            all.insert(0, c);
+        }
+        let text = serde_json::to_string(&all).unwrap_or_default();
+        fs::write(self.own_place()?.join(ARRIVED), text).map_err(failed)
+    }
+
+    /// If it can't be read, nothing is lost: it is only a reminder.
+    fn arrived(&self) -> Result<Vec<SyncChange>, Error> {
+        let text = fs::read_to_string(self.own_place()?.join(ARRIVED)).unwrap_or_default();
+        Ok(serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    /// When it last connected.
+    fn checked(&self) -> Result<Option<u64>, Error> {
+        let at = fs::metadata(self.own_place()?.join(CHECKED)).and_then(|m| m.modified()).ok();
+        Ok(at.and_then(|t: SystemTime| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64))
     }
 
     fn merged(&self, tree: &str, here: &str, there: &str) -> Result<String, Error> {
@@ -758,10 +908,14 @@ impl Repo {
         let (here, there) = (self.head()?, self.there()?);
         let mut s = SyncStatus {
             address: self.address()?,
+            remote: self.remote()?,
+            branch: self.current()?,
             paused: self.paused()?,
             carried: self.carried()?,
             incoming: vec![],
             outgoing: vec![],
+            arrived: self.arrived()?,
+            checked: self.checked()?,
             conflicts: vec![],
             held: self.choose(&self.inner)?.1,
         };
@@ -783,13 +937,19 @@ impl Repo {
                 s.conflicts = paths;
             }
         }
-        if !s.incoming.is_empty() {
-            let who = self.authors(&here, &there)?;
-            for c in &mut s.incoming {
+        s.incoming = self.signed(s.incoming, &here, &there)?;
+        Ok(s)
+    }
+
+    /// With who made each one, and when.
+    fn signed(&self, mut list: Vec<SyncChange>, here: &str, there: &str) -> Result<Vec<SyncChange>, Error> {
+        if !list.is_empty() {
+            let who = self.authors(here, there)?;
+            for c in &mut list {
                 (c.author, c.at) = who.get(&c.path).cloned().map_or((None, None), |(a, t)| (Some(a), Some(t)));
             }
         }
-        Ok(s)
+        Ok(list)
     }
 
     /// Who changed each file last, among what isn't here.

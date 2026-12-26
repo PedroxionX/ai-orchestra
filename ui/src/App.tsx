@@ -10,7 +10,7 @@ import type { Menu } from "@/components/TopBar";
 import { Popover, PopoverAnchor } from "@/components/ui/popover";
 import { UpdateDialog } from "@/components/UpdateDialog";
 import { core, coreOf, messageOf } from "@/lib/core";
-import { type Entry, GONE, placed, told, troubleOf, unread } from "@/lib/entries";
+import { type Entry, GONE, placed, told, troubleOf, unread, type Word } from "@/lib/entries";
 import { focusAgain, useTheme, useWindowWidth } from "@/lib/hooks";
 import { placesOf } from "@/lib/names";
 import { under } from "@/lib/room";
@@ -120,6 +120,8 @@ export function App() {
     listening.catch(fail);
     return () => void listening.then((stop) => stop(), () => {});
   }, [fail, tell]);
+  /** What Git needs in one of them, to know it without going there. */
+  const onSync = useCallback((root: string, sync: Word | null) => setOpened((all) => all.map((o) => (o.root === root && o.sync?.text !== sync?.text ? { ...o, sync } : o))), []);
   /** What waits in one of them may be in the personal folder, where nobody sees it change. */
   const count = useCallback((root: string) => {
     coreOf(root).news().then(tell, (e: unknown) => {
@@ -400,7 +402,7 @@ export function App() {
 
   const common = {
     home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", showSpecs: startup?.show_specs ?? false, showTests: startup?.show_tests ?? false, menu, theme, settings, appearance,
-    onLooked: count, onAppearance: setAppearance, onShowSpecs: setShowSpecs, onShowTests: setShowTests, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
+    onLooked: count, onSync, onAppearance: setAppearance, onShowSpecs: setShowSpecs, onShowTests: setShowTests, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
   };
   const opener = startup && { startup, open: opened.map((o) => o.root), onOpen: open, ...(core.picksFolders && { onChoose: () => { setChoosing(false); void choose(); } }) };
 

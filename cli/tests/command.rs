@@ -667,7 +667,11 @@ fn keeping_up_to_date_with_git_needs_a_person() {
     // On, an agent sees how it is, but it neither connects nor uploads.
     std::fs::create_dir_all(d.path().join("data/ai-orchestra")).unwrap();
     let root = project.canonicalize().unwrap();
-    std::fs::write(d.path().join("data/ai-orchestra/state.toml"), format!("synced = [\"{}\"]\n", root.display())).unwrap();
+    std::fs::write(
+        d.path().join("data/ai-orchestra/state.toml"),
+        format!("[sync.\"{}\"]\non = true\npull = \"button\"\npush = \"button\"\n", root.display()),
+    )
+    .unwrap();
     let (_, err, code) = run(&[]);
     assert!(code == 1 && err.contains("isn't in its own branch"), "{err}");
     git(&["config", "user.name", "Ana"]);

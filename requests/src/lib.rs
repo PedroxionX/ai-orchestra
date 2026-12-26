@@ -1,6 +1,7 @@
 //! What the UI can ask for, the same from the window and from the browser. It has no rules of its own.
 
 mod open;
+mod sync;
 
 use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
@@ -32,6 +33,7 @@ use ts_rs::TS;
 
 pub use open::{OnChange, ProjectChange};
 use open::{OpenProjects, Version};
+use sync::*;
 
 /// Errors reach the UI as text that can be shown as is.
 pub type Reply<T> = Result<T, String>;
@@ -367,6 +369,18 @@ requests! {
         save_log(change, seen),
         mark_in_log(change, seen, content, when),
         read_used(origin, file),
+        sync(),
+        sync_plan(),
+        sync_on(pull, push),
+        sync_off(),
+        sync_set(pull, push),
+        sync_check(),
+        sync_pull(),
+        sync_push(),
+        sync_seen(),
+        sync_text(list, path),
+        sync_clean(branches),
+        sync_allow(fingerprints),
 }
 
 fn view(app: &Context) -> Reply<CurrentView> {

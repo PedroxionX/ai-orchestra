@@ -4,11 +4,11 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 
 ## Producto
 - La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
-- Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
+- Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación. Escoger «Traer: automático» es la aprobación para lo que llegue de Git, y vale solo para `.ai-orchestra/` de ese proyecto, en esa computadora.
 - De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
 - No muestra archivos con secretos. Solo se conecta a internet para dos cosas:
   - Actualizarse, únicamente a GitHub y cuando una persona lo pide: con `ai-orchestra update` o con el botón «Actualizar AI Orchestra» de la ventana. Nunca busca por su cuenta, y desde el navegador no se puede.
-  - Mantener al día `.ai-orchestra/` con Git, solo en los proyectos donde una persona lo prendió. Sube únicamente esa carpeta, al repositorio que el proyecto ya tiene y con la sesión de Git de la computadora. Nunca fuerza, y apagado no ejecuta Git.
+  - Mantener al día `.ai-orchestra/` con Git, solo en los proyectos donde una persona lo prendió. Sube únicamente esa carpeta, al repositorio que el proyecto ya tiene y con la sesión de Git de la computadora. Nunca fuerza, y apagado no ejecuta Git. Se maneja desde la computadora donde está el proyecto, no desde otro dispositivo.
 - En el navegador responde solo a esta computadora, con llave y dentro de la carpeta indicada. Con `ai-orchestra web --devices` también a los dispositivos de la misma persona, por Tailscale: lo que ven viaja cifrado entre ellos, y cada uno se acepta antes en la terminal. Nunca se abre a internet.
 - Tipos de archivo, piezas y opciones son configuración, no código.
 - Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.

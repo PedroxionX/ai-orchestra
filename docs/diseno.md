@@ -827,7 +827,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 ### Al día con Git
 
-**Aprobado, y se construye por partes.** Está hecha la primera: el núcleo y la terminal. El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
+**Aprobado, y se construye por partes.** Están hechas las dos primeras: el núcleo y la terminal, y el renglón con su cajón. Falta decidir los choques en la pantalla y «Todo el proyecto». El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
 
 `.ai-orchestra/` se mantiene igual en tus computadoras y en todas las ramas, sin hacer `pull` y sin traer lo demás. Se maneja en un renglón fijo en la orilla de abajo; al tocarlo sube un cajón. Está apagado hasta que una persona lo prende, en cada proyecto y en cada computadora.
 
@@ -888,7 +888,10 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 **Cómo funciona**
 
 - **Con el Git instalado,** como `update` usa `curl`: así vale tu sesión y no se guarda ninguna llave. Todo está en `core/src/sync.rs`. Solo ahí se ejecuta Git, y apagada no se ejecuta.
-- **Peticiones** en `requests/`: el estado, prender, apagar, traer, subir y decidir un choque. La pantalla, en `ui/src/sync/`.
+- **Peticiones** en `requests/src/sync.rs`. Apagada, ninguna ejecuta Git, y a otro dispositivo no se le contestan: Git usa la sesión de la computadora donde está el proyecto. La pantalla, en `ui/src/sync/`.
+- **Lo automático** lo lleva la pantalla: revisa al abrir el proyecto, cada 5 minutos y cuando vuelve la red; sube un minuto después de lo último guardado. No trae mientras haya algo sin guardar en el proyecto, y no sube si hay un choque, si está en pausa o si no hay permiso. Que se pueda traer sin preguntar lo decide el núcleo según lo que escogió la persona, no la pantalla.
+- **Lo que llegó** queda señalado hasta tocar «Ya lo vi». Se guarda en `.git/ai-orchestra/`, que no se sube.
+- **Con Traer en «Nunca»,** si en línea hay algo que no tienes, Subir se detiene y lo dice. Con las dos en «Nunca» no se conecta ni al prender.
 - **Dónde se guarda:** si está prendida y los tres ajustes, en `state.toml`, en tu carpeta personal.
 - **Para agentes:** `ai-orchestra sync` dice en qué va. `sync on`, `off`, `pull`, `push` y `clean` preguntan antes a una persona; sin ella no se conectan ni escriben. Los choques se deciden en la ventana o en el navegador.
 
@@ -906,7 +909,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
 1. **El núcleo y la terminal** (hecha)**:** prender, apagar, traer y subir con `ai-orchestra sync`, con pruebas contra repositorios de verdad en carpetas temporales. Si hay un choque, se detiene y lo dice. Incluye mover la guía.
-2. **El renglón y el cajón:** todo lo del mockup menos los choques, en la ventana y en el navegador. Traer y subir en automático.
+2. **El renglón y el cajón** (hecha)**:** todo lo del mockup menos los choques, en la ventana y en el navegador. Traer y subir en automático.
 3. **Los choques,** parte por parte, y «Todo el proyecto».
 
 **Comprobado con Git 2.56 en repositorios de prueba:** traer no toca la rama ni lo que está a medias; `merge-tree` encuentra el choque sin cambiar archivos; lo decidido se sube sin forzar; `--ff-only` se niega si estorba algo a medias, pero sí deja entrar una `.ai-orchestra/` ajena, y por eso se revisa antes; y sin sesión, Git termina en lugar de esperar. **Sin comprobar:** GitHub de verdad, SSH, Windows y Mac, y la versión mínima de Git.

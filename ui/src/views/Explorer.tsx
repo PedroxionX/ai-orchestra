@@ -8,11 +8,12 @@ import { NOTHING_SEEN, type Outline } from "@/components/StructureTree";
 import { SearchDialog } from "@/components/SearchDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { type Menu, type Section, TopBar } from "@/components/TopBar";
-import { messageOf, useCore } from "@/lib/core";
+import { core as every, messageOf, useCore } from "@/lib/core";
 import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { useRoom } from "@/lib/room";
+import type { Word } from "@/lib/entries";
 import type { Place } from "@/lib/unsaved";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
@@ -20,6 +21,7 @@ import { useTray } from "@/proposals/Proposals";
 import { ProposalsSection, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
+import { SyncBar } from "@/sync/SyncBar";
 import { TestsSection, useTests } from "@/tests/TestsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
@@ -62,9 +64,11 @@ export interface Props {
   onCover: (covered: boolean) => void;
   /** Its proposals were read again: what waits in it may be other. */
   onLooked: (root: string) => void;
+  /** What Git needs of the person, to say it in the column too. */
+  onSync: (root: string, word: Word | null) => void;
 }
 
-export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked }: Props) {
+export function Explorer({ project, saved, home, recent, menu, theme, appearance, onAppearance, showSpecs, onShowSpecs, showTests, onShowTests, onOpen, onChoose, onNotice, onUpdate, settings, onSettings, version: appVersion, wanted, onCover, onLooked, onSync }: Props) {
   const core = useCore();
   const canvas = useRef<CanvasHandle>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -275,7 +279,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <>
+    <div className={`absolute inset-x-0 top-0 overflow-hidden ${every.syncs && !covered ? "bottom-9" : "bottom-0"}`}>
       {/* Kept as it is while in the notebook: coming back finds everything in its place. */}
       <div data-no-files={shownView === "index" ? "Abre una tarea y suéltalo en «Lee antes»." : item.type === "file" ? "Aquí no se agregan archivos. Se puede soltar uno en un .md mientras lo editas." : "Aquí no se agregan archivos al proyecto: solo se corrigen sus .md."} style={section === "project" ? undefined : { visibility: "hidden" }} inert={section !== "project"}>
       {shownView === "canvas" && (
@@ -376,6 +381,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} showSpecs={showSpecs} onShowSpecs={onShowSpecs} showTests={showTests} onShowTests={onShowTests} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
+    {every.syncs && <SyncBar project={project} hidden={covered} onNotice={onNotice} onWord={onSync} />}
+    </>
   );
 }
 

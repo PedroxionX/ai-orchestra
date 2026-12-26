@@ -2,7 +2,7 @@
 
 use super::{Answer, Args, Failure, ask, count, personal_folder, project_root};
 use app_core::personal::Personal;
-use app_core::sync::{self, Held, SyncAction, SyncChange, SyncStatus};
+use app_core::sync::{self, Held, SyncAction, SyncChange, SyncMode, SyncSettings, SyncStatus};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -70,7 +70,7 @@ impl Sync {
         println!("  It lives in a branch of its own, `{}`, apart from your code, in {}.", sync::BRANCH, plan.address);
         println!("  Whoever can see that repository will see it. If that branch is already online, the two are joined.");
         println!("  Changing branches doesn't change it anymore.");
-        println!("  Nothing connects by itself: only `sync pull` and `sync push` do.\n");
+        println!("  {}\n", alone(self.settings()));
         if !plan.files.is_empty() {
             println!("{} would be uploaded\n{}", count(plan.files.len(), "file"), short(&plan.files));
         }
@@ -80,11 +80,11 @@ impl Sync {
             Some(false) => return said("Nothing was done."),
             Some(true) => {}
         }
-        sync::turn_on(&self.root, self.allowed())?;
-        self.personal.set_synced(&self.root, true);
+        sync::turn_on(&self.root, self.allowed(), true)?;
+        self.personal.set_sync(&self.root, SyncSettings { on: true, ..self.settings() });
         self.personal.save()?;
         // From here on it is on, whatever happens with the network.
-        let uploaded = sync::push(&self.root, self.allowed());
+        let uploaded = sync::push(&self.root, self.allowed(), true);
         println!(
             "\n{}",
             uploaded.map_or_else(|e| format!("It's on, but it wasn't uploaded. {e}"), |_| "It's on, and it's uploaded.".into())
@@ -100,7 +100,7 @@ impl Sync {
             None => said("It's still on. To turn it off, a person runs `ai-orchestra sync off` in a terminal and accepts."),
             Some(false) => said("It's still on."),
             Some(true) => {
-                self.personal.set_synced(&self.root, false);
+                self.personal.set_sync(&self.root, SyncSettings { on: false, ..self.settings() });
                 self.personal.save()?;
                 said("It's off.")
             }
@@ -164,7 +164,7 @@ impl Sync {
             None => said("Nothing was uploaded. To do it, a person runs `ai-orchestra sync push` in a terminal and accepts."),
             Some(false) => said("Nothing was uploaded."),
             Some(true) => {
-                sync::push(&self.root, self.allowed())?;
+                sync::push(&self.root, self.allowed(), true)?;
                 said("Uploaded.")
             }
         }
@@ -198,6 +198,11 @@ impl Sync {
         }
     }
 
+    /// From here nothing starts by itself, unless the person chose it in the window.
+    fn settings(&self) -> SyncSettings {
+        self.personal.sync(&self.root).unwrap_or(SyncSettings { on: false, pull: SyncMode::Button, push: SyncMode::Button })
+    }
+
     fn allowed(&self) -> &[String] {
         &self.personal.state.not_secrets
     }
@@ -207,6 +212,16 @@ impl Sync {
             return Ok(());
         }
         Err(Failure::Other("It's off in this project. To turn it on, a person runs `ai-orchestra sync on`.".into()))
+    }
+}
+
+/// What happens without asking, only while the window is open.
+fn alone(s: SyncSettings) -> &'static str {
+    match (s.pull == SyncMode::Auto, s.push == SyncMode::Auto) {
+        (false, false) => "Nothing comes in nor goes out by itself: only when you ask for it.",
+        (true, false) => "While AI Orchestra is open, it pulls by itself, as you chose there.",
+        (false, true) => "While AI Orchestra is open, it pushes by itself, as you chose there.",
+        (true, true) => "While AI Orchestra is open, it pulls and pushes by itself, as you chose there.",
     }
 }
 

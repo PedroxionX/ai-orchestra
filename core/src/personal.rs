@@ -6,6 +6,7 @@ use crate::index::Zone;
 use crate::model::Error;
 use crate::notebook::{Notebooks, OfferedPiece};
 use crate::places;
+use crate::sync::SyncSettings;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -37,7 +38,7 @@ pub struct PersonalState {
     /// Projects whose notebook the user allowed to be written.
     pub notebooks: Vec<String>,
     /// Projects whose `.ai-orchestra/` the user keeps up to date with Git.
-    pub synced: Vec<String>,
+    pub sync: BTreeMap<String, SyncSettings>,
     /// Fingerprints of lines that looked like a secret and the user said they aren't.
     pub not_secrets: Vec<String>,
     /// Fingerprints of the index's tasks that came from an agent.
@@ -225,14 +226,16 @@ impl Personal {
 
     /// Does the user keep its `.ai-orchestra/` up to date with Git? Asking this doesn't use Git.
     pub fn synced(&self, root: &Path) -> bool {
-        self.state.synced.iter().any(|n| Path::new(n) == root)
+        self.sync(root).is_some_and(|s| s.on)
     }
 
-    pub fn set_synced(&mut self, root: &Path, on: bool) {
-        self.state.synced.retain(|n| Path::new(n) != root);
-        if on {
-            self.state.synced.push(root.display().to_string());
-        }
+    /// `None` until it is turned on for the first time.
+    pub fn sync(&self, root: &Path) -> Option<SyncSettings> {
+        self.state.sync.get(&*root.to_string_lossy()).copied()
+    }
+
+    pub fn set_sync(&mut self, root: &Path, settings: SyncSettings) {
+        self.state.sync.insert(root.display().to_string(), settings);
     }
 
     /// Remembers which tasks an agent proposed, the most recent ones.

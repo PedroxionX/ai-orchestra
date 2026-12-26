@@ -1,5 +1,5 @@
 // The projects that are open, when there is more than one. The same one is never here twice.
-import { CircleDashed, Inbox, Lock, PanelLeftClose, PanelLeftOpen, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
+import { ArrowDown, CircleDashed, GitBranch, GitMerge, Inbox, Lock, PanelLeftClose, PanelLeftOpen, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -100,7 +100,7 @@ export function Column(props: Props) {
                             ) : (
                               <><b>{one.trouble !== null || !one.project ? <Sign kind={one.trouble !== null ? "gone" : "reading"} /> : initials.get(root)}</b>
                                 {lost && <i className="lost" />}
-                                {words.map((w) => w.count !== undefined && <span key={w.kind} className="mark" data-kind={w.kind}>{w.kind === "proposals" ? w.count : <Sign kind={w.kind} />}</span>)}</>
+                                {words.map((w) => (w.count !== undefined || w.kind.startsWith("sync")) && <span key={w.kind} className="mark" data-kind={w.kind}>{w.kind === "proposals" ? w.count : <Sign kind={w.kind} />}</span>)}</>
                             )}
                           </button>
                         </Tooltip.Trigger>
@@ -134,7 +134,7 @@ export function Column(props: Props) {
   );
 }
 
-const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, issues: TriangleAlert, errors: TriangleAlert };
+const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, issues: TriangleAlert, errors: TriangleAlert, sync: ArrowDown, syncWarning: GitBranch, syncError: GitMerge };
 
 function Sign({ kind }: { kind: Word["kind"] }) {
   const Icon = SIGNS[kind];
