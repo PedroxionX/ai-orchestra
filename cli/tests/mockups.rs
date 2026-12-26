@@ -40,7 +40,18 @@ fn alone_it_says_how() {
     let c = Case::new();
     let (out, _, code) = c.run("p", &["mockup"]);
     assert_eq!(code, 0);
-    for part in ["index.html", "no internet", "--title", "--about", "--option", "--with", "--run", "--author", "run the same again"] {
+    for part in [
+        ".ai-orchestra/mockups/",
+        "index.html",
+        "no internet",
+        "--title",
+        "--about",
+        "--option",
+        "--with",
+        "--run",
+        "--author",
+        "run the same again",
+    ] {
         assert!(out.contains(part), "{part}");
     }
     assert!(!c.0.path().join("data").exists(), "explaining writes nothing");
@@ -90,4 +101,19 @@ fn what_cannot_be_shown_needs_another_way() {
     assert_eq!(c.run(".", &["mockup", "p/nothing", "--title", "x"]).2, 1);
     assert_eq!((c.run("p", &["map", "--title", "x"]).2, c.run("p", &["mockup", "a", "b"]).2, c.run("p", &["mockups", "x"]).2), (2, 2, 2));
     assert!(Path::new(&c.0.path().join("p/scene.xyz")).exists());
+}
+
+#[test]
+fn where_it_asks_to_put_it_works() {
+    let c = Case::new();
+    let folder = c.0.path().join("p/.ai-orchestra/mockups/home");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<!doctype html><title>Home</title>").unwrap();
+    // From the project's root and from next to it, it is the same one, and of the project.
+    for (from, path) in [("p", ".ai-orchestra/mockups/home"), ("p/.ai-orchestra/mockups", "home")] {
+        let (out, err, code) = c.run(from, &["mockup", path]);
+        assert!(code == 0 && out.contains("in `.ai-orchestra/mockups/home/index.html`"), "{out}{err}");
+    }
+    let data = c.json(&["mockups", "--json"]);
+    assert_eq!((data["mockups"].as_array().unwrap().len(), data["mockups"][0]["can_be_shown"].as_bool()), (1, Some(true)));
 }

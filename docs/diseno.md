@@ -431,10 +431,10 @@ se_ve_en = "vitrina"
 
 Al armar el prompt, esa pieza termina con la indicación de cómo entregar. El texto sale de `config/vitrina.toml` y se ve en el resultado, como todo lo que se copia. Cualquier pieza puede llevar la marca: el código no busca ningún nombre.
 
-**Cómo entrega un agente.** Trabaja en una carpeta del proyecto y, al terminar, avisa con una orden:
+**Cómo entrega un agente.** Trabaja en su propia carpeta, dentro de `.ai-orchestra/mockups/`, y, al terminar, avisa con una orden. Si el proyecto no tiene `.ai-orchestra/`, usa otra carpeta suya. Es lo que se le pide; una entregada desde otro lugar también se ve.
 
 ```bash
-ai-orchestra mockup mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente" \
+ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente" \
   --option "A. Lista" --option "B. Tablero" --author "Claude Code"
 ```
 
@@ -449,8 +449,8 @@ No se copia nada: queda un archivo pequeño que dice dónde está el mockup, `vi
 
 ```toml
 formato = 1
-archivo = "mockups/inicio/index.html"
-carpeta = "mockups/inicio"
+archivo = ".ai-orchestra/mockups/inicio/index.html"
+carpeta = ".ai-orchestra/mockups/inicio"
 titulo = "Pantalla de inicio"
 trata = "Tres formas de acomodar lo pendiente"
 opciones = ["A. Lista", "B. Tablero"]

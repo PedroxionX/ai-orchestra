@@ -39,7 +39,7 @@ Nothing is changed unless a person accepts it.
                                     Leaves a change in the tray without touching the original; a person decides
   ai-orchestra proposals            What is in the tray, who proposed it and why
   ai-orchestra mockup path --title \"…\"
-                                    Shows a person what you designed, in Propuestas. Alone, it says how to prepare it
+                                    Shows a person what you designed, in Mockups. Alone, it says how to prepare it
   ai-orchestra mockups              The mockups there are, where they are and which ones a person hasn't reviewed
   ai-orchestra map [folder]         What a folder holds and which instructions an agent gets there
   ai-orchestra structure file       What a code file declares, with its line and who can use it
@@ -91,11 +91,12 @@ Exits with 0 if everything is right, 1 if there is something to fix and 2 if the
 const HOW_TO_MOCKUP: &str = "\
 Shows a person what you designed. They see it in AI Orchestra, in its Mockups section, just as you made it.
 
-  ai-orchestra mockup drafts/home --title \"Home screen\" --about \"Three ways to arrange what is pending\"
+  ai-orchestra mockup .ai-orchestra/mockups/home --title \"Home screen\" --about \"Three ways to arrange what is pending\"
 
 Prepare it
-  1. Put it in a folder of the project, with an index.html that opens it. Anything a browser can draw works:
-     a page, a canvas, 3D, or an app exported to the web.
+  1. Put it in its own folder inside .ai-orchestra/mockups/, with an index.html that opens it. If the project has no
+     .ai-orchestra/, use another folder of the project. Anything a browser can draw works: a page, a canvas, 3D, or an
+     app exported to the web.
   2. Give it the style of the app you are designing, not one of its own.
   3. Everything it uses goes in that folder, with addresses that start there, such as ./style.css. It has no internet:
      nothing from Google Fonts or a CDN.

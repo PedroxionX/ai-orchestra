@@ -89,10 +89,10 @@ The index is proposed the same way, with an `INDICE.md` file, and so is the proj
 
 ## Deliver a mockup
 
-A person sees your mockups in AI Orchestra, in its Mockups section, just as you made them. Put them in a folder of the project with an `index.html` that opens them, and deliver it:
+A person sees your mockups in AI Orchestra, in its Mockups section, just as you made them. Put them in their own folder, inside `.ai-orchestra/mockups/`, with an `index.html` that opens them, and deliver it:
 
 ```bash
-ai-orchestra mockup mockups/home --title "Home screen" --about "Three ways to arrange what is pending"
+ai-orchestra mockup .ai-orchestra/mockups/home --title "Home screen" --about "Three ways to arrange what is pending"
 ```
 
 The folder has everything they use, because there is no internet there. If something is going to be missing, the command says what and how to fix it. `ai-orchestra mockup`, with nothing else, explains the rest, also what to do if it isn't a page. `ai-orchestra mockups` says which ones are still to be reviewed.
