@@ -5,7 +5,7 @@ members = ["core", "requests", "desktop", "server", "cli"]
 [workspace.package]
 edition = "2024"
 # The only place where the version is written: the installer and the window take it from here.
-version = "0.6.0"
+version = "0.7.0"
 license = "Apache-2.0"
 repository = "https://github.com/PedroxionX/ai-orchestra"
 publish = false

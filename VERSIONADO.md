@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.6.0**, del 2026-12-25.
+**Versión actual: 0.7.0**, del 2026-12-25.
 
 ## Cómo se numera
 
@@ -20,6 +20,15 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.7.0 (2026-12-25)
+
+- **Pruebas:** una sección nueva en los proyectos con código. **Corridas** dice qué falla, desde cuándo y qué cambió justo antes; **Código**, qué archivos no tienen ninguna prueba. Cada falla trae el texto para que tu agente la corrija. Se apaga en Ajustes.
+- **TDD:** en la misma sección, cada cambio se sigue en tres pasos: la prueba falla, que pase, ordenar. Avanza solo cuando tu agente guarda otra corrida.
+- **La aplicación no corre las pruebas:** lee el reporte. En la terminal, `ai-orchestra tests` dice cómo guardarlo y cómo salieron, y `ai-orchestra tdd`, qué sigue en cada cambio.
+- **Dos piezas nuevas:** `tdd`, para trabajar con pruebas primero, y `sdd`, con la spec por delante.
+- **Los diagramas de arquitectura grandes** abren más rápido.
+- Probado solo en Linux. En Windows todavía no da la orden para guardar el reporte de pytest, Vitest y Node; ahí sirve `ai-orchestra tests --save reporte.xml`. En teléfono no sale la sección.
 
 ### 0.6.0 (2026-12-25)
 
