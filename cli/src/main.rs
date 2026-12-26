@@ -10,8 +10,8 @@ use app_core::language::{self, Language};
 use app_core::model::{Error, Severity, Visibility};
 use app_core::notebook::showcase::{self, Mockup, MockupProblem, MockupState, NewMockup};
 use app_core::notebook::{
-    Broken, Diagnostic, Kind, NewProposal, Notebooks, OfferedPiece, OptionKind, OptionSpec, Origin, Piece, Prompt, Proposal, Stored, Tray,
-    check_piece, is_piece, list_of,
+    Broken, Diagnostic, Kind, NewProposal, Notebooks, OfferedPiece, OptionKind, OptionSpec, Origin, Piece, Prompt, PromptState, Proposal,
+    Stored, Tray, check_piece, is_piece, list_of,
 };
 use app_core::personal::{Personal, data_folder};
 use app_core::places::{self, Move};
@@ -37,6 +37,7 @@ Nothing is changed unless a person accepts it.
   ai-orchestra build file.md        The final text of a prompt, with each part in its tag
   ai-orchestra propose file.md --reason \"…\"
                                     Leaves a change in the tray without touching the original; a person decides
+  ai-orchestra archive name         Puts away a prompt that was already used. A person can bring it back in the Notebook
   ai-orchestra proposals            What is in the tray, who proposed it and why
   ai-orchestra mockup path --title \"…\"
                                     Shows a person what you designed, in Mockups. Alone, it says how to prepare it
@@ -67,6 +68,7 @@ Nothing is changed unless a person accepts it.
 
   --plain                           For build, specs, tests and tdd: without tags
   --author \"name\"                 For propose and mockup: who does it
+  --personal                        For archive: the prompt is in the personal notebook, not in the project's
   --reason \"…\"                    For propose: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --about, --option, --with, --run  For mockup: run it alone to see what they are for
@@ -173,6 +175,7 @@ struct Args {
     ask: Option<String>,
     agent: Option<String>,
     save: bool,
+    personal: bool,
     change: Option<u32>,
     devices: bool,
     title: Option<String>,
@@ -259,6 +262,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                     step.ok_or("--step needs one of these: constitution, specify, clarify, plan, tasks, analyze, implement, converge.")?,
                 );
             }
+            "--personal" => args.personal = true,
             "--save" => args.save = true,
             "--devices" => args.devices = true,
             "--port" => args.port = Some(list.next().and_then(|n| n.parse().ok()).ok_or("--port needs a number, such as 4180.")?),
@@ -312,6 +316,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if designing && order.first() != Some(&"mockup") {
         return Err(Failure::Usage("`--title`, `--about`, `--option`, `--with` and `--run` only work with `mockup`.".into()));
     }
+    if args.personal && order.first() != Some(&"archive") {
+        return Err(Failure::Usage("`--personal` only works with `archive`.".into()));
+    }
     if args.language.is_some() && order.first() != Some(&"init") {
         return Err(Failure::Usage("`--lang` only works with `init`.".into()));
     }
@@ -341,6 +348,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["validate", file] => validate(args, file),
         ["build", file] => assemble(args, file),
         ["propose", file] => propose(args, file),
+        ["archive", name] => archive(args, name),
+        ["archive"] => Err(Failure::Usage("Say which prompt: `ai-orchestra archive name`.".into())),
         ["proposals"] => list_proposals(args),
         ["mockup"] => Ok(Answer { text: HOW_TO_MOCKUP.into(), data: json!({ "help": HOW_TO_MOCKUP }), ok: true }),
         ["mockup", path] => deliver_mockup(args, path),
@@ -384,7 +393,7 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
-        ["pieces" | "validate" | "build" | "propose" | "mockup" | "map" | "structure" | "specs" | "tdd" | "web", ..] => {
+        ["pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "web", ..] => {
             Err(Failure::Usage(format!("`{}` takes a single argument.", order[0])))
         }
         [other, ..] => Err(Failure::Usage(unknown("command", other))),
@@ -814,6 +823,33 @@ fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
             Ok(Answer { text: String::new(), ..rejected(&errors) })
         }
     }
+}
+
+/// A person already allowed this in the window, where the text that asks for it was copied.
+fn archive(args: &Args, asked: &str) -> Result<Answer, Failure> {
+    let personal = Personal::open(personal_folder()?);
+    let root = if args.personal { None } else { notebook_root(args)? };
+    let notebooks = match &root {
+        Some(r) => personal.notebooks(r),
+        None => Notebooks::open(personal_folder()?, None),
+    };
+    let origin = if root.is_some() { Origin::Project } else { Origin::Personal };
+    let name = asked.rsplit('/').next().unwrap_or(asked).trim_end_matches(".md");
+    let state = notebooks.archive(origin, name).map_err(|e| match e {
+        Error::Unavailable(_) => {
+            let whose = if root.is_some() { "this project's" } else { "the personal" };
+            let hint = if root.is_some() { " For a personal one, add `--personal`." } else { "" };
+            Failure::Other(format!("There is no prompt `{name}` in {whose} notebook.{hint}"))
+        }
+        other => other.into(),
+    })?;
+    let kept = state == PromptState::Kept;
+    let text = if kept {
+        format!("`{name}` stays where it is: a person keeps it to use it again.\n")
+    } else {
+        format!("Archived: `{name}`. Its file didn't move. A person can bring it back in the Notebook.\n")
+    };
+    Ok(Answer { text, data: json!({ "name": name, "archived": !kept }), ok: true })
 }
 
 /// Both trays, from the project where the user is, if there is one.

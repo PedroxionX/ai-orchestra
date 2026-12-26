@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, FileText, History, Network, NotebookPen, Plus, Puzzle } from "lucide-react";
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Copy, FileText, History, Network, NotebookPen, Pin, Plus, Puzzle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Link, Wires } from "@/components/Wires";
@@ -9,6 +9,7 @@ import { plural } from "@/lib/look";
 import { useShown } from "@/lib/room";
 import { useUnsaved } from "@/lib/unsaved";
 import { when } from "@/lib/when";
+import { plain } from "@/lib/words";
 import type { Target } from "@/markdown/editor";
 import { FormatBar } from "@/markdown/FormatBar";
 import { Head, Row, Screen, Seg } from "@/phone/parts";
@@ -22,6 +23,8 @@ import type { Origin } from "@/types/Origin";
 import type { PieceView } from "@/types/PieceView";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
+import type { PromptState } from "@/types/PromptState";
+import type { PromptView } from "@/types/PromptView";
 import type { UsedPrompt } from "@/types/UsedPrompt";
 import { BigPiece } from "./BigPiece";
 import { insertion, ownAt, repeats } from "./blocks";
@@ -137,7 +140,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
   // The first time, open whatever there is.
   useEffect(() => {
     load().then((s) => {
-      const first = latest.current.wanted ?? s.view.prompts.find((p) => !p.errors.length) ?? s.view.prompts[0];
+      const first = latest.current.wanted ?? s.view.prompts.find((p) => p.state !== "archived" && !p.errors.length) ?? s.view.prompts.find((p) => p.state !== "archived") ?? s.view.prompts[0];
       if (first && !latest.current.draft) void open(first.origin, first.name, s.approved);
     }, fail);
   }, [load, open, fail]);
@@ -226,7 +229,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      core.preview(command, shown).then((p) => {
+      core.preview(command, shown, draft && { origin: draft.origin, name: draft.name }).then((p) => {
         if (!current) return;
         setPreview(p);
         editor.current?.learn(p.blocks);
@@ -364,8 +367,12 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     await allowed(from.origin, async () => {
       setMarking({ ...marking, busy: true });
       try {
+        await from.flush();
         const done = await write(text);
-        await load();
+        const s = await load();
+        // Its file says now that it is archived.
+        await from.reload();
+        if (s.view.prompts.some((p) => same(p, from) && p.state === "archived")) done.says += ". Lo archivé";
         setMarking(null);
         setMarked({ from, body: from.body, at: Date.now(), ...done });
       } catch (e) {
@@ -384,6 +391,13 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     const file = marking && (await core.markUsed(marking.from.origin, marking.from.name, text, stamp()));
     return { says: `Guardé el texto exacto en usados/${file}`, row: null };
   });
+  const setPromptState = async (d: Draft, to: PromptState) => {
+    await allowed(d.origin, async () => {
+      if (!(await d.flush())) return onNotice("El prompt tiene cambios sin guardar. Resuélvelo antes.");
+      await core.setPromptState(d.origin, d.name, to);
+      await Promise.all([load(), d.reload()]);
+    }).catch(fail);
+  };
   const seeRow = (raw: string) => {
     setRow(raw);
     setLayout("logbook");
@@ -435,6 +449,8 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     if (phone) editor.current?.select(null);
   };
   const status = draft && <Status draft={draft} onApprove={() => setAsking({ what: "approve" })} onLoad={() => void draft.reload(true).then(() => show(draft), fail)} />;
+  const about = draft && state?.view.prompts.find((p) => same(p, draft));
+  const keeping = draft && about && <Keeping state={about.state} brief={!phone} onChange={(to) => void setPromptState(draft, to)} />;
   const title = draft && <input className="selectable" aria-label="Título" value={draft.title} onChange={(e) => { draft.edit({ title: e.target.value }); redraw(); }} />;
   const first = command && <p className="prompt-command" data-purpose={COMMAND} title="Va primero y sin etiqueta, para que tu agente lo reconozca"><Purpose of={COMMAND} /><code className="selectable">{command}</code></p>;
   const pieces = (
@@ -493,7 +509,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
     return (
       <>
         <Screen label="Prompt" hidden={!active || !wanted}>
-          <Head title={title ?? ""} sub={status} />
+          <Head title={title ?? ""} sub={<>{status}{keeping}</>} />
           <Seg label="Qué ver" at={tab} names={{ write: "Escribir", result: "Resultado" }} onPick={setTab} />
           <div className="phone-main">
             <div className="phone-body prompt-page" data-covered={panel.mode !== "list" || undefined} style={tab === "write" ? undefined : { visibility: "hidden" }} inert={tab !== "write"}>
@@ -543,6 +559,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
               <div className="flex flex-wrap items-center gap-x-2">
                 <small>{draft.origin === "project" ? "Prompt del proyecto" : "Prompt personal"}, {status}</small>
                 {uses[0] && <button type="button" className="doc-link text-[12.5px]" title="Ver en la bitácora" onClick={() => seeRow(uses[0]?.raw ?? "")}>Usado {plural(uses.length, "vez", "veces")}</button>}
+                {keeping}
                 <Popover open={choosing} onOpenChange={setChoosing}>
                   <PopoverTrigger className="btn plain h-7! px-2! text-[12.5px]">Otros prompts<ChevronDown className="size-3.5" /></PopoverTrigger>
                   <PopoverContent align="start" className="max-h-[60vh] w-[340px] overflow-y-auto p-2">
@@ -596,14 +613,49 @@ function Status({ draft, onApprove, onLoad }: { draft: Draft; onApprove: () => v
   }
 }
 
+/** What happens with a prompt once it is used. `brief` leaves only the icons, where a pointer says what they are. */
+function Keeping({ state, brief, onChange }: { state: PromptState; brief: boolean; onChange: (to: PromptState) => void }) {
+  const button = "btn plain h-7! px-2! text-[12.5px]";
+  if (state === "archived") return <><span className="tag"><Archive />Archivado</span><button type="button" className={button} onClick={() => onChange("active")}><ArchiveRestore className="size-3.5" />Recuperar</button></>;
+  const kept = state === "kept";
+  const pin = kept ? "Dejar de conservar" : "Conservar";
+  return (
+    <span className="flex">
+      <button type="button" className={button} aria-label={pin} title={kept ? "Lo conservas: no se archiva al usarlo. Toca para que sí" : "Conservar: para uno que usas varias veces, no se archiva al usarlo"} onClick={() => onChange(kept ? "active" : "kept")}><Pin className="size-3.5" fill={kept ? "currentColor" : "none"} />{!brief && pin}</button>
+      <button type="button" className={button} aria-label="Archivar" title="Archivar: sale de la lista, sin borrarse" onClick={() => onChange("archived")}><Archive className="size-3.5" />{!brief && "Archivar"}</button>
+    </span>
+  );
+}
+
 const GROUPS: [string, string, Origin][] = [["Del proyecto", "Prompts del proyecto", "project"], ["Personales", "Prompts personales", "personal"]];
+
+/** The ones that were already used: out of the way until they are asked for. */
+function Archived({ list, children }: { list: PromptView[]; children: (p: PromptView) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState("");
+  const all = list.filter((p) => p.state === "archived");
+  if (!all.length) return null;
+  const found = all.filter((p) => plain(`${p.title} ${p.name}`).includes(plain(asked.trim())));
+  return (
+    <section className="mt-1.5">
+      <button type="button" className="tree-row text-soft" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronDown /> : <ChevronRight />}<span className="flex-1">Archivados</span><small>{all.length}</small></button>
+      {open && (
+        <>
+          {all.length > 6 && <input type="search" className="field selectable my-1.5" aria-label="Buscar en los archivados" placeholder="Buscar en los archivados" value={asked} onChange={(e) => setAsked(e.target.value)} />}
+          {found.map(children)}
+          {!found.length && <p className="px-2 py-1.5 text-[13px] text-soft">Ninguno dice eso.</p>}
+        </>
+      )}
+    </section>
+  );
+}
 
 /** The same list, as the first screen of the notebook on a phone. */
 function PromptRows({ state, onOpen, onNew }: { state: NotebookState | null; onOpen: (origin: Origin, name: string) => void; onNew: () => void }) {
   return (
     <>
       {GROUPS.map(([, label, origin]) => {
-        const list = state?.view.prompts.filter((p) => p.origin === origin) ?? [];
+        const list = state?.view.prompts.filter((p) => p.origin === origin && p.state !== "archived") ?? [];
         return list.length > 0 && (
           <section key={origin}>
             <h2 className="phone-label">{label}</h2>
@@ -612,6 +664,9 @@ function PromptRows({ state, onOpen, onNew }: { state: NotebookState | null; onO
         );
       })}
       <button type="button" className="btn my-3 w-full" disabled={!state} onClick={onNew}><Plus className="size-5" />Nuevo prompt</button>
+      <Archived list={state?.view.prompts ?? []}>
+        {(p) => <Row key={`${p.origin}/${p.name}`} icon={Archive} name={p.title} about={p.origin === "project" ? "Del proyecto" : "Personal"} onClick={() => onOpen(p.origin, p.name)} />}
+      </Archived>
     </>
   );
 }
@@ -622,17 +677,20 @@ function Prompts({ state, draft, onOpen, onNew, onUsed }: { state: NotebookState
     <>
       <button type="button" className="tree-row font-[550] text-brand" onClick={onNew}><Plus className="text-brand!" />Nuevo prompt</button>
       {GROUPS.map(([label, , origin]) => {
-        const list = state?.view.prompts.filter((p) => p.origin === origin) ?? [];
+        const list = state?.view.prompts.filter((p) => p.origin === origin && p.state !== "archived") ?? [];
         return list.length > 0 && (
           <div key={origin} className="mt-1.5">
             <h3 className="heading px-2 py-1 text-[12.5px] text-soft">{label}</h3>
             {list.map((p) => {
-              const current = p.origin === draft.origin && p.name === draft.name;
+              const current = same(p, draft);
               return <button type="button" key={p.name} className="tree-row" aria-current={current} title={p.name} onClick={() => onOpen(p.origin, p.name)}>{current ? <Check /> : <FileText />}<span className="ellipsis">{p.title}</span></button>;
             })}
           </div>
         );
       })}
+      <Archived list={state?.view.prompts ?? []}>
+        {(p) => <button type="button" key={`${p.origin}/${p.name}`} className="tree-row" aria-current={same(p, draft)} title={p.name} onClick={() => onOpen(p.origin, p.name)}>{same(p, draft) ? <Check /> : <Archive />}<span className="ellipsis">{p.title}</span></button>}
+      </Archived>
       {used.length > 0 && (
         <div className="mt-1.5">
           <h3 className="heading px-2 py-1 text-[12.5px] text-soft">Usados</h3>

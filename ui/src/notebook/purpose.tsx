@@ -1,5 +1,5 @@
 // What each piece is. The known ones have their icon and color; anyone can make up others.
-import { CircleCheckBig, FileInput, FileSymlink, ListChecks, type LucideIcon, Map as MapIcon, MessageSquareText, Package, Puzzle, Shield, Tag, Target, Terminal, UserRound, Wrench } from "lucide-react";
+import { Archive, CircleCheckBig, FileInput, FileSymlink, ListChecks, type LucideIcon, Map as MapIcon, MessageSquareText, Package, Puzzle, Shield, Tag, Target, Terminal, UserRound, Wrench } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { purposeFrom } from "./blocks";
 
@@ -13,7 +13,9 @@ export const COMMAND = "comando";
 /** Files that someone put in the prompt: their content, or where they are in the project. */
 export const OUTSIDE_FILE = "archivo-externo";
 export const PROJECT_FILE = "archivo-del-proyecto";
-const OTHERS: Record<string, LucideIcon> = { [TASK]: MessageSquareText, [COMMAND]: Terminal, [OUTSIDE_FILE]: FileInput, [PROJECT_FILE]: FileSymlink };
+/** What the application adds at the end, so the agent archives the prompt. */
+export const CLOSING = "al-terminar";
+const OTHERS: Record<string, LucideIcon> = { [CLOSING]: Archive, [TASK]: MessageSquareText, [COMMAND]: Terminal, [OUTSIDE_FILE]: FileInput, [PROJECT_FILE]: FileSymlink };
 export const PURPOSE_ICONS: LucideIcon[] = [...Object.values(KNOWN), ...Object.values(OTHERS), Puzzle, Tag];
 export const purposeIcon = (p: string | null): LucideIcon => (p === null ? Puzzle : (OTHERS[p] ?? KNOWN[p] ?? Tag));
 export const purposeName = (p: string) => p.charAt(0).toUpperCase() + p.slice(1).replaceAll("-", " ");

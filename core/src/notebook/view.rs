@@ -1,6 +1,6 @@
 //! Everything the notebook's screen shows, in one go.
 
-use super::{Diagnostic, Notebooks, OptionSpec, Origin, Usage, UsedPrompt};
+use super::{Diagnostic, Notebooks, OptionSpec, Origin, PromptState, Usage, UsedPrompt};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -35,6 +35,7 @@ pub struct PromptView {
     pub name: String,
     pub origin: Origin,
     pub title: String,
+    pub state: PromptState,
     /// How many pieces it has, and how many words an agent would receive.
     pub pieces: usize,
     pub words: usize,
@@ -57,6 +58,7 @@ impl From<&Notebooks> for NotebookView {
             let doc = n.prompt(s.origin, &s.name).ok();
             let result = doc.as_ref().map(|d| super::preview(d.command.as_deref(), &d.body, &library));
             PromptView {
+                state: doc.as_ref().map(|d| d.state).unwrap_or_default(),
                 title: doc.map_or_else(|| s.name.clone(), |d| d.title),
                 name: s.name,
                 origin: s.origin,

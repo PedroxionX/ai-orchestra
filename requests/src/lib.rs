@@ -7,12 +7,12 @@ use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
 use app_core::documents::{self, DocumentReview};
 use app_core::index::{self, IndexView, Zone, ZoneReview};
-use app_core::logbook::{self, LogChange, LogPlan, LogbookView};
+use app_core::logbook::{self, LogChange, LogPlan, LogbookView, PromptRef};
 use app_core::model::Error;
 use app_core::notebook::showcase::{self, Mockup, MockupState, Place, Rules};
 use app_core::notebook::{
-    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, Proposal,
-    SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
+    BlockView, Diagnostic, Document, Kind, NotebookView, Notebooks, OfferedPiece, Origin, Piece, Preview, PromptDocument, PromptState,
+    Proposal, SaveResult, Tray, Values, check_piece, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::{Appearance, CanvasLayout, Device, Personal, RecentProject, SectionChoice, home};
 use app_core::places::{self, Move};
@@ -351,7 +351,8 @@ requests! {
         read_prompt(origin, name),
         create_prompt(origin, title, command, body),
         save_prompt(origin, name, title, body, expected),
-        preview_prompt(command, body),
+        set_prompt_state(origin, name, state),
+        preview_prompt(command, body, prompt),
         new_block(piece),
         edit_block(raw, values),
         read_piece(origin, name),
@@ -706,8 +707,18 @@ fn save_prompt(app: &Context, origin: Origin, name: String, title: String, body:
     app.notebooks()?.save_prompt(origin, &name, &title, &body, &expected).map_err(text)
 }
 
-fn preview_prompt(app: &Context, command: Option<String>, body: String) -> Reply<Preview> {
-    Ok(preview(command.as_deref(), &body, &app.notebooks()?.library()))
+fn set_prompt_state(app: &Context, origin: Origin, name: String, state: PromptState) -> Reply<()> {
+    app.notebooks()?.set_prompt_state(origin, &name, state).map_err(text)
+}
+
+/// `prompt` is where it is kept: with it, the text also asks the agent to archive it.
+fn preview_prompt(app: &Context, command: Option<String>, body: String, prompt: Option<PromptRef>) -> Reply<Preview> {
+    let notebooks = app.notebooks()?;
+    let shown = preview(command.as_deref(), &body, &notebooks.library());
+    Ok(match prompt.and_then(|p| notebooks.closing(p.origin, &p.name)) {
+        Some(closing) => shown.with_closing(&closing),
+        None => shown,
+    })
 }
 
 fn new_block(app: &Context, piece: String) -> Reply<Option<BlockView>> {
@@ -745,7 +756,11 @@ fn set_purpose(_: &Context, content: String, purpose: String) -> Reply<Option<St
 }
 
 fn mark_used(app: &Context, origin: Origin, name: String, content: String, when: String) -> Reply<String> {
-    app.notebooks()?.mark_used(origin, &name, &content, &when).map_err(text)
+    let notebooks = app.notebooks()?;
+    let file = notebooks.mark_used(origin, &name, &content, &when).map_err(text)?;
+    // Its text is already kept: if this fails, the list still shows it as active.
+    let _ = notebooks.archive(origin, &name);
+    Ok(file)
 }
 
 fn logbook(app: &Context) -> Reply<LogbookView> {
@@ -763,7 +778,13 @@ fn save_log(app: &Context, change: LogChange, seen: LogPlan) -> Reply<()> {
 
 /// Keeps the exact text of the prompt too.
 fn mark_in_log(app: &Context, change: LogChange, seen: LogPlan, content: String, when: String) -> Reply<()> {
-    logbook::mark(app.project()?, &app.notebooks()?, &change, &seen, &content, &when).map_err(text)
+    let notebooks = app.notebooks()?;
+    logbook::mark(app.project()?, &notebooks, &change, &seen, &content, &when).map_err(text)?;
+    if let LogChange::Add { prompt, .. } | LogChange::Link { prompt, .. } = &change {
+        // The row is already written: if this fails, the list still shows it as active.
+        let _ = notebooks.archive(prompt.origin, &prompt.name);
+    }
+    Ok(())
 }
 
 fn read_used(app: &Context, origin: Origin, file: String) -> Reply<String> {

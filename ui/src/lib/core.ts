@@ -36,6 +36,8 @@ import type { PreparedStep } from "@/types/PreparedStep";
 import type { Preview } from "@/types/Preview";
 import type { ProjectChange } from "@/types/ProjectChange";
 import type { PromptDocument } from "@/types/PromptDocument";
+import type { PromptRef } from "@/types/PromptRef";
+import type { PromptState } from "@/types/PromptState";
 import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
 import type { SpecGuide } from "@/types/SpecGuide";
@@ -175,7 +177,9 @@ const requestsOf = (root: string) => {
     readPrompt: (origin: Origin, name: string) => ask<PromptDocument>("read_prompt", { origin, name }),
     createPrompt: (origin: Origin, title: string, command: string | null, body: string) => ask<string>("create_prompt", { origin, title, command, body }),
     savePrompt: (origin: Origin, name: string, title: string, body: string, expected: string) => ask<SaveResult>("save_prompt", { origin, name, title, body, expected }),
-    preview: (command: string | null, body: string) => ask<Preview>("preview_prompt", { command, body }),
+    setPromptState: (origin: Origin, name: string, state: PromptState) => ask<void>("set_prompt_state", { origin, name, state }),
+    /** `prompt` is where it is kept: with it, the text also asks the agent to archive it. */
+    preview: (command: string | null, body: string, prompt: PromptRef | null) => ask<Preview>("preview_prompt", { command, body, prompt }),
     newBlock: (piece: string) => ask<BlockView | null>("new_block", { piece }),
     editBlock: (raw: string, values: BlockView["values"]) => ask<BlockView | null>("edit_block", { raw, values }),
     readPiece: (origin: Origin, name: string) => ask<Document>("read_piece", { origin, name }),

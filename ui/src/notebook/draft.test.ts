@@ -7,7 +7,7 @@ import { Draft } from "./draft.ts";
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 function setup(approved = true) {
-  const file = { title: "T", command: null as string | null, body: "uno", hash: "h0" };
+  const file = { title: "T", command: null as string | null, state: "active" as const, body: "uno", hash: "h0" };
   const log: string[] = [];
   const seen: string[] = [];
   const store = {

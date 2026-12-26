@@ -372,6 +372,8 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Mismo nombre:** gana la pieza del proyecto y la pantalla lo indica.
 - **Permiso:** abrir un prompt del proyecto no escribe nada. Al primer cambio, la pantalla muestra la carpeta y pide activarla. Queda anotado en tu carpeta personal, y el núcleo rechaza guardar sin ese permiso.
 - **Guardar:** un prompt se guarda solo, medio segundo después de escribir. Si cambió por fuera, no lo pisa: eliges cargar el de fuera o dejar el tuyo.
+- **Archivar un prompt:** el que ya se usó sale de la lista y queda en «Archivados», donde se busca y se recupera. No se mueve ni se borra, porque otros lo enlazan: lo dice su encabezado, con `estado = "archivado"`. Con `estado = "conservado"` se puede usar muchas veces sin que se archive.
+- **Quién lo archiva:** el agente al terminar, con `ai-orchestra archive`; la aplicación agrega esa instrucción al final del texto que se copia. También se archiva al marcarlo como usado, o con su botón. Copiarlo no lo archiva. La orden solo escribe en un proyecto cuyo cuaderno ya activaste, y si no lo está, el texto no la pide.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
 - **Borradores:** lo que un agente va a proponer lo escribe en `.ai-orchestra/borradores/`. No se sube: al proponer, la carpeta recibe su `.gitignore`.
 - **La guía:** `CUADERNO.md` se copia al preparar un proyecto. Si después queda vieja y nadie la cambió, preparar otra vez ofrece actualizarla. Se sabe por su huella, en `config/guias-anteriores.txt`. Una con cambios no se toca y se dice.

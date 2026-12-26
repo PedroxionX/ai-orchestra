@@ -9,7 +9,7 @@ mod source;
 mod store;
 mod view;
 
-pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, check_piece, preview};
+pub use assemble::{Assembled, BlockView, Library, Part, Preview, Prompt, PromptState, check_piece, preview};
 pub use piece::{OptionKind, OptionSpec, Piece, Value, list_of, piece_from_text, with_purpose};
 pub use proposals::{Accepted, Broken, NewProposal, Proposal, Tray};
 pub use render::Values;

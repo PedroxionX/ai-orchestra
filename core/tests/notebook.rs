@@ -4,8 +4,8 @@ mod common;
 
 use app_core::model::Error;
 use app_core::notebook::{
-    Assembled, Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, SaveResult, Value, Values, check_piece,
-    name_from, piece_from_text, preview, with_purpose,
+    Assembled, Kind, Library, NotebookView, Notebooks, OptionKind, Origin, Piece, Preview, Prompt, PromptState, SaveResult, Value, Values,
+    check_piece, name_from, piece_from_text, preview, with_purpose,
 };
 use app_core::personal::Personal;
 use common::write_files;
@@ -698,6 +698,61 @@ fn a_command_goes_first_and_without_a_tag() {
     assert_eq!(n.prompt(Origin::Personal, &name).unwrap().command.as_deref(), Some("/speckit-plan"));
     assert!(n.create_prompt(Origin::Personal, "Malo", Some("rm -rf"), "x").is_err());
     assert!(!d.path().join("prompts/malo.md").exists());
+}
+
+#[test]
+fn a_finished_prompt_is_put_away_without_moving_it() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("p");
+    std::fs::create_dir_all(&root).unwrap();
+    let n = Notebooks::open(d.path().join("yo"), Some(&root)).with_approval(true);
+    let (us, me) = (Origin::Project, Origin::Personal);
+    let file = root.join(".ai-orchestra/cuaderno/prompts/x.md");
+    // Whatever else it has stays as it is, also a comment and a text that has mistakes.
+    let text = "+++\nformato = 1\ntitulo = \"T\" # mío\n+++\n\n\nHola.\n\n```pieza no-existe\n```\n\n";
+    n.save(us, Kind::Prompt, "x", text, None).unwrap();
+    n.save(me, Kind::Prompt, "x", text, None).unwrap();
+    let closing = n.closing(us, "x").unwrap();
+    assert!(closing.contains("`ai-orchestra archive x`"), "{closing}");
+    assert!(n.closing(me, "x").unwrap().contains("`ai-orchestra archive x --personal`"));
+
+    assert_eq!(n.archive(us, "x").unwrap(), PromptState::Archived);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text.replace("# mío\n", "# mío\nestado = \"archivado\"\n"));
+    assert_eq!((n.prompt(us, "x").unwrap().state, n.prompt(me, "x").unwrap().state), (PromptState::Archived, PromptState::Active));
+    assert_eq!(n.closing(us, "x"), None);
+    let seen = NotebookView::from(&n);
+    assert_eq!(seen.prompts.iter().map(|p| p.state).collect::<Vec<_>>(), [PromptState::Archived, PromptState::Active]);
+    // Writing in it does not bring it back, and bringing it back leaves the file as it was.
+    let doc = n.prompt(us, "x").unwrap();
+    n.save_prompt(us, "x", "T", "Hola.", &doc.hash).unwrap();
+    assert_eq!(n.prompt(us, "x").unwrap().state, PromptState::Archived);
+    n.archive(me, "x").unwrap();
+    n.set_prompt_state(me, "x", PromptState::Active).unwrap();
+    assert_eq!(std::fs::read_to_string(d.path().join("yo/prompts/x.md")).unwrap(), text);
+
+    // One that is used many times stays.
+    n.set_prompt_state(us, "x", PromptState::Kept).unwrap();
+    assert_eq!((n.archive(us, "x").unwrap(), n.closing(us, "x")), (PromptState::Kept, None));
+    assert!(matches!(n.archive(us, "y"), Err(Error::Unavailable(_))));
+    let e = Prompt::parse("+++\nformato = 1\ntitulo = \"T\"\nestado = \"otro\"\n+++\n\nx").unwrap_err();
+    assert!(e[0].to_string().starts_with("Línea 4: Ese estado no existe"), "{}", e[0]);
+
+    // Without permission to write in the project, asking for it would only fail.
+    n.set_prompt_state(us, "x", PromptState::Active).unwrap();
+    let reading = Notebooks::open(d.path().join("yo"), Some(&root));
+    assert_eq!(reading.closing(us, "x"), None);
+    assert!(matches!(reading.archive(us, "x"), Err(Error::NotApproved)));
+}
+
+#[test]
+fn what_to_do_at_the_end_goes_last() {
+    let l = initial();
+    let p = preview(Some("/x"), "Hola.", &l).with_closing("Archívalo.");
+    assert_eq!(p.text.as_deref(), Some("/x <tarea>\nHola.\n</tarea>\n\n<al-terminar>\nArchívalo.\n</al-terminar>\n"));
+    assert_eq!(p.plain.as_deref(), Some("/x Hola.\n\nArchívalo.\n"));
+    assert_eq!(p.parts.last().unwrap().purpose.as_deref(), Some("al-terminar"));
+    assert_eq!(preview(Some("/x"), "", &l).with_closing("Archívalo.").text.as_deref(), Some("/x\n"));
+    assert_eq!(preview(None, "", &l).with_closing("Archívalo.").text, None);
 }
 
 #[test]

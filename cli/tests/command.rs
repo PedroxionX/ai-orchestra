@@ -688,6 +688,42 @@ fn keeping_up_to_date_with_git_needs_a_person() {
 }
 
 /// Some agents work in another worktree of the project, where the folder is a symlink.
+#[test]
+fn a_prompt_is_archived_only_where_a_person_allowed_it() {
+    let d = tempfile::tempdir().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let (root, home) = (base.join("p"), base.join("home"));
+    let prompts = root.join(".ai-orchestra/cuaderno/prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    for name in ["uno", "otro"] {
+        std::fs::write(prompts.join(format!("{name}.md")), format!("{HEAD}\nHola.\n")).unwrap();
+    }
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        let o = c.args(args).current_dir(&root).env("XDG_DATA_HOME", &home).env("HOME", &home).output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    let (_, error, code) = run(&["archive", "uno"]);
+    assert_eq!((code, std::fs::read_to_string(prompts.join("uno.md")).unwrap()), (1, format!("{HEAD}\nHola.\n")), "{error}");
+
+    // As the window does it.
+    let mut personal = app_core::personal::Personal::open(home.join("ai-orchestra"));
+    personal.approve(&root);
+    personal.save().unwrap();
+    let (out, error, code) = run(&["archive", "uno"]);
+    assert_eq!(code, 0, "{error}");
+    assert!(out.starts_with("Archived: `uno`."), "{out}");
+    assert!(std::fs::read_to_string(prompts.join("uno.md")).unwrap().contains("estado = \"archivado\""));
+    assert!(!std::fs::read_to_string(prompts.join("otro.md")).unwrap().contains("estado"));
+    std::fs::write(prompts.join("otro.md"), HEAD.replace("titulo", "estado = \"conservado\"\ntitulo") + "\nHola.\n").unwrap();
+    let (out, _, _) = run(&["archive", "otro", "--json"]);
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&out).unwrap()["archived"], false);
+    let (_, error, code) = run(&["archive", "nada"]);
+    assert!(code == 1 && error.contains("no prompt `nada`") && error.contains("--personal"), "{error}");
+    assert_eq!((run(&["archive"]).2, run(&["pieces", "--personal"]).2), (2, 2));
+}
+
 #[cfg(unix)]
 #[test]
 fn the_commands_work_from_another_worktree() {

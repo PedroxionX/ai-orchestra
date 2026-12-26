@@ -1,6 +1,6 @@
 //! Where pieces and prompts live: a personal notebook and one inside the project.
 
-use super::assemble::{Library, Prompt, check_piece};
+use super::assemble::{Library, Prompt, PromptState, check_piece};
 use super::piece::Piece;
 use super::{Diagnostic, FORMAT, is_name, name_from, source};
 use crate::files;
@@ -81,6 +81,7 @@ pub struct Document {
 pub struct PromptDocument {
     pub title: String,
     pub command: Option<String>,
+    pub state: PromptState,
     pub body: String,
     pub hash: String,
 }
@@ -219,8 +220,8 @@ impl Notebooks {
         // The body may still have mistakes: they are fixed while editing.
         let text = source::clean(&text);
         let (header, body) = source::split(&text).map_err(Error::Invalid)?;
-        let Prompt { title, command, .. } = Prompt::parse(&format!("+++\n{header}\n+++\n")).map_err(Error::Invalid)?;
-        Ok(PromptDocument { title, command, body: body.trim_start_matches('\n').into(), hash })
+        let Prompt { title, command, state, .. } = Prompt::parse(&format!("+++\n{header}\n+++\n")).map_err(Error::Invalid)?;
+        Ok(PromptDocument { title, command, state, body: body.trim_start_matches('\n').into(), hash })
     }
 
     /// Creates a prompt and returns its name, which comes from the title.
@@ -256,6 +257,44 @@ impl Notebooks {
         };
         let (header, _) = source::split(&current).map_err(Error::Invalid)?;
         result(self.save(origin, Kind::Prompt, name, &prompt_text(header, title, body)?, Some(expected)))
+    }
+
+    /// Changes nothing else in the file.
+    pub fn set_prompt_state(&self, origin: Origin, name: &str, state: PromptState) -> Result<(), Error> {
+        let Document { text, hash } = self.read(origin, Kind::Prompt, name)?;
+        let text = source::clean(&text);
+        let (header, body) = source::split(&text).map_err(Error::Invalid)?;
+        let mut header: toml_edit::DocumentMut = header.parse().map_err(|e: toml_edit::TomlError| Error::Notebook(e.to_string()))?;
+        if header.get("estado").and_then(|s| s.as_str()) == state.word() && header.contains_key("estado") == state.word().is_some() {
+            return Ok(());
+        }
+        match state.word() {
+            Some(word) => header["estado"] = toml_edit::value(word),
+            None => drop(header.remove("estado")),
+        }
+        let text = format!("+++\n{}\n+++\n{body}", header.to_string().trim_end());
+        self.save(origin, Kind::Prompt, name, &text, Some(&hash)).map(|_| ())
+    }
+
+    /// Someone finished with it. One that is kept stays where it is. Says how it ended up.
+    pub fn archive(&self, origin: Origin, name: &str) -> Result<PromptState, Error> {
+        if self.prompt(origin, name)?.state == PromptState::Kept {
+            return Ok(PromptState::Kept);
+        }
+        self.set_prompt_state(origin, name, PromptState::Archived).map(|()| PromptState::Archived)
+    }
+
+    /// What asks the agent to archive a prompt when it finishes. `None` if it is not to be archived, or it could not be.
+    pub fn closing(&self, origin: Origin, name: &str) -> Option<String> {
+        let allowed = origin == Origin::Personal || self.approved;
+        if !allowed || !is_name(name) || self.prompt(origin, name).ok()?.state != PromptState::Active {
+            return None;
+        }
+        let command = format!("ai-orchestra archive {name}{}", if origin == Origin::Personal { " --personal" } else { "" });
+        Some(say!(
+            "Cuando termines este encargo, archiva su prompt con `{command}`. Si falla, dímelo.",
+            "When you finish this task, archive its prompt with `{command}`. If it fails, tell me."
+        ))
     }
 
     /// A piece with mistakes is not saved: others depend on it.

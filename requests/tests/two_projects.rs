@@ -98,6 +98,15 @@ fn save_everything(b: &Both, root: &Path, mark: &str, mut after: impl FnMut(&str
 
     ask("mark_used", json!({ "origin": "project", "name": name, "content": mark, "when": "2026-12-25-1000" }));
     after("mark_used");
+    let shown = ask("notebook", json!({}));
+    assert_eq!(shown["view"]["prompts"][0]["state"], "archived", "using it puts it away");
+    let prompt = json!({ "origin": "project", "name": name });
+    let text =
+        |b: &Both| b.ask(Some(root), "preview_prompt", json!({ "command": null, "body": "Hola.", "prompt": prompt }))["text"].to_string();
+    assert!(!text(b).contains("ai-orchestra archive"));
+    ask("set_prompt_state", json!({ "origin": "project", "name": name, "state": "active" }));
+    after("set_prompt_state");
+    assert!(text(b).contains("ai-orchestra archive"));
     let change = json!({ "kind": "add", "prompt": { "origin": "project", "name": name }, "date": "2026-12-25", "done": mark });
     let plan = ask("plan_log", json!({ "change": change }));
     ask("save_log", json!({ "change": change, "seen": plan }));
@@ -145,7 +154,7 @@ fn what_is_saved_in_one_never_reaches_the_other() {
         assert!(files(&b.two) == other.0, "{what} reached the other project");
         (mine, saved) = (now, saved + 1);
     });
-    assert_eq!(saved, 12);
+    assert_eq!(saved, 13);
     // Neither what is kept apart from it.
     assert!(b.state(&b.two) == other);
 }

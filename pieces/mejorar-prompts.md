@@ -40,4 +40,6 @@ Déjalos siempre en AI Orchestra. No basta con escribirlos en el chat ni en un a
 3. Entrégalo con `ai-orchestra propose archivo.md --author "tu nombre" --reason "qué mejoraste"`.
 4. Comprueba con `ai-orchestra proposals` que llegó. Dime cómo se llama y qué cambió, en pocas líneas. Yo lo reviso y decido en Propuestas.
 
+Al terminar el encargo de un prompt, se archiva con `ai-orchestra archive su-nombre`. AI Orchestra ya lo pide al copiarlo: no lo escribas dentro. Si uno se va a usar varias veces, ponle `estado = "conservado"` en el encabezado y dímelo.
+
 Si el comando no está instalado o falla, dime el error y dónde quedó el archivo. Fuera de `borradores/`, no escribas directo en `.ai-orchestra/`, ni des el prompt por entregado.

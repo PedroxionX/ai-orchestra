@@ -5,7 +5,7 @@ use super::render::{self, Values};
 use super::source::{self, Block, Entry, File, Raw, Segment};
 use super::{Diagnostic, is_name, showcase};
 use crate::language::say;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
@@ -14,13 +14,43 @@ const TASK: &str = "tarea";
 /// The tags of the files it carries.
 const OUTSIDE_FILE: &str = "archivo-externo";
 const PROJECT_FILE: &str = "archivo-del-proyecto";
+/// The tag of what the application adds at the end.
+const CLOSING: &str = "al-terminar";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
     pub title: String,
     /// What the agent runs, such as `/speckit-plan`. It goes first and without a tag, or the agent wouldn't notice it.
     pub command: Option<String>,
+    pub state: PromptState,
     body: Vec<Segment>,
+}
+
+/// Whether it is still to be used. It is written in the header, as `estado`; the file never moves, because others link to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptState {
+    #[default]
+    Active,
+    /// It is used many times: finishing with it does not archive it.
+    Kept,
+    Archived,
+}
+
+impl PromptState {
+    /// As it is written in the header. An active one says nothing.
+    pub(super) fn word(self) -> Option<&'static str> {
+        match self {
+            PromptState::Active => None,
+            PromptState::Kept => Some("conservado"),
+            PromptState::Archived => Some("archivado"),
+        }
+    }
+
+    fn read(word: &str) -> Option<PromptState> {
+        [PromptState::Kept, PromptState::Archived].into_iter().find(|s| s.word() == Some(word))
+    }
 }
 
 /// The pieces that can be used, by name. A broken one keeps its errors, to explain them where it is used.
@@ -42,7 +72,7 @@ pub struct Assembled {
 impl Prompt {
     pub fn parse(text: &str) -> Result<Prompt, Vec<Diagnostic>> {
         let source = source::parse(text)?;
-        let (mut title, mut command) = (None, None);
+        let (mut title, mut command, mut state) = (None, None, PromptState::Active);
         let mut errors = vec![];
         for e in &source.header {
             match (e.key.as_str(), &e.value) {
@@ -65,10 +95,21 @@ impl Prompt {
                         "Write it as you ask your agent for it: `comando = \"/speckit-plan\"`."
                     ),
                 )),
+                ("estado", value) => match value {
+                    Raw::Text(t) if PromptState::read(t).is_some() => state = PromptState::read(t).unwrap_or_default(),
+                    _ => errors.push(Diagnostic::error(
+                        e.line,
+                        say!("Ese estado no existe.", "There is no such state."),
+                        say!(
+                            "Escribe `estado = \"archivado\"` o `estado = \"conservado\"`, o quita el renglón.",
+                            "Write `estado = \"archivado\"` or `estado = \"conservado\"`, or take the line out."
+                        ),
+                    )),
+                },
                 (other, _) => errors.push(Diagnostic::error(
                     e.line,
                     say!("No conozco `{other}` en un prompt.", "Unknown key in a prompt: `{other}`."),
-                    say!("Puedes usar: formato, titulo y comando.", "You can use: formato, titulo and comando."),
+                    say!("Puedes usar: formato, titulo, comando y estado.", "You can use: formato, titulo, comando and estado."),
                 )),
             }
         }
@@ -80,7 +121,7 @@ impl Prompt {
             ));
         }
         match title {
-            Some(title) if errors.is_empty() => Ok(Prompt { title, command, body: source.body }),
+            Some(title) if errors.is_empty() => Ok(Prompt { title, command, state, body: source.body }),
             _ => Err(errors),
         }
     }
@@ -217,6 +258,21 @@ pub struct Preview {
     pub blocks: Vec<BlockView>,
     /// What does not belong to any block that could be read.
     pub errors: Vec<Diagnostic>,
+}
+
+impl Preview {
+    /// Adds what the agent does when it finishes. With only a command there is nothing: it would take it as what it was asked.
+    pub fn with_closing(mut self, says: &str) -> Preview {
+        if self.parts.is_empty() {
+            return self;
+        }
+        let Written { plain, tagged } = Written::untagged(says.into()).inside(CLOSING, None);
+        let add = |text: Option<String>, end: &str| text.map(|t| format!("{}\n\n{end}\n", t.trim_end_matches('\n')));
+        self.text = add(self.text, &tagged);
+        self.plain = add(self.plain, &plain);
+        self.parts.push(Part { block: None, purpose: Some(CLOSING.into()), name: None, text: plain, exact: tagged });
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

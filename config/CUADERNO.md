@@ -101,6 +101,7 @@ Para que una pieza pida entregar así su resultado, pon `se_ve_en = "vitrina"` e
 
 `ai-orchestra architecture` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.
 
-## Bitácora
+## Al terminar: bitácora y archivo
 
-Si el proyecto tiene `BITACORA.md`, busca al terminar la fila de tu encargo: la que enlaza a tu prompt y no dice qué se hizo. Complétala en lugar de agregar otra. Si no hay, sigue lo que pida la guía del proyecto.
+- Si el proyecto tiene `BITACORA.md`, busca al terminar la fila de tu encargo: la que enlaza a tu prompt y no dice qué se hizo. Complétala en lugar de agregar otra. Si no hay, sigue lo que pida la guía del proyecto.
+- Al terminar el encargo de un prompt del cuaderno, archívalo: `ai-orchestra archive su-nombre`; si es personal, con `--personal`. Sale de la lista sin moverse ni borrarse. Si va a servir varias veces, lleva `estado = "conservado"` en el encabezado y no se archiva.

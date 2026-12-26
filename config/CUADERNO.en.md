@@ -103,6 +103,7 @@ For a piece to ask for its result to be delivered this way, put `se_ve_en = "vit
 
 `ai-orchestra architecture` says what parts the project has, how they talk to each other and whether the diagram may be out of date. If there is none yet, it explains how to write it. It's proposed the same way, with an `arquitectura.toml` file.
 
-## Logbook
+## When you finish: logbook and archive
 
-If the project has a `BITACORA.md`, look for the row of your request when you finish: the one that links to your prompt and doesn't say what was done. Complete it instead of adding another one. If there is none, follow what the project's guide asks.
+- If the project has a `BITACORA.md`, look for the row of your request when you finish: the one that links to your prompt and doesn't say what was done. Complete it instead of adding another one. If there is none, follow what the project's guide asks.
+- When you finish the task of a prompt from the notebook, archive it: `ai-orchestra archive its-name`; if it is personal, with `--personal`. It leaves the list without being moved or deleted. If it will be used several times, it has `estado = "conservado"` in its header and isn't archived.

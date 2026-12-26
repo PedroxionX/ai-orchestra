@@ -71,6 +71,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra de la carpeta por completo. La pantalla lo avisa antes de aceptar. Si `.ai-orchestra/` se mantiene al día con Git, sigue en su historial.
+- Un prompt usado se archiva cuando el agente termina o al marcarlo como usado, no al copiarlo. Nunca se mueve ni se borra, y los que se conservan no se archivan.
 - Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia. Esa copia no se sube: se queda en la computadora de la persona.
 - Marcarlo lo anota en el `BITACORA.md` del proyecto, con enlace al prompt. La aplicación no lleva otro registro aparte ni toca el resto del archivo.
 
