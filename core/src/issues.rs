@@ -137,7 +137,8 @@ fn unmentioned_guides(p: &Project, v: &mut Vec<Issue>) {
 fn folders_without_guide(p: &Project, v: &mut Vec<Issue>) {
     let guided: BTreeSet<String> = p.files.keys().filter_map(|r| claude::guided_folder(r)).collect();
     let mut code: BTreeMap<String, usize> = BTreeMap::new();
-    for a in p.files.values().filter(|a| a.kind == "codigo") {
+    // A mockup has code, but the project isn't made of it.
+    for a in p.files.values().filter(|a| a.kind == "codigo" && !paths::inside(&a.path, places::FOLDER)) {
         for c in paths::ancestry(paths::folder(&a.path)) {
             *code.entry(c).or_default() += 1;
         }

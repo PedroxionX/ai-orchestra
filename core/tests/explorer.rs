@@ -158,6 +158,7 @@ fn flags_large_folders_without_a_guide() {
     let d = temp_project(&[("CLAUDE.md", "Hola"), ("servicios/reservas/CLAUDE.md", "Hola"), ("servicios/reservas/A.java", "")]);
     for i in 0..38 {
         write_files(d.path(), &[(&format!("servicios/cobros/src/C{i}.java"), "class C {}")]);
+        write_files(d.path(), &[(&format!(".ai-orchestra/mockups/inicio/{i}.js"), "let a;")]);
     }
     let p = open(&d);
     assert_eq!(issues(&p), [(IssueKind::FolderWithoutGuide, "servicios/cobros", None)]);
