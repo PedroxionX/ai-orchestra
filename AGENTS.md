@@ -2,6 +2,8 @@
 
 Aplicación local para ver qué contexto recibe un agente y armar prompts con piezas reutilizables.
 
+Antes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra/INDICE.md).
+
 `.ai-orchestra/` vive en la rama `ai-orchestra`, no en `main`. Si no la tienes, tráela desde la raíz: `git worktree add .ai-orchestra ai-orchestra`. Lo que se guarda ahí puede subirse solo a GitHub, que es público.
 
 - Antes de cambiar algo, lee [REGLAS.md](REGLAS.md): decisiones tomadas y forma de trabajar.
