@@ -68,8 +68,19 @@ function improve(layers: Layer[], parts: ArchitecturePart[], flows: Flow[], colu
     mine.forEach((p, i) => cells.set(p.id, free[start + i] as Cell));
     return free;
   });
-  const lines = flows.filter((f) => cells.has(f.from) && cells.has(f.to));
-  let best = cost(cells, lines);
+  const pins = new Map([...cells].map(([id, c]) => [id, pin(c)]));
+  const all = [...pins.values()];
+  const lines = flows.flatMap((f): Line[] => {
+    const [from, to] = [pins.get(f.from), pins.get(f.to)];
+    return from && to ? [[from, to]] : [];
+  });
+  const owners = new Map([...cells].map(([id, c]) => [c, id]));
+  const move = (id: string, to: Cell) => {
+    cells.set(id, to);
+    owners.set(to, id);
+    Object.assign(pins.get(id) as Pin, pin(to));
+  };
+  let best = cost(all, lines);
   for (let turn = 0; turn < 12; turn++) {
     const before = best;
     for (const [n, layer] of layers.entries()) {
@@ -77,15 +88,16 @@ function improve(layers: Layer[], parts: ArchitecturePart[], flows: Flow[], colu
         for (const spot of spots[n] ?? []) {
           const mine = cells.get(p.id) as Cell;
           if (spot === mine) continue;
-          const other = [...cells].find(([, c]) => c === spot)?.[0];
-          cells.set(p.id, spot);
-          if (other) cells.set(other, mine);
-          const now = cost(cells, lines);
+          const other = owners.get(spot);
+          const swap = (to: Cell, from: Cell) => {
+            owners.delete(from);
+            move(p.id, to);
+            if (other) move(other, from);
+          };
+          swap(spot, mine);
+          const now = cost(all, lines);
           if (now < best - 1e-9) best = now;
-          else {
-            cells.set(p.id, mine);
-            if (other) cells.set(other, spot);
-          }
+          else swap(mine, spot);
         }
       }
     }
@@ -94,34 +106,37 @@ function improve(layers: Layer[], parts: ArchitecturePart[], flows: Flow[], colu
   return { cells, cost: best };
 }
 
-/** Long lines, lines that cross and lines that go behind another part make it harder to read. */
-function cost(cells: Map<string, Cell>, flows: Flow[]): number {
-  // Every layer is several rows below the one before.
-  const at = (id: string): [number, number] => {
-    const c = cells.get(id) as Cell;
-    return [c.column, c.layer * 4 + c.row];
-  };
-  const lines = flows.map((f) => [at(f.from), at(f.to)] as const);
-  const taken = [...cells.keys()].map(at);
+/** Where a part is, in numbers. There is one for each part, and it changes when the part moves. */
+interface Pin { x: number; y: number }
+type Line = readonly [Pin, Pin];
+/** Every layer is several rows below the one before. */
+const pin = (c: Cell): Pin => ({ x: c.column, y: c.layer * 4 + c.row });
+
+/** Long lines, lines that cross and lines that go behind another part make it harder to read. It is asked thousands of
+ * times for one drawing: nothing is created in here. */
+function cost(pins: Pin[], lines: Line[]): number {
   let total = 0;
-  lines.forEach(([a, b], i) => {
-    total += Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) * 0.1;
-    for (const t of taken) if (t[0] !== a[0] || t[1] !== a[1]) if (t[0] !== b[0] || t[1] !== b[1]) if (between(a, b, t)) total += 3;
-    for (const [c, d] of lines.slice(i + 1)) if (crosses(a, b, c, d)) total += 2;
-  });
+  for (let i = 0; i < lines.length; i++) {
+    const [a, b] = lines[i] as Line;
+    total += Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 0.1;
+    for (const t of pins) if (between(a, b, t)) total += 3;
+    for (let j = i + 1; j < lines.length; j++) {
+      const [c, d] = lines[j] as Line;
+      if (crosses(a, b, c, d)) total += 2;
+    }
+  }
   return total;
 }
 
-type Point = readonly [number, number];
-const side = (a: Point, b: Point, c: Point) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-const crosses = (a: Point, b: Point, c: Point, d: Point) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
-/** Is `t` on the way from `a` to `b`, or almost? */
-function between(a: Point, b: Point, t: Point): boolean {
-  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-  const along = ((t[0] - a[0]) * dx + (t[1] - a[1]) * dy) / (dx * dx + dy * dy || 1);
+const side = (a: Pin, b: Pin, c: Pin) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+const crosses = (a: Pin, b: Pin, c: Pin, d: Pin) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+/** Is `t` on the way from `a` to `b`, or almost? Neither of the two is. */
+function between(a: Pin, b: Pin, t: Pin): boolean {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const along = ((t.x - a.x) * dx + (t.y - a.y) * dy) / (dx * dx + dy * dy || 1);
   if (along <= 0 || along >= 1) return false;
   // Curves stay in their column longer than a straight line would.
-  return Math.abs(a[0] + dx * along - t[0]) < 0.65 && Math.abs(a[1] + dy * along - t[1]) < 0.45;
+  return Math.abs(a.x + dx * along - t.x) < 0.65 && Math.abs(a.y + dy * along - t.y) < 0.45;
 }
 
 type Side = "left" | "right" | "top" | "bottom";

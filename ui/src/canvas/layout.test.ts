@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { spent } from "../lib/timing.ts";
 import type { ProjectView } from "../types/ProjectView.ts";
 import { Project } from "../lib/project.ts";
 import { edges, initialOpen, layout, type LayoutOptions, missingId, shift, slack, type Tile } from "./layout.ts";
@@ -100,8 +101,7 @@ test("the first time it opens folders with guides and stops at the budget", () =
 
 test("5,000 files are laid out quickly", () => {
   const p = project(Array.from({ length: 5000 }, (_, i) => `s${i % 60}/f${i}.ts`));
-  const start = performance.now();
-  layout(p, options({ open: all(p) }));
-  const took = performance.now() - start;
+  const o = options({ open: all(p) });
+  const took = spent(() => layout(p, o));
   assert.ok(took < 400, `${took} ms`);
 });

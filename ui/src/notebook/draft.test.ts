@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { until } from "../lib/timing.ts";
 import type { SaveResult } from "../types/SaveResult.ts";
 import { Draft } from "./draft.ts";
 
@@ -27,7 +28,9 @@ test("saves by itself, once, with the last version", async () => {
   const { draft, log, seen } = setup();
   draft.edit({ body: "dos" });
   draft.edit({ body: "tres" });
-  await wait(40);
+  await until("it saves", () => draft.status === "saved");
+  // Enough for another one, if there was one.
+  await wait(20);
   assert.deepEqual([log, seen], [["tres"], ["saving", "saved"]]);
   draft.edit({ body: "tres" });
   assert.equal(draft.status, "saved");
@@ -37,7 +40,6 @@ test("what is written while saving is saved too", async () => {
   const { draft, log } = setup();
   draft.edit({ body: "dos" });
   const done = draft.flush();
-  await wait(1);
   draft.edit({ body: "tres" });
   assert.equal(await done, true);
   assert.deepEqual([log, draft.status], [["dos", "tres"], "saved"]);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { spent } from "../lib/timing.ts";
 import type { ArchitecturePart } from "../types/ArchitecturePart.ts";
 import { arrange, grid, place, routes } from "./layout.ts";
 
@@ -74,7 +75,6 @@ test("lines start and end at the edge of their parts and do not share the same p
 test("forty parts are arranged in no time", () => {
   const many = Array.from({ length: 40 }, (_, i) => part(`p${i}`, ["uso", "pantalla", "servicios", "datos"][i % 4] ?? "uso"));
   const lines = Array.from({ length: 120 }, (_, i) => flow(`p${i % 40}>p${(i * 7 + 3) % 40}`)).filter((f) => f.from !== f.to);
-  const start = performance.now();
-  draw(layers.slice(0, 4), many, lines, 890);
-  assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms`);
+  const took = spent(() => draw(layers.slice(0, 4), many, lines, 890));
+  assert.ok(took < 1500, `${took} ms`);
 });
