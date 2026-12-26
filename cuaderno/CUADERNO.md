@@ -93,7 +93,7 @@ Una persona ve tus mockups en AI Orchestra, en la sección Mockups, tal como los
 ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --about "Tres formas de acomodar lo pendiente"
 ```
 
-La carpeta lleva todo lo que usan, porque ahí no hay internet. Si algo va a faltar, el comando dice qué y cómo arreglarlo. `ai-orchestra mockup`, sin nada más, explica el resto, también qué hacer si no es una página. `ai-orchestra mockups` dice cuáles faltan por revisar.
+La carpeta lleva todo lo que usan, porque ahí no hay internet. Si algo va a faltar, el comando dice qué y cómo arreglarlo. `ai-orchestra mockup`, sin nada más, explica el resto, también qué hacer si no es una página. `ai-orchestra mockups` dice en qué va cada uno. Si te piden corregirlo, trabaja en la misma carpeta y entrégalo con la orden que trae ese texto, con `--corrects`: es su versión siguiente, no otro mockup.
 
 Para que una pieza pida entregar así su resultado, pon `se_ve_en = "vitrina"` en su encabezado.
 
