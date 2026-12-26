@@ -33,6 +33,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Cada corrida se guarda en `.ai-orchestra/pruebas/`, que no se sube a Git; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró. La única excepción es la guía del cuaderno, `CUADERNO.md`: si es la copia de una versión anterior y nadie la cambió, ofrece actualizarla.
 - Un agente escribe lo que va a proponer en `.ai-orchestra/borradores/`, que no se sube a Git.
+- `ai-orchestra check` solo mira: no escribe, no corrige y no ejecuta nada, tampoco Git. Falla si hay algo roto; lo demás lo avisa y una persona decide. `push-release.sh` lo corre antes de subir.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 

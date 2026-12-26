@@ -78,6 +78,7 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 |---|---|
 | `ai-orchestra map` | Qué hay en una carpeta y qué instrucciones recibe ahí un agente |
 | `ai-orchestra init` | Prepara el proyecto, si aceptas lo que te muestra. Con `--lang en`, sus documentos van en inglés |
+| `ai-orchestra check` | Qué quedó fuera de lugar: enlaces rotos, guías viejas, borradores y mockups en otra carpeta, filas de la bitácora sin resultado |
 | `ai-orchestra pieces` | Las piezas que hay y sus opciones |
 | `ai-orchestra build prompt.md` | El texto final de un prompt |
 | `ai-orchestra propose pieza.md --reason "…"` | Deja un cambio en la bandeja para que una persona decida |

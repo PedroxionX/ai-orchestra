@@ -145,6 +145,13 @@ pub fn accept(root: &Path, seen: &[PlannedFile], asked: Option<Language>) -> Res
     Ok(())
 }
 
+/// A copy that nobody changed, and that preparing the project would bring up to date.
+pub(crate) fn has_an_earlier_guide(p: &Project) -> bool {
+    let mut plan = Plan { findings: vec![], files: vec![], action: String::new(), notes: vec![], assignment: None, blocked: None };
+    plan_guide(p, &mut plan);
+    !plan.files.is_empty()
+}
+
 /// Brings an earlier copy of the guide up to date, in its own language. One that somebody changed is left alone.
 fn plan_guide(p: &Project, plan: &mut Plan) {
     let Ok(Some((path, text, hash))) = editable(p, GUIDE) else { return };

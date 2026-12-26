@@ -3,7 +3,7 @@
 formato = 1
 
 # Carpetas con código de otros: no se miran.
-ajenas = ["node_modules", "vendor", "venv", "site-packages", "Pods"]
+ajenas = ["node_modules", "vendor", "venv", "site-packages", "Pods", "addons"]
 
 # Una carpeta con alguno de estos archivos es una parte del proyecto con vida propia.
 modulos = [

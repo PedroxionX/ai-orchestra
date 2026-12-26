@@ -952,6 +952,24 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 
 Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use un nombre anterior, como `proponer`, le dice el nuevo. Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
 
+### Revisar que todo esté en su lugar
+
+`ai-orchestra check` junta lo que un proyecto tiene fuera de lugar. Solo mira. La lógica está en `core/src/check.rs`.
+
+| Qué revisa | Cómo lo dice |
+|---|---|
+| Enlaces rotos e importaciones en círculo en las guías | Por corregir |
+| Piezas, prompts o diagrama que no se pueden leer | Por corregir |
+| Guías que nadie lee o a las que nadie lleva, carpetas grandes sin guía, índice viejo | Aviso |
+| Falta el índice o la guía del cuaderno, o la guía es de una versión anterior | Aviso |
+| Borradores en la raíz; mockups fuera de `.ai-orchestra/mockups/` o que ya no están | Aviso |
+| Un prompt sin archivar que no se puede armar; un diagrama con fuentes que cambiaron | Aviso |
+| Filas de la bitácora que dicen qué se pidió, pero no qué se hizo | Aviso |
+
+- Termina con 1 solo si hay algo por corregir, así que puede ir antes de un commit. `--json` da lo mismo como datos.
+- Otro proyecto que esté dentro se revisa desde su carpeta, y se dice cuáles son. Lo que escribió alguien más, como `node_modules` o `addons`, no cuenta.
+- No ejecuta Git, así que no sabe si a un commit le falta su fila. En este repositorio lo avisa `push-release.sh`.
+
 ### En el navegador
 `ai-orchestra web [carpeta]` da un enlace y responde hasta que se cierra con Ctrl+C. Sin carpeta, usa el proyecto en el que estás. Con `--port` se cambia el puerto, que es el 4180.
 

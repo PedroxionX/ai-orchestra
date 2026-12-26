@@ -31,4 +31,5 @@ Aplicación local para ver qué contexto recibe un agente y armar prompts con pi
 - Probar e instalar en Mac: sigue [.ai-orchestra/cuaderno/prompts/probar-en-mac.md](.ai-orchestra/cuaderno/prompts/probar-en-mac.md).
 - Instalador para Linux: `installer/linux/pack.sh`. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.
+- Antes de un commit: `cargo run -q -p cli -- check` dice qué quedó fuera de lugar. Su código está en `core/src/check.rs` y `cli/src/check.rs`.
 - Los errores de `examples/` (enlaces rotos, guías sin leer) son a propósito: las pruebas los buscan.

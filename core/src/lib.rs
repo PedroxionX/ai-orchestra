@@ -3,6 +3,7 @@
 //! publishes, and `sync`, which runs the Git of this computer once a person turns it on for a project.
 
 pub mod architecture;
+pub mod check;
 pub mod claude;
 mod compare;
 pub mod config;

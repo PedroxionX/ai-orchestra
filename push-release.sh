@@ -21,7 +21,15 @@ check() {
   (cd ui && npm run build && npm test)
   cargo build -q --release -p cli -p desktop --features desktop/custom-protocol
   (cd ui && npm run test:isolation)
+  target/release/ai-orchestra check
   clean || stop "The tests changed a file. Look at it with git diff, commit it and try again."
+}
+
+# What was done and nobody wrote down. It only says so: a person decides if it needs a row.
+without_row() {
+  local missing
+  missing=$(git log --format=%h origin/main..HEAD -- . ':!BITACORA.md' | while read -r h; do grep -qF "\`$h" BITACORA.md || git log -1 --format='  %h %s' "$h"; done)
+  [ -z "$missing" ] || printf 'Without a row in BITACORA.md:\n%s\n' "$missing"
 }
 
 [ "$(git branch --show-current)" = main ] || stop "Switch to main first."
@@ -41,6 +49,7 @@ if grep -qxF "$tag" <<<"$published"; then
   [ "$ahead" != 0 ] || { echo "Nothing to do: everything is on GitHub and $tag is published."; exit; }
   echo "$tag is already published. Commits that aren't on GitHub: $ahead"
   git log --format='  %h %s' origin/main..HEAD
+  without_row
   echo "a) Push them, without publishing a version"
   echo "b) Leave them here until there is a new version"
   read -rp "[a/b] " answer || true
@@ -65,6 +74,7 @@ echo "$notes"
 echo
 echo "Commits to push: $ahead"
 git log --format='  %h %s' origin/main..HEAD
+without_row
 read -rp "Test, push and publish $tag? [y/N] " answer || true
 [ "${answer:-}" = y ] || { echo "Nothing was pushed."; exit; }
 
