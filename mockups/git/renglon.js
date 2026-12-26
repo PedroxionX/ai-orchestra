@@ -1,0 +1,38 @@
+"use strict";
+/* A. Renglón: siempre en la orilla de abajo, cada dato en su lugar. El cajón sube a todo lo ancho. */
+VIEW.a = {
+  dock: (vistas, antes, donde) => (vistas || antes ? `<div class="views ${donde}">${antes}${vistas}</div>` : ""),
+  abre(g) { S.panel = g.repo !== "ok" ? "sinrepo" : !g.on && !g.estrenada ? "primera" : g.choques.length ? "choque" : "cambios"; },
+  pie(id) {
+    const g = G(id), [tono, , dicho] = estado(g), corto = isNarrow(), vivo = conectado(g);
+    const flecha = (icon, n, dice, boton) => `<span class="flecha ${n ? "hay" : ""}">${I(icon)}<b>${n}</b><span>${dice}</span>${boton}</span>`;
+    /* Los números ya están al lado: aquí se dice qué significan. */
+    const frase = tono !== "brand" || g.ocupado ? dicho : g.entran.length ? "Hay algo nuevo" : g.salen.length ? (g.subir === "nunca" ? "No sube" : "Falta subir") : dicho, sinSaber = g.falla === "internet";
+    const espera = g.choques.length ? "" : cuenta(g);
+    return `<footer class="renglon" aria-label="Git"><button class="estado ${tono}" data-do="gestado" data-estado aria-expanded="${!!S.panel}">${icono(g)}<span role="status">${frase}</span></button>
+${vivo ? `${g.traer === "nunca" ? `<span class="flecha">${I("arrow-down")}<span>No trae</span></span>` : flecha("arrow-down", sinSaber ? "" : g.entran.length, sinSaber ? "No se sabe si hay algo nuevo" : "por traer", g.entran.length ? `<button class="hazlo" data-do="gtraer" ${g.ocupado || g.falla === "internet" ? "disabled" : ""}>Traer</button>` : "")}
+${flecha("arrow-up", g.salen.length, g.subir === "nunca" ? "solo aquí" : espera && !corto ? `sin subir. ${espera}` : "sin subir", g.salen.length && g.subir !== "nunca" ? `<button class="hazlo" data-do="gsubir" ${g.ocupado || g.choques.length || g.falla ? "disabled" : ""}>${g.cuenta === null ? "Subir" : "Subir ya"}</button>` : "")}` : corto ? "" : `<span class="flecha">${g.repo === "ok" ? "La carpeta se queda en esta computadora." : "La carpeta sigue funcionando igual, solo en esta computadora."}</span>`}
+<span class="grow"></span>${vivo && !corto ? `<span class="flecha rama" title="La carpeta es la misma en todas las ramas">${I("git-branch")}${esc(g.rama)}</span><span class="flecha">${g.traer === "nunca" ? "" : `Revisado ${g.hecho}`}</span>` : ""}
+${vivo && g.traer !== "nunca" ? `<button class="icon-btn" data-do="grevisar" aria-label="Revisar ahora" title="Revisar ahora" ${g.ocupado || g.falla === "internet" ? "disabled" : ""}>${I("refresh-cw")}</button>` : ""}<button class="icon-btn" data-do="gpanel" data-a="config" aria-expanded="${S.panel === "config"}" aria-label="Configurar Git" title="Configurar Git">${I("settings-2")}</button>${interruptor(g)}</footer>`;
+  },
+  sobre(id) {
+    const g = G(id); if (!S.panel) return "";
+    const cierra = `<button class="icon-btn" data-do="gcerrar" aria-label="Cerrar">${I("x")}</button>`, caja = (cls, titulo, dentro, extra = "") => `<section class="gpanel cajon ${cls}" tabindex="-1" role="dialog" aria-label="${titulo}"><header><h2 class="title grow">${titulo}</h2>${extra}${cierra}</header>${dentro}</section>`;
+    if (S.panel === "config") return caja("config", "Cómo se mantiene al día", `<div class="tres scroll">${["traer", "subir", "que"].map((k) => ajuste(g, k)).join("")}</div><footer>${sesion}<small>Solo para ${esc(P(id).name)}.</small></footer>`);
+    if (S.panel === "sinrepo") return caja("corta", "Git en este proyecto", `<div class="uno">${sinRepo(g)}${accionesRepo}</div>`);
+    if (S.panel === "primera") return caja("primera", "Mantener .ai-orchestra/ al día con Git", `<div class="cuatro scroll"><div class="pasa"><h3>Qué va a pasar al prenderla</h3>${queVaAPasar(g)}</div>${["traer", "subir", "que"].map((k) => ajuste(g, k)).join("")}</div><footer>${sesion}<span class="grow"></span><button class="btn plain" data-do="gcerrar">Ahora no</button><button class="btn primary" data-do="gprender">${I("power")}Prender</button></footer>`);
+    if (S.panel === "choque" && g.choques.length) {
+      const c = g.choques[S.cual], faltan = c.trozos.filter((t, i) => t.mia && !c.elegido[i]).length;
+      return caja("choque", "Cambió aquí y en GitHub", `<div class="partes"><nav class="scroll" aria-label="Choques">${g.choques.map((x, i) => `<button data-do="gcual" data-a="${i}" aria-current="${i === S.cual}">${I(CLASES[x.clase][0])}<span><b>${esc(x.nombre)}</b><small>${x.archivo}</small></span></button>`).join("")}<p><small>Mientras decides, en tu carpeta sigue tu versión y no se sube nada.</small></p></nav>
+<div class="scroll trozos" data-keep="trozos"><div class="titulos"><span><b>La tuya</b><small>${c.mia}</small></span><span><b>La de ${c.quien}</b><small>${c.suya}, en GitHub</small></span></div>${c.trozos.map((t, i) => t.igual ? `<p class="igual">${esc(t.igual)}</p>` : `<div class="dos" role="radiogroup" aria-label="Escoge una parte">${[["mia", t.mia], ["suya", t.suya]].map(([v, x]) => `<button role="radio" aria-checked="${[v, "ambas"].includes(c.elegido[i])}" data-do="gelige" data-a="${i}:${v}"><i></i>${esc(x)}</button>`).join("")}<button class="ambas" role="radio" aria-checked="${c.elegido[i] === "ambas"}" data-do="gelige" data-a="${i}:ambas">Las dos</button></div>`).join("")}</div>
+<div class="queda"><h3>Así queda</h3><div class="exact scroll" aria-live="polite">${c.trozos.map((t, i) => { const e = c.elegido[i]; return t.igual ? `<p>${esc(t.igual)}</p>` : e ? (e === "ambas" ? [t.mia, t.suya] : [t[e]]).map((x) => `<p class="puesto">${esc(x)}</p>`).join("") : '<p class="falta">Falta escoger</p>'; }).join("")}</div><button class="btn primary" data-do="gdecide" data-a="partes" ${faltan ? "disabled" : ""}>${faltan ? `${faltan === 1 ? "Falta" : "Faltan"} ${plural(faltan, "parte", "partes")}` : "Dejarla así"}</button></div></div>`);
+    }
+    if (!g.on) return caja("corta", "Git está apagado", `<div class="uno"><p>AI Orchestra no usa Git ni se conecta por esto. Tus prompts, piezas e índice siguen en la carpeta, como estaban.</p><p>Al prenderla otra vez se revisa qué cambió mientras tanto.</p><div class="acts"><button class="btn small primary" data-do="ginterruptor">${I("power")}Prender</button></div></div>`);
+    const todas = [...g.entran, ...g.llegaron, ...g.salen], x = todas.find((y) => y.id === S.ver);
+    const col = (titulo, xs, vacio, boton = "") => `<div class="columna"><header><h3 class="grow">${titulo}</h3>${boton}</header>${xs.length ? lista(xs) : `<p class="vacio">${vacio}</p>`}</div>`;
+    return caja("cambios", "La carpeta y GitHub", `${avisoFalla(g)}${avisoViejas(g)}<div class="tres scroll">${g.llegaron.length ? col("Llegó de GitHub", g.llegaron, "", '<button class="btn small" data-do="gvisto">Ya lo vi</button>') : col("Por traer", g.entran, g.traer === "nunca" ? "Traer está en Nunca: no se revisa GitHub." : g.falla === "internet" ? "Sin internet no se sabe." : "Nada nuevo en GitHub.", g.entran.length ? `<button class="btn small primary" data-do="gtraer">${I("arrow-down")}Traer</button>` : "")}
+${col(g.subir === "nunca" ? "Solo aquí" : "Sin subir", g.salen, "Todo lo tuyo está en GitHub.", g.salen.length && g.subir !== "nunca" ? `<button class="btn small primary" data-do="gsubir" ${g.falla ? "disabled" : ""}>${I("arrow-up")}${g.cuenta === null ? "Subir" : "Subir ya"}</button>` : "")}
+<div class="columna"><header><h3>${x ? "Qué cambia" : "Dónde vive"}</h3></header>${x ? `<small><code>${x.archivo}</code></small>${diferencia(x)}` : `<p>Rama <code>ai-orchestra</code> en ${REPO}.</p><p>Es la misma en todas tus ramas. ${sinTocar(g)}</p>${todas.length ? '<p class="vacio">Toca un cambio para verlo aquí.</p>' : ""}`}</div></div>`);
+  },
+};
+DO.gestado = () => { if (S.panel) return DO.gcerrar(); VIEW[S.prop].abre(G()); S.ver = null; S.focus = ".gpanel"; };
