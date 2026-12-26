@@ -610,3 +610,123 @@ fn a_change_is_built_with_its_test_first() {
         assert_eq!(run(wrong, "").2, 2, "{wrong:?}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn keeping_up_to_date_with_git_needs_a_person() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let project = d.path().join("p");
+    std::fs::create_dir_all(project.join(".ai-orchestra/cuaderno/prompts")).unwrap();
+    std::fs::write(project.join(".ai-orchestra/cuaderno/prompts/uno.md"), "uno\n").unwrap();
+    let git = |args: &[&str]| {
+        let id = ["-c", "user.name=Ana", "-c", "user.email=prueba@example.com", "-c", "commit.gpgsign=false"];
+        let o = Command::new("git").args(id).args(args).current_dir(&project).env("HOME", d.path()).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8(o.stdout).unwrap()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-qm", "inicio"]);
+    git(&["remote", "add", "origin", "https://ana:clave@example.invalid/ana/taller.git"]);
+
+    // One that notes down that it was called, before the real one.
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap()).map(|p| p.join("git")).find(|p| p.is_file()).unwrap();
+    let called = d.path().join("called");
+    std::fs::write(bin.join("git"), format!("#!/bin/sh\necho \"$@\" >>'{}'\nexec '{}' \"$@\"\n", called.display(), real.display()))
+        .unwrap();
+    std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.arg("sync").args(args).current_dir(&project).env("XDG_DATA_HOME", d.path().join("data")).env("HOME", d.path());
+        let o = c.env("PATH", &path).stdin(Stdio::null()).output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+
+    // Off, it doesn't use Git at all.
+    let (out, _, code) = run(&[]);
+    assert!(code == 0 && out.starts_with("It's off in this project"), "{out}");
+    assert_eq!(run(&["--json"]).0.trim().replace([' ', '\n'], ""), "{\"on\":false}");
+    for order in ["pull", "push", "clean"] {
+        assert_eq!(run(&[order]).2, 1, "{order}");
+    }
+    assert!(!called.exists(), "{}", std::fs::read_to_string(&called).unwrap_or_default());
+    assert_eq!((run(&["algo"]).2, run(&["on", "off"]).2), (2, 2));
+
+    // It shows what it would do, and nothing else.
+    let before = git(&["for-each-ref"]);
+    let (out, err, code) = run(&["on"]);
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(out.contains("example.invalid/ana/taller") && !out.contains("clave"), "{out}");
+    assert!(out.contains("1 file would be uploaded\n  cuaderno/prompts/uno.md\n") && out.contains("Nothing was done."), "{out}");
+    assert!(git(&["for-each-ref"]) == before && !project.join(".ai-orchestra/.git").exists() && !d.path().join("data").exists());
+
+    // On, an agent sees how it is, but it neither connects nor uploads.
+    std::fs::create_dir_all(d.path().join("data/ai-orchestra")).unwrap();
+    let root = project.canonicalize().unwrap();
+    std::fs::write(d.path().join("data/ai-orchestra/state.toml"), format!("synced = [\"{}\"]\n", root.display())).unwrap();
+    let (_, err, code) = run(&[]);
+    assert!(code == 1 && err.contains("isn't in its own branch"), "{err}");
+    git(&["config", "user.name", "Ana"]);
+    git(&["config", "user.email", "prueba@example.com"]);
+    std::fs::remove_file(&called).unwrap();
+    for order in ["pull", "push", "clean", "off"] {
+        run(&[order]);
+    }
+    let calls = std::fs::read_to_string(&called).unwrap();
+    assert!(!calls.contains(" fetch ") && !calls.contains(" push ") && !calls.contains("commit-tree"), "{calls}");
+}
+
+/// Some agents work in another worktree of the project, where the folder is a symlink.
+#[cfg(unix)]
+#[test]
+fn the_commands_work_from_another_worktree() {
+    let d = tempfile::tempdir().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let (project, agent) = (base.join("p"), base.join("agente"));
+    let write = |path: &str, text: &str| {
+        std::fs::create_dir_all(base.join(path).parent().unwrap()).unwrap();
+        std::fs::write(base.join(path), text).unwrap();
+    };
+    let piece = |n: u8| format!("+++\nformato = 1\nnombre = \"tope\"\ndescripcion = \"Un tope\"\n+++\n\nNo pases de {n}.\n");
+    write("p/m/index.html", "<p>hola");
+    let git = |args: &[&str]| {
+        let id = ["-c", "user.name=Ana", "-c", "user.email=prueba@example.com", "-c", "commit.gpgsign=false"];
+        assert!(Command::new("git").args(id).args(args).current_dir(&project).env("HOME", &base).status().unwrap().success(), "{args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-qm", "inicio"]);
+    git(&["worktree", "add", "-q", "../agente", "-b", "agente"]);
+    write("p/.ai-orchestra/cuaderno/piezas/tope.md", &piece(3));
+    write("tope.md", &piece(5));
+    std::os::unix::fs::symlink(project.join(".ai-orchestra"), agent.join(".ai-orchestra")).unwrap();
+
+    let run = |args: &[&str], input: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.args(args).current_dir(&agent).env("XDG_DATA_HOME", base.join("data")).env("HOME", &base);
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        String::from_utf8(o.stdout).unwrap()
+    };
+    assert!(run(&["pieces", "tope"], "").contains("tope (project)"));
+    // A proposal is about the notebook, which is the same one.
+    run(&["propose", "../tope.md", "--reason", "sube"], "");
+    assert_eq!(
+        std::fs::read_dir(project.join(".ai-orchestra/cuaderno/propuestas")).unwrap().flatten().filter(|e| e.path().is_dir()).count(),
+        1
+    );
+    // Its mockups and its runs are about its own files.
+    run(&["mockup", "m", "--title", "T"], "");
+    assert!(run(&["mockups"], "").contains("m/index.html"));
+    run(
+        &["tests", "--save", "-"],
+        "running 1 test\ntest uno ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n",
+    );
+    assert!(!project.join(".ai-orchestra/cuaderno/vitrina").exists() && !project.join(".ai-orchestra/pruebas").exists());
+}

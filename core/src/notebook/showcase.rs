@@ -470,6 +470,8 @@ fn everywhere(personal: &Path, project: &Project) -> Vec<Place> {
 fn free_place(notebooks: &Notebooks, root: &Path, personal: &Path, name: &str) -> Result<Place, Error> {
     let notebook = notebooks.base(Origin::Project).filter(|b| b.is_dir());
     let folder = match notebook {
+        // Another worktree shares the notebook of its project, but not its files: what it delivers is its own.
+        Some(_) if crate::sync::is_shared(root) => personal.join(TRAY),
         Some(_) => tray_of(root).ok_or_else(|| Error::Unavailable(TRAY.into()))?,
         None => personal.join(TRAY),
     };

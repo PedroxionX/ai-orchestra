@@ -18,7 +18,7 @@ use ts_rs::TS;
 
 const AGENTS: &str = "AGENTS.md";
 /// The same one this project uses.
-const GUIDE_SPANISH: &str = include_str!("../../.ai-orchestra/cuaderno/CUADERNO.md");
+const GUIDE_SPANISH: &str = include_str!("../../config/CUADERNO.md");
 const GUIDE_ENGLISH: &str = include_str!("../../config/CUADERNO.en.md");
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

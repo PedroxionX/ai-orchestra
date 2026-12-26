@@ -6,7 +6,9 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
 - Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación.
 - De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
-- No manda nada a internet ni muestra archivos con secretos. Solo se conecta para actualizarse, únicamente a GitHub y cuando una persona lo pide: con `ai-orchestra update` o con el botón «Actualizar AI Orchestra» de la ventana. Nunca busca por su cuenta, y desde el navegador no se puede.
+- No muestra archivos con secretos. Solo se conecta a internet para dos cosas:
+  - Actualizarse, únicamente a GitHub y cuando una persona lo pide: con `ai-orchestra update` o con el botón «Actualizar AI Orchestra» de la ventana. Nunca busca por su cuenta, y desde el navegador no se puede.
+  - Mantener al día `.ai-orchestra/` con Git, solo en los proyectos donde una persona lo prendió. Sube únicamente esa carpeta, al repositorio que el proyecto ya tiene y con la sesión de Git de la computadora. Nunca fuerza, y apagado no ejecuta Git.
 - En el navegador responde solo a esta computadora, con llave y dentro de la carpeta indicada. Con `ai-orchestra web --devices` también a los dispositivos de la misma persona, por Tailscale: lo que ven viaja cifrado entre ellos, y cada uno se acepta antes en la terminal. Nunca se abre a internet.
 - Tipos de archivo, piezas y opciones son configuración, no código.
 - Lo que trae la aplicación sirve para cualquier proyecto. Lo propio de un proyecto inventado vive solo en `examples/`, en las pruebas y en los documentos.
@@ -14,7 +16,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Si el proyecto no tiene cuaderno, las propuestas de agentes van a la bandeja personal.
 - Lo de la aplicación vive en `.ai-orchestra/`, dentro del proyecto. Lo guardado con el nombre anterior, `.cuaderno/`, sigue abriendo y se muda solo con permiso.
 - El índice dice dónde trabajar por tarea y cabe en una pantalla. Lo que detecta la aplicación dice de dónde sale; lo que no encontró, lo dice. Un límite solo lo pone una persona o una guía del proyecto.
-- Un agente propone cambios a piezas, prompts, índice y contexto con `ai-orchestra propose`; una persona los compara y decide. La guía para hacerlo es `.ai-orchestra/cuaderno/CUADERNO.md`, y se cambia ahí: `init` copia ese archivo.
+- Un agente propone cambios a piezas, prompts, índice y contexto con `ai-orchestra propose`; una persona los compara y decide. La guía para hacerlo es `config/CUADERNO.md`, y se cambia ahí: `init` copia ese archivo. La de `.ai-orchestra/cuaderno/` es su copia en este repositorio.
 - Un mockup es código ajeno: se abre aislado, sin internet, sin leer nada que no se haya entregado y sin poder pedirle nada a la aplicación. `npm run test:isolation` lo comprueba en Chrome y en la ventana.
 - Un mockup se ve tal como lo hizo el agente; la aplicación solo pone el marco. Si no se puede ver, dice por qué y qué hacer: nunca queda un cuadro vacío.
 - Qué pieza se ve en la vitrina lo dice su encabezado, y qué tipos de archivo se pueden mostrar, `config/vitrina.toml`. El código no busca nombres.
@@ -63,7 +65,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 - Hay paletas opcionales: Laguna (inicial), Cobalto, Ciruela y Grafito.
 
 ## Versiones de un prompt
-- Al aceptar una propuesta, la versión anterior se borra por completo. La pantalla lo avisa antes de aceptar.
+- Al aceptar una propuesta, la versión anterior se borra de la carpeta por completo. La pantalla lo avisa antes de aceptar. Si `.ai-orchestra/` se mantiene al día con Git, sigue en su historial.
 - Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia. Esa copia no se sube: se queda en la computadora de la persona.
 - Marcarlo lo anota en el `BITACORA.md` del proyecto, con enlace al prompt. La aplicación no lleva otro registro aparte ni toca el resto del archivo.
 

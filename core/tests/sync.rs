@@ -1,0 +1,466 @@
+//! `.ai-orchestra/` in its own branch, against real repositories made for each test.
+mod common;
+use app_core::Project;
+use app_core::model::Error;
+use app_core::sync::{self, SyncAction, SyncStatus};
+use common::*;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const PROMPT: &str = ".ai-orchestra/cuaderno/prompts/uno.md";
+
+fn try_git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let o = Command::new("git").args(args).current_dir(dir).env("LC_ALL", "C").output().unwrap();
+    let text = |b: &[u8]| String::from_utf8_lossy(b).trim_end().to_string();
+    if o.status.success() { Ok(text(&o.stdout)) } else { Err(text(&o.stderr)) }
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    try_git(dir, args).unwrap_or_else(|e| panic!("git {args:?}: {e}"))
+}
+
+fn who(dir: &Path, name: &str) {
+    git(dir, &["config", "user.name", name]);
+    git(dir, &["config", "user.email", "prueba@example.com"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+}
+
+/// An online repository and a computer, with the folder still in `main` and in `vieja`.
+struct World {
+    d: tempfile::TempDir,
+    ana: PathBuf,
+}
+
+impl World {
+    fn new() -> Self {
+        let d = tempfile::tempdir().unwrap();
+        git(d.path(), &["init", "-q", "--bare", "-b", "main", "online.git"]);
+        git(d.path(), &["init", "-q", "-b", "main", "ana"]);
+        let ana = d.path().join("ana").canonicalize().unwrap();
+        who(&ana, "Ana");
+        write_files(
+            &ana,
+            &[
+                ("src/a.txt", "código\n"),
+                (PROMPT, "uno\ndos\ntres\ncuatro\ncinco\n"),
+                (".ai-orchestra/INDICE.md", "# Índice\n"),
+                (".ai-orchestra/cuaderno/.gitignore", "propuestas/\nusados/\nvitrina/\n"),
+            ],
+        );
+        git(&ana, &["add", "."]);
+        git(&ana, &["commit", "-qm", "inicio"]);
+        git(&ana, &["branch", "vieja"]);
+        git(&ana, &["remote", "add", "origin", "../online.git"]);
+        git(&ana, &["push", "-q", "-u", "origin", "main"]);
+        Self { d, ana }
+    }
+
+    /// Turned on, uploaded and out of every branch.
+    fn ready() -> Self {
+        let w = Self::new();
+        sync::turn_on(&w.ana, &[]).unwrap();
+        sync::push(&w.ana, &[]).unwrap();
+        let done = sync::clean(&w.ana, &["main".into(), "vieja".into()], &[]).unwrap();
+        assert!(done.len() == 2 && done.iter().all(|c| c.problem.is_none()), "{done:?}");
+        git(&w.ana, &["push", "-q", "origin", "main"]);
+        w
+    }
+
+    fn another(&self, name: &str) -> PathBuf {
+        git(self.d.path(), &["clone", "-q", "online.git", name]);
+        let path = self.d.path().join(name).canonicalize().unwrap();
+        who(&path, name);
+        path
+    }
+
+    fn online(&self) -> Vec<String> {
+        let list = git(&self.d.path().join("online.git"), &["ls-tree", "-r", "--name-only", sync::BRANCH]);
+        list.lines().map(String::from).collect()
+    }
+}
+
+fn paths(list: &[sync::SyncChange]) -> Vec<&str> {
+    list.iter().map(|c| c.path.as_str()).collect()
+}
+
+fn same(s: &SyncStatus) -> bool {
+    s.incoming.is_empty() && s.outgoing.is_empty() && s.conflicts.is_empty()
+}
+
+fn only_files(root: &Path) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
+    contents(root).into_iter().filter(|(p, _)| p != ".git").map(|(p, (b, t))| (p, b, t)).collect()
+}
+
+fn said(e: Error) -> String {
+    e.to_string()
+}
+
+#[test]
+fn turning_it_on_moves_no_file_and_uploads_only_the_folder() {
+    let w = World::new();
+    write_files(
+        &w.ana,
+        &[
+            (".ai-orchestra/cuaderno/propuestas/a/archivo.md", "x"),
+            (".ai-orchestra/cuaderno/vitrina/a.toml", "x"),
+            (".ai-orchestra/cuaderno/usados/a.md", "x"),
+            (".ai-orchestra/pruebas/a.toml", "x"),
+            (".ai-orchestra/.env", "CLAVE=1"),
+            ("src/a.txt", "sin guardar\n"),
+            ("src/lista.txt", "lista\n"),
+        ],
+    );
+    git(&w.ana, &["add", "src/lista.txt"]);
+    let (files, state, head) =
+        (only_files(&w.ana.join(".ai-orchestra")), git(&w.ana, &["status", "--porcelain", "src"]), git(&w.ana, &["rev-parse", "HEAD"]));
+
+    let plan = sync::plan(&w.ana, &[]).unwrap();
+    assert!(!plan.ready && !w.ana.join(".ai-orchestra/.git").exists());
+    assert_eq!(plan.carried, ["main", "vieja"]);
+    assert_eq!(plan.held.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(), [".env"]);
+
+    sync::turn_on(&w.ana, &[]).unwrap();
+    assert!(same(&sync::push(&w.ana, &[]).unwrap()));
+
+    assert_eq!(only_files(&w.ana.join(".ai-orchestra")), files);
+    assert_eq!(git(&w.ana, &["status", "--porcelain", "src"]), state);
+    assert_eq!(git(&w.ana, &["rev-parse", "HEAD"]), head);
+    assert_eq!(git(&w.ana, &["branch", "--show-current"]), "main");
+    assert_eq!(w.online(), ["INDICE.md", "cuaderno/.gitignore", "cuaderno/prompts/uno.md"]);
+    assert_eq!(w.online(), plan.files);
+    // The person's own branch wasn't uploaded.
+    assert_eq!(git(&w.d.path().join("online.git"), &["rev-parse", "main"]), head);
+}
+
+#[test]
+fn cleaning_the_branches_keeps_the_files_and_what_was_ready_to_commit() {
+    let w = World::new();
+    write_files(&w.ana, &[("src/lista.txt", "lista\n"), ("src/a.txt", "sin guardar\n")]);
+    git(&w.ana, &["add", "src/lista.txt"]);
+    sync::turn_on(&w.ana, &[]).unwrap();
+    let files = only_files(&w.ana.join(".ai-orchestra"));
+
+    // Until then it isn't ignored: Git refuses instead of writing over it.
+    assert!(!fs::read_to_string(w.ana.join(".git/info/exclude")).unwrap_or_default().contains(".ai-orchestra"));
+    assert_eq!(sync::status(&w.ana, &[]).unwrap().paused.as_deref(), Some("main"));
+
+    let done = sync::clean(&w.ana, &["main".into(), "vieja".into()], &[]).unwrap();
+    assert!(done.iter().all(|c| c.problem.is_none()), "{done:?}");
+    assert_eq!(only_files(&w.ana.join(".ai-orchestra")), files);
+    assert_eq!(git(&w.ana, &["status", "--porcelain"]), " M src/a.txt\nA  src/lista.txt");
+    for b in ["main", "vieja"] {
+        assert_eq!(git(&w.ana, &["ls-tree", "-r", "--name-only", b]), "src/a.txt");
+    }
+    let s = sync::status(&w.ana, &[]).unwrap();
+    assert!(s.paused.is_none() && s.carried.is_empty());
+}
+
+#[test]
+fn the_folder_is_the_same_in_every_branch() {
+    let w = World::ready();
+    fs::write(w.ana.join(PROMPT), "cambiado\n").unwrap();
+    git(&w.ana, &["switch", "-q", "vieja"]);
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "cambiado\n");
+    git(&w.ana, &["clean", "-fdxq"]);
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "cambiado\n");
+    assert_eq!(git(&w.ana, &["status", "--porcelain"]), "");
+    // The app still reads it, even though Git ignores it.
+    let p = Project::open(&w.ana).unwrap();
+    assert!(p.files.contains_key(PROMPT) && p.files.contains_key("src/a.txt"));
+    assert!(!p.files.keys().any(|f| f.contains(".git/") || f.ends_with("/.git")));
+}
+
+#[test]
+fn a_branch_with_an_old_copy_never_wins_over_what_was_saved() {
+    let w = World::new();
+    git(&w.ana, &["switch", "-q", "vieja"]);
+    fs::write(w.ana.join(PROMPT), "muy viejo\n").unwrap();
+    git(&w.ana, &["commit", "-qam", "viejo"]);
+    git(&w.ana, &["switch", "-q", "main"]);
+    sync::turn_on(&w.ana, &[]).unwrap();
+    sync::clean(&w.ana, &["main".into()], &[]).unwrap();
+    fs::write(w.ana.join(PROMPT), "lo nuevo\n").unwrap();
+    sync::status(&w.ana, &[]).unwrap();
+
+    assert!(try_git(&w.ana, &["switch", "-q", "vieja"]).is_err(), "Git tiene que negarse");
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "lo nuevo\n");
+
+    // By force it does go, and on the way back the files of that branch are gone.
+    git(&w.ana, &["switch", "-q", "-f", "vieja"]);
+    assert_eq!(sync::status(&w.ana, &[]).unwrap().paused.as_deref(), Some("vieja"));
+    git(&w.ana, &["switch", "-q", "main"]);
+    let s = sync::status(&w.ana, &[]).unwrap();
+    assert!(s.paused.is_none());
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "lo nuevo\n");
+    assert!(!s.outgoing.iter().any(|c| c.action == SyncAction::Removed), "{:?}", s.outgoing);
+}
+
+#[test]
+fn passing_through_a_branch_that_came_from_online_gives_the_folder_back() {
+    let w = World::new();
+    git(&w.ana, &["push", "-q", "origin", "vieja:lejana"]);
+    sync::turn_on(&w.ana, &[]).unwrap();
+    sync::clean(&w.ana, &["main".into(), "vieja".into()], &[]).unwrap();
+    fs::write(w.ana.join(PROMPT), "lo nuevo\n").unwrap();
+    sync::status(&w.ana, &[]).unwrap();
+    git(&w.ana, &["fetch", "-q"]);
+
+    // It is ignored by now, so Git puts the copy of that branch over it.
+    git(&w.ana, &["switch", "-q", "lejana"]);
+    assert_eq!(sync::status(&w.ana, &[]).unwrap().paused.as_deref(), Some("lejana"));
+    assert!(sync::push(&w.ana, &[]).is_ok_and(|s| s.outgoing.is_empty()) && w.online().len() == 3);
+    git(&w.ana, &["switch", "-q", "main"]);
+    sync::status(&w.ana, &[]).unwrap();
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "lo nuevo\n");
+    let there = format!("{}:cuaderno/prompts/uno.md", sync::BRANCH);
+    assert_eq!(git(&w.d.path().join("online.git"), &["show", &there]), "lo nuevo");
+}
+
+#[test]
+fn a_file_that_a_person_deletes_stays_deleted() {
+    let w = World::ready();
+    fs::remove_file(w.ana.join(PROMPT)).unwrap();
+    let s = sync::push(&w.ana, &[]).unwrap();
+    assert!(same(&s) && !w.ana.join(PROMPT).exists());
+    assert_eq!(w.online(), ["INDICE.md", "cuaderno/.gitignore"]);
+}
+
+#[test]
+fn two_computers_exchange_what_changed() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    assert!(!beto.join(".ai-orchestra").exists());
+    sync::turn_on(&beto, &[]).unwrap();
+    assert_eq!(fs::read_to_string(beto.join(PROMPT)).unwrap(), fs::read_to_string(w.ana.join(PROMPT)).unwrap());
+
+    // Each one in another line of the same file, and one more.
+    fs::write(beto.join(PROMPT), "UNO\ndos\ntres\ncuatro\ncinco\n").unwrap();
+    write_files(&beto, &[(".ai-orchestra/cuaderno/piezas/nueva.md", "pieza\n")]);
+    assert!(same(&sync::push(&beto, &[]).unwrap()));
+    fs::write(w.ana.join(PROMPT), "uno\ndos\ntres\ncuatro\nCINCO\n").unwrap();
+    fs::write(w.ana.join("src/a.txt"), "sin guardar\n").unwrap();
+
+    assert!(sync::status(&w.ana, &[]).unwrap().incoming.is_empty(), "no se conecta solo");
+    let s = sync::check(&w.ana, &[]).unwrap();
+    assert_eq!(paths(&s.incoming), ["cuaderno/piezas/nueva.md", "cuaderno/prompts/uno.md"]);
+    assert_eq!(paths(&s.outgoing), ["cuaderno/prompts/uno.md"]);
+    assert!(s.incoming.iter().all(|c| c.author.as_deref() == Some("Beto") && c.at.is_some()), "{:?}", s.incoming);
+    assert!(!w.ana.join(".ai-orchestra/cuaderno/piezas/nueva.md").exists());
+
+    let s = sync::pull(&w.ana, &[]).unwrap();
+    assert!(s.incoming.is_empty() && paths(&s.outgoing) == ["cuaderno/prompts/uno.md"]);
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "UNO\ndos\ntres\ncuatro\nCINCO\n");
+    assert_eq!(git(&w.ana, &["status", "--porcelain"]), " M src/a.txt");
+
+    sync::push(&w.ana, &[]).unwrap();
+    sync::check(&beto, &[]).unwrap();
+    assert!(same(&sync::pull(&beto, &[]).unwrap()));
+    assert_eq!(fs::read_to_string(beto.join(PROMPT)).unwrap(), "UNO\ndos\ntres\ncuatro\nCINCO\n");
+}
+
+#[test]
+fn a_clash_changes_nothing() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    sync::turn_on(&beto, &[]).unwrap();
+    fs::write(beto.join(PROMPT), "de Beto\n").unwrap();
+    sync::push(&beto, &[]).unwrap();
+    fs::write(w.ana.join(PROMPT), "de Ana\n").unwrap();
+    let online = git(&w.d.path().join("online.git"), &["rev-parse", sync::BRANCH]);
+
+    assert_eq!(sync::check(&w.ana, &[]).unwrap().conflicts, ["cuaderno/prompts/uno.md"]);
+    let files = only_files(&w.ana.join(".ai-orchestra"));
+    assert!(said(sync::pull(&w.ana, &[]).unwrap_err()).contains("cuaderno/prompts/uno.md"));
+    assert!(said(sync::push(&w.ana, &[]).unwrap_err()).contains("cuaderno/prompts/uno.md"));
+    assert_eq!(only_files(&w.ana.join(".ai-orchestra")), files);
+    assert_eq!(git(&w.d.path().join("online.git"), &["rev-parse", sync::BRANCH]), online);
+}
+
+#[test]
+fn another_computer_with_the_folder_of_an_old_branch_joins_without_clashes() {
+    let w = World::new();
+    // Beto has the folder as it was in `main`, and something of his own.
+    let beto = w.another("Beto");
+    write_files(&beto, &[(".ai-orchestra/cuaderno/prompts/beto.md", "mío\n")]);
+    sync::turn_on(&w.ana, &[]).unwrap();
+    sync::push(&w.ana, &[]).unwrap();
+    fs::write(w.ana.join(PROMPT), "más nuevo\n").unwrap();
+    // While her branch has its own copy, it says so instead of pretending that it was uploaded.
+    assert!(said(sync::push(&w.ana, &[]).unwrap_err()).contains("main"));
+    sync::clean(&w.ana, &["main".into()], &[]).unwrap();
+    assert!(same(&sync::push(&w.ana, &[]).unwrap()));
+
+    sync::turn_on(&beto, &[]).unwrap();
+    let s = sync::status(&beto, &[]).unwrap();
+    assert!(s.conflicts.is_empty(), "{s:?}");
+    assert_eq!(paths(&s.outgoing), ["cuaderno/prompts/beto.md"]);
+    // The branch he is on still has its own copy.
+    assert!(said(sync::pull(&beto, &[]).unwrap_err()).contains("main"));
+    sync::clean(&beto, &["main".into()], &[]).unwrap();
+    assert!(sync::pull(&beto, &[]).unwrap().incoming.is_empty());
+    assert_eq!(fs::read_to_string(beto.join(PROMPT)).unwrap(), "más nuevo\n");
+    assert_eq!(fs::read_to_string(beto.join(".ai-orchestra/cuaderno/prompts/beto.md")).unwrap(), "mío\n");
+    sync::push(&beto, &[]).unwrap();
+    assert!(w.online().contains(&"cuaderno/prompts/beto.md".into()));
+}
+
+#[test]
+fn what_is_saved_many_times_is_one_commit_until_it_is_uploaded() {
+    let w = World::ready();
+    let count = || git(&w.ana, &["rev-list", "--count", sync::BRANCH]);
+    let before = count();
+    for n in 0..4 {
+        fs::write(w.ana.join(PROMPT), format!("versión {n}\n")).unwrap();
+        sync::status(&w.ana, &[]).unwrap();
+    }
+    assert_eq!(count().parse::<u32>().unwrap(), before.parse::<u32>().unwrap() + 1);
+    // Undone, there is nothing left to upload.
+    fs::write(w.ana.join(PROMPT), "uno\ndos\ntres\ncuatro\ncinco\n").unwrap();
+    assert!(same(&sync::status(&w.ana, &[]).unwrap()));
+    assert_eq!(count(), before);
+
+    fs::write(w.ana.join(PROMPT), "una\n").unwrap();
+    sync::push(&w.ana, &[]).unwrap();
+    fs::write(w.ana.join(PROMPT), "otra\n").unwrap();
+    sync::push(&w.ana, &[]).unwrap();
+    assert_eq!(count().parse::<u32>().unwrap(), before.parse::<u32>().unwrap() + 2);
+}
+
+#[test]
+fn a_line_that_looks_like_a_password_stays_here_until_a_person_says_it_is_not() {
+    let w = World::ready();
+    let text = "La contraseña: Taller2026\n";
+    fs::write(w.ana.join(PROMPT), text).unwrap();
+    write_files(&w.ana, &[(".ai-orchestra/cuaderno/prompts/otro.md", "bien\n")]);
+    let s = sync::push(&w.ana, &[]).unwrap();
+    let [held] = &s.held[..] else { panic!("{:?}", s.held) };
+    assert_eq!((held.path.as_str(), held.line), ("cuaderno/prompts/uno.md", Some(1)));
+    assert!(!held.why.contains("Taller2026"));
+    let online = w.d.path().join("online.git");
+    let there = format!("{}:cuaderno/prompts/uno.md", sync::BRANCH);
+    assert!(git(&online, &["show", &there]).starts_with("uno"), "sigue la versión de antes");
+    assert!(w.online().contains(&"cuaderno/prompts/otro.md".into()));
+
+    let fine = [held.fingerprint.clone().unwrap()];
+    assert!(sync::push(&w.ana, &fine).unwrap().held.is_empty());
+    assert_eq!(git(&online, &["show", &there]), text.trim_end());
+}
+
+#[test]
+fn a_commit_made_by_hand_does_not_upload_a_secret() {
+    let w = World::ready();
+    let folder = w.ana.join(".ai-orchestra");
+    fs::write(folder.join("nota.md"), "password = abc12345\n").unwrap();
+    git(&folder, &["add", "nota.md"]);
+    git(&folder, &["commit", "-qm", "a mano"]);
+    // Also if a later one takes it out: it would still be in the history.
+    fs::remove_file(folder.join("nota.md")).unwrap();
+    git(&folder, &["commit", "-qam", "lo quito"]);
+    let e = said(sync::push(&w.ana, &[]).unwrap_err());
+    assert!(e.contains("nota.md") && !e.contains("abc12345"), "{e}");
+    assert!(!w.online().contains(&"nota.md".into()));
+}
+
+#[test]
+fn the_other_worktrees_get_the_same_folder() {
+    let w = World::ready();
+    git(&w.ana, &["worktree", "add", "-q", "../agente", "-b", "agente"]);
+    sync::status(&w.ana, &[]).unwrap();
+    let agent = w.d.path().join("agente").canonicalize().unwrap();
+    #[cfg(unix)]
+    {
+        assert_eq!(fs::read_to_string(agent.join(PROMPT)).unwrap(), fs::read_to_string(w.ana.join(PROMPT)).unwrap());
+        assert_eq!(git(&agent, &["status", "--porcelain"]), "");
+    }
+    assert_eq!(sync::owner(&agent), w.ana);
+    // One that only says to be of that project.
+    let fake = w.d.path().join("falsa");
+    fs::create_dir(&fake).unwrap();
+    fs::copy(agent.join(".git"), fake.join(".git")).unwrap();
+    assert_eq!(sync::owner(&fake), fake);
+    assert_eq!(sync::owner(&w.ana), w.ana);
+    assert!(said(sync::status(&agent, &[]).unwrap_err()).contains("ana"));
+    git(&w.ana, &["worktree", "remove", "--force", "../agente"]);
+    assert!(w.ana.join(PROMPT).is_file());
+}
+
+#[test]
+fn a_branch_open_in_another_worktree_is_left_alone() {
+    let w = World::new();
+    git(&w.ana, &["worktree", "add", "-q", "../otra", "vieja"]);
+    sync::turn_on(&w.ana, &[]).unwrap();
+    let done = sync::clean(&w.ana, &["main".into(), "vieja".into()], &[]).unwrap();
+    let problem = |b: &str| done.iter().find(|c| c.branch == b).unwrap().problem.is_some();
+    assert!(!problem("main") && problem("vieja"));
+    assert_eq!(git(&w.d.path().join("otra"), &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_branch_with_that_name_for_another_thing_is_not_touched() {
+    let w = World::new();
+    git(&w.ana, &["branch", sync::BRANCH]);
+    let before = git(&w.ana, &["rev-parse", sync::BRANCH]);
+    assert!(said(sync::turn_on(&w.ana, &[]).unwrap_err()).contains(sync::BRANCH));
+    assert_eq!(git(&w.ana, &["rev-parse", sync::BRANCH]), before);
+    assert!(!w.ana.join(".ai-orchestra/.git").exists());
+
+    let w = World::new();
+    git(&w.ana, &["push", "-q", "origin", &format!("main:{}", sync::BRANCH)]);
+    assert!(sync::turn_on(&w.ana, &[]).is_err());
+    assert!(!w.ana.join(".ai-orchestra/.git").exists());
+}
+
+#[test]
+fn it_stops_if_someone_deleted_the_online_branch() {
+    let w = World::ready();
+    git(&w.d.path().join("online.git"), &["branch", "-D", sync::BRANCH]);
+    fs::write(w.ana.join(PROMPT), "algo\n").unwrap();
+    assert!(said(sync::push(&w.ana, &[]).unwrap_err()).contains("git push origin"));
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "algo\n");
+}
+
+#[test]
+fn knowing_how_it_is_does_not_need_the_online_repository() {
+    let w = World::ready();
+    fs::rename(w.d.path().join("online.git"), w.d.path().join("lejos.git")).unwrap();
+    fs::write(w.ana.join(PROMPT), "algo\n").unwrap();
+    assert_eq!(paths(&sync::status(&w.ana, &[]).unwrap().outgoing), ["cuaderno/prompts/uno.md"]);
+    assert!(sync::push(&w.ana, &[]).is_err());
+    assert_eq!(fs::read_to_string(w.ana.join(PROMPT)).unwrap(), "algo\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_hooks_of_the_project_do_not_run() {
+    use std::os::unix::fs::PermissionsExt;
+    let w = World::new();
+    for hook in ["pre-commit", "commit-msg", "post-commit", "pre-push", "post-checkout", "post-merge", "reference-transaction"] {
+        let path = w.ana.join(".git/hooks").join(hook);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, format!("#!/bin/sh\ntouch '{}/corrio'\nexit 1\n", w.d.path().display())).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    sync::turn_on(&w.ana, &[]).unwrap();
+    sync::push(&w.ana, &[]).unwrap();
+    assert!(!w.d.path().join("corrio").exists());
+}
+
+#[test]
+fn it_says_why_it_cannot() {
+    let d = temp_project(&[(".ai-orchestra/INDICE.md", "x")]);
+    // Git looks upwards, and the temporary folder isn't inside a repository.
+    assert!(said(sync::plan(d.path(), &[]).unwrap_err()).contains("git init"));
+    git(d.path(), &["init", "-q"]);
+    assert!(said(sync::plan(d.path(), &[]).unwrap_err()).contains("git remote add"));
+    write_files(d.path(), &[("dentro/.ai-orchestra/INDICE.md", "x")]);
+    assert!(sync::plan(&d.path().join("dentro"), &[]).is_err());
+
+    // Nothing to keep, here nor online.
+    let w = World::new();
+    git(&w.ana, &["rm", "-rq", ".ai-orchestra"]);
+    git(&w.ana, &["commit", "-qm", "sin carpeta"]);
+    let _ = fs::remove_dir_all(w.ana.join(".ai-orchestra"));
+    assert!(said(sync::turn_on(&w.ana, &[]).unwrap_err()).contains("init"));
+    assert!(!w.ana.join(".ai-orchestra").exists());
+}

@@ -36,6 +36,10 @@ pub struct PersonalState {
     pub permissions: GrantedPermissions,
     /// Projects whose notebook the user allowed to be written.
     pub notebooks: Vec<String>,
+    /// Projects whose `.ai-orchestra/` the user keeps up to date with Git.
+    pub synced: Vec<String>,
+    /// Fingerprints of lines that looked like a secret and the user said they aren't.
+    pub not_secrets: Vec<String>,
     /// Fingerprints of the index's tasks that came from an agent.
     pub agent_tasks: Vec<String>,
     /// Pieces that came with a later version and the user did not want.
@@ -216,6 +220,18 @@ impl Personal {
     pub fn approve(&mut self, root: &Path) {
         if !self.approved(root) {
             self.state.notebooks.push(root.display().to_string());
+        }
+    }
+
+    /// Does the user keep its `.ai-orchestra/` up to date with Git? Asking this doesn't use Git.
+    pub fn synced(&self, root: &Path) -> bool {
+        self.state.synced.iter().any(|n| Path::new(n) == root)
+    }
+
+    pub fn set_synced(&mut self, root: &Path, on: bool) {
+        self.state.synced.retain(|n| Path::new(n) != root);
+        if on {
+            self.state.synced.push(root.display().to_string());
         }
     }
 

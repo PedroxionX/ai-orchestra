@@ -201,6 +201,13 @@ pub enum Error {
     Step(String),
     Comment(String),
     Tests(String),
+    Sync(String),
+    /// Git could not get to the online repository.
+    Offline,
+    /// It got there, and it was told no.
+    NoAccess {
+        push: bool,
+    },
     Notebook(String),
     BadName(String),
     NotApproved,
@@ -245,7 +252,20 @@ impl fmt::Display for Error {
             | Self::Document(x)
             | Self::Step(x)
             | Self::Comment(x)
-            | Self::Tests(x) => x.clone(),
+            | Self::Tests(x)
+            | Self::Sync(x) => x.clone(),
+            Self::Offline => say!(
+                "No pude conectarme al repositorio en línea. Revisa tu conexión e inténtalo otra vez.",
+                "Couldn't connect to the online repository. Check your connection and try again."
+            ),
+            Self::NoAccess { push: false } => say!(
+                "Tu sesión de Git no puede leer el repositorio en línea. Revísala con `git fetch`.",
+                "Your Git session can't read the online repository. Check it with `git fetch`."
+            ),
+            Self::NoAccess { push: true } => say!(
+                "Tu sesión de Git puede leer el repositorio en línea, pero no subir. Pídele permiso a quien lo administra.",
+                "Your Git session can read the online repository, but it can't push. Ask whoever manages it for permission."
+            ),
             Self::Invalid(list) => list.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"),
         };
         f.write_str(&text)

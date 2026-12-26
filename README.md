@@ -85,6 +85,7 @@ En Windows y Mac hay que compilarlo y nadie lo ha probado todavía. Los pasos es
 | `ai-orchestra web` | Lo mismo que la ventana, en el navegador de esta computadora |
 | `ai-orchestra web --devices` | También desde tu teléfono u otra computadora, con Tailscale. Cada dispositivo se acepta una vez en la terminal |
 | `ai-orchestra devices` | Los dispositivos que pueden entrar. `devices remove "nombre"` le quita el permiso a uno |
+| `ai-orchestra sync` | Dice cómo va `.ai-orchestra/` con Git. Con `on`, la mantiene igual en tus ramas y computadoras, si aceptas |
 | `ai-orchestra update` | Busca una versión nueva y la instala, si aceptas |
 
 Un prompt es un archivo Markdown con bloques de pieza:
@@ -102,7 +103,7 @@ no_tocar = ["el menú"]
 ```
 ````
 
-Cómo usar, diseñar y proponer piezas: [guía del cuaderno](.ai-orchestra/cuaderno/CUADERNO.md).
+Cómo usar, diseñar y proponer piezas: [guía del cuaderno](config/CUADERNO.md).
 
 ## Privacidad y seguridad
 

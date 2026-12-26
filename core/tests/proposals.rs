@@ -10,8 +10,16 @@ use tempfile::TempDir;
 const LIMITS: &str = "+++\nformato = 1\nnombre = \"tope\"\ndescripcion = \"Un tope\"\n+++\n\nNo pases de tres.\n";
 const PROMPT: &str = "+++\nformato = 1\ntitulo = \"Ordenar\"\n+++\n\nOrdena.\n\n```pieza tope\n```\n";
 const INDEX: &str = "# Dónde trabajar\n\n## Cambiar algo\n- Entra a: codigo/\n";
-const GUIDE: &str = include_str!("../../.ai-orchestra/cuaderno/CUADERNO.md");
+const GUIDE: &str = include_str!("../../config/CUADERNO.md");
 const GUIDE_IN_ENGLISH: &str = include_str!("../../config/CUADERNO.en.md");
+
+/// This project has its own, as any other. It isn't there if the folder lives in another branch.
+#[test]
+fn the_guide_of_this_project_is_the_one_that_is_copied() {
+    if let Ok(own) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../.ai-orchestra/cuaderno/CUADERNO.md")) {
+        assert!(own == GUIDE, "cópiala de config/CUADERNO.md");
+    }
+}
 
 struct Case {
     dir: TempDir,

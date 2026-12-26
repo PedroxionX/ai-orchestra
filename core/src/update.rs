@@ -1,4 +1,4 @@
-//! Brings the version published on GitHub. It is the only thing that uses the network, and only when a person asks for it.
+//! Brings the version published on GitHub. It uses the network only when a person asks for it.
 
 use crate::fingerprint;
 use crate::language::say;

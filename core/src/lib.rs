@@ -1,5 +1,6 @@
 //! The core of the explorer and the notebook. It knows nothing about screens and never runs what it reads.
-//! `update` is apart: it is the only part that uses the network, and it runs the installer that the app itself publishes.
+//! Two parts are apart, because they use the network: `update`, which also runs the installer that the app itself
+//! publishes, and `sync`, which runs the Git of this computer once a person turns it on for a project.
 
 pub mod architecture;
 pub mod claude;
@@ -24,8 +25,10 @@ pub mod prepare;
 mod project;
 pub mod received;
 pub mod runs;
+mod secrets;
 pub mod specs;
 pub mod structure;
+pub mod sync;
 pub mod update;
 mod view;
 mod watch;

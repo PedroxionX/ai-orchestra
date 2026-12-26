@@ -1,5 +1,6 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
+mod sync;
 mod tdd;
 mod tests;
 
@@ -58,6 +59,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra tdd number --next    The text that asks an agent for what comes next in one of them, the same that the window copies
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
+  ai-orchestra sync                 How .ai-orchestra/ is next to the online repository, if a person turned that on for the project.
+                                    It doesn't connect. It says how to turn it on, pull and push
   ai-orchestra init                 Prepares the project, if you accept: a guide to start from and an index of where to work
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
@@ -286,6 +289,9 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if !args.pieces.is_empty() && !matches!(order.first(), Some(&("specs" | "tests" | "tdd"))) {
         return Err(Failure::Usage("`--piece` only works with `specs`, `tests` and `tdd`.".into()));
     }
+    if order.first() == Some(&"sync") {
+        return sync::run(args, &order[1..]);
+    }
     if !args.pieces.is_empty() && !preparing {
         return Err(Failure::Usage("`--piece` needs `--next`, `--step` or `--fix`.".into()));
     }
@@ -487,8 +493,14 @@ fn personal_folder() -> Result<PathBuf, Failure> {
     Personal::default_folder().ok_or_else(|| Failure::Other("Can't find your personal folder.".into()))
 }
 
+/// Where the notebook is: another worktree of a project shares the folder of the project itself.
+fn notebook_root(args: &Args) -> Result<Option<PathBuf>, Failure> {
+    let root = project_root(args, Path::new("."))?;
+    Ok(root.map(|r| if app_core::sync::is_shared(&r) { app_core::sync::owner(&r) } else { r }))
+}
+
 fn notebooks(args: &Args) -> Result<Notebooks, Failure> {
-    Ok(Notebooks::open(personal_folder()?, project_root(args, Path::new("."))?.as_deref()))
+    Ok(Notebooks::open(personal_folder()?, notebook_root(args)?.as_deref()))
 }
 
 fn read(file: &str) -> Result<String, Failure> {
@@ -805,7 +817,7 @@ fn assemble(args: &Args, file: &str) -> Result<Answer, Failure> {
 
 /// Both trays, from the project where the user is, if there is one.
 fn with_tray<T>(args: &Args, action: impl FnOnce(&Tray) -> Result<T, Failure>) -> Result<T, Failure> {
-    let project = project_root(args, Path::new("."))?.map(|r| Project::open(&r)).transpose()?;
+    let project = notebook_root(args)?.map(|r| Project::open(&r)).transpose()?;
     let notebooks = Notebooks::open(personal_folder()?, project.as_ref().map(Project::root));
     action(&Tray::new(&notebooks, project.as_ref()))
 }

@@ -236,7 +236,14 @@ impl Project {
     fn scan(&mut self) {
         let mut walker = self.walker(&self.root);
         walker.filter_entry(|e| e.file_name() != ".git");
-        let entries: Vec<_> = walker.build().flatten().filter(|e| e.depth() > 0).collect();
+        let mut entries: Vec<_> = walker.build().flatten().filter(|e| e.depth() > 0).collect();
+        // Kept in its own branch, the others ignore it: it is still part of the project.
+        let apart = self.root.join(places::FOLDER);
+        if apart.join(".git").is_file() && !self.is_left_out(places::FOLDER) && !entries.iter().any(|e| e.path() == apart) {
+            let mut walker = self.walker(&apart);
+            walker.filter_entry(|e| e.file_name() != ".git");
+            entries.extend(walker.build().flatten());
+        }
         for e in entries {
             let Ok(r) = e.path().strip_prefix(&self.root) else { continue };
             let path = with_slashes(r);

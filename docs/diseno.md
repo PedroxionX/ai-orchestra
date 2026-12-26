@@ -407,7 +407,7 @@ huella = "…"
 - **Lo que se rompería:** al cambiar una pieza se vuelven a armar los prompts y piezas que están a la vista, y se avisa cuáles dejarían de funcionar. No impide aceptar. Los prompts de otros proyectos no se revisan.
 - **Aceptar:** reemplaza el archivo y borra la versión anterior y la propuesta. Si ya la habías guardado en Git, sigue en su historial. Solo se escribe lo que estaba en pantalla.
 - **Origen:** la carpeta personal recuerda qué tareas del índice vinieron de un agente; en el archivo no se anota.
-- **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. La de este repositorio es la misma que `init` copia en otros proyectos, y una prueba comprueba sus ejemplos.
+- **Guía:** `.ai-orchestra/cuaderno/CUADERNO.md` enseña a un agente a usar, diseñar y proponer piezas. `init` la copia de `config/CUADERNO.md`, y una prueba comprueba sus ejemplos y que la de este repositorio sea igual.
 
 ### Vitrina: ver mockups
 
@@ -827,7 +827,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 ### Al día con Git
 
-**Por aprobar.** El mockup aprobado es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
+**Aprobado, y se construye por partes.** Está hecha la primera: el núcleo y la terminal. El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
 
 `.ai-orchestra/` se mantiene igual en tus computadoras y en todas las ramas, sin hacer `pull` y sin traer lo demás. Se maneja en un renglón fijo en la orilla de abajo; al tocarlo sube un cajón. Está apagado hasta que una persona lo prende, en cada proyecto y en cada computadora.
 
@@ -835,7 +835,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 | | Cómo es | Costo |
 |---|---|---|
-| **A. Una rama aparte** (recomendado) | La rama `ai-orchestra` tiene solo lo de la carpeta, sin historia en común con tu código. En el proyecto, `.ai-orchestra/` es un `git worktree` de esa rama, y las demás la ignoran. | Hay que sacarla una vez de las ramas que ya la llevan. Quien clona no la ve, y los enlaces a ella no abren en GitHub. |
+| **A. Una rama aparte** (aprobado) | La rama `ai-orchestra` tiene solo lo de la carpeta, sin historia en común con tu código. En el proyecto, `.ai-orchestra/` es un `git worktree` de esa rama, y las demás la ignoran. | Hay que sacarla una vez de las ramas que ya la llevan. Quien clona no la ve, y los enlaces a ella no abren en GitHub. |
 | **B. Seguir en cada rama** | La aplicación copiaría lo nuevo de una rama a otra. | No es una sola carpeta: cada rama tendría cambios sin commit que tú no hiciste. |
 | **C. Otro repositorio** | Igual que A, pero separado. | Otro permiso y otra dirección por proyecto. |
 
@@ -844,9 +844,12 @@ Se usa un worktree y no una carpeta ignorada cualquiera porque `git clean -fdx` 
 **Al prenderla la primera vez**
 
 1. Enseña qué se sube, qué no y qué ramas llevan la carpeta. No hace nada hasta que tocas «Prender».
-2. Crea la rama con lo que hay y pone el worktree en su lugar. Se arma aparte y se compara antes de cambiarlo, como en la mudanza.
-3. Si la rama ya existe en GitHub, junta las dos: lo que solo está en un lado se queda, y lo que es distinto sale como choque.
-4. Da las órdenes para sacar la carpeta de cada rama y agregar `/.ai-orchestra/` a su `.gitignore`. Ese commit lo hace la persona. Mientras tanto se ignora desde `.git/info/exclude`, que no se sube.
+2. Crea la rama con lo que hay y vuelve la carpeta un worktree en su lugar. Ningún archivo se mueve ni se reescribe: solo se agrega la marca de Git, `.git`. Si algo falla, se quita.
+3. Si la rama ya existe en GitHub, junta las dos: lo que solo está en un lado se queda. Si tu archivo es igual a una versión anterior de allá, solo está viejo y se actualiza; lo demás que sea distinto sale como choque.
+4. Ofrece sacar la carpeta de las ramas de esta computadora que todavía la llevan. Si la persona acepta, hace un commit en cada una, sin entrar a ella, sin tocar archivos y sin subirlo. Se puede dejar para después con `sync clean`.
+5. Cuando ninguna la lleva, la ignora desde `.git/info/exclude`, que no se sube. Antes no: así es Git el que se niega a pasar a una rama con otra copia, en lugar de ponerla encima. Mientras tanto la carpeta sale como nueva en `git status`.
+
+Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se trae ni se sube nada, y se dice.
 
 **Traer, subir y los choques**
 
@@ -862,23 +865,24 @@ Se usa un worktree y no una carpeta ignorada cualquiera porque `git clean -fdx` 
 | Qué | Cómo queda |
 |---|---|
 | La aplicación se salta lo que Git ignora, así que la carpeta desaparecería del lienzo | `.ai-orchestra/` se lee y se vigila siempre, menos sus carpetas que no se suben. |
-| Las órdenes del mockup no tocan `.gitignore` | Se agrega esa línea. Sin ella, en un clon ajeno la carpeta sale como nueva y `git add .` la agrega mal. |
-| Un archivo que puede tener secretos | No se sube, y el cajón dice cuál. Se reconoce por su nombre, con la lista de `ajustes.toml`; un secreto escrito dentro de un prompt no se detecta, y se avisa al prender. |
+| Las órdenes del mockup no tocan `.gitignore` | Se sugiere agregar `/.ai-orchestra`, sin diagonal al final, que no vale para un acceso directo. Sin ella, en un clon ajeno la carpeta sale como nueva y `git add .` la agrega mal. |
+| Un archivo que puede tener secretos | No se sube, y el cajón dice cuál. Se reconoce por su nombre, con la lista de `ajustes.toml`. |
+| Una contraseña o llave escrita dentro de un archivo | Se buscan formas conocidas, las de `config/secretos.toml`. Ese archivo no se sube y se dice en qué línea; la persona puede contestar que no es un secreto. Antes de subir se revisa otra vez todo lo que saldría, también los commits hechos a mano. No las encuentra todas. |
 | Los ganchos de Git del proyecto | No corren en esta rama: son código del proyecto y están hechos para él. |
 | Git pide una contraseña | Nunca se queda esperando ni abre una ventana. Dice «Sin permiso» y qué revisar. |
-| Quien clona sin AI Orchestra | `AGENTS.md` dice cómo traerla: `git worktree add .ai-orchestra ai-orchestra`. |
+| Quien clona sin AI Orchestra | La trae con `git worktree add .ai-orchestra ai-orchestra`. Lo dice el commit que la saca, y se sugiere ponerlo en `AGENTS.md`. |
 
 **Casos raros**
 
 | Caso | Qué pasa |
 |---|---|
-| Pasas a una rama que todavía lleva la carpeta | Git pone su copia encima, sin avisar. El renglón lo dice, no sube esa copia y, al salir de esa rama, devuelve la tuya. Se puede perder lo escrito en los últimos segundos. |
+| Pasas a una rama que todavía lleva la carpeta | Si la rama es de esta computadora, Git se niega. Si la fuerzas, o la rama llega de GitHub cuando ya se ignora la carpeta, Git pone su copia encima. Esa copia no se sube y, al salir de esa rama, vuelve la tuya. Se puede perder lo que se guardó después de la última vez que AI Orchestra miró. |
 | Otra persona trae el commit que saca la carpeta | Desaparece de su computadora. Con AI Orchestra se la vuelve a poner al prender; sin ella, con la orden de arriba. |
-| Otro `git worktree` del mismo proyecto, como los que usan algunos agentes | No tiene la carpeta: Git no deja abrir la misma rama dos veces. Se dice al abrirlo. |
+| Otro `git worktree` del mismo proyecto, como los que usan algunos agentes | Git no deja abrir la misma rama dos veces: recibe un acceso directo a la carpeta. Piezas, prompts y propuestas son los mismos; sus mockups y sus corridas se guardan aparte, en tu carpeta personal, porque hablan de sus propios archivos. En Windows todavía no se pone. Si esa copia se abre en la ventana, no se ve la carpeta. |
 | El proyecto abierto está dentro de un repositorio más grande | Por ahora no se puede prender, y dice por qué. |
 | La ventana y el navegador a la vez | Uno espera al otro, con un candado en `.git/`. |
 | Alguien borra la rama en GitHub | Se detiene y pregunta. No la vuelve a crear sola. |
-| Git anterior a 2.42 | Dice qué versión hace falta. |
+| Git anterior a 2.38 | Dice qué versión hace falta. |
 | Teléfono y otros dispositivos | No está: el mockup no los cubre. En el navegador de esta computadora, igual que en la ventana. |
 
 **Cómo funciona**
@@ -886,9 +890,9 @@ Se usa un worktree y no una carpeta ignorada cualquiera porque `git clean -fdx` 
 - **Con el Git instalado,** como `update` usa `curl`: así vale tu sesión y no se guarda ninguna llave. Todo está en `core/src/sync.rs`. Solo ahí se ejecuta Git, y apagada no se ejecuta.
 - **Peticiones** en `requests/`: el estado, prender, apagar, traer, subir y decidir un choque. La pantalla, en `ui/src/sync/`.
 - **Dónde se guarda:** si está prendida y los tres ajustes, en `state.toml`, en tu carpeta personal.
-- **Para agentes:** `ai-orchestra sync` dice en qué va. `sync on`, `off`, `pull` y `push` preguntan antes a una persona. Los choques se deciden en la ventana o en el navegador.
+- **Para agentes:** `ai-orchestra sync` dice en qué va. `sync on`, `off`, `pull`, `push` y `clean` preguntan antes a una persona; sin ella no se conectan ni escriben. Los choques se deciden en la ventana o en el navegador.
 
-**Antes, en este repositorio.** El programa se compila con `.ai-orchestra/cuaderno/CUADERNO.md`. Si esa carpeta sale de `main`, un clon no compila. La guía pasa a `config/CUADERNO.md`, junto a la de inglés. También dejarían de abrir en GitHub los enlaces de `AGENTS.md`, `README.md` y `BITACORA.md`.
+**En este repositorio.** El programa se compila con la guía del cuaderno, así que ahora está en `config/CUADERNO.md`, junto a la de inglés: la carpeta puede salir de `main`. Si sale, dejan de abrir en GitHub los enlaces de `AGENTS.md`, `REGLAS.md` y `BITACORA.md` a esa carpeta.
 
 **Reglas que cambian al construirlo.** Cada una se edita en `REGLAS.md` con la parte que la necesita.
 
@@ -901,7 +905,7 @@ Se usa un worktree y no una carpeta ignorada cualquiera porque `git clean -fdx` 
 
 **Partes.** Cada una se prueba, se guarda y se enseña antes de seguir.
 
-1. **El núcleo y la terminal:** prender, apagar, traer y subir con `ai-orchestra sync`, con pruebas contra repositorios de verdad en carpetas temporales. Si hay un choque, se detiene y lo dice. Incluye mover la guía.
+1. **El núcleo y la terminal** (hecha)**:** prender, apagar, traer y subir con `ai-orchestra sync`, con pruebas contra repositorios de verdad en carpetas temporales. Si hay un choque, se detiene y lo dice. Incluye mover la guía.
 2. **El renglón y el cajón:** todo lo del mockup menos los choques, en la ventana y en el navegador. Traer y subir en automático.
 3. **Los choques,** parte por parte, y «Todo el proyecto».
 
@@ -926,6 +930,7 @@ Se usa un worktree y no una carpeta ignorada cualquiera porque `git clean -fdx` 
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
 | `ai-orchestra init` | Prepara el proyecto, si una persona acepta. Con `--lang en`, sus documentos van en inglés. Ver abajo. |
 | `ai-orchestra migrate` | Pasa las carpetas con el nombre anterior al nuevo, si una persona acepta. |
+| `ai-orchestra sync` | Cómo va `.ai-orchestra/` con Git, sin conectarse. `on`, `off`, `pull`, `push` y `clean` hacen el cambio, si una persona acepta. Ver arriba. |
 | `ai-orchestra update` | Busca en GitHub una versión nueva, dice qué cambia y la instala, si una persona acepta. |
 
 Las órdenes, sus mensajes y los datos de `--json` van en inglés. A quien use un nombre anterior, como `proponer`, le dice el nuevo. Todas aceptan `--json`. Ninguna escribe sin que una persona lo acepte. La aplicación no puede impedir que un agente escriba directo en tus prompts con sus propias herramientas; la guía le indica usar `proponer`.
@@ -973,7 +978,7 @@ Lo que la aplicación **dice** y lo que **escribe** en un proyecto van aparte. L
 
 ### Actualizar
 
-La lógica está en `core/src/update.rs`, y la usan la terminal, con `ai-orchestra update`, y la ventana, con «Actualizar AI Orchestra» en la pantalla de inicio, en el menú del proyecto y en Ajustes. Es lo único de la aplicación que se conecta a internet, y solo cuando una persona lo pide.
+La lógica está en `core/src/update.rs`, y la usan la terminal, con `ai-orchestra update`, y la ventana, con «Actualizar AI Orchestra» en la pantalla de inicio, en el menú del proyecto y en Ajustes. Se conecta a internet solo cuando una persona lo pide. Lo otro que se conecta es [mantener la carpeta al día](#al-día-con-git), donde una persona lo prendió.
 
 - **Cuál es la última:** la dirección a la que lleva `releases/latest` termina en la versión. Se compara número por número y nunca se baja.
 - **Qué cambia:** sale del historial de `VERSIONADO.md` de la versión nueva, solo lo posterior a la instalada. Si no se puede leer, se da la página.
