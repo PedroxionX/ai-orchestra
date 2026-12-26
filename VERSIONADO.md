@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.8.0**, del 2026-12-26.
+**Versión actual: 0.9.0**, del 2026-12-26.
 
 ## Cómo se numera
 
@@ -20,6 +20,19 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.9.0 (2026-12-26)
+
+- **Mockups, una sección aparte:** cada mockup se comenta ahí mismo, también señalando un punto. Con eso se arma el prompt para que tu agente lo corrija, y su versión siguiente llega junto a las anteriores: se recorren en una línea de tiempo y se comparan. Al aprobar uno sale el prompt para construirlo; los descartados se quedan con su razón.
+- **Propuestas más cómodo:** una sola hoja con lo que cambia. Las que son para el mismo archivo se deciden juntas, y la última decisión se puede deshacer.
+- **Secciones a tu gusto:** en Ajustes, cada una se prende, se apaga y se cambia de lugar.
+- **Los prompts usados se archivan:** al terminar, tu agente guarda el prompt con `ai-orchestra archive`. No se borra y se puede recuperar; «Conservar» es para los que usas varias veces.
+- **`ai-orchestra check`:** dice qué quedó fuera de lugar en un proyecto, como enlaces rotos, guías viejas o mockups en otra carpeta. Solo mira: no cambia nada.
+- **Cada cosa en su carpeta:** los mockups van en `.ai-orchestra/mockups/` y los borradores en `.ai-orchestra/borradores/`, no en la raíz del proyecto. Los que ya tenías siguen abriendo donde están.
+- **Guía del cuaderno al día:** si un proyecto tiene una versión vieja que nadie cambió, prepararlo otra vez ofrece actualizarla.
+- **Si sincronizas `.ai-orchestra/`, los mockups también se suben:** en un repositorio público, cualquiera los puede ver. Los comentarios y las versiones de cada mockup se quedan en tu computadora.
+- **Una versión anterior marca error en un prompt archivado o conservado.**
+- Probado solo en Linux. En teléfono no se señalan puntos ni se ven las versiones anteriores de un mockup.
 
 ### 0.8.0 (2026-12-26)
 
