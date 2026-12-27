@@ -1,5 +1,0 @@
-formato = 1
-archivo = "prompts/vistas-de-pruebas-y-tdd.md"
-autor = "Claude Code"
-motivo = "Separa las dos vistas y las dos piezas, dice qué hace cada una, aclara que la aplicación no corre las pruebas y agrega qué no se toca y cuándo está terminado"
-creada = 1798229166952
