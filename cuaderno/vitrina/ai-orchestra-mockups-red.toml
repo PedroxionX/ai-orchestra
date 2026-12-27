@@ -1,0 +1,15 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/red/index.html"
+carpeta = ".ai-orchestra/mockups/red"
+titulo = "Una red como proyecto"
+trata = "Dos formas de administrar una red: dibujada en un plano, o en carriles con un renglón por equipo y el tiempo a la derecha. Arriba se cambia de propuesta y de situación."
+opciones = ["A. Plano", "B. Carriles"]
+autor = "Claude Code"
+creada = 1798342510662
+estado = "por_revisar"
+
+[[versiones]]
+creada = 1798342510662
+archivo = ".ai-orchestra/mockups/red/index.html"
+carpeta = ".ai-orchestra/mockups/red"
+copia = true

@@ -1,6 +1,7 @@
 +++
 formato = 1
 titulo = "Dos mockups para administrar una red como proyecto"
+estado = "archivado"
 +++
 
 AI Orchestra administra hoy proyectos de software. Quiero que también pueda administrar una infraestructura de red, como la de mi casa, aunque no sea un «proyecto» en sentido estricto: sus equipos, qué hace cada uno, cómo se conectan y qué ha cambiado.

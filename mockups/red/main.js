@@ -37,7 +37,7 @@ function draw() {
   $$("details", app).forEach((d, i) => { d.open = !!opened[i]; }); for (const el of $$("[data-keep]", app)) el.scrollTop = scrolls[el.dataset.keep] ?? 0;
   // In the table, what was just opened is brought into sight.
   const key = S.prop === "b" && isNet(id) ? `${S.sel}${S.act?.phase ?? ""}${S.perm?.to ?? ""}` : null; if (key !== S.shown) { S.shown = key; const lane = S.sel && $(`#lane-${CSS.escape(S.sel)}`, app), box = $(".lanes", app); if (lane && box && !S.draft) { const head = $(".lane-head", box).offsetHeight, top = lane.offsetTop - head, end = lane.offsetTop + lane.offsetHeight; if (top < box.scrollTop || lane.offsetHeight > box.clientHeight - head) box.scrollTop = top; else if (end > box.scrollTop + box.clientHeight) box.scrollTop = Math.min(top, end - box.clientHeight); } }
-  const to = [S.focus, had].filter(Boolean).map((s) => $(s, app)).find(Boolean); S.focus = null; to?.focus({ preventScroll: true });
+  const to = [S.focus, had].filter(Boolean).map((s) => $(s, app)).find(Boolean); const asked = !!S.focus; S.focus = null; to?.focus({ preventScroll: true }); if (asked && to?.matches("input:not([type=date], [type=checkbox])")) to.setSelectionRange(to.value.length, to.value.length);
 }
 
 /* ===== Outside of the application ===== */
