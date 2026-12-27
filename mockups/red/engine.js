@@ -35,9 +35,10 @@ const usersText = (x, n = net()) => (x.users === "home" ? "Toda la casa" : x.use
 /** A change in sentences: what arrived, what stopped and what started. */
 function changeAt(d, n = net()) {
   const say = (id) => `<b>${esc(id)}</b>`, out = [];
-  for (const x of n.machines) if (x.since === d) out.push(`Llega ${say(x.id)}`);
+  const came = n.machines.filter((x) => x.since === d).map((x) => x.id);
+  for (const id of came) { const starts = n.spans.filter((y) => y.m === id && y.from === d); out.push(`Llega ${say(id)}${starts.length ? `, con ${list(starts.map((y) => SERVICES[y.s].short))}` : ""}`); }
   for (const x of n.spans) if (x.to === d) { const starts = n.spans.filter((y) => y.m === x.m && y.from === d); out.push(`${say(x.m)} deja ${SERVICES[x.s].short}${starts.length ? ` y empieza con ${list(starts.map((y) => SERVICES[y.s].short))}` : ""}`); }
-  for (const x of n.spans) if (x.from === d && !n.spans.some((y) => y.m === x.m && y.to === d)) out.push(`${say(x.m)} empieza con ${SERVICES[x.s].short}`);
+  for (const x of n.spans) if (x.from === d && !came.includes(x.m) && !n.spans.some((y) => y.m === x.m && y.to === d)) out.push(`${say(x.m)} empieza con ${SERVICES[x.s].short}`);
   return out;
 }
 /** Only what a project's own files say, and only while the machine still gives that. */
@@ -58,7 +59,7 @@ function evidence(id) {
   if (id === HERE) return ["", "laptop", "Esta computadora"];
   const c = S.checks[id];
   if (S.checking.has(id)) return ["", "circle-dashed", "Comprobando"];
-  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : ["ok", "circle-check", c.at.startsWith("hoy") ? `Responde, ${brief(c.at)}` : `Respondió ${brief(c.at)}`]; }
+  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : c.at.startsWith("hoy") ? ["ok", "circle-check", `Responde, ${brief(c.at)}`] : ["", "history", `Respondió ${brief(c.at)}`]; }
   return levelOf(id) ? ["", "circle-dashed", "Sin comprobar"] : ["", "pencil-line", "Solo anotado"];
 }
 const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && text === "Comprobando" ? "spin" : "")}<span>${text}</span></span>`;
@@ -92,6 +93,7 @@ Object.assign(DO, {
   level(id, to) {
     to = +to; if (to === levelOf(id)) { S.perm = null; return; }
     if (to < levelOf(id)) { S.level[id] = to; delete S.allowed[id]; S.perm = null; say(to ? `Ya no actúa en ${id}. Todavía puede comprobarlo.` : `Ya no se conecta a ${id}.`); } else S.perm = { m: id, to, allow: new Set(restartable(id)) };
+    if (S.perm && S.prop === "b") S.sel = id; // in the table, the question opens in its own row
   },
   allow(s) { const a = S.perm.allow; a.has(s) ? a.delete(s) : a.add(s); },
   permit() { const { m, to, allow } = S.perm; S.level[m] = to; if (to === 2) S.allowed[m] = [...allow]; S.perm = null; say(to === 2 ? `Ya puede actuar en ${m}, si tú lo aceptas cada vez.` : `Ya puede comprobar ${m}. Todavía no se conecta: eso lo pides tú.`); },

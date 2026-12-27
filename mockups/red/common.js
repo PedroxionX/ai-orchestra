@@ -15,7 +15,7 @@ function pendingOf(id) {
 }
 function entry(id) {
   const rail = isRail(), kind = isNet(id), words = pendingOf(id), mark = VIEW[S.prop].mark(id);
-  const inner = rail ? `<span class="letters">${initials(nameOf(id))}</span>${mark}${/error/.test(words) ? `<span class="warn error">${I(kind ? "unplug" : "triangle-alert")}</span>` : ""}` : `<b>${esc(nameOf(id))}</b><small>${mark}${words || (mark ? "" : "Al día")}</small>`;
+  const inner = rail ? `<span class="letters">${initials(nameOf(id))}</span>${mark}${/error/.test(words) ? `<span class="warn error">${I(kind ? "unplug" : "triangle-alert")}</span>` : ""}` : `<b>${esc(nameOf(id))}</b><small>${mark}${words || (mark ? "" : kind ? "Sin pendientes" : "Al día")}</small>`;
   return `<div class="entry ${S.now === id ? "on" : ""}" role="presentation"><button role="tab" aria-selected="${S.now === id}" data-do="go" data-a="${id}" aria-label="${esc(nameOf(id))}${kind ? ", red" : ""}" ${rail ? `title="${esc(nameOf(id))}"` : ""}>${inner}</button></div>`;
 }
 function column() {
@@ -88,7 +88,7 @@ function dependRows(id) {
 }
 /** A machine that doesn't answer: what is known, what isn't, and what else did answer. */
 function silent(id) {
-  const c = S.checks[id], x = machine(id), others = Object.entries(S.checks).filter(([k, y]) => k !== id && y.ok).map(([k]) => k);
+  const c = S.checks[id], x = machine(id), others = Object.entries(S.checks).filter(([k, y]) => k !== id && y.ok && y.at.startsWith("hoy")).map(([k]) => k);
   return { head: `<b>${id} no responde</b><p>Se buscó en <code>${esc(x.addr)}</code>, ${c.at}${c.tries > 1 ? `. Van ${c.tries} intentos` : ""}. ${c.last ? `Respondió por última vez ${c.last}.` : "Nunca se ha visto responder."}</p>`, unknown: `<b>No se sabe por qué</b><p>Puede estar apagado, sin red o con otra dirección.${others.length ? ` ${list(others)} sí ${others.length === 1 ? "respondió" : "respondieron"}.` : ""}</p>`, look: `<b>Qué revisar</b><ol><li>Que tenga luz y cable.</li><li>Que el router todavía le dé <code>${esc(x.addr)}</code>.</li></ol>` };
 }
 const lastDone = (id) => { const l = S.log.find((x) => x.m === id); return l ? `<div class="logged">${I("history")}<span>${l.text}, ${l.at}. ${l.by ? `La propuso ${l.by} y tú la aceptaste.` : "La pediste tú."}</span></div>` : ""; };
