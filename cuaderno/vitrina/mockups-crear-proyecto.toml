@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/crear-proyecto/index.html"
+carpeta = ".ai-orchestra/mockups/crear-proyecto"
+titulo = "Crear un proyecto"
+trata = "Segunda versión: Resumen con todo a la mano y los archivos legibles al lado; Mesa como lienzo libre. Arriba se cambia de propuesta y de situación."
+opciones = ["A. Resumen", "B. Mesa"]
+autor = "Claude Code"
+creada = 1798251565090
+estado = "por_revisar"

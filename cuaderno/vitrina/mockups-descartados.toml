@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/descartados/index.html"
+carpeta = ".ai-orchestra/mockups/descartados"
+titulo = "Mockups descartados"
+trata = "Un apartado junto a Textos y Mockups: los que no quedaron, por qué no y lo relacionado. Arriba se cambia de situación."
+opciones = ["Los descartados", "Descartar uno", "Ver uno descartado", "Uno sin comentarios"]
+autor = "Claude Code"
+creada = 1798246446820
+estado = "por_revisar"

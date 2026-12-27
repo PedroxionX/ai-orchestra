@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/git/index.html"
+carpeta = ".ai-orchestra/mockups/git"
+titulo = ".ai-orchestra al día con Git"
+trata = "Dos formas de la barra de abajo: un renglón fijo con cajón, o Git unido a la barra de las vistas. Arriba se cambia de propuesta y de situación."
+opciones = ["A. Renglón", "B. Isla"]
+autor = "Claude Code"
+creada = 1798264795114
+estado = "revisado"

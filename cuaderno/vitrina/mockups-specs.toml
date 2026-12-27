@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/specs/index.html"
+carpeta = ".ai-orchestra/mockups/specs"
+titulo = "Seguir las specs de Spec Kit"
+trata = "Las tres propuestas, ahora como vistas de una sección que se prende y se apaga en Ajustes."
+opciones = ["Recorrido", "Lista", "Lado a lado"]
+autor = "Claude Code"
+creada = 1798122157766
+estado = "revisado"

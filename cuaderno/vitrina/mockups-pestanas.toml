@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/pestanas/index.html"
+carpeta = ".ai-orchestra/mockups/pestanas"
+titulo = "Varios proyectos abiertos"
+trata = "Tres formas de tener varios proyectos en la misma ventana: arriba en fila, a un lado en columna, o en un panorama con todos. Arriba se cambia de propuesta y de situación."
+opciones = ["A. Fila", "B. Columna", "C. Panorama"]
+autor = "Claude Code"
+creada = 1798184931009
+estado = "revisado"
