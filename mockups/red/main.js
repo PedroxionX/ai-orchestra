@@ -55,11 +55,9 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => { const f = e.target.dataset.set; if (!f) return; SET[f](e.target.value); if (f === "why") { const l = $("[data-lines]", app); if (l) l.textContent = draftLines().join("\n"); } });
 document.addEventListener("change", (e) => { const f = e.target.dataset.change; if (!f) return; if (f === "when") S.draft.when = e.target.value; else SET[f](e.target.value); draw(); });
-document.addEventListener("submit", (e) => {
-  e.preventDefault(); const f = e.target.dataset.form; if (f === "begin") VIEW[S.prop].begin();
-  if (f === "add") { if (!S.adding.id.trim()) { S.focus = "#aname"; say("Ponle un nombre."); } else { const id = addMachine(net(), { ...S.adding, id: slug(S.adding.id), addr: S.adding.addr.trim() || null }); S.adding = null; S.focus = `[data-machine="${CSS.escape(id)}"]`; } } draw();
-});
 document.addEventListener("keydown", (e) => {
+  // No <form>: where mockups are shown, forms can't be sent.
+  if (e.key === "Enter" && e.target.dataset?.enter) { e.preventDefault(); DO[e.target.dataset.enter](); draw(); return; }
   if (e.key !== "Escape" || e.target.closest?.("#meta")) return;
   if (S.menu) S.menu = null; else if (S.perm) S.perm = null; else if (S.permOpen) S.permOpen = false; else if (S.act) DO.noAct(); else if (S.adding) S.adding = null; else if (S.draft) S.draft = null; else if (S.change) S.change = null; else if (S.sel) DO.unsel(); else return; draw();
 });

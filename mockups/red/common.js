@@ -55,7 +55,7 @@ function home() {
   const s = S.start, recent = Object.keys(PROJECTS).slice(0, 3);
   return `<div class="start scroll" data-keep="home"><div><h1>¿Qué quieres leer hoy?</h1><div class="glass find">${I("search")}<input placeholder="Busca un proyecto o escribe una ruta" aria-label="Busca un proyecto o escribe una ruta" autocomplete="off"><button class="btn primary" data-do="same">${I("folder-open")}Abrir carpeta</button></div>
 <h2>Empezar algo nuevo</h2><div class="kinds2"><button class="kind-card" data-do="same">${I("boxes")}<span><b>Software</b><small>Decides qué es y con qué se hace. Tu agente lo construye.</small></span></button><button class="kind-card" data-do="kind" aria-expanded="${s.open}">${I("network")}<span><b>Red</b><small>Tus equipos, qué hace cada uno y cómo se conectan.</small></span></button></div>
-${s.open ? `<form class="sheet named" data-form="begin"><label for="netname">¿Cómo se llama?</label><div class="row"><input class="field" id="netname" data-set="netname" value="${esc(s.name)}" autocomplete="off"><button class="btn primary" type="submit">Empezar${I("arrow-right")}</button></div><p>Se guarda en <code data-netpath>${netPath(s.name)}</code>. No se conecta a nada: empieza solo con lo que tú anotes.</p><p>${I("lock")}<span>Va a llevar las direcciones de tus equipos. No la subas a un repositorio público.</span></p></form>` : ""}
+${s.open ? `<div class="sheet named"><label for="netname">¿Cómo se llama?</label><div class="row"><input class="field" id="netname" data-set="netname" data-enter="begin" value="${esc(s.name)}" autocomplete="off"><button class="btn primary" data-do="begin">Empezar${I("arrow-right")}</button></div><p>Se guarda en <code data-netpath>${netPath(s.name)}</code>. No se conecta a nada: empieza solo con lo que tú anotes.</p><p>${I("lock")}<span>Va a llevar las direcciones de tus equipos. No la subas a un repositorio público.</span></p></div>` : ""}
 <h2>Recientes</h2><ul class="recent">${recent.map((id) => `<li><button data-do="go" data-a="${id}"><span class="grow"><b>${PROJECTS[id].name}</b><code>${PROJECTS[id].path}</code></span></button></li>`).join("")}</ul></div></div>`;
 }
 const slug = (s) => s.trim().toLowerCase().replace(/\s+/g, "-") || "mi-red";
@@ -125,7 +125,8 @@ const footer = (left) => `<footer class="line">${left}<span class="grow"></span>
 const checkButton = () => { const can = reachable().some((x) => levelOf(x.id)); return can ? `<button class="cell" data-do="check" ${S.checking.size ? "disabled" : ""}>${I("radar", S.checking.size ? "beat" : "")}${S.checking.size ? "Comprobando" : "Comprobar ahora"}</button>` : ""; };
 
 Object.assign(DO, {
-  go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = null; S.at = null; S.permOpen = false; S.building = false; S.pan = null; },
+  go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = null; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
+  begin() { VIEW[S.prop].begin(); },
   home() { DO.go("new"); S.start = { open: false, name: "casa-jacaranda" }; },
   kind() { S.start.open = !S.start.open; if (S.start.open) S.focus = "#netname"; },
   section() { S.menu = null; S.sel = null; },

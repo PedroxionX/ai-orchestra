@@ -147,6 +147,7 @@ const command = (s) => `sudo systemctl restart ${SERVICES[s].unit}`;
 const actSteps = ({ m, s }) => [`Entrar a ${m}`, `Reiniciar ${SERVICES[s].unit}`, `Comprobar que ${SERVICES[s].short} responda`];
 /** Per step: done, now, bad, lost or waiting. */
 function stepState(i) { const a = S.act; if (a.phase === "running") return i < a.step ? "done" : i === a.step ? "now" : "next"; if (a.end === "ok") return "done"; if (a.end === "fail") return i < 2 ? "done" : "bad"; return i === 0 ? "done" : i === 1 ? "lost" : a.end === "late" ? "done" : "next"; }
+const sent = () => (S.act.step ? "Ya se mandó: cerrar esta ventana no lo detiene." : "Todavía no se manda la orden.");
 const STEP_ICON = { done: ["circle-check", "Listo"], now: ["circle-dashed", "En curso"], bad: ["circle-x", "Falló"], lost: ["circle-help", "No se sabe"], next: ["minus", "No llegó a esto"] };
 function whyNot(id, s) {
   if (S.checks[id] && !S.checks[id].ok) return `No se puede reiniciar: ${id} no responde.`;

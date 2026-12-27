@@ -38,7 +38,7 @@ ${off ? `<div class="silent thirds"><div>${off.head}</div><div>${off.unknown}</d
 function actSheet() {
   const a = S.act, r = review();
   if (a.phase === "review") return `<div class="act-head"><h3 class="title">${r.title}</h3><small>Todavía no ha corrido nada</small></div>${r.who}<div class="thirds"><section>${r.run}</section><section>${r.stops}</section><section>${r.after}</section></div><div class="acts end">${r.accept}</div>`;
-  if (a.phase === "running") return `<div class="act-head"><h3 class="title">${r.title}</h3><small>En curso. Ya se mandó: cerrar esta ventana no lo detiene.</small></div>${stepsList()}`;
+  if (a.phase === "running") return `<div class="act-head"><h3 class="title">${r.title}</h3><small>En curso. ${sent()}</small></div>${stepsList()}`;
   const o = outcome();
   return `<div class="act-head"><span class="big ${o.tone}">${I(o.icon)}</span><span><h3 class="title">${o.title}</h3><p>${o.text}</p></span></div>${stepsList()}${o.more ? `<div class="more">${o.more}</div>` : ""}<div class="acts end">${o.acts}</div>`;
 }

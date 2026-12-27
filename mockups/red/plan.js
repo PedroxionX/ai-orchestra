@@ -15,7 +15,7 @@ function planRoom(n, d) {
 }
 /** Who uses what, or how each one is connected. A service for the whole house is said on its machine instead of drawing one line per user. */
 function planLinks(n, d) {
-  if (S.layer === "cables") { const r = n.machines.find((x) => x.kind === "router" && existsAt(x, d)); return r ? n.machines.filter((x) => x !== r && existsAt(x, d)).map((x) => (x.place === "out" ? { a: r.id, b: x.id, cls: "far", icon: "globe", text: "Internet" } : { a: x.id, b: r.id, cls: x.link ?? "unknown", icon: LINKS[x.link]?.[0] ?? "circle-help", text: LINKS[x.link]?.[1] ?? "No se sabe" })) : []; }
+  if (S.layer === "cables") { const r = n.machines.find((x) => x.kind === "router" && existsAt(x, d)); return r ? n.machines.filter((x) => x !== r && existsAt(x, d)).map((x) => (x.place === "out" ? { a: r.id, b: x.id, cls: "far" } : { a: x.id, b: r.id, cls: x.link ?? "unknown" })) : []; }
   return spansAt(d, n).filter((x) => x.users !== "home").flatMap((x) => usersOf(x, n, d).map((u) => { const c = S.at === null ? S.checks[x.m] : null, bad = c && (!c.ok || c.services?.[x.s] === false), busy = S.act && S.act.phase !== "done" && S.act.m === x.m && S.act.s === x.s; return { a: u, b: x.m, s: x.s, cls: `${bad ? "bad" : busy ? "busy" : ""} ${S.draft && x.m === S.draft.m && S.draft.starts.some((y) => y.s === x.s) ? "new" : ""}`, icon: bad ? "unplug" : SERVICES[x.s].icon, text: SERVICES[x.s].short, tone: SERVICES[x.s].tone }; }));
 }
 function drawLinks(links, R) {
@@ -29,7 +29,7 @@ function drawLinks(links, R) {
     const [x1, y1] = at(p), [x2, y2] = at(q), mid = gy * (same ? (Math.abs(x1 - x2) > tw * 2 ? 0.98 : 0.8) : 0.62), c1 = y1 + (p.up ? -mid : mid), c2 = y2 + (q.up ? -mid : mid), t = same ? 0.5 : Math.abs(x1 - x2) > tw * 1.4 ? 0.66 : 0.5, u = 1 - t;
     const x = u ** 3 * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x2, y = u ** 3 * y1 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t ** 3 * y2, dim = focus && l.a !== focus && l.b !== focus ? "dim" : "";
     lines.push(`<path class="${l.cls} ${dim}" style="--tone:var(--${l.tone ?? "gray"})" d="M${x1} ${y1}C${x1} ${c1} ${x2} ${c2} ${x2} ${y2}"/><circle class="${l.cls} ${dim}" style="--tone:var(--${l.tone ?? "gray"})" cx="${x2}" cy="${y2}" r="3.5"/>`);
-    labels.push(`<span class="link-label ${l.cls} ${dim}" style="left:${x}px;top:${y}px;--tone:var(--${l.tone ?? "gray"})">${I(l.icon)}${l.text}</span>`);
+    if (l.text) labels.push(`<span class="link-label ${l.cls} ${dim}" style="left:${x}px;top:${y}px;--tone:var(--${l.tone ?? "gray"})">${I(l.icon)}${l.text}</span>`);
   });
   return `<svg class="links" aria-hidden="true">${lines.join("")}</svg>${labels.join("")}`;
 }
@@ -38,7 +38,8 @@ function planTile(x, n, d, R) {
   const style = `left:${p.x}px;top:${p.y}px;width:${R.tw}px;height:${R.th}px`;
   if (!here) return `<div class="absent" style="${style}">${I(KINDS[x.kind].icon)}<span><b>${esc(x.id)}</b><small>Todavía no estaba</small></span></div>`;
   const past = S.at !== null, ev = past ? ["", "pencil-line", "Anotado"] : evidence(x.id), gone = mine ? D.stops : [], roles = [...doing(x.id, d, n).map((y) => [y, !doing(x.id, d).some((z) => z.s === y.s) || (D && D.stops.some((s) => s === y.s && D.heirs[s] === x.id)) ? "new" : ""])];
-  const line = [...gone.map((s) => `<s>${SERVICES[s].short}</s>`), ...roles.map(([y, c]) => `<span class="role ${c}" style="--tone:var(--${SERVICES[y.s].tone})">${I(SERVICES[y.s].icon)}${roles.length + gone.length > 1 ? SERVICES[y.s].short : y.users === "home" ? `${SERVICES[y.s].short} para la casa` : SERVICES[y.s].name}</span>`)].join("") || `<span class="role none">${x.id === HERE ? "Aquí trabajas" : "Sin servicio anotado"}</span>`;
+  const wire = x.kind === "router" ? ["network", "Une a todos"] : x.place === "out" ? ["globe", "Por internet"] : x.link ? LINKS[x.link] : ["circle-help", "No se sabe cómo"];
+  const line = S.layer === "cables" ? `<span class="role">${I(wire[0])}${wire[1]}</span>` : [...gone.map((s) => `<s>${SERVICES[s].short}</s>`), ...roles.map(([y, c]) => `<span class="role ${c}" style="--tone:var(--${SERVICES[y.s].tone})">${I(SERVICES[y.s].icon)}${roles.length + gone.length > 1 ? SERVICES[y.s].short : y.users === "home" ? `${SERVICES[y.s].short} para la casa` : SERVICES[y.s].name}</span>`)].join("") || `<span class="role none">${x.id === HERE ? "Aquí trabajas" : "Sin servicio anotado"}</span>`;
   const changed = past && (x.since === d || n.spans.some((y) => y.m === x.id && (y.from === d || y.to === d))) && S.at > 0;
   return `<button class="machine k-${x.kind} ${ev[0]} ${mine ? "editing" : ""} ${target ? "target" : ""} ${S.act && S.act.m !== x.id && !usersOf(doing(S.act.m).find((y) => y.s === S.act.s) ?? {}).includes(x.id) ? "dim" : ""}" style="${style}" data-machine="${esc(x.id)}" ${target ? `data-do="heir" data-a="${asks}" data-b="${esc(x.id)}"` : `data-do="sel" data-a="${esc(x.id)}"`} aria-pressed="${S.sel === x.id}"><span class="tile-head">${badge(x)}<span class="grow"><b class="cut">${esc(x.id)}</b><small class="cut">${esc(x.model)}</small></span></span><span class="roles">${line}</span>${target ? `<span class="sign brand">${I("plus")}<span>Dejar aquí ${SERVICES[asks].short}</span></span>` : changed ? `<span class="sign brand">${I("history")}<span>Cambió entonces</span></span>` : sign(ev)}</button>`;
 }
@@ -60,7 +61,7 @@ const head = (icon, title, about, close) => `<header><div class="panel-head">${i
 function machinePanel(id) {
   const x = machine(id), c = S.checks[id], off = c && !c.ok ? silent(id) : null, l = levelOf(id);
   const again = l ? `<button class="btn small" data-do="check" data-a="${id}" ${S.checking.has(id) ? "disabled" : ""}>${I("radar")}${S.checking.has(id) ? "Comprobando" : off ? "Comprobar otra vez" : "Comprobar"}</button>` : "";
-  return `${head(`<span class="tile-head">${badge(x)}</span>`, esc(id), `${esc(x.model)}${x.addr ? `, ${esc(x.addr)}` : x.kind === "cloud" ? "" : ". No se sabe su dirección"}`, "unsel")}<div class="scroll body" data-keep="p-${id}">
+  return `${head(`<span class="tile-head">${badge(x)}</span>`, esc(id), `${esc(x.model)}${x.addr ? `, ${esc(x.addr)}` : x.kind === "cloud" ? "" : ". No se sabe su dirección"}`, "unsel")}<div class="scroll body" data-keep="p-${id}-${c?.at ?? ""}">
 ${off ? `<div class="silent"><div>${off.head}</div><div>${off.unknown}</div><div>${off.look}</div><div class="acts">${again}</div></div>` : ""}${c?.back ? `<div class="note ok">${I("circle-check")}<span>Volvió a responder. Estuvo sin respuesta en algún momento entre ${c.back} y ${c.at}.</span></div>` : ""}
 <section><h3>Hoy</h3>${todayBlock(id)}${lastDone(id)}</section>
 ${id === HERE ? "" : `<section><h3>Proyectos que dependen de ${esc(id)}</h3>${dependRows(id)}</section>`}
@@ -76,7 +77,7 @@ ${odd.length ? `<div class="note warning">${I("triangle-alert")}<span><b>${plura
 ${un.length ? `<section><h3>Lo que no se sabe</h3><ul class="said unknown">${un.map((t) => `<li>${t}</li>`).join("")}</ul></section>` : ""}<p class="quiet">Toca un equipo para ver qué hace, qué hizo y qué depende de él.</p></div>`;
 }
 /** The questions of a change, in both proposals: who keeps what stops and who uses what starts. */
-const pick = (on, act, a, b, text) => `<button class="opt" data-do="${act}" data-a="${a}" data-b="${b}" aria-pressed="${on}">${text}</button>`;
+const pick = (on, act, a, b, text) => `<button type="button" class="opt" data-do="${act}" data-a="${a}" data-b="${b}" aria-pressed="${on}">${text}</button>`;
 function draftPanel() {
   const d = S.draft, n = net(), problem = draftProblem(), now = doing(d.m), homes = n.machines.filter((x) => x.place === "home" && x.id !== d.m), free = Object.keys(SERVICES).filter((s) => !now.some((x) => x.s === s) && !d.starts.some((x) => x.s === s));
   return `${head(I("pencil-line", "lead"), `Un cambio en ${esc(d.m)}`, "Se ve en el plano mientras lo escribes", "noDraft")}<div class="scroll body" data-keep="draft">
@@ -91,14 +92,14 @@ ${hasDraft() ? `<details><summary>Qué se escribe en <code>.ai-orchestra/red.tom
 function actPanel() {
   const a = S.act, x = machine(a.m), r = review();
   if (a.phase === "review") return `${head(`<span class="tile-head">${badge(x)}</span>`, r.title, "Todavía no ha corrido nada", "noAct")}<div class="scroll body" data-keep="act">${r.who}<section>${r.run}</section><section>${r.stops}</section><section>${r.after}</section></div><div class="foot-acts">${r.accept}</div>`;
-  if (a.phase === "running") return `${head(`<span class="tile-head">${badge(x)}</span>`, r.title, "En curso")}<div class="scroll body">${stepsList()}<p class="quiet">Ya se mandó: cerrar esta ventana no lo detiene.</p></div>`;
+  if (a.phase === "running") return `${head(`<span class="tile-head">${badge(x)}</span>`, r.title, "En curso")}<div class="scroll body">${stepsList()}<p class="quiet">${sent()}</p></div>`;
   const o = outcome();
   return `${head(`<span class="big ${o.tone}">${I(o.icon)}</span>`, o.title, a.at, "noAct")}<div class="scroll body"><p>${o.text}</p>${stepsList()}${o.more ? `<section>${o.more}</section>` : ""}<p class="quiet">Quedó en el historial de ${esc(a.m)}.</p></div><div class="foot-acts">${o.acts}</div>`;
 }
 function buildPanel() {
   const n = net(), kinds = ["router", "pc", "mac", "board", "vps", "cloud"], a = S.adding;
   return `${head(I("network", "lead"), "Agrega lo que tienes", "Esta computadora ya está")}<div class="scroll body" data-keep="build"><div class="kinds">${kinds.map((k) => `<button data-do="adding" data-a="${k}" aria-pressed="${a?.kind === k}">${I(KINDS[k].icon)}<span>${KINDS[k].name}</span></button>`).join("")}</div>
-${a ? `<form class="adding" data-form="add"><label for="aname">Nombre</label><input class="field" id="aname" data-set="aname" value="${esc(a.id)}" placeholder="Como tú le dices" autocomplete="off"><label for="aaddr">Dirección <small>Opcional</small></label><input class="field" id="aaddr" data-set="aaddr" value="${esc(a.addr)}" placeholder="Si no la sabes, déjala vacía" autocomplete="off"><span><b>Qué hace</b> <small>Opcional</small></span><div class="opts">${Object.keys(SERVICES).map((s) => pick(a.s === s, "addS", s, "", SERVICES[s].short)).join("")}</div><div class="acts"><button class="btn small" type="button" data-do="adding" data-a="">Cancelar</button><button class="btn small primary" type="submit">Agregar</button></div></form>` : `<section><h3>¿Prefieres que lo escriba tu agente?</h3><p class="quiet">Cuéntale qué tienes. Lo propone y tú lo aceptas aquí.</p><button class="btn small" data-do="same">${I("copy")}Copiar el prompt</button></section>`}</div>
+${a ? `<div class="adding"><label for="aname">Nombre</label><input class="field" id="aname" data-set="aname" data-enter="add" value="${esc(a.id)}" placeholder="Como tú le dices" autocomplete="off"><label for="aaddr">Dirección <small>Opcional</small></label><input class="field" id="aaddr" data-set="aaddr" data-enter="add" value="${esc(a.addr)}" placeholder="Si no la sabes, déjala vacía" autocomplete="off"><span><b>Qué hace</b> <small>Opcional</small></span><div class="opts">${Object.keys(SERVICES).map((s) => pick(a.s === s, "addS", s, "", SERVICES[s].short)).join("")}</div><div class="acts"><button class="btn small" type="button" data-do="adding" data-a="">Cancelar</button><button class="btn small primary" data-do="add">Agregar</button></div></div>` : `<section><h3>¿Prefieres que lo escriba tu agente?</h3><p class="quiet">Cuéntale qué tienes. Lo propone y tú lo aceptas aquí.</p><button class="btn small" data-do="same">${I("copy")}Copiar el prompt</button></section>`}</div>
 <div class="foot-acts"><small class="grow">${plural(n.machines.length, "equipo", "equipos")}</small><button class="btn primary" data-do="built" ${n.machines.length < 2 ? "disabled" : ""}>Listo</button></div>`;
 }
 
@@ -123,6 +124,10 @@ Object.assign(DO, {
   at(i) { const last = stretches().length - 1; S.at = +i >= last ? null : +i; if (S.sel && S.at !== null && !existsAt(machine(S.sel), atDate())) S.sel = null; },
   layer(l) { S.layer = l; }, unsel() { S.sel = null; S.pan = null; }, perms() { S.permOpen = !S.permOpen; S.perm = null; },
   adding(k) { S.adding = k ? { kind: k, id: "", addr: "", s: null } : null; if (k) S.focus = "#aname"; }, addS(s) { S.adding.s = S.adding.s === s ? null : s; },
+  add() {
+    if (!S.adding.id.trim()) { S.focus = "#aname"; say("Ponle un nombre."); return; }
+    const id = addMachine(net(), { ...S.adding, id: slug(S.adding.id), addr: S.adding.addr.trim() || null }); S.adding = null; S.focus = `[data-machine="${CSS.escape(id)}"]`;
+  },
   built() { S.building = false; S.adding = null; say("Guardada. Solo muestra lo que anotaste: no se conecta a nada."); },
 });
 Object.assign(SET, { aname(v) { S.adding.id = v; }, aaddr(v) { S.adding.addr = v; } });
