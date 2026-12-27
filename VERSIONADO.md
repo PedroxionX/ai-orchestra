@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.9.0**, del 2026-12-26.
+**Versión actual: 0.10.0**, del 2026-12-26.
 
 ## Cómo se numera
 
@@ -20,6 +20,16 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.10.0 (2026-12-26)
+
+**Cambia lo que se sube.** Si un proyecto tiene la sincronización prendida, ahora sube toda su carpeta `.ai-orchestra/`: también propuestas, prompts usados, mockups con sus versiones y comentarios, pruebas y borradores. En un repositorio público, cualquiera los puede ver. Si subes en automático, pasa solo al abrir el proyecto.
+
+- **Los mockups ya se ven en tus otras computadoras.** Antes llegaban sus archivos, pero no aparecían en la lista. Todas tus computadoras necesitan esta versión; actualízalas antes de seguir trabajando en ellas.
+- **Lo que escribes sobre un proyecto vive en él:** los comentarios de specs y los cambios de TDD pasan de tu carpeta personal a su `.ai-orchestra/`. Lo que ya tenías se muda al abrir el proyecto, y el original no se borra.
+- **No se sube** lo que parece una contraseña, los archivos de más de 10 MB ni lo que la aplicación escribe para sí misma.
+- **Lo que llega nunca se pone encima** de un archivo tuyo que no se ha guardado: se detiene y avisa.
+- Probado solo en Linux, con dos computadoras simuladas.
 
 ### 0.9.0 (2026-12-26)
 
