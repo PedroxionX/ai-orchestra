@@ -1,0 +1,5 @@
+formato = 1
+archivo = "prompts/seguir-specs-de-spec-kit.md"
+autor = "Claude"
+motivo = "Encargo nuevo: seguir specs de Spec Kit, adaptando SpecKit Companion a las reglas de AI Orchestra. Empieza por tres mockups."
+creada = 1798120065125
