@@ -7,3 +7,9 @@ opciones = ["A. Resumen", "B. Mesa"]
 autor = "Claude Code"
 creada = 1798251565090
 estado = "por_revisar"
+
+[[versiones]]
+creada = 1798251565090
+archivo = ".ai-orchestra/mockups/crear-proyecto/index.html"
+carpeta = ".ai-orchestra/mockups/crear-proyecto"
+copia = false
