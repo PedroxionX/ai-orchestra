@@ -6,6 +6,7 @@ use super::{FORMAT, FailedTest, NotLoaded, PRINTS, Run, Shelf, TestFile, written
 use crate::config;
 use crate::detect::{Rules, Suite};
 use crate::files;
+use crate::kept;
 use crate::language::say;
 use crate::model::{Error, ProjectFile};
 use crate::paths;
@@ -355,13 +356,8 @@ fn write(p: &Project, shelf: &Shelf, mut run: Run, suite: Option<&Suite>, suites
 
     let folder = shelf.folder();
     let fail = |e: &dyn std::fmt::Display| Error::Tests(say!("No pude guardar la corrida: {e}", "Couldn't save the run: {e}"));
-    fs::create_dir_all(folder).map_err(|e| fail(&e))?;
-    if folder.starts_with(p.root()) {
-        match files::create(&folder.join(".gitignore"), "*\n") {
-            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(fail(&e)),
-            _ => {}
-        }
-    }
+    let made = if folder.starts_with(p.root()) { kept::apart(folder) } else { fs::create_dir_all(folder) };
+    made.map_err(|e| fail(&e))?;
     let data = serde_json::to_string(&run).map_err(|e| fail(&e))?;
     let name = name_of(p, &run);
     let file = (1..)

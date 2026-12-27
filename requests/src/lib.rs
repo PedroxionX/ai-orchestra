@@ -157,6 +157,9 @@ impl App {
         let (Version { project, number, .. }, watch_error) = self.projects.open(path, self.says_when_it_closes)?;
         let view = ProjectView::from(&*project);
         let mut personal = self.personal();
+        if !again {
+            app_core::bring_home(&project, personal.folder());
+        }
         let pending = Pending::of(&project, personal.folder());
         let recent = RecentProject {
             path: view.root.clone(),

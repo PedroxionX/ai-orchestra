@@ -352,10 +352,18 @@ piezas/       una por archivo
 prompts/      uno por archivo
 propuestas/   la bandeja; una carpeta por propuesta
 vitrina/      dónde está cada mockup entregado, una copia de cada versión y tus comentarios
-usados/       el texto exacto que se copió, con fecha; no se modifica ni sale de tu computadora
+usados/       el texto exacto que se copió, con fecha; no se modifica
 ```
 
 La carpeta de un proyecto tiene además, en su raíz, `ajustes.toml` y `arquitectura.toml`. La personal guarda también lo que la aplicación recuerda de ti: `state.toml` y `canvases/`.
+
+### Lo que escribes sobre un proyecto
+
+Va con él, para que llegue a tus otras computadoras: comentarios de specs, cambios de TDD, mockups y corridas. La lógica está en `core/src/kept.rs`.
+
+- **Lo que ya estaba en la carpeta personal** se muda al abrir el proyecto, si tiene `.ai-orchestra/`. Lo que había en los dos lados se junta. El original se queda, con `.mudado` al final de su nombre.
+- **Si no se puede escribir en el proyecto,** todo sigue funcionando desde la carpeta personal.
+- **Otro `git worktree` del mismo proyecto** guarda lo suyo en la personal, porque habla de sus propios archivos.
 
 ### Mudanza desde el nombre anterior
 
@@ -375,9 +383,9 @@ Antes eran `~/.local/share/cuaderno/` y `.cuaderno/`, con todo junto. La lógica
 - **Archivar un prompt:** el que ya se usó sale de la lista y queda en «Archivados», donde se busca y se recupera. No se mueve ni se borra, porque otros lo enlazan: lo dice su encabezado, con `estado = "archivado"`. Con `estado = "conservado"` se puede usar muchas veces sin que se archive.
 - **Quién lo archiva:** el agente al terminar, con `ai-orchestra archive`; la aplicación agrega esa instrucción al final del texto que se copia. También se archiva al marcarlo como usado, o con su botón. Copiarlo no lo archiva. La orden solo escribe en un proyecto cuyo cuaderno ya activaste, y si no lo está, el texto no la pide.
 - **Editar una pieza:** dice qué prompts cambian. Con errores no se guarda.
-- **Borradores:** lo que un agente va a proponer lo escribe en `.ai-orchestra/borradores/`. No se sube: al proponer, la carpeta recibe su `.gitignore`.
+- **Borradores:** lo que un agente va a proponer lo escribe en `.ai-orchestra/borradores/`. Al proponer, la carpeta recibe su `.gitignore`.
 - **La guía:** `CUADERNO.md` se copia al preparar un proyecto. Si después queda vieja y nadie la cambió, preparar otra vez ofrece actualizarla. Se sabe por su huella, en `config/guias-anteriores.txt`. Una con cambios no se toca y se dice.
-- **Git:** `propuestas/`, `vitrina/` y `usados/` se ignoran por defecto, con un `.gitignore` dentro de cada una; lo demás se puede versionar.
+- **Git:** `propuestas/`, `vitrina/`, `usados/`, `borradores/`, `comentarios/`, `cambios/` y `pruebas/` llevan un `.gitignore`, para no mezclarse con tus commits de código. Con la sincronización prendida sí viajan, en la rama `ai-orchestra`.
 
 ### Bitácora
 
@@ -385,7 +393,7 @@ La vista Bitácora del cuaderno es el `BITACORA.md` de la raíz del proyecto, no
 
 - **Leer:** toma la primera tabla con columnas de fecha, qué pidió y qué se hizo; número, commit y notas son opcionales. Se muestra lo más nuevo arriba, sin importar el orden del archivo.
 - **Marcar un prompt como usado:** agrega una fila, o enlaza el prompt a la última si el trabajo ya estaba anotado. Antes de escribir se ve la fila exacta. «Qué se hizo» puede quedar pendiente.
-- **El enlace** va al prompt, en `prompts/`. El texto exacto se queda en `usados/`, solo en tu computadora. Un prompt personal sale con su título y sin enlace, porque nadie más podría abrirlo.
+- **El enlace** va al prompt, en `prompts/`. El texto exacto se queda en `usados/`. Un prompt personal sale con su título y sin enlace, porque nadie más podría abrirlo.
 - **Corregir:** cambia solo esa fila. El resto del archivo queda igual, byte por byte.
 - **Si cambió por fuera** la fila que se corregía, no se pisa: se avisa y se puede copiar lo escrito.
 - **Sin `BITACORA.md`**, se ofrece crearlo con las seis columnas. Si no se entiende su tabla, se muestra sin escribir en él.
@@ -462,7 +470,7 @@ ai-orchestra mockup .ai-orchestra/mockups/inicio --title "Pantalla de inicio" --
 - **Entregarlo otra vez** es una versión nueva si una persona ya dijo algo de la última. Si no, la reemplaza: el agente todavía la estaba preparando. Lo que no repite, como el título, se queda igual.
 - `ai-orchestra mockup` sola explica todo esto, y `ai-orchestra mockups` dice cuáles hay y en qué van.
 
-Quedan un archivo pequeño que dice dónde está el mockup, `vitrina/<nombre>.toml`, y una copia de cada versión, en `vitrina/<nombre>/<número>/`. Van en el cuaderno del proyecto o, si no tiene, en el personal. Es la misma regla que la de las propuestas, y Git tampoco los ve: **la biblioteca, sus versiones y los comentarios no viajan a otra computadora**. Viajan los archivos de `.ai-orchestra/mockups/`, con la última versión.
+Quedan un archivo pequeño que dice dónde está el mockup, `vitrina/<nombre>.toml`, y una copia de cada versión, en `vitrina/<nombre>/<número>/`. Van en el cuaderno del proyecto o, si no tiene, en el personal. Es la misma regla que la de las propuestas. **Con la sincronización prendida, la biblioteca, sus versiones y los comentarios viajan a tus otras computadoras.** Una versión de la que no hay copia solo se ve donde estén sus archivos.
 
 ```toml
 formato = 1
@@ -575,7 +583,7 @@ Haz lo que pido y nada más.
 - Cómo se escribe el comando depende del agente: `/speckit-plan`, `/speckit.plan`, `$speckit-plan` o `/skill:speckit-plan`. Lo dice `.specify/integration.json`: qué agente es y, si Spec Kit lo anotó, con qué signo separa (`invoke_separator`). Si no se entiende, se escoge. La lista de agentes salió de Spec Kit 1.5.1.
 - Un prompt puede llevar `comando = "/speckit-implement"` en su encabezado. Es una sola palabra que empieza con un signo. Así se guarda y se ajusta en el Cuaderno, y `ai-orchestra build` da el mismo texto. Una versión anterior de la aplicación no lo abre: dice que no conoce esa línea.
 
-**Comentarios.** Se comenta una línea de cualquier documento de una spec. Se guardan en tu carpeta personal, en `comentarios/`, un archivo por proyecto: nada se escribe en él. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
+**Comentarios.** Se comenta una línea de cualquier documento de una spec. Se guardan en el proyecto, en `.ai-orchestra/comentarios/`; si no tiene esa carpeta, en la personal. Cada uno anota el documento, la línea, su texto exacto y el título bajo el que está.
 
 - **Si el documento cambió**, se busca ese texto exacto. Si se movió, el comentario lo sigue; si hay varios iguales, va al que está bajo el mismo título y, entre esos, al más cercano.
 - **Si ese texto ya no existe**, el comentario pasa a «Su línea cambió», con lo que decía antes. No entra al prompt hasta que lo confirmes o lo quites. Suele ser señal de que el agente ya lo corrigió.
@@ -731,7 +739,7 @@ El reporte pasa directo de la herramienta al comando, sin un archivo de en medio
 - **Un `.json` con lo mismo**, que es el que lee la aplicación. Así, cambiar el `.md` a mano no altera lo que se ve.
 - **La huella de los archivos** de esa carpeta, solo la última. Con ella se sabe qué cambió entre dos corridas y si el reporte ya es viejo, aunque el proyecto no use Git.
 - Se conservan las últimas 100 corridas de cada carpeta. Al guardar otra, se borra la más antigua.
-- Lo que dice una herramienta puede traer datos privados. Por eso no se sube a Git, al agente solo va el mensaje de la prueba que falla, y se quitan la ruta del proyecto y la de tu carpeta personal.
+- Lo que dice una herramienta puede traer datos privados. Por eso al agente solo va el mensaje de la prueba que falla, y se quitan la ruta del proyecto y la de tu carpeta personal.
 
 **Qué quiere decir cada señal**
 
@@ -763,7 +771,7 @@ Si el código cambió después de la última corrida, las señales se dicen en p
 
 Que una prueba falle no quiere decir que falle por lo que debe, y eso la aplicación no lo sabe. Dice cuándo falló, enseña lo que dijo la herramienta y te deja revisarlo.
 
-**Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en tu carpeta personal, en `cambios/`, un archivo por proyecto, como los comentarios de las specs. Se pueden corregir y quitar; quitar uno no toca su prueba ni su código. Un número que ya se usó no se repite, porque un texto copiado antes puede seguir diciéndolo.
+**Los cambios.** Se agregan en la pantalla, con lo que debe pasar o con la falla que hay que arreglar. Se guardan en el proyecto, en `.ai-orchestra/cambios/tdd.toml`; si no tiene `.ai-orchestra/`, en la personal, como los comentarios de las specs. Se pueden corregir y quitar; quitar uno no toca su prueba ni su código. Un número que ya se usó no se repite, porque un texto copiado antes puede seguir diciéndolo.
 
 Para unir un cambio con su prueba, el texto termina con `ai-orchestra tests --save --change 7`: la prueba que no estaba en ninguna corrida anterior es la suya. Si no aparece ninguna, si hay varias o si es la primera corrida, no se adivina: la pantalla pide escogerla. Si ese cambio ya no está, la corrida se guarda igual y se dice.
 
@@ -894,7 +902,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 
 | Qué | Cómo queda |
 |---|---|
-| La aplicación se salta lo que Git ignora, así que la carpeta desaparecería del lienzo | `.ai-orchestra/` se lee y se vigila siempre, menos sus carpetas que no se suben. |
+| La aplicación se salta lo que Git ignora, así que la carpeta desaparecería del lienzo | `.ai-orchestra/` se lee y se vigila siempre, menos sus carpetas con `.gitignore`. |
 | Las órdenes del mockup no tocan `.gitignore` | Se sugiere agregar `/.ai-orchestra`, sin diagonal al final, que no vale para un acceso directo. Sin ella, en un clon ajeno la carpeta sale como nueva y `git add .` la agrega mal. |
 | Un archivo que puede tener secretos | No se sube, y el cajón dice cuál. Se reconoce por su nombre, con la lista de `ajustes.toml`. |
 | Una contraseña o llave escrita dentro de un archivo | Se buscan formas conocidas, las de `config/secretos.toml`. Ese archivo no se sube y se dice en qué línea; la persona puede contestar que no es un secreto. Antes de subir se revisa otra vez todo lo que saldría, también los commits hechos a mano. No las encuentra todas. |
@@ -917,6 +925,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 
 **Cómo funciona**
 
+- **Qué viaja:** toda la carpeta, también lo que su `.gitignore` aparta del código. Se quedan dos cosas que la aplicación escribe para sí misma: `pruebas/huella-*.json`, que se reescribe en cada corrida y chocaría siempre, y las copias de mockups a medio hacer. Si lo que llega estorba con un archivo de aquí, Git se niega en lugar de ponerlo encima.
 - **Con el Git instalado,** como `update` usa `curl`: así vale tu sesión y no se guarda ninguna llave. Todo está en `core/src/sync.rs`. Solo ahí se ejecuta Git, y apagada no se ejecuta.
 - **Peticiones** en `requests/src/sync.rs`. Apagada, ninguna ejecuta Git, y a otro dispositivo no se le contestan: Git usa la sesión de la computadora donde está el proyecto. La pantalla, en `ui/src/sync/`.
 - **Lo automático** lo lleva la pantalla: revisa al abrir el proyecto, cada 5 minutos y cuando vuelve la red; sube un minuto después de lo último guardado. No trae mientras haya algo sin guardar en el proyecto, y no sube si hay un choque, si está en pausa o si no hay permiso. Que se pueda traer sin preguntar lo decide el núcleo según lo que escogió la persona, no la pantalla.

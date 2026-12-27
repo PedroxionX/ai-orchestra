@@ -74,7 +74,10 @@ impl Sync {
         if !plan.files.is_empty() {
             println!("{} would be uploaded\n{}", count(plan.files.len(), "file"), short(&plan.files));
         }
-        println!("Never uploaded: propuestas/, usados/, vitrina/, pruebas/ and borradores/.\n{}", held(&plan.held));
+        println!(
+            "Everything in the folder goes: also proposals, used prompts, mockups with their comments, test runs and drafts.\n{}",
+            held(&plan.held)
+        );
         match ask("Turn it on and upload it?")? {
             None => return said("Nothing was done. To do it, a person runs `ai-orchestra sync on` in a terminal and accepts."),
             Some(false) => return said("Nothing was done."),

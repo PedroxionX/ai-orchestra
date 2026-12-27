@@ -80,7 +80,7 @@ Types of option: `texto` (text), `texto_largo` (long text), `numero` (number, wi
 
 ## Validate and propose
 
-1. Write the complete version in `.ai-orchestra/borradores/`, which isn't uploaded to Git; if the project has no `.ai-orchestra/`, in a temporary folder. To change something that already exists, start from a copy with the same name.
+1. Write the complete version in `.ai-orchestra/borradores/`; if the project has no `.ai-orchestra/`, in a temporary folder. To change something that already exists, start from a copy with the same name.
 2. `ai-orchestra validate .ai-orchestra/borradores/short-summary.md` says what to fix, with its line.
 3. `ai-orchestra propose .ai-orchestra/borradores/short-summary.md --author "your name" --reason "why it's needed"` leaves it in the tray.
 4. Tell the person and wait. They review it in AI Orchestra, in Propuestas. `ai-orchestra proposals` says which ones are still there.

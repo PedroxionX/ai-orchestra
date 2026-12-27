@@ -1,19 +1,21 @@
 //! What is built with tests first: each change, the test that says when it is there, and what comes next. It lives in the
-//! person's folder: nothing is written in the project.
+//! `.ai-orchestra/` of the project or, if there is none, in the person's folder.
 
 use super::history::is_test;
 use super::prepare::{compile, ends, fix, listed, open_quote, said, within};
 use super::{RunResult, SavedRun, Shelf, Signal, SuiteView, TestState, TestsView, view};
 use crate::files;
+use crate::kept;
 use crate::language::{Language, say, write_in};
 use crate::model::Error;
 use crate::project::Project;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
+/// Apart from the runs: those can be deleted, and this is what a person wrote.
+pub(crate) const CHANGES: &str = "cambios";
 /// Of the runs that were saved for a change that has no test yet.
 const MAX_TRIED: usize = 10;
 /// Of what a person writes about a change.
@@ -23,8 +25,9 @@ const MAX_TITLE: usize = 70;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Saved {
-    /// For whoever opens the file: its name doesn't say it.
+pub(super) struct Saved {
+    /// For whoever opens the file in the personal folder: its name doesn't say it.
+    #[serde(skip_serializing_if = "String::is_empty")]
     project: String,
     /// The number of the last one that was added. None is used again: a text that was copied before may still say it.
     last: u32,
@@ -569,26 +572,39 @@ fn missing(number: u32) -> Error {
     Error::Tests(say!("El cambio {number} ya no está.", "There is no change {number}."))
 }
 
-fn load(p: &Project, personal: &Path) -> Result<(PathBuf, Saved), Error> {
+pub(super) fn load(p: &Project, personal: &Path) -> Result<(PathBuf, Saved), Error> {
     let name = &files::fingerprint(p.root().as_os_str().as_encoded_bytes())[..16];
-    let file = personal.join("cambios").join(format!("{name}.toml"));
+    let mine = personal.join(CHANGES).join(format!("{name}.toml"));
+    let here = kept::folder(p.root(), CHANGES).map(|f| f.join("tdd.toml"));
     // They are the person's words: if they can't be read, nothing is written over them.
-    let fail = |e: &dyn std::fmt::Display| {
+    let (file, mut saved) = kept::load(mine.clone(), here, join, |file, e| {
         Error::Tests(say!("No pude leer tus cambios, en {}: {e}", "Couldn't read your changes, in {}: {e}", file.display()))
-    };
-    let mut saved: Saved = match std::fs::read_to_string(&file) {
-        Ok(text) => toml::from_str(&text).map_err(|e| fail(&e.message()))?,
-        Err(e) if e.kind() == ErrorKind::NotFound => Saved::default(),
-        Err(e) => return Err(fail(&e)),
-    };
-    saved.project = p.root().display().to_string();
+    })?;
+    // In the project it would say where it is in this computer.
+    saved.project = if file == mine { p.root().display().to_string() } else { String::new() };
     // Somebody may have edited it.
     saved.last = saved.changes.iter().map(|c| c.number).fold(saved.last, u32::max);
     Ok((file, saved))
 }
 
+/// Two that were apart, one from each computer. A number that is taken is changed for a new one.
+fn join(all: &mut Saved, more: Saved) {
+    let highest = |s: &Saved| s.changes.iter().map(|c| c.number).fold(s.last, u32::max);
+    all.last = highest(all).max(highest(&more));
+    for mut c in more.changes {
+        if let Some(same) = all.changes.iter().find(|x| x.number == c.number) {
+            if same.text == c.text {
+                continue;
+            }
+            all.last += 1;
+            c.number = all.last;
+        }
+        all.changes.push(c);
+    }
+}
+
 fn save(file: &Path, saved: &Saved) -> Result<(), Error> {
     let fail = |e: &dyn std::fmt::Display| Error::Save(format!("{}: {e}", file.display()));
     let text = toml::to_string(saved).map_err(|e| fail(&e))?;
-    files::replace(file, &text).map_err(|e| fail(&e))
+    kept::write(file, &text).map_err(|e| fail(&e))
 }

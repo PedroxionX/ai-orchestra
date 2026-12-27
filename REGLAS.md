@@ -28,13 +28,15 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Corregir un mockup es hacer su versión siguiente, no otro mockup. Las anteriores se conservan con sus comentarios, y el agente dice qué hizo con cada punto.
 - Un mockup descartado se queda en la biblioteca con su razón y se puede recuperar.
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
-- Lo que se comenta de una spec se guarda en la carpeta personal, no en el proyecto. Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
+- Lo que una persona escribe sobre un proyecto vive en su `.ai-orchestra/`: comentarios de specs, cambios de TDD, mockups y corridas. En la carpeta personal queda solo lo de esa computadora, como la apariencia, los permisos, los dispositivos y la vista del lienzo, y lo de proyectos que no tienen `.ai-orchestra/`. Al abrir uno que ya la tiene, lo suyo se muda y no se borra nada. Las guías del proyecto, como `AGENTS.md`, `CLAUDE.md` y `BITACORA.md`, siguen en su lugar.
+- Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
 - La sección Pruebas sale solo en los proyectos con código, y se apaga en Ajustes. Si no se sabe qué prueba cuida un archivo, dice «Ninguna prueba lo nombra», no que le falte.
 - La aplicación no corre las pruebas de un proyecto: lee el reporte que deja la herramienta o lo que escribió en la terminal, nunca lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
 - En TDD, el paso de un cambio sale de las corridas, no de lo que diga un agente. Si no se sabe cuál es su prueba, se le pide a la persona. Terminarlo también le toca a ella.
-- Cada corrida se guarda en `.ai-orchestra/pruebas/`, que no se sube a Git; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
+- `.ai-orchestra/` viaja completa entre computadoras: si una persona prendió la sincronización, se sube todo lo que tiene, menos lo que parece un secreto y lo que la aplicación escribe para sí misma, como `pruebas/huella-*.json`.
+- Cada corrida se guarda en `.ai-orchestra/pruebas/`; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
 - Preparar un proyecto agrega, nunca reemplaza, y no escribe nada distinto a lo que se mostró. La única excepción es la guía del cuaderno, `CUADERNO.md`: si es la copia de una versión anterior y nadie la cambió, ofrece actualizarla.
-- Un agente escribe lo que va a proponer en `.ai-orchestra/borradores/`, que no se sube a Git.
+- Un agente escribe lo que va a proponer en `.ai-orchestra/borradores/`.
 - `ai-orchestra check` solo mira: no escribe, no corrige y no ejecuta nada, tampoco Git. Falla si hay algo roto; lo demás lo avisa y una persona decide. `push-release.sh` lo corre antes de subir.
 - Lo que se ve en pantalla también existe en texto que un agente pueda leer.
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
@@ -75,7 +77,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra de la carpeta por completo. La pantalla lo avisa antes de aceptar. Si `.ai-orchestra/` se mantiene al día con Git, sigue en su historial.
 - Un prompt usado se archiva cuando el agente termina o al marcarlo como usado, no al copiarlo. Nunca se mueve ni se borra, y los que se conservan no se archivan.
-- Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia. Esa copia no se sube: se queda en la computadora de la persona.
+- Un prompt marcado como «usado» guarda el texto exacto que se copió, con o sin etiquetas, y no cambia. Se sube solo con la sincronización de `.ai-orchestra/`.
 - Marcarlo lo anota en el `BITACORA.md` del proyecto, con enlace al prompt. La aplicación no lleva otro registro aparte ni toca el resto del archivo.
 
 ## Idioma

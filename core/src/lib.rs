@@ -12,6 +12,7 @@ pub mod documents;
 mod files;
 pub mod index;
 mod issues;
+mod kept;
 pub mod language;
 mod links;
 pub mod logbook;
@@ -36,6 +37,7 @@ mod watch;
 
 pub use compare::Stretch;
 pub use files::fingerprint;
+pub use kept::bring_home;
 pub use pending::Pending;
 pub use project::{FileContent, FileText, LinkTarget, Project};
 pub use view::ProjectView;

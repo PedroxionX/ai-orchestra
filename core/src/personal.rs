@@ -1,4 +1,5 @@
-//! What the app remembers about the user, in their personal folder. Never stored in a project.
+//! What the app remembers about the user, in their personal folder. Never stored in a project:
+//! what they write about one is in its own `.ai-orchestra/`.
 
 use crate::claude::{OutsidePlace, Permissions};
 use crate::files;

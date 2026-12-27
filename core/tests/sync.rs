@@ -2,6 +2,8 @@
 mod common;
 use app_core::Project;
 use app_core::model::Error;
+use app_core::notebook::Notebooks;
+use app_core::notebook::showcase::{self, MockupNote, NewMockup};
 use app_core::sync::{self, SyncAction, SyncList, SyncStatus};
 use common::*;
 use std::fs;
@@ -105,7 +107,9 @@ fn turning_it_on_moves_no_file_and_uploads_only_the_folder() {
             (".ai-orchestra/cuaderno/propuestas/a/archivo.md", "x"),
             (".ai-orchestra/cuaderno/vitrina/a.toml", "x"),
             (".ai-orchestra/cuaderno/usados/a.md", "x"),
+            (".ai-orchestra/cuaderno/vitrina/a/2.nueva/index.html", "x"),
             (".ai-orchestra/pruebas/a.toml", "x"),
+            (".ai-orchestra/pruebas/huella-e3b0c44298fc.json", "{}"),
             (".ai-orchestra/borradores/a.md", "x"),
             (".ai-orchestra/arquitectura.toml", "formato = 1\n"),
             (".ai-orchestra/mockups/inicio/index.html", "<p>x"),
@@ -130,9 +134,21 @@ fn turning_it_on_moves_no_file_and_uploads_only_the_folder() {
     assert_eq!(git(&w.ana, &["status", "--porcelain", "src"]), state);
     assert_eq!(git(&w.ana, &["rev-parse", "HEAD"]), head);
     assert_eq!(git(&w.ana, &["branch", "--show-current"]), "main");
+    // All of it, whatever its `.gitignore` says, but for what the app writes for itself.
     assert_eq!(
         w.online(),
-        ["INDICE.md", "arquitectura.toml", "cuaderno/.gitignore", "cuaderno/prompts/uno.md", "mockups/inicio/index.html"]
+        [
+            "INDICE.md",
+            "arquitectura.toml",
+            "borradores/a.md",
+            "cuaderno/.gitignore",
+            "cuaderno/prompts/uno.md",
+            "cuaderno/propuestas/a/archivo.md",
+            "cuaderno/usados/a.md",
+            "cuaderno/vitrina/a.toml",
+            "mockups/inicio/index.html",
+            "pruebas/a.toml",
+        ]
     );
     assert_eq!(w.online(), plan.files);
     // The person's own branch wasn't uploaded.
@@ -263,6 +279,59 @@ fn two_computers_exchange_what_changed() {
     sync::check(&beto, &[]).unwrap();
     assert!(same(&sync::pull(&beto, &[]).unwrap()));
     assert_eq!(fs::read_to_string(beto.join(PROMPT)).unwrap(), "UNO\ndos\ntres\ncuatro\nCINCO\n");
+}
+
+/// What an agent delivers in one computer is seen in the other, with what a person said about it.
+#[test]
+fn a_mockup_is_seen_in_the_other_computer() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    sync::turn_on(&beto, &[], true).unwrap();
+    let personal = w.d.path().join("personal");
+    let deliver_it = |corrects, did: &[String]| {
+        let project = Project::open(&w.ana).unwrap();
+        let path = w.ana.join(".ai-orchestra/mockups/inicio");
+        let new = NewMockup { path: &path, title: "Inicio", about: "", options: &[], with: &[], run: None, author: "A", corrects, did };
+        showcase::deliver(&Notebooks::open(personal.clone(), Some(&w.ana)), &project, &new).unwrap().mockup
+    };
+    write_files(&w.ana, &[(".ai-orchestra/mockups/inicio/index.html", "<p>uno</p>")]);
+    let first = deliver_it(None, &[]);
+    showcase::set_notes(&first.place, 1, vec![MockupNote { text: "Más grande".into(), point: None, did: None }]).unwrap();
+    write_files(&w.ana, &[(".ai-orchestra/mockups/inicio/index.html", "<p>dos</p>")]);
+    deliver_it(Some(1), &["Listo".into()]);
+    sync::push(&w.ana, &[], true).unwrap();
+
+    sync::check(&beto, &[]).unwrap();
+    assert!(same(&sync::pull(&beto, &[]).unwrap()));
+    let seen = showcase::list(&w.d.path().join("otra"), &Project::open(&beto).unwrap());
+    let [m] = &seen[..] else { panic!("{seen:?}") };
+    assert!(m.title == "Inicio" && m.page.is_some() && m.versions.len() == 2 && m.versions.iter().all(|v| v.page.is_some()), "{m:?}");
+    assert_eq!((m.versions[0].notes[0].text.as_str(), m.versions[0].notes[0].did.as_deref()), ("Más grande", Some("Listo")));
+    let page = |n| String::from_utf8(showcase::serve(&m.place.at(n), ".ai-orchestra/mockups/inicio/index.html").unwrap().bytes).unwrap();
+    assert!(page(1).contains("uno") && page(2).contains("dos"));
+
+    // And back: what is said there is seen here.
+    showcase::set_notes(&m.place, 2, vec![MockupNote { text: "Ya casi".into(), point: None, did: None }]).unwrap();
+    sync::push(&beto, &[], true).unwrap();
+    sync::check(&w.ana, &[]).unwrap();
+    sync::pull(&w.ana, &[]).unwrap();
+    assert_eq!(showcase::list(&personal, &Project::open(&w.ana).unwrap())[0].versions[1].notes[0].text, "Ya casi");
+}
+
+/// Something that Git ignores is still of a person: what comes never goes over it.
+#[test]
+fn what_comes_never_replaces_an_ignored_file_that_is_not_kept() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    sync::turn_on(&beto, &[], true).unwrap();
+    let note = ".ai-orchestra/cuaderno/usados/a.md";
+    write_files(&w.ana, &[(note, "de Ana\n")]);
+    sync::push(&w.ana, &[], true).unwrap();
+    // Held, so it isn't in any commit.
+    write_files(&beto, &[(".ai-orchestra/cuaderno/usados/.gitignore", "*\n"), (note, "La contraseña: Taller2026\n")]);
+    sync::check(&beto, &[]).unwrap();
+    assert!(sync::pull(&beto, &[]).is_err());
+    assert_eq!(fs::read_to_string(beto.join(note)).unwrap(), "La contraseña: Taller2026\n");
 }
 
 #[test]

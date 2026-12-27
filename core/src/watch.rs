@@ -76,6 +76,7 @@ fn watch_new(os_watcher: &mut RecommendedWatcher, root: &Path, watched: &mut BTr
     // Git may ignore all of the app's folder, and there the first run creates its own.
     others.push(places::FOLDER.into());
     others.push(runs::folder_in_project());
+    others.extend([specs::COMMENTS, runs::CHANGES].map(|f| format!("{}/{f}", places::FOLDER)));
     others.extend(specs::folders(p));
     others.retain(|f| root.join(f).is_dir());
     let folders = || p.folders.iter().chain(&others);

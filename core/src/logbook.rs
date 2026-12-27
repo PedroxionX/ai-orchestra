@@ -165,7 +165,7 @@ pub fn save(p: &Project, n: &Notebooks, change: &LogChange, seen: &LogPlan) -> R
     written.map_err(|e| Error::Logbook(say!("No pude guardar `{}`: {e}", "Couldn't save `{}`: {e}", now.path)))
 }
 
-/// Marks a prompt as used: its exact text stays in this computer and its row in the logbook.
+/// Marks a prompt as used: its exact text is kept in the notebook, and its row in the logbook.
 pub fn mark(p: &Project, n: &Notebooks, change: &LogChange, seen: &LogPlan, text: &str, when: &str) -> Result<(), Error> {
     let (LogChange::Add { prompt, .. } | LogChange::Link { prompt, .. }) = change else {
         return Err(Error::Logbook(say!("Ese cambio no usa un prompt.", "That change doesn't use a prompt.")));

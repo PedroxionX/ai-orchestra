@@ -252,10 +252,10 @@ fn what_a_person_writes_is_kept_as_it_is() {
     let empty = c.ask(TestsTask::NewChange(NewTddChange { kind: ChangeKind::New, text: " ".into() })).unwrap();
     assert!(empty.contains("Vamos a construir esto: (aquí va lo que debe pasar).") && empty.contains("--change 3"), "{empty}");
 
-    // Nothing of this is written in the project, and nothing is written over what can't be read.
-    assert!(!c.project.path().join(".ai-orchestra/cambios").exists());
-    let folder = c.personal.path().join("cambios");
-    let file = std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
+    // It goes with the project, without saying where it is in this computer, and nothing is written over what can't be read.
+    assert!(!c.personal.path().join("cambios").exists());
+    let file = c.project.path().join(".ai-orchestra/cambios/tdd.toml");
+    assert!(!std::fs::read_to_string(&file).unwrap().contains(&*c.project.path().to_string_lossy()));
     std::fs::write(&file, "esto no es toml").unwrap();
     assert!(add_tdd_change(&c.project(), c.personal.path(), &NewTddChange { kind: ChangeKind::New, text: "Otro".into() }).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "esto no es toml");

@@ -1,26 +1,29 @@
 //! What a person says about a line of a document, and the prompt that asks an agent to correct it.
-//! It lives in their personal folder: nothing is written in the project.
+//! It lives in the `.ai-orchestra/` of the project or, if there is none, in their personal folder.
 
 use super::{DocumentState, Reading, Spec, SpecKit, SpecRole, SpecsView, kits, view};
 use crate::files;
+use crate::kept;
 use crate::language::{Language, say, write_in};
 use crate::model::Error;
 use crate::notebook::Library;
 use crate::paths;
-use crate::project::{Project, is_markdown};
+use crate::project::{Project, is_markdown, with_slashes};
 use crate::specs::prepare::{PreparedStep, folder_of_kit, from, with_pieces};
 use pulldown_cmark::HeadingLevel;
 use serde::{Deserialize, Serialize};
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
+
+pub(crate) const FOLDER: &str = "comentarios";
 
 /// The ones of a folder with Spec Kit. It is the same file if the project is opened from a folder above.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
-    /// For whoever opens the file: its name doesn't say it.
+    /// For whoever opens the file in the personal folder: its name doesn't say it.
+    #[serde(skip_serializing_if = "String::is_empty")]
     project: String,
     comments: Vec<Stored>,
 }
@@ -311,22 +314,32 @@ impl Reading<'_> {
 fn load(p: &Project, personal: &Path, kit: &str) -> Result<(PathBuf, Saved), Error> {
     let folder = if kit.is_empty() { p.root().to_path_buf() } else { p.root().join(kit) };
     let name = &files::fingerprint(folder.as_os_str().as_encoded_bytes())[..16];
-    let file = personal.join("comentarios").join(format!("{name}.toml"));
+    let mine = personal.join(FOLDER).join(format!("{name}.toml"));
+    // In the closest project that has where: the same one, wherever it is opened from.
+    let here = folder.ancestors().take_while(|a| a.starts_with(p.root())).find_map(|a| {
+        let within = with_slashes(folder.strip_prefix(a).ok()?);
+        let name =
+            if within.is_empty() { "specs.toml".into() } else { format!("specs-{}.toml", &files::fingerprint(within.as_bytes())[..12]) };
+        Some(kept::folder(a, FOLDER)?.join(name))
+    });
     // They are the person's words: if they can't be read, nothing is written over them.
-    let fail = |e: &dyn std::fmt::Display| {
+    let join = |all: &mut Saved, more: Saved| {
+        for c in more.comments {
+            if !all.comments.iter().any(|x| x.id == c.id) {
+                all.comments.push(c);
+            }
+        }
+    };
+    let (file, mut saved) = kept::load(mine.clone(), here, join, |file, e| {
         Error::Comment(say!("No pude leer tus comentarios, en {}: {e}", "Couldn't read your comments, in {}: {e}", file.display()))
-    };
-    let mut saved: Saved = match std::fs::read_to_string(&file) {
-        Ok(text) => toml::from_str(&text).map_err(|e| fail(&e.message()))?,
-        Err(e) if e.kind() == ErrorKind::NotFound => Saved::default(),
-        Err(e) => return Err(fail(&e)),
-    };
-    saved.project = folder.display().to_string();
+    })?;
+    // In the project it would say where it is in this computer.
+    saved.project = if file == mine { folder.display().to_string() } else { String::new() };
     Ok((file, saved))
 }
 
 fn save(file: &Path, saved: &Saved) -> Result<(), Error> {
     let fail = |e: &dyn std::fmt::Display| Error::Save(format!("{}: {e}", file.display()));
     let text = toml::to_string(saved).map_err(|e| fail(&e))?;
-    files::replace(file, &text).map_err(|e| fail(&e))
+    kept::write(file, &text).map_err(|e| fail(&e))
 }

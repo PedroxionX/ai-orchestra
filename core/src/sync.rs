@@ -10,8 +10,10 @@ use crate::compare::{self, Stretch};
 use crate::files;
 use crate::language::{say, write_in};
 use crate::model::Error;
+use crate::notebook::showcase;
 use crate::places::{self, FOLDER};
 use crate::project::{Project, with_slashes};
+use crate::runs;
 use crate::secrets;
 use git::{Git, Pushed};
 use serde::{Deserialize, Serialize};
@@ -29,8 +31,9 @@ const PENDING: &str = "refs/ai-orchestra/pending";
 const BEFORE: &str = "refs/ai-orchestra/before";
 /// In the first commit of the branch, to tell it from another one with the same name.
 const MARK: &str = "AI-Orchestra: folder";
-/// They stay in this computer, whatever their `.gitignore` says.
-const STAYS: [&str; 5] = ["cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/", "borradores/"];
+/// Their `.gitignore` keeps them out of the branches with the code, not out of this one.
+const ALSO: [&str; 7] =
+    ["comentarios/", "cambios/", "cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/", "borradores/"];
 /// Online repositories refuse big files, and here everything is text.
 const MAX_SIZE: u64 = 10_000_000;
 /// What came and nobody has said that they saw.
@@ -623,10 +626,11 @@ impl Repo {
 
     /// The files to keep, also the ones that are gone, and those that stay out.
     fn choose(&self, g: &Git) -> Result<(Vec<String>, Vec<Held>), Error> {
-        let listed: BTreeSet<String> = pieces(&g.bytes(&["ls-files", "-z", "-c", "-o", "--exclude-standard"])?).into_iter().collect();
+        let mut listed: BTreeSet<String> = pieces(&g.bytes(&["ls-files", "-z", "-c", "-o", "--exclude-standard"])?).into_iter().collect();
+        listed.extend(pieces(&g.bytes(&[&["ls-files", "-z", "-o", "--"], &ALSO[..]].concat())?));
         let (mut kept, mut held) = (vec![], vec![]);
         for path in listed {
-            if path == ".git" || STAYS.iter().any(|s| path.starts_with(s)) {
+            if path == ".git" || is_of_this_computer(&path) {
                 continue;
             }
             let full = self.folder.join(&path);
@@ -895,7 +899,7 @@ impl Repo {
 
     /// Git itself refuses if a file changed in this very moment.
     fn advance(&self, to: &str) -> Result<(), Error> {
-        let done = self.inner.try_run(&["merge", "--ff-only", "--no-autostash", "--no-stat", "-q", to])?;
+        let done = self.inner.try_run(&["merge", "--ff-only", "--no-overwrite-ignore", "--no-autostash", "--no-stat", "-q", to])?;
         done.map(drop).ok_or_else(|| {
             Error::Sync(say!(
                 "Un archivo de «{FOLDER}» que no se sube estorba lo que llega, o cambió en este momento. No toqué nada.",
@@ -1126,6 +1130,12 @@ impl Repo {
         }
         Ok(())
     }
+}
+
+/// What the app writes for itself: the same name in every computer with something else inside, or a copy that is half done.
+fn is_of_this_computer(path: &str) -> bool {
+    path.starts_with(&format!("{}/{}", runs::FOLDER, runs::PRINTS))
+        || path.starts_with("cuaderno/vitrina/") && path.split('/').any(|part| part.ends_with(showcase::HALF_DONE))
 }
 
 fn has_a_copy(branch: &str) -> Error {

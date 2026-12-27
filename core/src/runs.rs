@@ -21,6 +21,7 @@ pub use tdd::{
 };
 
 use crate::files;
+use crate::kept;
 use crate::places;
 use crate::project::Project;
 use chrono::{Local, TimeZone};
@@ -28,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
-const FOLDER: &str = "pruebas";
+pub(crate) const FOLDER: &str = "pruebas";
 const FORMAT: u32 = 1;
 
 /// One run of the tests of a folder. It is kept as `.json`, for the app, and as `.md`, for whoever wants to read it.
@@ -162,10 +163,7 @@ struct Kept {
 impl Shelf {
     fn of(p: &Project, personal: &Path) -> Self {
         let name = &files::fingerprint(p.root().as_os_str().as_encoded_bytes())[..16];
-        let inside = p.root().join(places::FOLDER);
-        let here = inside.join(FOLDER);
-        let usable = inside.is_dir() && files::stays_inside(p.root(), &here);
-        Self { folders: usable.then_some(here).into_iter().chain([personal.join(FOLDER).join(name)]).collect() }
+        Self { folders: kept::folder(p.root(), FOLDER).into_iter().chain([personal.join(FOLDER).join(name)]).collect() }
     }
 
     /// Where the new ones go.
@@ -195,13 +193,28 @@ impl Shelf {
     }
 }
 
-/// Where the ones of the project are, from its root. Git doesn't see it.
+/// The runs from before the project had where to keep them go with it. Those that can't, stay where they are.
+pub(crate) fn bring_home(p: &Project, personal: &Path) {
+    let shelf = Shelf::of(p, personal);
+    if let [here, mine] = &shelf.folders[..]
+        && mine.is_dir()
+        && kept::apart(here).and_then(|()| kept::copy_missing(mine, here)).is_ok()
+    {
+        kept::set_aside(mine);
+    }
+    // Reading them is enough.
+    let _ = tdd::load(p, personal);
+}
+
+pub(crate) use tdd::CHANGES;
+
+/// Where the ones of the project are, from its root. The Git of its code doesn't see it.
 pub fn folder_in_project() -> String {
     format!("{}/{FOLDER}", places::FOLDER)
 }
 
 /// What the files of a folder were in its last run.
-const PRINTS: &str = "huella-";
+pub(crate) const PRINTS: &str = "huella-";
 
 /// `2026-12-25 10:20`, as the clock of this computer says it.
 pub fn clock(at: u64) -> String {

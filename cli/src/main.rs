@@ -80,7 +80,7 @@ Nothing is changed unless a person accepts it.
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
   --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
-  --save                            For tests: keeps a run, in .ai-orchestra/pruebas/. Git doesn't see it
+  --save                            For tests: keeps a run, in .ai-orchestra/pruebas/
   --change number                   For tests, with --save: the change it is for. Its test is the only one that no run had before
   --lang es|en                      For init: the language of what it writes in the project; it's saved in its settings
   --port number                     For web: 4180 if not given

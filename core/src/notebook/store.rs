@@ -4,6 +4,7 @@ use super::assemble::{Library, Prompt, PromptState, check_piece};
 use super::piece::Piece;
 use super::{Diagnostic, FORMAT, is_name, name_from, source};
 use crate::files;
+use crate::kept;
 use crate::language::say;
 use crate::model::Error;
 use crate::places;
@@ -86,12 +87,10 @@ pub struct PromptDocument {
     pub hash: String,
 }
 
-/// What this folder holds stays in this computer: Git does not see it.
+/// The Git of the code doesn't see what this folder holds. It is only uploaded with the rest of `.ai-orchestra/`, if a person
+/// turned that on.
 pub(super) fn only_here(folder: &Path) -> Result<(), Error> {
-    match files::create(&folder.join(".gitignore"), "*\n") {
-        Err(e) if e.kind() != ErrorKind::AlreadyExists => Err(save_error(e)),
-        _ => Ok(()),
-    }
+    kept::apart(folder).map_err(save_error)
 }
 
 /// Saving does not fail when the file changed outside: the user decides what to do.

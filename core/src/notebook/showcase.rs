@@ -9,6 +9,7 @@ use super::store::{Notebooks, Origin, only_here};
 use super::{FORMAT, name_from};
 use crate::config::{Config, extension};
 use crate::files;
+use crate::kept;
 use crate::language::say;
 use crate::model::Error;
 use crate::paths;
@@ -24,6 +25,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
 
 const TRAY: &str = "vitrina";
+/// How the copy of a version is called until it is complete.
+pub(crate) const HALF_DONE: &str = ".nueva";
 const HELPER: &str = include_str!("showcase.js");
 /// What the app puts next to the files of a mockup.
 const OURS: &str = ".vitrina";
@@ -466,7 +469,7 @@ fn keep_copy(place: &Place, number: usize, v: &Version) -> bool {
     if own.is_symlink() || to.is_symlink() {
         return false;
     }
-    let fresh = own.join(format!("{number}.nueva"));
+    let fresh = own.join(format!("{number}{HALF_DONE}"));
     let clean = |folder: &Path| if folder.is_dir() && !folder.is_symlink() { fs::remove_dir_all(folder).is_ok() } else { !folder.exists() };
     let done = clean(&fresh) && copy_files(place, v, &fresh).is_some() && clean(&to) && fs::rename(&fresh, &to).is_ok();
     if !done {
@@ -527,6 +530,25 @@ pub fn list(personal: &Path, project: &Project) -> Vec<Mockup> {
     let mut list: Vec<Mockup> = everywhere(personal, project).into_iter().filter_map(|p| p.read().map(|d| view(project, p, d))).collect();
     list.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.id.cmp(&b.id)));
     list
+}
+
+/// The ones delivered before the project had where to keep them go with it, with their versions and what was said about them.
+/// One that can't stays where it was.
+pub(crate) fn bring_home(personal: &Path, project: &Project) {
+    for old in everywhere(personal, project) {
+        let apart = !old.file.starts_with(personal) || !places::is_project(&old.root) || crate::sync::is_shared(&old.root);
+        let (false, Some(tray), Some(mut d), Some(name)) = (apart, tray_of(&old.root), old.read(), old.file.file_stem()) else { continue };
+        let Ok(new) = free_in(&tray, &old.root, &name.to_string_lossy()) else { continue };
+        d.project = None;
+        let (from, to) = (old.file.with_extension(""), new.file.with_extension(""));
+        let done = (!from.is_dir() || kept::copy_missing(&from, &to).is_ok()) && write(&new, &d).is_ok();
+        if done {
+            kept::set_aside(&old.file);
+        } else {
+            // Only what was just made here.
+            let _ = fs::remove_file(&new.file);
+        }
+    }
 }
 
 /// How many of those are still to be reviewed.
@@ -700,17 +722,20 @@ fn everywhere(personal: &Path, project: &Project) -> Vec<Place> {
     list
 }
 
-/// In the project's tray, if it has a notebook; if not, in the personal one. Never over another.
+/// In the project's tray, if it has the app's folder; if not, in the personal one. Never over another.
 fn free_place(notebooks: &Notebooks, root: &Path, personal: &Path, name: &str) -> Result<Place, Error> {
-    let notebook = notebooks.base(Origin::Project).filter(|b| b.is_dir());
+    let notebook = notebooks.base(Origin::Project).filter(|_| places::is_project(root));
     let folder = match notebook {
         // Another worktree shares the notebook of its project, but not its files: what it delivers is its own.
         Some(_) if crate::sync::is_shared(root) => personal.join(TRAY),
         Some(_) => tray_of(root).ok_or_else(|| Error::Unavailable(TRAY.into()))?,
         None => personal.join(TRAY),
     };
-    fs::create_dir_all(&folder).map_err(save_error)?;
-    only_here(&folder)?;
+    free_in(&folder, root, name)
+}
+
+fn free_in(folder: &Path, root: &Path, name: &str) -> Result<Place, Error> {
+    only_here(folder)?;
     let names = std::iter::once(name.to_string()).chain((2..).map(|n| format!("{name}-{n}")));
     for name in names {
         let file = folder.join(format!("{name}.toml"));
