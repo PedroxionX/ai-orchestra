@@ -1,0 +1,5 @@
+formato = 1
+archivo = "arquitectura.toml"
+autor = "Claude Code"
+motivo = "Este proyecto no tenía diagrama: aceptado, queda versionado en .ai-orchestra/ y solo se corrige cuando cambie una fuente"
+creada = 1798281466178

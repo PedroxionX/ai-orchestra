@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/oficina/index.html"
+carpeta = ".ai-orchestra/mockups/oficina"
+titulo = "Oficina con el estilo de Mesa"
+trata = "Tres formas de tener, escribir y automatizar documentos de Word, Excel y PowerPoint"
+opciones = ["Mesa", "Estante", "Hilo"]
+autor = "Claude"
+creada = 1798270425523
+estado = "revisado"

@@ -1,0 +1,5 @@
+formato = 1
+archivo = "prompts/correr-scripts-del-proyecto.md"
+autor = "Claude Code"
+motivo = "Pide dos mockups para correr los scripts del proyecto desde la ventana, con lo que se revisa antes de ejecutar"
+creada = 1798244666812

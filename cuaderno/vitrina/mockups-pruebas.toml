@@ -1,0 +1,9 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/pruebas/index.html"
+carpeta = ".ai-orchestra/mockups/pruebas"
+titulo = "Pruebas y TDD"
+trata = "Las dos propuestas en una sola sección, con tres vistas: Corridas, Código y TDD. Se cambian abajo; arriba se cambia de situación."
+opciones = ["Corridas", "Código", "TDD"]
+autor = "Claude Code"
+creada = 1798231529406
+estado = "revisado"
