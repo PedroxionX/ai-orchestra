@@ -5,4 +5,11 @@ titulo = "Biblioteca de mockups y Propuestas"
 trata = "Comentar, corregir y moverse entre versiones con una línea de tiempo; y un buzón de Propuestas más cómodo. Arriba se cambia de situación."
 autor = "Claude Code"
 creada = 1798281005396
-estado = "por_revisar"
+estado = "aprobado"
+aprobada = 1
+
+[[versiones]]
+creada = 1798281005396
+archivo = ".ai-orchestra/mockups/biblioteca/index.html"
+carpeta = ".ai-orchestra/mockups/biblioteca"
+copia = false

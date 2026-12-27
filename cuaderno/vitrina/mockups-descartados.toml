@@ -6,4 +6,11 @@ trata = "Un apartado junto a Textos y Mockups: los que no quedaron, por qué no 
 opciones = ["Los descartados", "Descartar uno", "Ver uno descartado", "Uno sin comentarios"]
 autor = "Claude Code"
 creada = 1798246446820
-estado = "por_revisar"
+estado = "descartado"
+por_que = "Legacy"
+
+[[versiones]]
+creada = 1798246446820
+archivo = ".ai-orchestra/mockups/descartados/index.html"
+carpeta = ".ai-orchestra/mockups/descartados"
+copia = false
