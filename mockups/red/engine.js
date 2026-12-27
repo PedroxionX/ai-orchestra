@@ -51,12 +51,14 @@ const levelOf = (id) => S.level[id] ?? 0;
 const LEVELS = [["eye", "Mostrar"], ["radar", "Comprobar"], ["hand", "Actuar"]];
 const topLevel = (x) => (x.kind === "cloud" ? 1 : 2);
 const reachable = () => net().machines.filter((x) => x.id !== HERE);
+/** A time in little room: only the hour if it was today, only the day if it wasn't. The whole date is in the detail. */
+const brief = (at) => (at.startsWith("hoy, ") ? at.slice(5) : at.split(",")[0]);
 /** [tone, icon, in a few words]. The icon and the words always go together. */
 function evidence(id) {
   if (id === HERE) return ["", "laptop", "Esta computadora"];
   const c = S.checks[id];
   if (S.checking.has(id)) return ["", "circle-dashed", "Comprobando"];
-  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${c.at}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde, ${c.at}`] : ["ok", "circle-check", `Responde, ${c.at}`]; }
+  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : ["ok", "circle-check", c.at.startsWith("hoy") ? `Responde, ${brief(c.at)}` : `Respondió ${brief(c.at)}`]; }
   return levelOf(id) ? ["", "circle-dashed", "Sin comprobar"] : ["", "pencil-line", "Solo anotado"];
 }
 const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && text === "Comprobando" ? "spin" : "")}<span>${text}</span></span>`;
@@ -83,7 +85,7 @@ function levelText(id, to) {
 }
 const SESSION = `Usa la sesión SSH que ${HERE} ya tiene. Aquí no se escribe, se ve ni se guarda ninguna contraseña o llave.`;
 const KEPT = `Lo que permites se guarda en ${HERE}, no en el proyecto: un archivo o un agente no lo pueden cambiar.`;
-const allowedText = () => { const n = [0, 1, 2].map((l) => reachable().filter((x) => levelOf(x.id) === l).length); return !n[1] && !n[2] ? "Solo muestra lo anotado" : [n[1] && `Comprueba ${n[1]}`, n[2] && `${n[1] ? "actúa" : "Comprueba y actúa"} en ${n[2]}`].filter(Boolean).join(", "); };
+const allowedText = () => { const n = [0, 1, 2].map((l) => reachable().filter((x) => levelOf(x.id) === l).length); return !n[1] && !n[2] ? "Solo muestra lo anotado" : [n[1] && `Comprueba ${plural(n[1], "equipo", "equipos")}`, n[2] && `${n[1] ? "actúa" : "Comprueba y actúa"} en ${n[2]}`].filter(Boolean).join(" y "); };
 const restartable = (id) => doing(id).filter((x) => SERVICES[x.s].unit).map((x) => x.s);
 Object.assign(DO, {
   /** Going up asks first. Going down happens at once, and a check that was already made keeps its date. */
@@ -100,7 +102,7 @@ Object.assign(DO, {
 
 /* ===== Writing down a change ===== */
 const newDraft = (m) => ({ m, stops: [], starts: [], heirs: {}, when: "today", date: "2026-11-14", why: "" });
-const draftDate = (d) => (d.when === "today" ? TODAY : d.when === "date" ? d.date : null);
+const draftDate = (d = S.draft) => (d.when === "today" ? TODAY : d.when === "date" ? d.date : null);
 const hasDraft = (d = S.draft) => !!d && d.stops.length + d.starts.length > 0;
 function draftProblem(d = S.draft) {
   if (!hasDraft(d)) return "Falta decir qué cambió.";

@@ -29,7 +29,7 @@ const HOME = () => ({
     { id: "gorrion", kind: "mac", model: "Mac mini", addr: "192.168.40.24", place: "home", slot: 2, link: "wifi", since: null },
     { id: "tecolote", kind: "pc", model: "PC sin pantalla", addr: "192.168.40.23", place: "home", slot: 3, link: "cable", since: "2025-03-08" },
     { id: "frambuesa", kind: "board", model: "Raspberry Pi 4", addr: "192.168.40.10", place: "home", slot: 4, link: "cable", since: "2023-06" },
-    { id: "router", kind: "router", model: "Router del proveedor", addr: "192.168.40.1", place: "home", slot: 5, link: "cable", since: "2023-06" },
+    { id: "router", kind: "router", model: "Del proveedor", addr: "192.168.40.1", place: "home", slot: 5, link: "cable", since: "2023-06" },
     { id: "albatros", kind: "vps", model: "VPS rentado", addr: "203.0.113.18", place: "out", slot: 0, since: "2026-02-20" },
     { id: "vercel", kind: "cloud", model: "Servicio de otros", addr: null, place: "out", slot: 1, since: "2026-02-20" },
   ],
