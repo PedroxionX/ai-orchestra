@@ -44,10 +44,12 @@ Una tarjeta lleva su encabezado entre `+++`, como los prompts, y luego texto:
 formato = 1
 numero = 21
 tipo = "hu"
-titulo = "Avisar por WhatsApp cuando la bicicleta está lista"
 
 estado = "por-hacer"
 lugar = 3.0
+desde = "2026-12-28T15:20:00Z"
+
+titulo = "Avisar por WhatsApp cuando la bicicleta está lista"
 
 epica = "2-avisos-al-cliente"
 
@@ -69,7 +71,7 @@ specs = ["specs/002-avisos-de-entrega"]
 - [x] Escribir el texto del aviso
 ```
 
-Los renglones vacíos del encabezado están a propósito: Git junta solo dos cambios si no son de renglones pegados.
+El orden y los renglones vacíos del encabezado están a propósito: Git junta solo dos cambios si no son de renglones pegados. El título, que siempre está, separa dónde va la tarjeta de lo que se le agrega: moverla en una computadora y escribirle en otra no choca.
 
 ## Decisiones
 

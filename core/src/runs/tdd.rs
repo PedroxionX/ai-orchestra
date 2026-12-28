@@ -166,6 +166,11 @@ pub fn tdd_changes(p: &Project, personal: &Path, v: &TestsView) -> Result<Vec<Td
     Ok(saved.changes.iter().map(|c| look(p, v, c, &saved)).collect())
 }
 
+/// The number and the text of each one, without looking at their tests.
+pub(crate) fn names(p: &Project, personal: &Path) -> Result<Vec<(u32, String)>, Error> {
+    Ok(load(p, personal)?.1.changes.into_iter().map(|c| (c.number, c.text)).collect())
+}
+
 /// Returns its number.
 pub fn add_tdd_change(p: &Project, personal: &Path, new: &NewTddChange) -> Result<u32, Error> {
     let text = clean(&new.text)?;

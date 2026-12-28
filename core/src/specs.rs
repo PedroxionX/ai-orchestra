@@ -5,6 +5,7 @@ mod comments;
 mod prepare;
 
 pub(crate) use comments::FOLDER as COMMENTS;
+pub(crate) use comments::own_piece;
 pub use comments::{Comment, CommentChange, CommentState, FixRequest, NewComment, add_comment, change_comment, comments, prepare_fix};
 pub(crate) use prepare::with_pieces;
 pub use prepare::{CommandForm, PreparedStep, StepChoice, StepRequest, prepare};

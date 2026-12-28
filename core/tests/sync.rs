@@ -6,6 +6,7 @@ use app_core::notebook::Notebooks;
 use app_core::notebook::showcase::{self, MockupNote, NewMockup};
 use app_core::scripts::{self, ScriptNote};
 use app_core::sync::{self, SyncAction, SyncList, SyncStatus};
+use app_core::work::{self, NewCard, WorkEdit, WorkKind, WorkMove, WorkSpot, WorkText, WorkTo};
 use common::*;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -620,6 +621,48 @@ fn what_is_said_of_the_scripts_reaches_the_other_computer() {
     sync::pull(&beto, &[]).unwrap();
     assert_eq!(scripts::view(&project(&beto), his.path()).unwrap().scripts[0].note, said);
     // The Git of the code doesn't see it.
+    assert_eq!(git(&beto, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn two_computers_change_different_cards_and_nothing_clashes() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    sync::turn_on(&beto, &[], true).unwrap();
+    let me = tempfile::tempdir().unwrap();
+    let project = |root: &Path| app_core::Project::open(root).unwrap();
+    let add = |root: &Path, title: &str| {
+        let new = NewCard { kind: WorkKind::Story, title: title.into(), state: None, epic: None };
+        work::add_card(&project(root), me.path(), &new).unwrap().0
+    };
+    let see = |root: &Path| work::view(&project(root), me.path()).unwrap().cards;
+    let trade = |from: &Path, to: &Path| {
+        assert!(same(&sync::push(from, &[], true).unwrap()));
+        sync::check(to, &[]).unwrap();
+        sync::pull(to, &[]).unwrap()
+    };
+    let (one, two) = (add(&w.ana, "Uno"), add(&w.ana, "Dos"));
+    trade(&w.ana, &beto);
+    assert_eq!(see(&beto).len(), 2);
+    // Ana writes in one and Beto moves it. Beto also moves the other, and both add one without knowing of each other.
+    let before = see(&w.ana)[0].text.clone();
+    let after = WorkText { about: "Con su texto.".into(), tags: vec!["mensajes".into()], ..before.clone() };
+    assert_eq!(work::edit_card(&project(&w.ana), me.path(), &one, &before, &after).unwrap().0, WorkEdit::Saved);
+    for id in [&one, &two] {
+        let to = WorkMove { to: Some(WorkTo::State("en-curso".into())), epic: None, spot: WorkSpot::Usual };
+        work::move_card(&project(&beto), me.path(), id, &to).unwrap();
+    }
+    add(&w.ana, "Tres de Ana");
+    add(&beto, "Tres de Beto");
+    trade(&w.ana, &beto);
+    trade(&beto, &w.ana);
+    let (hers, his) = (see(&w.ana), see(&beto));
+    assert_eq!(hers, his);
+    let first = hers.iter().find(|c| c.id == one).unwrap();
+    assert_eq!((first.state.as_deref(), &first.text), (Some("en-curso"), &after));
+    // Nobody lost theirs: they have the same number, and it says so.
+    let third: Vec<_> = hers.iter().filter(|c| c.number == 3).collect();
+    assert!(third.len() == 2 && third.iter().all(|c| c.repeated), "{third:?}");
     assert_eq!(git(&beto, &["status", "--porcelain"]), "");
 }
 

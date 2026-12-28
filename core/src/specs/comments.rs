@@ -213,7 +213,7 @@ pub fn prepare_fix(p: &Project, personal: &Path, library: &Library, asked: &FixR
     }
     let said: Vec<String> = ready.iter().enumerate().map(|(n, c)| entry(n + 1, c, l)).collect();
     let title = l.of("Comentarios", "Comments");
-    let (body, preview) = with_pieces(None, vec![task, own_piece(title, &said.join("\n\n"))], 1, &asked.pieces, library)?;
+    let (body, preview) = with_pieces(None, vec![task, own_piece("instrucciones", title, &said.join("\n\n"))], 1, &asked.pieces, library)?;
     let what = match role {
         Some(SpecRole::Spec) => l.of("la spec", "the spec").into(),
         Some(SpecRole::Plan) => l.of("el plan", "the plan").into(),
@@ -261,10 +261,12 @@ fn entry(n: usize, c: &Comment, l: Language) -> String {
 }
 
 /// Its fence is longer than any inside, so nothing that was written can close it.
-fn own_piece(title: &str, text: &str) -> String {
+pub(crate) fn own_piece(purpose: &str, title: &str, text: &str) -> String {
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat(longest.max(2) + 1);
-    format!("{fence}pieza-propia instrucciones {title}\n{text}\n{fence}")
+    // A title with them would not open it.
+    let title = title.replace('`', "'");
+    format!("{}\n{text}\n{fence}", format!("{fence}pieza-propia {purpose} {title}").trim_end())
 }
 
 fn clean(text: &str) -> String {

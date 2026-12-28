@@ -5,7 +5,7 @@ mod piece;
 mod proposals;
 mod render;
 pub mod showcase;
-mod source;
+pub(crate) mod source;
 mod store;
 mod view;
 

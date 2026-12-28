@@ -206,7 +206,7 @@ pub(crate) fn bring_home(p: &Project, personal: &Path) {
     let _ = tdd::load(p, personal);
 }
 
-pub(crate) use tdd::CHANGES;
+pub(crate) use tdd::{CHANGES, names};
 
 /// Where the ones of the project are, from its root. The Git of its code doesn't see it.
 pub fn folder_in_project() -> String {

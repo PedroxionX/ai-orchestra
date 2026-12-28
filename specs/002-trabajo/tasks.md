@@ -6,12 +6,12 @@
 
 ## Phase 1: Núcleo (US1, US2, US4, US6, US7)
 
-- [ ] T001 Leer y escribir tarjetas, épicas y tablero, con lo que no se conoce conservado
-- [ ] T002 Crear, editar por campo, mover, quitar, aceptar, descartar y deshacer
-- [ ] T003 Estados y sus papeles, lo opcional y los sprints
-- [ ] T004 Lo que un agente puede y lo que no
-- [ ] T005 Enlaces, qué se puede enlazar y la tarjeta como prompt
-- [ ] T006 Que viaje con Git, que se mude de la carpeta personal, que la ventana note los cambios y que `check` diga lo roto
+- [x] T001 Leer y escribir tarjetas, épicas y tablero, con lo que no se conoce conservado
+- [x] T002 Crear, editar por campo, mover, quitar, aceptar, descartar y deshacer
+- [x] T003 Estados y sus papeles, lo opcional y los sprints
+- [x] T004 Lo que un agente puede y lo que no
+- [x] T005 Enlaces, qué se puede enlazar y la tarjeta como prompt
+- [x] T006 Que viaje con Git, que se mude de la carpeta personal, que la ventana note los cambios y que `check` diga lo roto
 
 ## Phase 2: Peticiones y comando (US4)
 

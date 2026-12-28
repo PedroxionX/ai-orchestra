@@ -108,7 +108,8 @@ Sprints con objetivo, puntos, límite por estado y avance por épica. Los cuatro
 | Caso | Qué pasa |
 |---|---|
 | Se cambian tarjetas distintas en dos computadoras | Se juntan solas: cada una es un archivo. |
-| Se cambia la misma tarjeta en las dos, en partes distintas | Git las junta. |
+| Una la mueve y la otra le escribe | Git junta las dos cosas. |
+| Las dos le agregan datos pegados, como épica y prioridad | Es un choque, como el caso que sigue. |
 | Se cambia lo mismo de la misma tarjeta en las dos | Es un choque, como hoy con cualquier archivo de `.ai-orchestra/`: avisa, conserva lo de aquí y se decide con Git. |
 | Las dos crean una tarjeta sin conexión y les toca el mismo número | Son dos archivos, así que no se pierde ninguna. La tarjeta dice que el número está repetido y ofrece darle otro. |
 | Una quita un estado y la otra tiene ahí una tarjeta | La tarjeta sale en el primer estado. Su archivo no cambia hasta que se mueva. |

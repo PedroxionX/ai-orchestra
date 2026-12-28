@@ -12,6 +12,8 @@ use crate::paths;
 use crate::places::{self, DRAFTS, FOLDER, GUIDE, INDEX, MOCKUPS};
 use crate::prepare;
 use crate::project::Project;
+use crate::work;
+use std::collections::BTreeSet;
 
 /// Something to fix or, if it is a warning, to look at.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,6 +58,7 @@ pub fn check(p: &Project, notebooks: &Notebooks) -> Result<Checked, Error> {
         preparation(p, &mut v);
         drawing(p, &mut v)?;
         notebook(p, notebooks, &mut v);
+        cards(p, notebooks, &mut v);
     }
     mockups(p, notebooks, &apart, &mut v);
     unfinished_rows(p, notebooks, &mut v);
@@ -157,6 +160,24 @@ fn notebook(p: &Project, notebooks: &Notebooks, v: &mut Vec<Finding>) {
             Ok(_) => {}
         }
     }
+}
+
+/// The ones that nobody sees because they aren't understood, and the ones that two computers called the same.
+fn cards(p: &Project, notebooks: &Notebooks, v: &mut Vec<Finding>) {
+    let personal = notebooks.base(Origin::Personal).unwrap_or_default();
+    let Some(seen) = work::view(p, &personal).ok().filter(|w| w.travels) else { return };
+    for x in seen.problems {
+        let fix = say!("Corrige su encabezado.", "Correct its header.");
+        v.push(Finding { severity: Severity::Error, path: x.path, line: None, message: x.why, fix });
+    }
+    let repeated: BTreeSet<u32> = seen.cards.iter().filter(|c| c.repeated).map(|c| c.number).collect();
+    v.extend(repeated.into_iter().map(|n| {
+        warning(
+            &format!("{FOLDER}/{}", work::FOLDER),
+            say!("Hay más de una tarjeta {n}.", "There is more than one card {n}."),
+            say!("Una persona le da otro número en Trabajo.", "A person gives it another number in Trabajo."),
+        )
+    }));
 }
 
 fn mockups(p: &Project, notebooks: &Notebooks, apart: &[String], v: &mut Vec<Finding>) {

@@ -35,6 +35,7 @@ pub mod sync;
 pub mod update;
 mod view;
 mod watch;
+pub mod work;
 
 pub use compare::Stretch;
 pub use files::fingerprint;

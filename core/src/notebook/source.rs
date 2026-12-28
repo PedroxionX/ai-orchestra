@@ -83,6 +83,13 @@ pub fn parse(text: &str) -> Result<Source, Vec<Diagnostic>> {
     if errors.is_empty() { Ok(Source { header, body }) } else { Err(errors) }
 }
 
+/// The header, as TOML, and what follows, in a file of this format.
+pub fn head(text: &str) -> Result<(&str, &str), Vec<Diagnostic>> {
+    let (header, body) = split(text)?;
+    table(header, 2).and_then(|entries| check_format(&entries)).map_err(|d| vec![d])?;
+    Ok((header, body))
+}
+
 /// Without the marks some systems add.
 pub fn clean(text: &str) -> String {
     text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n")

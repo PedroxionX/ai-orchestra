@@ -5,7 +5,7 @@ use crate::files;
 use crate::notebook::showcase;
 use crate::places::FOLDER;
 use crate::project::Project;
-use crate::{runs, scripts, specs};
+use crate::{runs, scripts, specs, work};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fmt::Display;
@@ -21,6 +21,7 @@ pub(crate) const MOVED: &str = "mudado";
 pub fn bring_home(project: &Project, personal: &Path) {
     showcase::bring_home(personal, project);
     runs::bring_home(project, personal);
+    work::bring_home(project, personal);
     // Reading them is enough.
     let _ = specs::comments(project, personal);
     let _ = scripts::view(project, personal);
