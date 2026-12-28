@@ -85,7 +85,7 @@ function respuesta(r) {
 }
 const partes = (r) => { const g = de(r.k); return [["tarea", `Encuentra por qué falló este script y dime cómo corregirlo.${S.agentes[proy(r.k)] && !g.delicado ? "" : " No lo corras tú: lo corro yo."}`], ["script", `${g.orden}\nCarpeta: ${donde(r.k)}\nArchivo: ${g.archivo}\nTerminó con el código ${r.codigo}, a los ${r.t} segundos.`], ["lo-que-escribio", r.lineas.slice(-12).join("\n")]]; };
 const textoAgente = (r, plano) => partes(r).map(([t, x]) => (plano ? `<${t}>\n${x}\n</${t}>` : `<b>&lt;${t}&gt;</b>\n${esc(x)}\n<b>&lt;/${t}&gt;</b>`)).join("\n\n");
-const paraAgente = (r) => `<section class="give"><h3>El texto para tu agente</h3><div class="exact">${textoAgente(r)}</div><small>Se tapó 1 dato que parece un secreto. Dale una leída antes de copiar.</small></section>`;
+const paraAgente = (r) => `<section class="give"><h3>El texto para tu agente</h3><div class="exact">${textoAgente(r)}</div><small>${textoAgente(r).includes("••") ? "Se tapó 1 dato que parece un secreto. " : ""}Dale una leída antes de copiar.</small></section>`;
 /** El reporte pasa a Pruebas; lo demás que escribió, no. */
 const aPruebas = (r) => (de(r.k).reporte && ["bien", "mal"].includes(r.estado) ? `<p class="nota-verde">${I("flask-conical")}<span>Su reporte ya está en Pruebas. <button class="link" data-do="verPruebas">Verlo</button></span></p>` : "");
 const olvido = (r) => (viva(r) ? "" : `<small class="olvido">Esto se olvida al cerrar la ventana. <button class="link" data-do="archivo">Guardarlo en un archivo</button></small>`);
