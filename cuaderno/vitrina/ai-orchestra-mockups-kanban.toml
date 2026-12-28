@@ -13,3 +13,17 @@ creada = 1798450178116
 archivo = ".ai-orchestra/mockups/kanban/index.html"
 carpeta = ".ai-orchestra/mockups/kanban"
 copia = true
+
+[[versiones.comentarios]]
+texto = 'Lo unico que "falla" de este mockup es que e el editor de la historia es muy sencillo, deberia poder ser un poco mas editable'
+x = 32.8
+y = 55.6
+en = "De qué trata"
+ruta = '[id="stage"] > div > div > div:nth-of-type(2) > aside > div:nth-of-type(1) > section:nth-of-type(1) > h3'
+
+[[versiones.comentarios]]
+texto = "El mockup solo me deja enlazar la spec 002 por alguna razon, quiero pensar que es por ser mockup (no lo csambies si es asi, solo lo menciono por si acaso, deajlo asi en el mockup para no quemar tokens)"
+x = 24.5
+y = 77.2
+en = "Spec specs/002-avisos-de-entrega"
+ruta = '[id="stage"] > div > div > div:nth-of-type(2) > aside > div:nth-of-type(1) > section:nth-of-type(3) > ul > li > button:nth-of-type(1) > span'
