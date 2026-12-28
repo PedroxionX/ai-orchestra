@@ -1,6 +1,6 @@
 "use strict";
 /* Lo nuevo, igual en las tres propuestas: las tarjetas, lo que se puede hacer con ellas y lo que se lee al abrir una. Cada propuesta decide dónde va cada cosa. */
-const VIEW = {};
+const VIEW = {}, DO = {};
 const TIPOS = { hu: ["HU", "bookmark", "Historia de usuario"], tarea: ["Tarea", "square-check", "Tarea suelta"], falla: ["Falla", "bug", "Falla"] };
 const PRIOS = { alta: ["Alta", "chevrons-up"], media: ["Media", "equal"], baja: ["Baja", "chevrons-down"] };
 const LIGAS = { prompt: ["Prompt", "message-square-text", "notebook"], spec: ["Spec", "clipboard-check", "specs"], mockup: ["Mockup", "panels-top-left", "same"], tdd: ["TDD", "flask-conical", "same"], commit: ["Commit", "git-commit-horizontal", "same"] };
@@ -46,7 +46,7 @@ const deAgente = (t) => t.por && t.por[0] !== "Tú";
 const detenida = (t) => (t.bloqueo !== null ? `<span class="alto">${I("octagon-alert")}<span>${esc(t.bloqueo || "Bloqueada, sin razón escrita")}</span></span>` : "");
 const suma = (l) => l.reduce((a, t) => a + (t.pts ?? 0), 0);
 /** La tarjeta chica. Se arrastra de donde sea; Enter la abre. */
-const tarjeta = (t, { estado = false, epica = true } = {}) => `<div class="tj ${t.tipo} ${S.abre === t.n ? "abierta" : ""} ${S.nueva === t.n ? "fresh" : ""}" data-card="${t.n}" data-do="abre" data-a="${t.n}"><div class="tj-top">${tipo(t)}<span class="grow"></span>${prio(t)}${puntos(t)}</div><button class="tj-b" data-foco="t${t.n}" aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown">${esc(t.titulo)}</button>${detenida(t)}${papel(t.col) === "revisar" && t.por ? `<span class="dejo">${I(deAgente(t) ? "bot" : "user")}${esc(t.por[0])}, ${t.por[1]}</span>` : ""}<div class="tj-pie">${estado ? `<span class="estado">${anillo(t.col)}${esc(nombreCol(t.col))}</span>` : ""}${epica ? deEpica(t.epica) : ""}<span class="grow"></span>${cuentaCr(t)}</div></div>`;
+const tarjeta = (t, { estado = false, epica = true } = {}) => `<div class="tj ${t.tipo} ${S.abre === t.n ? "abierta" : ""} ${S.nueva === t.n ? "fresh" : ""} ${filtra() && !pasa(t) ? "lejos" : ""}" data-card="${t.n}" data-do="abre" data-a="${t.n}"><div class="tj-top">${tipo(t)}<span class="grow"></span>${prio(t)}${puntos(t)}</div><button class="tj-b" data-foco="t${t.n}" aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown">${esc(t.titulo)}</button>${detenida(t)}${papel(t.col) === "revisar" && t.por ? `<span class="dejo">${I(deAgente(t) ? "bot" : "user")}${esc(t.por[0])}, ${t.por[1]}</span>` : ""}<div class="tj-pie">${estado ? `<span class="estado">${anillo(t.col)}${esc(nombreCol(t.col))}</span>` : ""}${epica ? deEpica(t.epica) : ""}<span class="grow"></span>${cuentaCr(t)}</div></div>`;
 const propuesta = (p) => `<div class="tj prop ${p.tipo}"><div class="tj-top">${tipo(p)}<span class="grow"></span><span class="dejo">${I("bot")}${esc(p.quien)}</span></div><b class="tj-b">${esc(p.titulo)}</b><p>${esc(p.motivo)}</p><div class="tj-pie">${deEpica(p.epica)}</div><div class="acts"><button class="btn primary small" data-do="acepta" data-a="${p.n}">${I("check")}Aceptar</button><button class="btn small" data-do="descarta" data-a="${p.n}">No</button></div></div>`;
 const crea = (col, texto = "Agregar una tarjeta", epica = "") => `<form class="crea" data-crea="${col}" data-epica="${epica}">${I("plus")}<input data-foco="crea-${col}-${epica}" placeholder="${texto}" aria-label="${texto} en ${nombreCol(col)}" autocomplete="off"></form>`;
 const barraAvance = (id) => { const l = W.tarjetas.filter((t) => t.epica === id), h = l.filter((t) => t.col === hecho()).length; return W.extra.avance && l.length ? `<span class="avance"><i style="--p:${Math.round((h / l.length) * 100)}%"></i><small>${h} de ${l.length}</small></span>` : ""; };
@@ -74,6 +74,7 @@ function fichaEpica(e) {
 ${[...W.columnas].reverse().map((c) => c.id).concat("backlog").sort((a, b) => (a === hecho()) - (b === hecho())).map((c) => { const x = l.filter((t) => t.col === c); return x.length ? `<section><h3 class="conanillo">${anillo(c)}${esc(nombreCol(c))} <small>${x.length}</small></h3><ul class="e-lista">${x.map((t) => `<li><button data-do="abre" data-a="${t.n}" data-foco="e${t.n}">${tipo(t)}<span class="grow">${esc(t.titulo)}</span>${t.bloqueo !== null ? `<span class="alto solo" title="Bloqueada">${I("octagon-alert")}</span>` : ""}${prio(t)}</button></li>`).join("")}</ul></section>` : ""; }).join("")}<section>${crea("backlog", "Agregar una HU a esta épica", e.id)}</section>`;
 }
 
+const listaEpicas = () => `<h2 class="title">Épicas</h2><ul class="e-lista">${W.epicas.map((e) => `<li><button data-do="abreE" data-a="${e.id}"><span class="tipo epica" style="--tone:var(--${e.tono})">${I("layers")}${e.n}</span><span class="grow">${esc(e.titulo)}${barraAvance(e.id)}</span><small>${W.tarjetas.filter((t) => t.epica === e.id).length}</small></button></li>`).join("") || "<li><p>Todavía no hay. Una épica junta varias HU del mismo tema.</p></li>"}</ul><button class="btn small" data-do="nuevaE">${I("plus")}Nueva épica</button>`;
 /* ===== Sprint ===== */
 function banda() {
   if (!W.extra.sprints) return "";
@@ -113,7 +114,7 @@ const guarda = () => { antes = clon(W); };
 function mueve(n, col, ante = null, quien = "Tú") {
   const t = tj(n); if (!t) return; const de = t.col; guarda();
   W.tarjetas.splice(W.tarjetas.indexOf(t), 1);
-  const i = ante ? W.tarjetas.findIndex((x) => x.n === +ante) : col === hecho() || papel(col) === "revisar" ? W.tarjetas.findIndex((x) => x.col === col) : -1;
+  const i = ante === "fin" ? -1 : ante ? W.tarjetas.findIndex((x) => x.n === +ante) : col === hecho() || papel(col) === "revisar" ? W.tarjetas.findIndex((x) => x.col === col) : -1;
   W.tarjetas.splice(i < 0 ? W.tarjetas.length : i, 0, t); t.col = col;
   if (de !== col) { t.por = [quien, "ahora"]; const f = t.criterios.filter((c) => !c.ok).length; say(`${TIPOS[t.tipo][0]} ${t.n} pasó a «${nombreCol(col)}»${col === hecho() && f ? `, con ${plural(f, "criterio sin marcar", "criterios sin marcar")}` : ""}.`, ["deshace", ""]); }
   S.nueva = n = t.n;
@@ -170,7 +171,7 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", () => {
   if (!toma?.sombra) return void (toma = null); const { n, d, ante } = toma; suelta_(); setTimeout(() => { arrastro = false; }, 0); if (!d) return draw();
   const [que, id] = d.dataset.drop.split(":"), t = tj(n);
-  if (que === "col") mueve(n, id, ante); else { guarda(); const e = id === "sin" ? null : id; if (t.epica !== e) { t.epica = e; say(`${TIPOS[t.tipo][0]} ${t.n} ahora es de «${e ? ep(e).titulo : "Sin épica"}».`, ["deshace", ""]); } if (t.col === "backlog" && S.prop === "b") mueve(n, primera()); }
+  if (que === "col") mueve(n, id, "orden" in d.dataset ? ante ?? "fin" : null); else { guarda(); const e = id === "sin" ? null : id; if (t.epica !== e) { t.epica = e; say(`${TIPOS[t.tipo][0]} ${t.n} ahora es de «${e ? ep(e).titulo : "Sin épica"}».`, ["deshace", ""]); } if (t.col === "backlog" && S.prop === "b") mueve(n, primera()); }
   S.nueva = t.n; S.focus = `[data-foco="t${n}"]`; draw();
 });
 document.addEventListener("pointercancel", suelta_);
@@ -178,6 +179,6 @@ document.addEventListener("pointercancel", suelta_);
 function conTeclas(e, n) {
   const t = tj(n), l = estados(), i = l.indexOf(t.col), hermanas = en(t.col).filter(pasa), j = hermanas.indexOf(t);
   if (e.key === "ArrowRight" && l[i + 1]) mueve(n, l[i + 1]); else if (e.key === "ArrowLeft" && l[i - 1]) mueve(n, l[i - 1]);
-  else if (e.key === "ArrowUp" && j > 0) mueve(n, t.col, hermanas[j - 1].n); else if (e.key === "ArrowDown" && j < hermanas.length - 1) mueve(n, t.col, hermanas[j + 2]?.n ?? null); else return false;
+  else if (e.key === "ArrowUp" && j > 0) mueve(n, t.col, hermanas[j - 1].n); else if (e.key === "ArrowDown" && j < hermanas.length - 1) mueve(n, t.col, hermanas[j + 2]?.n ?? "fin"); else return false;
   S.focus = `[data-foco="t${n}"]`; return true;
 }
