@@ -6,10 +6,13 @@ trata = "Dos formas de correr los scripts de un proyecto: una sección propia, o
 opciones = ["A. Tablero", "B. Cajón"]
 autor = "Claude Code"
 creada = 1798433770277
-estado = "por_revisar"
+estado = "en_correccion"
 
 [[versiones]]
 creada = 1798433770277
 archivo = ".ai-orchestra/mockups/scripts/index.html"
 carpeta = ".ai-orchestra/mockups/scripts"
 copia = true
+
+[[versiones.comentarios]]
+texto = "Todo se mira muy bien en cuanto al flujo etc pero podriamos incluir una terminal embebida? la agregamos hasta abajo, podriamos embeber kitty?"
