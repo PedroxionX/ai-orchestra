@@ -12,12 +12,14 @@ window=$bin/ai-orchestra-window
 # What it was called in 0.1.
 old_window=$bin/ai-orchestra-ventana
 launcher=$data/applications/local.ai-orchestra.desktop
-icon=$data/icons/hicolor/64x64/apps/local.ai-orchestra.png
+icon=$data/icons/hicolor/256x256/apps/local.ai-orchestra.png
+# Where it was until 0.10.
+old_icon=$data/icons/hicolor/64x64/apps/local.ai-orchestra.png
 
 case ${1:-} in
   "") ;;
   --uninstall)
-    rm -f "$command" "$window" "$old_window" "$launcher" "$icon"
+    rm -f "$command" "$window" "$old_window" "$launcher" "$icon" "$old_icon"
     echo "Done: the program was removed."
     [ ! -d "$data/ai-orchestra" ] || echo "Your prompts and pieces are still in $data/ai-orchestra"
     exit 0 ;;
@@ -35,7 +37,7 @@ fi
 mkdir -p "$bin" "$(dirname "$launcher")" "$(dirname "$icon")"
 install -m 755 "$here/ai-orchestra" "$command"
 install -m 755 "$here/ai-orchestra-window" "$window"
-rm -f "$old_window"
+rm -f "$old_window" "$old_icon"
 install -m 644 "$here/icono.png" "$icon"
 # In a launcher, spaces and other signs of the path go in quotes.
 cat >"$launcher" <<END
