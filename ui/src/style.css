@@ -71,6 +71,9 @@
   }
   @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface); backdrop-filter: none; } }
 
+  /* ===== Brand: one drawing for each mode ===== */
+  .dark .brand-light, :root:not(.dark) .brand-dark { display: none; }
+
   /* ===== Controls ===== */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 9px; font-weight: 550; white-space: nowrap; border: 1px solid var(--line-2); background: var(--surface); }
   .btn:hover { background: var(--surface-2); }

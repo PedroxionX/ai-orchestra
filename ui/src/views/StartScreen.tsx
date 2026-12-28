@@ -2,6 +2,8 @@ import { Check, CircleArrowUp, FolderOpen, Lock, Search, TriangleAlert, Unlink }
 import { plural, withTilde } from "@/lib/look";
 import { useChooser } from "@/lib/recents";
 import { when } from "@/lib/when";
+import brandDark from "../../../docs/imagenes/marca-oscuro.svg";
+import brandLight from "../../../docs/imagenes/marca-claro.svg";
 import type { RecentProject } from "@/types/RecentProject";
 import type { Startup } from "@/types/Startup";
 
@@ -18,6 +20,9 @@ export function StartScreen({ startup, busy, onOpen, onChoose, onUpdate }: { sta
   return (
     <main className="h-full overflow-y-auto">
       <div className="mx-auto w-[min(760px,100%-48px)] pt-[12vh] pb-12">
+        {/* The colors of the brand stay the same in every palette. */}
+        <img src={brandLight} alt="AI Orchestra" className="brand-light mb-9 h-[42px] max-w-full" />
+        <img src={brandDark} alt="AI Orchestra" className="brand-dark mb-9 h-[42px] max-w-full" />
         <h1 className="mb-4 text-[26px] font-[650] tracking-[-0.02em]">¿Qué quieres leer hoy?</h1>
         <form className="glass flex h-[58px] items-center gap-3 pr-2.5 pl-[18px]" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <Search className="size-4 shrink-0" aria-hidden />
