@@ -1,5 +1,5 @@
 "use strict";
-/* A. Tablero: una sección más. A la izquierda todos los scripts; a la derecha, el que elegiste, de principio a fin. */
+/* Tablero: una sección más. A la izquierda todos los scripts; a la derecha, el que elegiste, de principio a fin; hasta abajo, la terminal. */
 {
   const renglon = (g) => {
     const k = llave(g), r = S.corridas[k], corre = viva(r);
@@ -20,18 +20,18 @@
     return `${cabeza(k, src, caras + lapiz)}<div class="scroll body">${etiquetas(g) ? `<div class="etiquetas">${etiquetas(g)}</div>` : ""}${ficha(k)}</div>${pie}`;
   }
   SECTIONS.scripts = (id) => {
-    const gs = lista(id); if (!gs.length) return `<div class="sheet tablero-vacio">${sinScripts()}</div>`;
-    return `<div class="tablero"><div class="sheet col"><div class="head row"><h1 class="title">Scripts</h1>${interruptor()}</div><div class="scroll grow" data-keep="tablero-${id}">${avisoFuera()}${agrupa(gs).map(([n, x]) => `<h2 class="shelf">${esc(n || "Sin grupo")}</h2>${x.map(renglon).join("")}`).join("")}${S.fuera ? "" : `<button class="link otro" data-do="agrega">¿Falta alguno? Escoger un archivo</button>`}</div></div><aside class="panel col" aria-label="El script elegido">${panel()}</aside></div>`;
+    const gs = lista(id); if (!gs.length) return `<div class="tablero ${T().abierta && !S.fuera ? "con-term" : ""}"><div class="sheet tablero-vacio scroll">${sinScripts()}</div>${terminal()}</div>`;
+    return `<div class="tablero ${T().abierta && !S.fuera ? "con-term" : ""}"><div class="sheet col"><div class="head row"><h1 class="title">Scripts</h1>${interruptor()}</div><div class="scroll grow" data-keep="tablero-${id}">${avisoFuera()}${agrupa(gs).map(([n, x]) => `<h2 class="shelf">${esc(n || "Sin grupo")}</h2>${x.map(renglon).join("")}`).join("")}${S.fuera ? "" : `<button class="link otro" data-do="agrega">¿Falta alguno? Escoger un archivo</button>`}</div></div><aside class="panel col" aria-label="El script elegido">${panel()}</aside>${terminal()}</div>`;
   };
   VIEW.a = {
     seccion: true, dock: (v, _, cls) => (v ? `<div class="views ${cls}">${v}</div>` : ""),
     viendo: (k) => at(S.now).section === "scripts" && S.sel === k && S.cara === "salida",
-    muestra() { at(S.now).section = "scripts"; },
+    muestra() { at(S.now).section = "scripts"; if (bajito()) T().abierta = false; },
     avisa(r) { say(`${nom(de(r.k))}: ${dice(r)[2].toLowerCase()}`, ["verlo", r.k]); },
     sobre() {
       const k = S.delicado; if (!k) return ""; const g = de(k);
       return dialogo("Confirmar un script delicado", `<div class="cuidado">${I("shield")}<h2 class="title">${esc(nom(g))}</h2></div>${g.que ? `<p class="fuerte">${esc(g.que)}</p>` : ""}<p>Se va a correr:</p>${ordenDe(k)}`, `${btn("cancela", "", "No correr")}${btn("arranca", k, `Sí, correr ${esc(g.orden)}`, "play", "peligro")}`);
     },
   };
-  DO.verlo = (k) => { S.now = proy(k); S.toast = ""; if (S.prop === "a") at(S.now).section = "scripts"; DO.elige(k); if (S.prop === "b") VIEW.b.muestra(k); };
+  DO.verlo = (k) => { S.now = proy(k); S.toast = ""; VIEW.a.muestra(); DO.elige(k); };
 }

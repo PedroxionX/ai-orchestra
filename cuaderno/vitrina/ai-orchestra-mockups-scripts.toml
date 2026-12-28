@@ -2,11 +2,11 @@ formato = 1
 archivo = ".ai-orchestra/mockups/scripts/index.html"
 carpeta = ".ai-orchestra/mockups/scripts"
 titulo = "Correr los scripts del proyecto"
-trata = "Dos formas de correr los scripts de un proyecto: una sección propia, o un cajón que sale desde abajo en cualquiera. Arriba se cambia de propuesta, situación y modo."
-opciones = ["A. Tablero", "B. Cajón"]
+trata = "Queda solo Tablero, con una terminal hasta abajo. Arriba se cambia de situación y de modo."
+opciones = ["Tablero"]
 autor = "Claude Code"
-creada = 1798433770277
-estado = "en_correccion"
+creada = 1798435497170
+estado = "por_revisar"
 
 [[versiones]]
 creada = 1798433770277
@@ -16,3 +16,10 @@ copia = true
 
 [[versiones.comentarios]]
 texto = "Todo se mira muy bien en cuanto al flujo etc pero podriamos incluir una terminal embebida? la agregamos hasta abajo, podriamos embeber kitty?"
+hizo = "Hay una terminal hasta abajo de Scripts, una por proyecto: se escribe, se estira, se guarda en una barra y sigue viva al cambiar de sección. No es kitty: en Wayland una ventana no se mete dentro de otra. Un botón abre esa carpeta en kitty. También se quitó Cajón, como pediste."
+
+[[versiones]]
+creada = 1798435497170
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+copia = true

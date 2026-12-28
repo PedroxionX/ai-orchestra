@@ -1,7 +1,7 @@
 "use strict";
-/* Lo que comparten las dos propuestas: correr, detener, contestar, y los pedazos que dicen lo mismo en ambas. */
+/* Correr, detener, contestar, y los pedazos que se repiten. */
 const VIEW = {}, DO = {};
-Object.assign(S, { guiones: {}, corridas: {}, agentes: {}, sel: null, cara: "ficha", edita: null, revisa: null, confirma: null, delicado: null, cierra: false, cerrada: false, fuera: null, valor: "", busca: "", cajon: false, tab: "todos", chica: false });
+Object.assign(S, { guiones: {}, corridas: {}, agentes: {}, sel: null, cara: "ficha", edita: null, revisa: null, confirma: null, delicado: null, cierra: false, cerrada: false, fuera: null, valor: "", term: {}, altoTerm: 236, chica: false });
 const lista = (p = S.now) => S.guiones[p] ?? [], proy = (k) => k.split("/")[0], llave = (g, p = S.now) => `${p}/${g.id}`;
 const de = (k) => lista(proy(k)).find((g) => g.id === k.split("/")[1]), nom = (g) => g.nombre || g.corto;
 const donde = (k) => `${P(proy(k)).name}/${de(k).carpeta}`;
@@ -51,7 +51,7 @@ Object.assign(DO, {
   copia(k) { navigator.clipboard?.writeText(textoAgente(S.corridas[k], true)).catch(() => {}); say("Copiado. Pégalo en tu agente."); },
   archivo() { say("Aquí escogerías dónde guardarlo. En este mockup no hace nada."); },
   agrega() { say("Aquí escogerías un archivo del proyecto. En este mockup no hace nada."); },
-  olvida(k) { delete S.corridas[k]; if (S.tab === k) S.tab = "todos"; if (S.sel === k) S.cara = "ficha"; },
+  olvida(k) { delete S.corridas[k]; if (S.sel === k) S.cara = "ficha"; },
   cierraTodo() { S.cierra = false; S.cerrada = true; },
   reabre() { salta(S.prop, "lista"); say("Nada volvió a correr solo."); },
   verPruebas() { at(S.now).section = "tests"; suelta(); },
@@ -66,8 +66,8 @@ const tiempo = (r) => `<span class="reloj" data-reloj="${r.k}">${reloj(r.t)}</sp
 const estadoDe = (r) => { const [tono, icon, t] = dice(r); return `<span class="estado ${tono}">${icon}${t}</span>`; };
 const etiquetas = (g) => [g.delicado && `<span class="tag warning">${I("shield")}Delicado</span>`, !g.visto && '<span class="tag">Sin revisar</span>', g.cambio && `<span class="tag brand">${I("pencil-line")}Cambió</span>`].filter(Boolean).join("");
 /** En la barra y en la columna: lo que sigue corriendo, esté donde esté la persona. */
-const insignia = (id) => { const v = vivas(id), pide = v.some((r) => r.estado === "pide"), mal = Object.values(S.corridas).some((r) => proy(r.k) === id && r.estado === "mal" && !r.vista); return pide ? `<span class="count warning">${I("keyboard")}</span>` : mal ? '<span class="count error">!</span>' : v.length ? `<span class="count vive"><i class="vivo"></i>${v.length}</span>` : ""; };
-function signo(id) { const v = vivas(id), pide = v.find((r) => r.estado === "pide"), mal = Object.values(S.corridas).find((r) => proy(r.k) === id && r.estado === "mal" && !r.vista); return pide ? `<span class="sign warning">${I("keyboard")}${dice(pide)[2]}</span>` : mal ? `<span class="sign error">${I("x")}Falló un script</span>` : v.length ? `<span class="sign ok"><i class="vivo"></i>${plural(v.length, de(v[0].k).abierto ? "script abierto" : "script corriendo", "scripts corriendo")}</span>` : ""; }
+const insignia = (id) => { const v = [...vivas(id), ...(S.term[id]?.corre ? [{}] : [])], pide = v.some((r) => r.estado === "pide"), mal = Object.values(S.corridas).some((r) => proy(r.k) === id && r.estado === "mal" && !r.vista); return pide ? `<span class="count warning">${I("keyboard")}</span>` : mal ? '<span class="count error">!</span>' : v.length ? `<span class="count vive"><i class="vivo"></i>${v.length}</span>` : ""; };
+function signo(id) { const v = vivas(id), pide = v.find((r) => r.estado === "pide"), mal = Object.values(S.corridas).find((r) => proy(r.k) === id && r.estado === "mal" && !r.vista); return pide ? `<span class="sign warning">${I("keyboard")}${dice(pide)[2]}</span>` : mal ? `<span class="sign error">${I("x")}Falló un script</span>` : v.length ? `<span class="sign ok"><i class="vivo"></i>${plural(v.length, de(v[0].k).abierto ? "script abierto" : "script corriendo", "scripts corriendo")}</span>` : S.term[id]?.corre ? `<span class="sign ok"><i class="vivo"></i>Terminal ocupada</span>` : ""; }
 
 /* ===== Pedazos ===== */
 const btn = (hace, a, texto, icon = "", cls = "") => `<button class="btn ${cls}" data-do="${hace}" data-a="${esc(a)}">${icon ? I(icon) : ""}${texto}</button>`;
@@ -109,15 +109,15 @@ function interruptor() {
   const on = !!S.agentes[S.now]; if (S.fuera) return "";
   return `<button class="agentes" role="switch" aria-checked="${on}" data-do="agentes"><span class="riel"><i></i></span><span><b>Los agentes pueden correr scripts</b><small>${on ? "Solo los que ya revisaste. Los delicados, nunca." : "Apagado: solo tú."}</small></span></button>`;
 }
-const avisoFuera = () => (S.fuera ? `<div class="nota-aviso">${I("monitor")}<p><b>Desde aquí no se corren</b><small>Solo desde la ventana de AI Orchestra, en la computadora donde está el proyecto. Aquí puedes ver cuáles hay y qué hacen.</small></p></div>` : "");
+const avisoFuera = () => (S.fuera ? `<div class="nota-aviso">${I("monitor")}<p><b>Desde aquí no se corren</b><small>Ni los scripts ni la terminal: solo desde la ventana de AI Orchestra, en la computadora donde está el proyecto. Aquí puedes ver cuáles hay y qué hacen.</small></p></div>` : "");
 const sinScripts = () => `<div class="blank">${I("file-terminal")}<h1 class="big">No encontré scripts en ${esc(P(S.now).name)}</h1><p>Busqué archivos <code>.sh</code> y lo que declaran <code>package.json</code>, <code>composer.json</code> y <code>Makefile</code>. Si alguno tiene otra forma, dime cuál es.</p>${btn("agrega", "", "Escoger un archivo", "folder-search")}</div>`;
 const agrupa = (gs) => { const m = new Map(); for (const g of gs) m.set(g.grupo, [...(m.get(g.grupo) ?? []), g]); return [...m].sort((a, b) => !a[0] - !b[0]); };
 
-/* ===== Diálogos: el delicado, en Tablero, y cerrar la ventana, en las dos ===== */
+/* ===== Diálogos: el delicado y cerrar la ventana ===== */
 const dialogo = (titulo, cuerpo, pies) => `<div class="veil"></div><div class="ask panel" role="alertdialog" aria-modal="true" aria-label="${esc(titulo)}">${cuerpo}<div class="acts end">${pies}</div></div>`;
 function alCerrar() {
-  const v = vivas(), sucios = S.open.flatMap((id) => unsaved(id).map((x) => [x, P(id).name]));
-  return dialogo("¿Cerrar AI Orchestra?", `<h2 class="title">¿Cerrar AI Orchestra?</h2><p>${v.length ? `Al cerrar ${v.length === 1 ? "se detiene lo que sigue corriendo" : "se detienen los que siguen corriendo"}. Nada se queda trabajando por detrás.` : "No hay nada corriendo."}</p><ul class="lost">${v.map((r) => `<li>${dice(r)[1]}<span class="grow"><b>${esc(nom(de(r.k)))}</b><small>${esc(P(proy(r.k)).name)}</small></span>${tiempo(r)}</li>`).join("")}${sucios.map(([x, p]) => `<li><i class="unsaved"></i><span><b>${esc(x)}</b><small>${esc(p)}, sin guardar</small></span></li>`).join("")}</ul>`, `${btn("cancela", "", "Seguir aquí")}${btn("cierraTodo", "", v.length ? "Detener y cerrar" : "Cerrar", "", "primary")}`);
+  const v = vivas(), ts = termVivas(), n = v.length + ts.length, sucios = S.open.flatMap((id) => unsaved(id).map((x) => [x, P(id).name]));
+  return dialogo("¿Cerrar AI Orchestra?", `<h2 class="title">¿Cerrar AI Orchestra?</h2><p>${n ? `Al cerrar ${n === 1 ? "se detiene lo que sigue corriendo" : "se detienen los que siguen corriendo"}. Nada se queda trabajando por detrás.` : "No hay nada corriendo."}</p><ul class="lost">${v.map((r) => `<li>${dice(r)[1]}<span class="grow"><b>${esc(nom(de(r.k)))}</b><small>${esc(P(proy(r.k)).name)}</small></span>${tiempo(r)}</li>`).join("")}${ts.map((id) => `<li><i class="vivo"></i><span class="grow"><b><code>${esc(T(id).corre.orden)}</code></b><small>${esc(P(id).name)}, en la terminal</small></span><span class="reloj">${reloj(T(id).corre.t)}</span></li>`).join("")}${sucios.map(([x, p]) => `<li><i class="unsaved"></i><span><b>${esc(x)}</b><small>${esc(p)}, sin guardar</small></span></li>`).join("")}</ul>`, `${btn("cancela", "", "Seguir aquí")}${btn("cierraTodo", "", n ? "Detener y cerrar" : "Cerrar", "", "primary")}`);
 }
 
 /* ===== Pruebas y Mockups, resumidas ===== */
