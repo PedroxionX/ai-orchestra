@@ -3,7 +3,7 @@
 
 use super::{App, Context, Reply, text};
 use app_core::Project;
-use app_core::scripts::{self, Order, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
+use app_core::scripts::{self, AgentText, Order, Outcome, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
 use std::path::Path;
 
 pub(super) fn scripts(app: &Context) -> Reply<ScriptsView> {
@@ -43,5 +43,9 @@ impl App {
     pub fn script_to_run(&self, project: &Path, id: &str, seal: &str, read: bool) -> Reply<Order> {
         let project = Project::open(project).map_err(text)?;
         scripts::to_run(&project, self.personal().folder(), id, seal, read).map_err(text)
+    }
+
+    pub fn script_for_agent(&self, project: &Path, id: &str, how: &Outcome, written: &str) -> Reply<AgentText> {
+        Ok(scripts::for_agent(&Project::open(project).map_err(text)?, id, how, written))
     }
 }

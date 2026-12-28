@@ -21,6 +21,18 @@ fn every() -> Vec<Pid> {
     String::from_utf8_lossy(&listed).split_whitespace().filter_map(|n| n.parse().ok()).map(Pid::from_raw).collect()
 }
 
+#[cfg(target_os = "linux")]
+pub fn name(p: Pid) -> String {
+    std::fs::read_to_string(format!("/proc/{p}/comm")).unwrap_or_default().trim().into()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn name(p: Pid) -> String {
+    let listed =
+        std::process::Command::new("/bin/ps").args(["-o", "comm=", "-p", &p.to_string()]).output().map(|o| o.stdout).unwrap_or_default();
+    String::from_utf8_lossy(&listed).trim().rsplit('/').next().unwrap_or_default().into()
+}
+
 pub fn members(leaders: &[Pid]) -> Vec<Pid> {
     every().into_iter().filter(|p| getsid(Some(*p)).is_ok_and(|s| leaders.contains(&s))).collect()
 }

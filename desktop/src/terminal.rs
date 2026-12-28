@@ -1,18 +1,37 @@
 //! What the window asks of its terminals. None of this goes in `requests/`, which the browser uses too.
 
 use super::AppState;
-use app_core::scripts::{Order, ScriptReview};
+use app_core::scripts::{self, AgentText, Order, Outcome, ScriptReview};
 use app_requests::Reply;
+use serde::Serialize;
 #[cfg(unix)]
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use tauri::State;
 use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 #[cfg(unix)]
 pub use ::terminal::Terminals;
 #[cfg(unix)]
-use ::terminal::{Said, Script, Size};
+use ::terminal::{Said, Script, Size, What};
+
+/// Something that closing would stop. `script` is the one it is; the rest is what the person ran in their shell.
+#[derive(Serialize)]
+pub struct Busy {
+    project: PathBuf,
+    script: Option<String>,
+    name: String,
+}
+
+#[cfg(unix)]
+pub fn busy(all: &Terminals, project: Option<&Path>) -> Vec<Busy> {
+    let one = |r: ::terminal::Running| match r.what {
+        What::Script(id) => Busy { project: r.project, script: Some(id), name: String::new() },
+        What::Order(name) => Busy { project: r.project, script: None, name },
+    };
+    all.running(project).into_iter().map(one).collect()
+}
 
 /// What the program writes goes as it is; the rest, as JSON.
 #[cfg(unix)]
@@ -64,6 +83,28 @@ pub fn run_script(
     started(&state.terminals, &project, id, order, sized(cols, rows), out)
 }
 
+/// Of one project, or of all.
+#[tauri::command(async)]
+pub fn running_terminals(project: Option<PathBuf>, state: State<AppState>) -> Vec<Busy> {
+    busy(&state.terminals, project.as_deref())
+}
+
+/// What it wrote, for an agent. It isn't kept anywhere.
+#[tauri::command(async)]
+pub fn script_for_agent(project: PathBuf, id: String, how: Outcome, written: String, state: State<AppState>) -> Reply<AgentText> {
+    state.app.script_for_agent(&project, &id, &how, &written)
+}
+
+/// What it wrote, wherever the person chooses in the dialog of the system. `false` if they cancel.
+#[tauri::command(async)]
+pub fn save_written(name: String, written: String, app: AppHandle) -> Reply<bool> {
+    let dialog =
+        app.dialog().file().set_title("Guardar lo que escribió").set_file_name(format!("{name}.txt")).add_filter("Texto", &["txt"]);
+    let Some(file) = dialog.blocking_save_file() else { return Ok(false) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, scripts::to_save(&written)).map(|()| true).map_err(|e| format!("No pude guardar «{}»: {e}", path.display()))
+}
+
 #[tauri::command(async)]
 pub fn stop_terminal(id: u32, state: State<AppState>) {
     state.terminals.stop(id);
@@ -99,6 +140,11 @@ fn sized(cols: u16, rows: u16) -> Size {
 #[cfg(windows)]
 #[derive(Default)]
 pub struct Terminals;
+
+#[cfg(windows)]
+pub fn busy(_: &Terminals, _: Option<&Path>) -> Vec<Busy> {
+    vec![]
+}
 
 #[cfg(windows)]
 fn sized(_: u16, _: u16) {}

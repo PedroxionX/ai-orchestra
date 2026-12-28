@@ -11,6 +11,8 @@ import type { Issue } from "@/types/Issue";
 import type { RecentProject } from "@/types/RecentProject";
 import type { SectionId } from "@/types/SectionId";
 import type { ThemeMode } from "@/types/ThemeMode";
+import { Sign } from "@/column/Column";
+import type { Signal } from "@/scripts/run";
 import { IssueRow } from "./IssueList";
 
 export const MODES: Record<ThemeMode, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
@@ -18,7 +20,7 @@ export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", 
 /** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
 export type Menu = "all" | "own" | "none";
 
-export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, waiting: waits, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, waiting: waits, run, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -35,6 +37,8 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
   proposals: number;
   /** How many wait to be seen in each section. */
   waiting: Partial<Record<SectionId, number>>;
+  /** What its scripts are doing. */
+  run: Signal | null;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onSettings: () => void;
@@ -58,9 +62,11 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
         {sections.map((id) => {
           const { name, icon: Icon } = SECTIONS[id];
           const waiting = waits[id] ?? 0;
+          const signal = id === "scripts" ? run : null;
           return (
-            <button type="button" key={id} className="nav" title={narrow ? name : undefined} aria-current={section === id ? "page" : undefined} aria-label={waiting ? `${name}: ${waiting} por revisar` : name} onClick={() => onSection(id)}>
+            <button type="button" key={id} className="nav" title={narrow ? name : undefined} aria-current={section === id ? "page" : undefined} aria-label={waiting ? `${name}: ${waiting} por revisar` : signal ? `${name}: ${signal.text}` : name} onClick={() => onSection(id)}>
               <Icon className="size-4" />{(!narrow || section === id) && name}{waiting > 0 && <span className="count brand">{waiting}</span>}
+              {signal && <span className="run-sign" data-kind={signal.kind} title={signal.text}><Sign kind={signal.kind} />{signal.count}</span>}
             </button>
           );
         })}

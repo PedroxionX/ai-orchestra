@@ -20,7 +20,7 @@ struct AppState {
     app: App,
     /// Where the files that were dropped last are. The UI never knows it: it only asks for what they have.
     dropped: Mutex<Vec<PathBuf>>,
-    /// The UI has something that would be lost, so it is asked before closing.
+    /// The UI has something that isn't saved, so it is asked before closing.
     unsaved: AtomicBool,
     terminals: terminal::Terminals,
 }
@@ -118,6 +118,11 @@ fn mockup(app: &AppHandle, asked: &str) -> http::Response<Vec<u8>> {
     response.body(bytes).unwrap_or_default()
 }
 
+/// Something isn't saved, or is still running.
+fn would_be_lost(state: &AppState) -> bool {
+    state.unsaved.load(Ordering::Relaxed) || !terminal::busy(&state.terminals, None).is_empty()
+}
+
 fn main() {
     let mut context = tauri::generate_context!();
     if !tauri::is_dev() {
@@ -147,7 +152,7 @@ fn main() {
                 dragged(window, event);
             }
             if let WindowEvent::CloseRequested { api, .. } = event
-                && window.state::<AppState>().unsaved.load(Ordering::Relaxed)
+                && would_be_lost(&window.state::<AppState>())
                 && window.emit("close-asked", ()).is_ok()
             {
                 api.prevent_close();
@@ -166,6 +171,9 @@ fn main() {
             terminal::open_terminal,
             terminal::review_script,
             terminal::run_script,
+            terminal::running_terminals,
+            terminal::script_for_agent,
+            terminal::save_written,
             terminal::stop_terminal,
             terminal::force_terminal,
             terminal::write_terminal,

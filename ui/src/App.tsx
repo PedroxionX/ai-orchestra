@@ -9,13 +9,14 @@ import { MoveDialog } from "@/components/MoveDialog";
 import type { Menu } from "@/components/TopBar";
 import { Popover, PopoverAnchor } from "@/components/ui/popover";
 import { UpdateDialog } from "@/components/UpdateDialog";
-import { core, coreOf, messageOf } from "@/lib/core";
+import { type Busy, core, coreOf, messageOf } from "@/lib/core";
 import { type Entry, GONE, placed, told, troubleOf, unread, type Word } from "@/lib/entries";
 import { focusAgain, useTheme, useWindowWidth } from "@/lib/hooks";
 import { placesOf } from "@/lib/names";
 import { under } from "@/lib/room";
 import { isUnsaved, type Place, type Unsaved, unsavedOf } from "@/lib/unsaved";
 import { OnPhone, useSmallScreen } from "@/phone/screens";
+import { bring, onNews } from "@/scripts/running";
 import type { Appearance } from "@/types/Appearance";
 import type { Move } from "@/types/Move";
 import type { ProjectChange } from "@/types/ProjectChange";
@@ -41,16 +42,16 @@ export function App() {
   const [versions, setVersions] = useState<ReadonlyMap<string, number>>(new Map());
   /** How many are being opened. */
   const [opening, setOpening] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | { text: string; see: () => void } | null>(null);
   /** Why there is nothing to show at all. */
   const [unreachable, setUnreachable] = useState<string | null>(null);
   /** Folders with their earlier name, and the ones the user prefers to leave for another day. */
   const [moves, setMoves] = useState<Move[]>([]);
   const [later, setLater] = useState<string[]>([]);
   /** What the person asked for while something was unsaved. */
-  const [leaving, setLeaving] = useState<{ verb: string; project?: string; go: () => void } | null>(null);
+  const [leaving, setLeaving] = useState<{ verb: string; project?: string; running: readonly Busy[]; go: () => void } | null>(null);
   /** The same, asked next to the column. */
-  const [closing, setClosing] = useState<string | null>(null);
+  const [closing, setClosing] = useState<{ root: string; running: readonly Busy[] } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [settings, setSettings] = useState(false);
   const [wanted, setWanted] = useState<{ project: string; place: Place } | null>(null);
@@ -166,11 +167,6 @@ export function App() {
     setNotice(project === current ? text : `${names.get(project) ?? project}: ${text}`);
   }, []);
 
-  useEffect(() => {
-    const listening = core.onCloseAsked(() => setLeaving({ verb: "Cerrar", go: () => void core.closeWindow().catch(fail) }));
-    listening.catch(fail);
-    return () => void listening.then((stop) => stop(), () => {});
-  }, [fail]);
 
   /** Where the person was in each one: writing in a text, or on a button. */
   const places = useRef(new Map<string, Element>());
@@ -321,23 +317,31 @@ export function App() {
     });
   }, [refresh]);
 
-  const asking = useCallback((verb: string, go: () => void, project?: string) => {
-    if (!isUnsaved(project)) return go();
-    setLeaving({ verb, ...(project !== undefined && { project }), go: () => { setLeaving(null); go(); } });
+  const asking = useCallback(async (verb: string, go: () => void, project?: string) => {
+    const running = await runningIn(project);
+    if (!isUnsaved(project) && !running.length) return go();
+    setLeaving({ verb, running, ...(project !== undefined && { project }), go: () => { setLeaving(null); go(); } });
   }, []);
+  useEffect(() => {
+    const listening = core.onCloseAsked(() => void asking("Cerrar", () => void core.closeWindow().catch(fail)));
+    listening.catch(fail);
+    return () => void listening.then((stop) => stop(), () => {});
+  }, [asking, fail]);
   // Only a phone leaves the one that was open.
-  const open = useCallback((path: string) => (latest.current.phone ? asking("Abrir el otro", () => void openNow(path)) : void openNow(path)), [asking, openNow]);
-  const close = useCallback((root: string) => {
-    const { several, hidden } = latest.current;
+  const open = useCallback((path: string) => (latest.current.phone ? void asking("Abrir el otro", () => void openNow(path)) : void openNow(path)), [asking, openNow]);
+  const close = useCallback(async (root: string) => {
     setChoosing(false);
-    if (!several || hidden || !isUnsaved(root)) return asking("Cerrar", () => drop(root), root);
-    setClosing(root);
+    const { several, hidden } = latest.current;
+    if (!several || hidden) return asking("Cerrar", () => drop(root), root);
+    const running = await runningIn(root);
+    if (!isUnsaved(root) && !running.length) return drop(root);
+    setClosing({ root, running });
   }, [asking, drop]);
 
   const choose = useCallback(async () => {
     if (!core.picksFolders) {
       const { current, phone } = latest.current;
-      return phone && current !== null ? asking("Salir", () => drop(current)) : setChoosing(true);
+      return phone && current !== null ? void asking("Salir", () => drop(current)) : setChoosing(true);
     }
     try {
       const path = await core.chooseFolder();
@@ -352,6 +356,17 @@ export function App() {
     go(project);
     setWanted({ project, place });
   }, [go]);
+  /** Goes to where it runs. Without a script, to the shell. */
+  const seeRunning = useCallback(({ project, script }: Pick<Busy, "project" | "script">) => {
+    setLeaving(null);
+    bring(project, script);
+    go(project);
+    setWanted({ project, place: { at: "scripts" } });
+  }, [go]);
+  useEffect(() => onNews(({ project, script, text }) => {
+    const { current, names } = latest.current;
+    setNotice({ text: project === current ? text : `${names.get(project) ?? project}: ${text}`, see: () => { setNotice(null); seeRunning({ project, script }); } });
+  }), [seeRunning]);
   /** It is not closed after all. */
   const keep = useCallback(() => {
     setClosing(null);
@@ -372,7 +387,7 @@ export function App() {
       // With a dialog open, whatever is behind it stays as it is.
       if (document.querySelector(":is([role=dialog], [role=alertdialog], [role=menu]):not([data-beside])")) return;
       if (asked.do === "open") return setChoosing(true);
-      if (asked.do === "close") return close(current!);
+      if (asked.do === "close") return void close(current!);
       const at = opened.findIndex((o) => o.root === current);
       const to = asked.do === "turn" ? opened.at((at + asked.by) % opened.length) : asked.to === 9 ? opened.at(-1) : opened[asked.to - 1];
       if (to) go(to.root);
@@ -409,7 +424,7 @@ export function App() {
       <div className="frame">
         {several && opener && root !== null && (
           <Column {...opener} projects={opened} current={root} wide={small ? over : !narrow} over={small && over} hidden={hidden} off={off} opening={choosing} onOpening={setChoosing} asking={closing} onKeep={keep}
-            onGo={go} onClose={close} onDrop={drop} onSee={seeFirst} onWide={setWide} onSettings={() => setSettings(true)} />
+            onGo={go} onClose={(root) => void close(root)} onDrop={drop} onSee={seeFirst} onSeeRunning={seeRunning} onWide={setWide} onSettings={() => setSettings(true)} />
         )}
         <div className="stages" onPointerDownCapture={() => setOver(false)}>
           {/* The ones that are not on screen stay as they were: coming back finds everything in its place. */}
@@ -420,8 +435,8 @@ export function App() {
           {visible && !project && !absent && <Reading name={visible.name} />}
           {visible && absent && (
             <Absent key={visible.root} name={names.get(visible.root) ?? visible.name} root={visible.root} home={startup?.home ?? ""} trouble={visible.trouble ?? GONE} onAgain={() => read(visible.root)}
-              onWhere={(path) => asking("Cambiar de carpeta", () => void relocate(visible.root, path), visible.root)}
-              {...(project && { onKeep: () => setKept(root) })} {...(!several && { onClose: () => close(visible.root) })} />
+              onWhere={(path) => void asking("Cambiar de carpeta", () => void relocate(visible.root, path), visible.root)}
+              {...(project && { onKeep: () => setKept(root) })} {...(!several && { onClose: () => void close(visible.root) })} />
           )}
           {!visible && (back && startup ? <StartScreen startup={startup} busy={opening > 0} onOpen={open} onChoose={choose} onUpdate={onUpdate} />
             : unreachable && <main className="mx-auto w-[min(560px,100%-48px)] pt-[20vh]"><h1 className="mb-2 text-[22px] font-[650] tracking-[-0.02em]">No se pudo abrir</h1><p className="selectable text-soft">{unreachable}</p></main>)}
@@ -434,8 +449,8 @@ export function App() {
         </Popover>
       )}
       <DropGuide onNotice={setNotice} />
-      {updating && <UpdateDialog onClose={() => setUpdating(false)} onReopen={() => { setUpdating(false); asking("Abrir de nuevo", () => void core.reopen().catch(fail)); }} />}
-      {leaving && <LeaveDialog verb={leaving.verb} {...(leaving.project !== undefined && { project: leaving.project })} names={names} onSee={see} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
+      {updating && <UpdateDialog onClose={() => setUpdating(false)} onReopen={() => { setUpdating(false); void asking("Abrir de nuevo", () => void core.reopen().catch(fail)); }} />}
+      {leaving && <LeaveDialog verb={leaving.verb} running={leaving.running} onSeeRunning={seeRunning} {...(leaving.project !== undefined && { project: leaving.project })} names={names} onSee={see} onLeave={leaving.go} onClose={() => setLeaving(null)} />}
       {move && !opening && (
         <MoveDialog key={keyOf(move)} move={move} onClose={() => setLater((l) => [...l, keyOf(move)])}
           onAccept={async () => {
@@ -447,7 +462,8 @@ export function App() {
       <div role="status" className="app-notice pointer-events-none fixed right-0 bottom-20 z-50 grid place-items-center" style={{ left: column }}>
         {(notice || (opening > 0 && visible)) && (
           <div className="glass pointer-events-auto flex max-w-[440px] items-center gap-3 py-2.5 pr-2 pl-4">
-            <span className="selectable">{notice ?? "Abriendo el proyecto…"}</span>
+            <span className="selectable">{notice === null ? "Abriendo el proyecto…" : typeof notice === "string" ? notice : notice.text}</span>
+            {notice !== null && typeof notice !== "string" && <button type="button" className="btn small" onClick={notice.see}>Ver</button>}
             {notice && <button type="button" className="icon-btn" aria-label="Cerrar aviso" onClick={() => setNotice(null)}><X className="size-4" /></button>}
           </div>
         )}
@@ -457,3 +473,5 @@ export function App() {
 }
 
 const NONE: never[] = [];
+/** If nobody can tell, what isn't saved is still asked about. */
+const runningIn = (project?: string) => core.running(project).catch((): Busy[] => []);

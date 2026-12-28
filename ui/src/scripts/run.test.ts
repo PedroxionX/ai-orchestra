@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, inPlainSight, isHalfWritten, mayForce, type Run, sayOf } from "./run.ts";
+import { clock, inPlainSight, isHalfWritten, mayForce, newsOf, outcomeOf, type Run, sayOf, signalOf } from "./run.ts";
 
 const run = (more: Partial<Run> = {}): Run => ({ state: "on", startedAt: 0, endedAt: null, wroteAt: 0, tail: "", asks: false, stopAt: null, stays: false, code: 0, signal: null, ...more });
 const text = (more: Partial<Run>, now = 1000) => sayOf(run(more), now).text;
@@ -52,4 +52,37 @@ test("the time stops with it", () => {
 test("nothing hides in what is read", () => {
   assert.equal(inPlainSight("echo\tñandú 👍"), "echo\tñandú 👍");
   assert.equal(inPlainSight("a\u202eb\u200bc\x1b[8m"), "a⟨202E⟩b⟨200B⟩c⟨001B⟩[8m");
+});
+
+test("what is told of one that nobody looks at", () => {
+  const news = (more: Partial<Run>, now = 1000) => newsOf("x.sh", run(more), now);
+  assert.equal(news({}), null);
+  assert.equal(news({ state: "ended", stopAt: 1 }), null, "they stopped it");
+  assert.equal(news({ state: "ended" }), "«x.sh» terminó bien.");
+  assert.equal(news({ state: "ended", code: 3 }), "«x.sh» falló con el código 3.");
+  assert.equal(news({ state: "ended", code: 1, signal: "Killed" }), "«x.sh» falló: algo lo terminó: Killed.");
+  assert.equal(news({ asks: true }), "«x.sh»: pide tu contraseña.");
+  assert.equal(news({ tail: "¿Seguro? " }, 9000), "«x.sh»: parece que espera respuesta.");
+});
+
+test("a project says first what needs the person", () => {
+  const good = { run: run({ state: "ended" }), unseen: true };
+  const bad = { run: run({ state: "ended", code: 1 }), unseen: true };
+  const on = { run: run(), unseen: false };
+  const open = { run: run({ stays: true }), unseen: false };
+  const say = (...all: { run: Run; unseen: boolean }[]) => signalOf(all, 1000)?.text ?? null;
+  assert.equal(say(good, bad, on, { run: run({ asks: true }), unseen: true }), "1 te espera");
+  assert.equal(say(good, bad, on), "1 falló");
+  assert.equal(say(good, on, open), "2 corriendo");
+  assert.equal(say(good, open), "1 abierto");
+  assert.equal(say(good, good), "2 terminaron");
+  assert.equal(say({ ...bad, unseen: false }, { ...good, unseen: false }), null, "they were seen");
+  assert.equal(say({ run: run({ state: "ended", stopAt: 1 }), unseen: true }), null);
+});
+
+test("an agent is told how it went", () => {
+  assert.deepEqual(outcomeOf(run()), { state: "running" });
+  assert.deepEqual(outcomeOf(run({ state: "ended" })), { state: "good" });
+  assert.deepEqual(outcomeOf(run({ state: "ended", stopAt: 1, signal: "Interrupt", code: 1 })), { state: "stopped" });
+  assert.deepEqual(outcomeOf(run({ state: "ended", code: 2 })), { state: "failed", code: 2, signal: null });
 });

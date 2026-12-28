@@ -4,7 +4,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { ITheme, Terminal } from "@xterm/xterm";
 import type { ProjectCore } from "@/lib/core";
 import { type FromTerminal, messageOf } from "@/lib/core";
-import type { Run } from "./run";
+import { newsOf, type Run, signalOf } from "./run";
 
 const LINES = 5000;
 
@@ -31,6 +31,10 @@ export class Tab {
   run: Run | null = null;
   /** What the person has in their shell couldn't be read, so it runs without it. */
   bare = false;
+  /** It ended, and nobody has looked at it since. */
+  unseen = false;
+  /** The last thing that was told of it. */
+  told: string | null = null;
   /** The script that it runs. The one of the person has none. */
   readonly script: { id: string; title: string; stays: boolean } | null;
   private readonly begin: Begin;
@@ -72,6 +76,30 @@ export class Tab {
     this.fit();
     if (!this.run || (!this.script && this.run.state === "ended")) this.start(term);
     term.focus();
+  }
+
+  /** Somebody has it in front. The projects that aren't on screen stay as they were, but nobody sees them. */
+  get seen() {
+    return this.box.isConnected && !this.box.closest("[inert]");
+  }
+
+  /** All that it wrote, without how it was drawn. */
+  async written() {
+    if (!this.drawing) return "";
+    const { term } = await this.drawing;
+    // What is still being drawn goes first.
+    await new Promise<void>((done) => term.write("", done));
+    const lines: string[] = [];
+    // Not the screen that an editor or `less` opens on top.
+    const buffer = term.buffer.normal;
+    for (let i = 0; i < buffer.length; i++) {
+      const line = buffer.getLine(i)!;
+      const goesOn = buffer.getLine(i + 1)?.isWrapped ?? false;
+      const text = line.translateToString(!goesOn);
+      if (line.isWrapped && lines.length) lines[lines.length - 1] += text;
+      else lines.push(text);
+    }
+    return lines.join("\n").trimEnd();
   }
 
   hide() {
@@ -237,6 +265,9 @@ export class Terminals {
   /** On screen, or kept in its bar. */
   open = false;
   height = 300;
+  readonly project: string;
+  /** Something happened where nobody is looking. */
+  onNews: (script: string, text: string) => void = () => {};
   private readonly core: ProjectCore;
   private readonly onLeave: () => void;
   private readonly watchers = new Set<() => void>();
@@ -245,6 +276,7 @@ export class Terminals {
 
   constructor(core: ProjectCore, onLeave: () => void) {
     this.core = core;
+    this.project = core.root;
     this.onLeave = onLeave;
     this.current = this.shell();
     this.tabs = [this.current];
@@ -258,6 +290,7 @@ export class Terminals {
 
   private readonly changed = () => {
     this.version++;
+    for (const t of this.tabs) this.tell(t);
     // How long each one takes, and whether it seems to wait.
     const busy = this.tabs.some((t) => t.script && t.alive);
     if (busy) this.clock ??= setInterval(this.changed, 1000);
@@ -267,6 +300,28 @@ export class Terminals {
     }
     for (const w of this.watchers) w();
   };
+
+  /** Each thing once, and only if it isn't in front. */
+  private tell(t: Tab) {
+    if (!t.script || !t.run) return;
+    const news = newsOf(t.script.title, t.run, Date.now());
+    if (news === t.told) return;
+    t.told = news;
+    if (news === null || t.seen) return;
+    t.unseen = !t.alive;
+    this.onNews(t.script.id, news);
+  }
+
+  signal() {
+    return signalOf(this.tabs.flatMap((t) => (t.script && t.run ? [{ run: t.run, unseen: t.unseen }] : [])), Date.now());
+  }
+
+  /** The chosen one is in front of the person. */
+  look() {
+    if (!this.current.unseen) return;
+    this.current.unseen = false;
+    this.changed();
+  }
 
   private shell() {
     return new Tab({ core: this.core, script: null, begin: this.core.openTerminal, changed: () => this.changed(), onLeave: this.onLeave, onRefused: () => {} });

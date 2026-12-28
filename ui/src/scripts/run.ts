@@ -1,5 +1,7 @@
 // How a script that runs is going, without drawing it.
 
+import type { Outcome } from "@/types/Outcome";
+
 /** Quiet for this long, with its last line half written, it may be waiting for an answer. */
 const QUIET = 8000;
 /** What it has to stop by itself before it can be forced. */
@@ -59,6 +61,40 @@ export function sayOf(r: Run, now: number): Said {
   if (r.asks) return { tone: "waits", text: "Pide tu contraseña" };
   if (seemsToWait(r, now)) return { tone: "waits", text: "Parece que espera respuesta" };
   return r.stays ? { tone: "open", text: "Abierto" } : { tone: "busy", text: "Corriendo" };
+}
+
+/** What an agent is told of how it went. */
+export function outcomeOf(r: Run): Outcome {
+  if (r.state !== "ended") return { state: "running" };
+  if (wasStopped(r)) return { state: "stopped" };
+  return r.code === 0 && r.signal === null ? { state: "good" } : { state: "failed", code: r.code, signal: r.signal };
+}
+
+/** What deserves telling whoever isn't looking at it. What they stopped, they already know. */
+export function newsOf(title: string, r: Run, now: number): string | null {
+  const { tone, text, more } = sayOf(r, now);
+  if (tone === "good") return `«${title}» terminó bien.`;
+  if (tone === "bad") return `«${title}» falló${r.signal === null ? " " : ": "}${more}.`;
+  return tone === "waits" ? `«${title}»: ${text[0]!.toLowerCase()}${text.slice(1)}.` : null;
+}
+
+export interface Signal {
+  kind: "waits" | "failed" | "running" | "ended";
+  count: number;
+  text: string;
+}
+
+/** All the ones of a project in one word: first what needs the person. `unseen` is that it ended while nobody looked. */
+export function signalOf(all: readonly { run: Run; unseen: boolean }[], now: number): Signal | null {
+  const tones = all.map(({ run, unseen }) => ({ tone: sayOf(run, now).tone, alive: run.state !== "ended", stays: run.stays, unseen }));
+  const waits = tones.filter((t) => t.tone === "waits").length;
+  if (waits) return { kind: "waits", count: waits, text: waits === 1 ? "1 te espera" : `${waits} te esperan` };
+  const failed = tones.filter((t) => t.tone === "bad" && t.unseen).length;
+  if (failed) return { kind: "failed", count: failed, text: failed === 1 ? "1 falló" : `${failed} fallaron` };
+  const alive = tones.filter((t) => t.alive);
+  if (alive.length) return { kind: "running", count: alive.length, text: alive.every((t) => t.stays) ? `${alive.length} abierto${alive.length === 1 ? "" : "s"}` : `${alive.length} corriendo` };
+  const ended = tones.filter((t) => t.tone === "good" && t.unseen).length;
+  return ended ? { kind: "ended", count: ended, text: ended === 1 ? "1 terminó" : `${ended} terminaron` } : null;
 }
 
 /** How long it took, or takes: 0:07, 1:02:07. */

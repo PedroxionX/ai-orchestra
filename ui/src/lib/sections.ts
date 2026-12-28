@@ -17,4 +17,4 @@ export const SECTIONS: Record<SectionId, { name: string; icon: LucideIcon; about
 };
 
 /** What the bar takes with all its names, more or less: each one with its icon, and room for how many wait in it. */
-export const barWidth = (ids: readonly SectionId[]) => 12 + ids.reduce((sum, id) => sum + 52 + SECTIONS[id].name.length * 7.4 + (id === "mockups" || id === "work" ? 27 : 0), 0);
+export const barWidth = (ids: readonly SectionId[]) => 12 + ids.reduce((sum, id) => sum + 52 + SECTIONS[id].name.length * 7.4 + (id === "mockups" || id === "work" || id === "scripts" ? 27 : 0), 0);

@@ -43,6 +43,9 @@ test("a row says it with words", () => {
   assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, work: 0, issues: 2, errors: true } }), ["proposals: 1 propuesta", "errors: 2 problemas"]);
   assert.deepEqual(say({ ...a, pending: { proposals: 2, mockups: 0, work: 0, issues: 1, errors: false } }), ["proposals: 2 propuestas", "issues: 1 problema"]);
   assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, work: 0, issues: 0, errors: false }, sync: { kind: "sync", text: "2 por traer" } }), ["proposals: 1 propuesta", "sync: 2 por traer"]);
+  const run = { kind: "running", count: 1, text: "1 corriendo" } as const;
+  assert.deepEqual(say({ ...a, run, pending: { proposals: 0, mockups: 0, work: 0, issues: 1, errors: false } }), ["running: 1 corriendo", "issues: 1 problema"]);
+  assert.deepEqual(say({ ...a, run, trouble: GONE }), ["gone: No se encuentra", "running: 1 corriendo"], "it goes on without its folder");
   const drawn = { ...a, pending: { proposals: 0, mockups: 2, work: 3, issues: 0, errors: false } };
   assert.deepEqual([say(drawn), wordsOf(drawn, ["mockups", "work"])], [["mockups: 2 mockups", "work: 3 tarjetas"], []], "with the section turned off, they are not said");
   assert.equal(unread("C:\\casa\\sitio\\").name, "sitio");

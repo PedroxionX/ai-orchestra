@@ -1,9 +1,12 @@
 // The terminals at the bottom of Scripts: a bar with a tab for each one, and what the chosen one writes.
-import { ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, Keyboard, Square, SquareTerminal, X } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, Keyboard, Square, SquareTerminal, X } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCore } from "@/lib/core";
+import { useShown } from "@/lib/room";
+import { ForAgent } from "./ForAgent";
 import { clock, mayForce, type Run, sayOf } from "./run";
-import { Terminals } from "./tabs";
+import { keep } from "./running";
+import { type Tab, Terminals } from "./tabs";
 
 const LEAST = 140;
 /** What stays of the list above it. */
@@ -14,7 +17,13 @@ const leave = () => document.querySelector<HTMLElement>(".stage:not([inert]) .sc
 export function useTerminals(): Terminals {
   const core = useCore();
   const [all] = useState(() => new Terminals(core, leave));
-  useEffect(() => () => all.end(), [all]);
+  useEffect(() => {
+    const leave = keep(all);
+    return () => {
+      leave();
+      all.end();
+    };
+  }, [all]);
   return all;
 }
 
@@ -37,7 +46,7 @@ export function Going({ run, short = false, timed = true }: { run: Run; short?: 
   );
 }
 
-export function Terminal({ all, name }: { all: Terminals; name: string }) {
+export function Terminal({ all, name, onNotice }: { all: Terminals; name: string; onNotice: (text: string) => void }) {
   useChanges(all);
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -48,6 +57,9 @@ export function Terminal({ all, name }: { all: Terminals; name: string }) {
     current.show(host.current).catch(() => setFailed(true));
     return () => current.hide();
   }, [open, current]);
+  const [giving, setGiving] = useState<Tab | null>(null);
+  const shown = useShown();
+  useEffect(() => { if (open && shown) all.look(); }, [all, open, shown, current, run?.state]);
   const tablist = useRef<HTMLDivElement>(null);
   useEffect(() => tablist.current?.querySelector("[tabindex='0']")?.scrollIntoView({ block: "nearest", inline: "nearest" }), [current, open, run?.state, run?.asks]);
   const most = () => Math.max(LEAST, (host.current?.closest(".scr-desk")?.clientHeight ?? 600) - ABOVE);
@@ -89,6 +101,9 @@ export function Terminal({ all, name }: { all: Terminals; name: string }) {
         </div>
         {open && script && run && <>
           <Going run={run} />
+          {run.state !== "starting" && (run.state === "ended" && sayOf(run, 0).tone === "bad"
+            ? <button type="button" className="btn small" onClick={() => setGiving(current)}><Bot className="size-3.5" />Copiar para un agente</button>
+            : <button type="button" className="icon-btn" aria-label="Copiar para un agente" title="Copiar para un agente, o guardar lo que escribió" onClick={() => setGiving(current)}><Bot /></button>)}
           {!current.alive ? <button type="button" className="btn small" title="Se olvida lo que escribió" onClick={() => all.remove(current)}><X className="size-3.5" />Cerrar pestaña</button>
             : mayForce(run, Date.now()) ? <button type="button" className="btn small text-error!" title="Termina el script y todo lo que abrió, sin esperar" onClick={() => current.force()}>Forzar</button>
               : <button type="button" className="btn small" disabled={run.state === "starting" || run.stopAt !== null} title="Lo mismo que Ctrl C" onClick={() => current.stop()}><Square className="size-3.5" />Detener</button>}
@@ -99,6 +114,7 @@ export function Terminal({ all, name }: { all: Terminals; name: string }) {
       </header>
       {open && current.bare && <p className="scr-bare">Tu shell no contestó, así que corre sin lo que configuraste en él. Puede no encontrar programas como Node.</p>}
       {open && (failed ? <p className="text-error px-4 pb-4" role="alert">No pude cargar la terminal. Cierra y abre AI Orchestra.</p> : <div ref={host} className="scr-screen" role="tabpanel" aria-label={script?.title ?? "Terminal"} />)}
+      {giving && <ForAgent tab={giving} onNotice={onNotice} onClose={() => setGiving(null)} />}
     </section>
   );
 }

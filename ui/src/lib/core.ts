@@ -43,6 +43,8 @@ import type { PromptState } from "@/types/PromptState";
 import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
 import type { ScriptNote } from "@/types/ScriptNote";
+import type { AgentText } from "@/types/AgentText";
+import type { Outcome } from "@/types/Outcome";
 import type { ScriptReview } from "@/types/ScriptReview";
 import type { ScriptSource } from "@/types/ScriptSource";
 import type { ScriptsView } from "@/types/ScriptsView";
@@ -84,6 +86,13 @@ const isDevice = !!web && cameFromOutside;
 const askOf = <T>(project: string | null, name: string, args: Record<string, unknown>): Promise<T> => (web ? web.ask<T>(project, name, args) : invoke<T>("request", { project, name, args }));
 const ask = <T>(name: string, args: Record<string, unknown> = {}, project: string | null = null) => askOf<T>(project, name, args);
 
+/** Something that runs. `script` is the one it is; without it, `name` is what the person ran in their shell. */
+export interface Busy {
+  project: string;
+  script: string | null;
+  name: string;
+}
+
 /** What it writes, whether it asks for a password, and how it ended. */
 export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } };
 const heard = (tell: (said: FromTerminal) => void) => new Channel<ArrayBuffer | Exclude<FromTerminal, Uint8Array>>((said) => tell(said instanceof ArrayBuffer ? new Uint8Array(said) : said));
@@ -99,6 +108,8 @@ export const core = {
   enter: async (tell: (entry: Entry) => void, signal: AbortSignal) => (web ? web.enter(tell, signal) : true),
   enterAgain: () => web?.enterAgain(),
   setUnsaved: (unsaved: boolean) => (web ? web.setUnsaved(unsaved) : invoke<void>("set_unsaved", { unsaved })),
+  /** What closing would stop, in one project or in all. */
+  running: (project?: string): Promise<Busy[]> => (web ? Promise.resolve([]) : invoke("running_terminals", { project: project ?? null })),
   closeWindow: () => invoke<void>("close_window"),
   /** Only the window can show the system's dialog. */
   picksFolders: !web,
@@ -159,6 +170,10 @@ const requestsOf = (root: string) => {
     /** Runs it if it is still what `seal` says. `read`: the person says now that they read it. Also says whether it goes with what they have in their shell. */
     runScript: (id: string, seal: string, read: boolean, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) =>
       invoke<[number, boolean]>("run_script", { project: root, id, seal, read, ...size, out: heard(tell) }),
+    /** What it wrote, ready for an agent: with what looks like a secret covered. */
+    scriptForAgent: (id: string, how: Outcome, written: string) => invoke<AgentText>("script_for_agent", { project: root, id, how, written }),
+    /** `false` if they cancel. */
+    saveWritten: (name: string, written: string) => invoke<boolean>("save_written", { name, written }),
     /** As Control C does. What doesn't listen can be forced. */
     stopTerminal: (id: number) => invoke<void>("stop_terminal", { id }),
     forceTerminal: (id: number) => invoke<void>("force_terminal", { id }),

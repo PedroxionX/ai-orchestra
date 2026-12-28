@@ -683,6 +683,7 @@ version = "0.10.1"
 dependencies = [
  "app-core",
  "app-requests",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

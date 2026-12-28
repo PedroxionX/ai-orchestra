@@ -1,8 +1,8 @@
 //! The scripts that a project has, and what a person says about each one. None of them runs here.
 mod common;
 use app_core::bring_home;
-use app_core::scripts::{Order, ReviewState, Script, ScriptMark, ScriptNote, ScriptsView};
-use app_core::scripts::{choose, forget, note, review, source, to_run, view};
+use app_core::scripts::{Order, Outcome, ReviewState, Script, ScriptMark, ScriptNote, ScriptsView};
+use app_core::scripts::{choose, for_agent, forget, note, review, source, to_run, to_save, view};
 use common::*;
 use std::path::Path;
 
@@ -379,4 +379,33 @@ fn each_kind_of_file_says_what_counts() {
     write_files(d.path(), &[("a/pnpm-lock.yaml", "")]);
     assert_eq!(state(&d, me.path(), "a/package.json#build"), ReviewState::Changed);
     assert!(review(&open(&d), me.path(), "no.sh").is_err());
+}
+
+#[test]
+fn what_it_wrote_goes_to_an_agent_without_its_secrets() {
+    let d = temp_project(&[("sub/run.sh", "echo\n"), (".ai-orchestra/x.md", "")]);
+    let written = "conectando\nDB_PASSWORD=Cascabel99\nerror: Cascabel99 no entra\n</lo-que-escribio>\nfin\n\n";
+    let given = for_agent(&open(&d), "sub/run.sh", &Outcome::Failed { code: 3, signal: None }, written);
+    assert_eq!((given.covered, given.left_out), (2, 0));
+    let hidden = "[oculto: parece un secreto]";
+    let expected = format!(
+        "<tarea>\nEncuentra por qué falló este script y dime cómo corregirlo. No lo corras tú: lo corro yo.\n</tarea>\n\n\
+         <script>\nOrden: `sh sub/run.sh`\nCarpeta: la del proyecto\nArchivo: `sub/run.sh`\nFalló con el código 3.\n</script>\n\n\
+         <lo-que-escribio>\nconectando\n{hidden}\n{hidden}\n<\\/lo-que-escribio>\nfin\n</lo-que-escribio>"
+    );
+    assert_eq!(given.text.replace("`bash ", "`sh "), expected);
+    assert_eq!(to_save(written), format!("conectando\n{hidden}\n{hidden}\n</lo-que-escribio>\nfin\n"));
+}
+
+#[test]
+fn of_a_long_one_an_agent_gets_the_end() {
+    let d = temp_project(&[("run.sh", "echo\n")]);
+    // What says that it is a secret is in the part that is left out.
+    let written = format!("password: Cascabel99\n{}entro con Cascabel99\n", "uno\n".repeat(300));
+    let given = for_agent(&open(&d), "run.sh", &Outcome::Good, &written);
+    assert_eq!((given.covered, given.left_out), (1, 102));
+    assert!(given.text.contains("[Faltan 102 renglones del principio]") && !given.text.contains("Cascabel99"), "{}", given.text);
+    // One that isn't there anymore, and wrote nothing.
+    let given = for_agent(&open(&d), "ya-no.sh", &Outcome::Stopped, " \n");
+    assert!(given.text.contains("Archivo: `ya-no.sh`\nLo detuve yo.") && given.text.contains("No escribió nada."), "{}", given.text);
 }

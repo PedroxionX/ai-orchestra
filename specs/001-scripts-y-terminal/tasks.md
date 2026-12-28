@@ -53,10 +53,10 @@
 
 ## Phase 6: No perderlo de vista, y cuando falla (US4 y US5)
 
-- [ ] T023 [US4] Las señales en la barra, la columna y los avisos
-- [ ] T024 [US4] La pregunta al cerrar la ventana y al cerrar un proyecto, junto con lo que está sin guardar. Comprobar SC-002
-- [ ] T025 [US5] Tapar secretos en `core/src/secrets.rs`, con pruebas
-- [ ] T026 [US5] Ver y copiar el texto para un agente, y guardar lo que escribió donde diga la persona. Comprobar SC-005
+- [x] T023 [US4] Las señales en la barra, la columna y los avisos
+- [x] T024 [US4] La pregunta al cerrar la ventana y al cerrar un proyecto, junto con lo que está sin guardar. Comprobar SC-002
+- [x] T025 [US5] Tapar secretos en `core/src/secrets.rs`, con pruebas
+- [x] T026 [US5] Ver y copiar el texto para un agente, y guardar lo que escribió donde diga la persona. Comprobar SC-005
 
 **PARADA 4**
 

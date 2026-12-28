@@ -111,3 +111,5 @@ blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2);
   .scr-term.open { grid-row: 1 / -1; height: auto; }
   .scr-term.open > .scr-pull, .scr-desk > :is(.scr-list, .scr-panel, .scr-none):has(~ .scr-term.open) { display: none; }
 }
+
+.scr-given { max-height: 52vh; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); }

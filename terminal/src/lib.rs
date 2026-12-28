@@ -40,6 +40,19 @@ pub enum Said {
     },
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Running {
+    pub project: PathBuf,
+    pub what: What,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum What {
+    Script(String),
+    /// What the person ran in their shell, by its name. Nothing if it just ended.
+    Order(String),
+}
+
 /// What a script needs to run.
 pub struct Script {
     pub id: String,
@@ -251,6 +264,25 @@ impl Terminals {
     pub fn force(&self, id: u32) {
         let leader = lock(&self.open).all.get(&id).map(|t| t.leader);
         session::force(leader.as_slice());
+    }
+
+    /// What closing would stop: the scripts, and what the person has in front in their shell. A shell that waits for an
+    /// order isn't doing anything, and what it left behind goes with it, as in any other terminal.
+    pub fn running(&self, project: Option<&Path>) -> Vec<Running> {
+        let open = lock(&self.open);
+        let mut found: Vec<(u32, Running)> = vec![];
+        for (id, t) in open.all.iter().filter(|(_, t)| project.is_none_or(|p| p == t.project)) {
+            let what = match &t.script {
+                Some(script) => What::Script(script.clone()),
+                None => match t.master.process_group_leader().map(Pid::from_raw).filter(|front| *front != t.leader) {
+                    Some(front) => What::Order(session::name(front)),
+                    None => continue,
+                },
+            };
+            found.push((*id, Running { project: t.project.clone(), what }));
+        }
+        found.sort_by_key(|(id, _)| *id);
+        found.into_iter().map(|(_, r)| r).collect()
     }
 
     /// Ends all that it has running. Returns when nothing is left.

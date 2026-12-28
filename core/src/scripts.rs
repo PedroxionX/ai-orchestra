@@ -1,6 +1,7 @@
 //! The scripts that a project already has: where each one comes from, how it runs and what its file says of itself. Nothing runs
 //! here, and nobody is told what a script does unless its file or a person says it. What is looked for is in `config/tecnologias.toml`.
 
+mod agent;
 mod notes;
 mod reviewed;
 
@@ -17,6 +18,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use ts_rs::TS;
 
+pub use agent::{AgentText, Outcome, for_agent, to_save};
 pub use notes::{ScriptMark, ScriptNote, choose, forget, note};
 use reviewed::Reviews;
 pub use reviewed::{Order, ReviewState, ScriptReview, review, to_run};

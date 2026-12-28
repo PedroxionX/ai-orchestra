@@ -14,6 +14,8 @@ export interface Entry {
   trouble: string | null;
   /** What Git needs of the person, told by its screen. */
   sync?: Word | null;
+  /** What its scripts are doing, told by their terminals. */
+  run?: Word | null;
 }
 
 /** What is said when its folder is not there. Any other trouble says its own. */
@@ -45,18 +47,20 @@ export function told(all: readonly Entry[], { root, pending, gone }: Pick<Projec
 }
 
 /** What a row says besides the name, the same for whoever sees it and for whoever hears it. */
-export type Word = { kind: "gone" | "reading" | "proposals" | "mockups" | "work" | "issues" | "errors" | "sync" | "syncWarning" | "syncError"; count?: number; text: string };
+export type Word = { kind: "gone" | "reading" | "proposals" | "mockups" | "work" | "issues" | "errors" | "sync" | "syncWarning" | "syncError" | "waits" | "failed" | "running" | "ended"; count?: number; text: string };
 
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function wordsOf({ project, pending, trouble, sync }: Pick<Entry, "project" | "pending" | "trouble" | "sync">, off: readonly SectionId[] = []): Word[] {
-  if (trouble !== null) return [{ kind: "gone", text: trouble === GONE ? "No se encuentra" : "No se pudo abrir" }];
+export function wordsOf({ project, pending, trouble, sync, run }: Pick<Entry, "project" | "pending" | "trouble" | "sync" | "run">, off: readonly SectionId[] = []): Word[] {
+  const runs = run ? [run] : [];
+  if (trouble !== null) return [{ kind: "gone", text: trouble === GONE ? "No se encuentra" : "No se pudo abrir" }, ...runs];
   if (!project || !pending) return [{ kind: "reading", text: "Leyendo" }];
   const { proposals, issues, errors } = pending;
   // Turned off, nobody could go and see them.
   const mockups = off.includes("mockups") ? 0 : pending.mockups;
   const work = off.includes("work") ? 0 : pending.work;
   return [
+    ...runs,
     ...(proposals ? [{ kind: "proposals", count: proposals, text: some(proposals, "propuesta") } as const] : []),
     ...(mockups ? [{ kind: "mockups", count: mockups, text: some(mockups, "mockup") } as const] : []),
     ...(work ? [{ kind: "work", count: work, text: some(work, "tarjeta") } as const] : []),

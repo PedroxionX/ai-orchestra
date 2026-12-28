@@ -25,6 +25,7 @@ import { Showcase, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, goTo as goToFirst, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { ScriptsSection, useScripts } from "@/scripts/ScriptsSection";
+import { useSignals } from "@/scripts/running";
 import { useTerminals } from "@/scripts/Terminal";
 import { SyncBar } from "@/sync/SyncBar";
 import type { SyncStatus } from "@/types/SyncStatus";
@@ -107,6 +108,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const tests = useTests(project, section === "tests", onNotice);
   const scripts = useScripts(project, section === "scripts", onNotice);
   const terminals = useTerminals();
+  const run = useSignals().get(project.view.root) ?? null;
   const work = useWork(project, shows(sections, "work") || section === "work", onNotice);
   /** What a card is linked to, to see it in its section. */
   const [linked, setLinked] = useState<WorkLink | null>(null);
@@ -437,7 +439,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {mockupsOpened && <Showcase mockups={mockups} hidden={section !== "mockups"} wanted={linked?.kind === "mockup" ? linked : null} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
       </div>
       <div className="contents" inert={covered}>
-      <TopBar section={section} sections={inBar} onSettings={() => onSettings(true)} proposals={tray?.proposals.length ?? 0} waiting={{ mockups: mockups.waiting, work: work.waiting }} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} roomy={width >= Math.max(1320, bar + sides + 611)} narrow={narrow || width < bar + sides + 413} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar run={run} section={section} sections={inBar} onSettings={() => onSettings(true)} proposals={tray?.proposals.length ?? 0} waiting={{ mockups: mockups.waiting, work: work.waiting }} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} roomy={width >= Math.max(1320, bar + sides + 611)} narrow={narrow || width < bar + sides + 413} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
       {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} sections={sections} onSections={onSections} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />

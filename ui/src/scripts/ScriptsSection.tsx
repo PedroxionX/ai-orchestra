@@ -120,7 +120,7 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
     });
   };
   const search = <SearchDialog project={project} open={choosing} onOpenChange={setChoosing} onPick={(path) => void choose(path)} only="files" title="Escoger un script" />;
-  const terminal = every.cannotRun === null && <Terminal all={terminals} name={project.view.name} />;
+  const terminal = every.cannotRun === null && <Terminal all={terminals} name={project.view.name} onNotice={onNotice} />;
   if (!view.scripts.length) return (
     <div className="spec-section">
       <div className="scr-desk">

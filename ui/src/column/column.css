@@ -44,12 +44,20 @@
 }
 :is(.word, .mark):is([data-kind="proposals"], [data-kind="mockups"], [data-kind="work"]) { color: var(--brand); }
 :is(.word, .mark):is([data-kind="gone"], [data-kind="errors"]) { color: var(--error); }
+:is(.word, .mark, .run-sign):is([data-kind="running"], [data-kind="ended"]) { color: var(--ok); }
+:is(.word, .mark, .run-sign)[data-kind="waits"] { color: var(--warning); }
+:is(.word, .mark, .run-sign)[data-kind="failed"] { color: var(--error); }
+.nav[aria-current="page"] > .run-sign[data-kind] { color: inherit; }
+.run-sign { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums;
+  & svg { width: 14px; height: 14px; }
+}
 .column b > svg { margin-inline: auto; }
 /* With only the initials: how many proposals and mockups above, and below, that there are issues. */
 .mark { position: absolute; right: 4px; }
 .mark[data-kind="proposals"] { top: 3px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--brand); color: var(--brand-ink); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mark:not([data-kind="proposals"]) { bottom: 5px;
   & svg { width: 14px; height: 14px; }
+  &:is([data-kind="waits"], [data-kind="failed"], [data-kind="running"], [data-kind="ended"]) { right: auto; left: 4px; }
 }
 .spin { animation: spin 1.1s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }

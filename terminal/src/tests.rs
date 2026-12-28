@@ -315,3 +315,31 @@ fn a_script_gets_what_the_person_has_in_their_shell_but_not_its_aliases() {
 fn a_shell_that_does_not_answer_is_left() {
     assert_eq!(environment::ask(CommandBuilder::new("/bin/true")), None);
 }
+
+#[test]
+fn it_says_what_closing_would_stop() {
+    let (all, place, other) = (Terminals::default(), Place::new(), Place::new());
+    let shell = place.open(&all);
+    shell_is_ready(&all, shell.id);
+    assert_eq!(all.running(None), [], "a shell that waits isn't doing anything");
+    all.write(shell.id, "sleep 314\r");
+    let order = Running { project: place.0.clone(), what: What::Order("sleep".into()) };
+    wait_until("the shell is busy", || all.running(None) == [order.clone()]);
+    let mut one = other.run(&all, "echo read''y; sleep 315");
+    one.says(&all, "ready");
+    let script = Running { project: other.0.clone(), what: What::Script("a.sh".into()) };
+    assert_eq!(all.running(None), [order, script.clone()]);
+    assert_eq!(all.running(Some(&other.0)), [script]);
+    all.stop(one.id);
+    wait_for_end(&all, &mut one);
+    assert_eq!(all.running(Some(&other.0)), []);
+}
+
+/// While it starts, it may have something of its own in front.
+fn shell_is_ready(all: &Terminals, id: u32) {
+    wait_until("the shell waits", || {
+        let open = lock(&all.open);
+        let t = &open.all[&id];
+        t.master.process_group_leader() == Some(t.leader.as_raw())
+    });
+}
