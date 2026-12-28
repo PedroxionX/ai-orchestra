@@ -6,7 +6,8 @@ trata = "Tres ideas distintas, cada una con sus cinco tipos, el icono a cuatro t
 opciones = ["Calderón", "Compás", "Planta"]
 autor = "Claude Code"
 creada = 1798439518969
-estado = "por_revisar"
+estado = "aprobado"
+aprobada = 1
 
 [[versiones]]
 creada = 1798439518969
