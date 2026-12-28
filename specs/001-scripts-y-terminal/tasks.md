@@ -14,11 +14,11 @@
 
 **Meta**: saber que la terminal sirve en la ventana, con el menor código posible. Lo de aquí puede tirarse.
 
-- [ ] T004 Unir xterm.js con `portable-pty` en la ventana de Linux: escribir con acentos, Tab, flechas, Ctrl C, copiar, pegar, `less` y cambiar de tamaño
-- [ ] T005 Medir la memoria y si responde con un script que escribe sin parar
-- [ ] T006 Comprobar que se sabe cuándo se pide una contraseña, y con qué forma del shell aparece Node instalado con `nvm`
-- [ ] T007 Comprobar que las reglas de seguridad de la página (`csp`) no se aflojan
-- [ ] T008 Anotar los resultados en `research.md` y corregir el plan si hace falta
+- [x] T004 Unir xterm.js con `portable-pty` en la ventana de Linux: escribir con acentos, Tab, flechas, Ctrl C, copiar, pegar, `less` y cambiar de tamaño
+- [x] T005 Medir la memoria y si responde con un script que escribe sin parar
+- [x] T006 Comprobar que se sabe cuándo se pide una contraseña, y con qué forma del shell aparece Node instalado con `nvm`
+- [x] T007 Comprobar que las reglas de seguridad de la página (`csp`) no se aflojan
+- [x] T008 Anotar los resultados en `research.md` y corregir el plan si hace falta
 
 **Si algo de esto falla, se para y se le pregunta a la persona.** Si todo sale, se sigue.
 

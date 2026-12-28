@@ -52,6 +52,7 @@ El núcleo aprende a listar scripts, guardar sus fichas y saber si ya se revisar
 - **Correr no pasa por `requests/`.** Va en comandos propios de la ventana, como actualizar. La pantalla manda el nombre del script y la huella que la persona vio; el programa vuelve a leer el archivo y, si no coincide, no corre. La pantalla nunca manda una orden escrita por ella.
 - **La huella** junta la orden, la carpeta, el contenido y si era delicado. En `package.json` son sus líneas, con `pre` y `post`; en `Makefile`, todo el archivo.
 - **Detener** manda Ctrl C. A los 5 segundos ofrece «Forzar», que termina el grupo completo de procesos. Al cerrar la ventana se avisa a todos, se esperan 2 segundos y se fuerza lo que quede.
+- **El ambiente** se le pide una vez al shell de la persona, y con él corre la orden, sin shell de por medio. Así aparece lo que instaló `nvm`, y un alias no cambia lo que se enseñó.
 - **Lo que escriben** llega a la pantalla en paquetes, no letra por letra. Si la pantalla se atrasa, el script espera: así no se llena la memoria.
 - **La terminal se carga al abrirla,** no al abrir la aplicación.
 - **Los atajos** de la aplicación no actúan con el foco en la terminal, salvo Ctrl Tab. Copiar y pegar son Ctrl Shift C y Ctrl Shift V, como en las demás.
@@ -61,7 +62,8 @@ El núcleo aprende a listar scripts, guardar sus fichas y saber si ya se revisar
 
 | Riesgo | Qué se hace |
 |---|---|
-| xterm.js va mal en WebKitGTK | Se sabe en la fase 2, antes de construir. Si pasa, se para y se te pregunta |
+| xterm.js va mal en WebKitGTK | Probado en la fase 2: va bien. Falta verlo en el escritorio de verdad, en la parada 2 |
+| El shell de la persona tarda o no contesta al pedirle su ambiente | Se espera poco, se corre con el de la aplicación y la pestaña lo dice |
 | Quedan procesos vivos al cerrar | Prueba automática que cuenta procesos, y SC-002 a mano |
 | La página de la ventana se compromete y pide correr algo | Solo puede pedir scripts ya revisados con su huella; lo delicado y lo nuevo se confirma. El shell sí acepta lo que se escriba: por eso los mockups siguen aislados y se corre `npm run test:isolation` |
 | Las fichas se suben a un repositorio público | Se suben, como lo demás de `.ai-orchestra/`. Lo que parece un secreto se detiene, como hoy |
