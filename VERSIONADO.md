@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.10.0**, del 2026-12-26.
+**Versión actual: 0.10.1**, del 2026-12-27.
 
 ## Cómo se numera
 
@@ -20,6 +20,12 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.10.1 (2026-12-27)
+
+- **Icono y logotipo propios:** un calderón, el signo que detiene a la orquesta hasta que quien dirige da la entrada. Está en el menú de aplicaciones, en la pestaña del navegador y en la pantalla de inicio.
+- **README al día:** qué se guarda sin preguntar, qué sube la sincronización y las órdenes que faltaban.
+- Probado solo en Linux.
 
 ### 0.10.0 (2026-12-26)
 
