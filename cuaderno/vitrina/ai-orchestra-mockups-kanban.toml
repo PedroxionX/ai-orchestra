@@ -6,7 +6,8 @@ trata = "Una sola sección con tres vistas abajo: Columnas, Mesa y Lista. «Agru
 opciones = ["Trabajo"]
 autor = "Claude Code"
 creada = 1798452557972
-estado = "por_revisar"
+estado = "aprobado"
+aprobada = 2
 
 [[versiones]]
 creada = 1798450178116
