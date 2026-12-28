@@ -1,5 +1,5 @@
 // The projects that are open, when there is more than one. The same one is never here twice.
-import { ArrowDown, CircleDashed, GitBranch, GitMerge, Inbox, Lock, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, Settings2, TriangleAlert, Unlink } from "lucide-react";
+import { ArrowDown, CircleDashed, GitBranch, GitMerge, Inbox, Lock, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, Settings2, SquareKanban, TriangleAlert, Unlink } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -7,6 +7,7 @@ import { type Entry, type Word, wordsOf } from "@/lib/entries";
 import { withTilde } from "@/lib/look";
 import { initialsOf, placesOf } from "@/lib/names";
 import { useUnsavedList } from "@/lib/unsaved";
+import type { SectionId } from "@/types/SectionId";
 import { Opener, type OpenerProps } from "./Opener";
 
 interface Props extends OpenerProps {
@@ -18,8 +19,8 @@ interface Props extends OpenerProps {
   over: boolean;
   /** A mockup takes the whole window. */
   hidden: boolean;
-  /** The section with the mockups is turned on. */
-  mockups: boolean;
+  /** The sections that are turned off: nobody could go and see what waits there. */
+  off: readonly SectionId[];
   opening: boolean;
   onOpening: (open: boolean) => void;
   /** The one that is asked about before closing it. */
@@ -41,7 +42,7 @@ export const WIDE = 240;
 const TIP_DELAY = 350;
 
 export function Column(props: Props) {
-  const { projects, current, wide, over, hidden, mockups, opening, onOpening, asking, onGo, onClose, onWide, onSettings, startup } = props;
+  const { projects, current, wide, over, hidden, off, opening, onOpening, asking, onGo, onClose, onWide, onSettings, startup } = props;
   const places = placesOf(projects);
   const initials = initialsOf(projects);
   const unsaved = useUnsavedList();
@@ -82,9 +83,9 @@ export function Column(props: Props) {
               const place = places.get(root);
               const lost = unsaved.some((u) => u.project === root);
               const full = place ? `${name}, de ${place}` : name;
-              const words = wordsOf(one, mockups);
+              const words = wordsOf(one, off);
               /** What waits to be seen, of both kinds: with only the initials there is room for one number. */
-              const waiting = words.reduce((n, w) => n + (w.kind === "proposals" || w.kind === "mockups" ? (w.count ?? 0) : 0), 0);
+              const waiting = words.reduce((n, w) => n + (w.kind === "proposals" || w.kind === "mockups" || w.kind === "work" ? (w.count ?? 0) : 0), 0);
               const spoken = [full, ...(lost ? ["sin guardar"] : []), ...words.map((w) => w.text.toLowerCase())].join(", ");
               return (
                 <Popover key={root} open={asking === root && !hidden} onOpenChange={(open) => !open && props.onKeep()}>
@@ -139,7 +140,7 @@ export function Column(props: Props) {
   );
 }
 
-const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, mockups: PanelsTopLeft, issues: TriangleAlert, errors: TriangleAlert, sync: ArrowDown, syncWarning: GitBranch, syncError: GitMerge };
+const SIGNS = { gone: Unlink, reading: CircleDashed, proposals: Inbox, mockups: PanelsTopLeft, work: SquareKanban, issues: TriangleAlert, errors: TriangleAlert, sync: ArrowDown, syncWarning: GitBranch, syncError: GitMerge };
 
 function Sign({ kind }: { kind: Word["kind"] }) {
   const Icon = SIGNS[kind];

@@ -6,7 +6,7 @@ import { when } from "@/lib/when";
 import type { Spec } from "@/types/Spec";
 import type { SpecKit } from "@/types/SpecKit";
 import { Count, Homeless } from "./comments";
-import { DocumentIcon, Facts, Format, Progress, Reader, Shared, useDocument, type ViewProps } from "./parts";
+import { DocumentIcon, Facts, Format, Progress, Reader, Shared, Stories, useDocument, type ViewProps } from "./parts";
 import { Ask, FixHead, PiecePicked, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
 import { changedAt, choiceKey, commentsOn, documentOf, extras, goTo, kitOf, nameOfDocument, nameToFix, NO_CHOICE, NOWHERE, ROLES, shelves, shortly, STAGES, STATES, stepOf, suggested, toFix } from "./specs";
 
@@ -71,7 +71,7 @@ function Next({ kit, spec, asked, doc, project, at, onAt, onOpenFile, ...rest }:
   );
 }
 
-function Row({ s, on, doc, view, comments, onAt }: ViewProps & { s: Spec; on: boolean; doc: string | null }) {
+function Row({ s, on, doc, view, comments, stories, onAt }: ViewProps & { s: Spec; on: boolean; doc: string | null }) {
   const [text, warn] = shortly(s);
   const changed = changedAt(s);
   const leaf = (path: string, name: string, note = "") => (
@@ -84,6 +84,7 @@ function Row({ s, on, doc, view, comments, onAt }: ViewProps & { s: Spec; on: bo
       </button>
       {on && (
         <div className="spec-leaves">
+          <Stories of={stories} spec={s} />
           {ROLES.map(([r, name]) => {
             const d = documentOf(s, r);
             return d ? leaf(d.path, name, STATES[d.state]) : <div key={r} className="spec-leaf none"><CircleDashed /><span>{name}: todavía no existe</span></div>;

@@ -65,7 +65,7 @@ export function Notebook({ version, active, made, onMade, onOpenFile, onNotice, 
   onMade?: () => void;
   onOpenFile: (path: string) => void;
   onNotice: (text: string) => void;
-  /** On a phone, which one is in sight, and how to go to another. */
+  /** The one to read. On a phone, which one is in sight, and how to go to another. */
   screen?: At;
   onScreen?: (next: At, instead?: boolean) => void;
 }) {

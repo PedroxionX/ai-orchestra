@@ -75,13 +75,13 @@ export function useSides(before: Stretch[] | null, after: Stretch[] | null) {
 }
 
 /** A box to write in, with its bar. */
-export function MarkdownBox({ value, label, small, files, onChange }: { value: string; label: string; small?: boolean; files?: Receives; onChange: (text: string) => void }) {
+export function MarkdownBox({ value, label, small, placeholder, files, onChange }: { value: string; label: string; small?: boolean; placeholder?: string; files?: Receives; onChange: (text: string) => void }) {
   const [target, setTarget] = useState<Target | null>(null);
   const [exact, setExact] = useState(false);
   return (
     <div className={`md-box${small ? " small" : ""}`}>
       <FormatBar target={target} exact={exact} onExact={setExact} />
-      <MarkdownText value={value} label={label} editable exact={exact} files={files} onChange={onChange} onReady={setTarget} />
+      <MarkdownText value={value} label={label} editable exact={exact} placeholder={placeholder} files={files} onChange={onChange} onReady={setTarget} />
     </div>
   );
 }

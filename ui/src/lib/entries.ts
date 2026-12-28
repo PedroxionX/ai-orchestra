@@ -2,6 +2,7 @@
 import type { OpenedProject } from "@/types/OpenedProject";
 import type { Pending } from "@/types/Pending";
 import type { ProjectChange } from "@/types/ProjectChange";
+import type { SectionId } from "@/types/SectionId";
 
 export interface Entry {
   root: string;
@@ -33,7 +34,7 @@ export function placed(all: readonly Entry[], project: OpenedProject, from = pro
   return all.some((e) => e.root === from) ? all.map((e) => (e.root === from ? now : e)) : [...all, now];
 }
 
-const same = (a: Pending | null, b: Pending) => a?.proposals === b.proposals && a.mockups === b.mockups && a.issues === b.issues && a.errors === b.errors;
+const same = (a: Pending | null, b: Pending) => a?.proposals === b.proposals && a.mockups === b.mockups && a.work === b.work && a.issues === b.issues && a.errors === b.errors;
 
 /** With what is told of one of them. The same list if it was already known. */
 export function told(all: readonly Entry[], { root, pending, gone }: Pick<ProjectChange, "root" | "pending" | "gone">): readonly Entry[] {
@@ -44,19 +45,21 @@ export function told(all: readonly Entry[], { root, pending, gone }: Pick<Projec
 }
 
 /** What a row says besides the name, the same for whoever sees it and for whoever hears it. */
-export type Word = { kind: "gone" | "reading" | "proposals" | "mockups" | "issues" | "errors" | "sync" | "syncWarning" | "syncError"; count?: number; text: string };
+export type Word = { kind: "gone" | "reading" | "proposals" | "mockups" | "work" | "issues" | "errors" | "sync" | "syncWarning" | "syncError"; count?: number; text: string };
 
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function wordsOf({ project, pending, trouble, sync }: Pick<Entry, "project" | "pending" | "trouble" | "sync">, showsMockups = true): Word[] {
+export function wordsOf({ project, pending, trouble, sync }: Pick<Entry, "project" | "pending" | "trouble" | "sync">, off: readonly SectionId[] = []): Word[] {
   if (trouble !== null) return [{ kind: "gone", text: trouble === GONE ? "No se encuentra" : "No se pudo abrir" }];
   if (!project || !pending) return [{ kind: "reading", text: "Leyendo" }];
   const { proposals, issues, errors } = pending;
   // Turned off, nobody could go and see them.
-  const mockups = showsMockups ? pending.mockups : 0;
+  const mockups = off.includes("mockups") ? 0 : pending.mockups;
+  const work = off.includes("work") ? 0 : pending.work;
   return [
     ...(proposals ? [{ kind: "proposals", count: proposals, text: some(proposals, "propuesta") } as const] : []),
     ...(mockups ? [{ kind: "mockups", count: mockups, text: some(mockups, "mockup") } as const] : []),
+    ...(work ? [{ kind: "work", count: work, text: some(work, "tarjeta") } as const] : []),
     ...(issues ? [{ kind: errors ? "errors" : "issues", count: issues, text: some(issues, "problema") } as const] : []),
     ...(sync ? [sync] : []),
   ];

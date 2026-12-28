@@ -18,7 +18,7 @@ export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", 
 /** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
 export type Menu = "all" | "own" | "none";
 
-export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, mockups, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, waiting: waits, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
@@ -33,8 +33,8 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
   sections: SectionId[];
   /** How many wait for an answer. */
   proposals: number;
-  /** How many wait to be seen. */
-  mockups: number;
+  /** How many wait to be seen in each section. */
+  waiting: Partial<Record<SectionId, number>>;
   onSection: (s: Section) => void;
   onAppearance: (a: Appearance) => void;
   onSettings: () => void;
@@ -57,7 +57,7 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
       <nav className="glass bar" aria-label="Secciones">
         {sections.map((id) => {
           const { name, icon: Icon } = SECTIONS[id];
-          const waiting = id === "mockups" ? mockups : 0;
+          const waiting = waits[id] ?? 0;
           return (
             <button type="button" key={id} className="nav" title={narrow ? name : undefined} aria-current={section === id ? "page" : undefined} aria-label={waiting ? `${name}: ${waiting} por revisar` : name} onClick={() => onSection(id)}>
               <Icon className="size-4" />{(!narrow || section === id) && name}{waiting > 0 && <span className="count brand">{waiting}</span>}

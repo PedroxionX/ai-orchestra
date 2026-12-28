@@ -11,7 +11,7 @@ import type { Spec } from "@/types/Spec";
 import type { SpecKit } from "@/types/SpecKit";
 import type { SpecRole } from "@/types/SpecRole";
 import { Count, Homeless, Margin } from "./comments";
-import { Doubts, FillConstitution, Format, Guides, NoSpecs, Part, Progress, Reader, Shared, Tasks, useDocument, type ViewProps } from "./parts";
+import { Doubts, FillConstitution, Format, Guides, NoSpecs, Part, Progress, Reader, Shared, Stories, Tasks, useDocument, type ViewProps } from "./parts";
 import { FixHead, PieceToggles, StepButtons, StepHead, StepText, usePreparing } from "./prepare";
 import { type At, changedAt, commentsOn, documentOf, extras, goes, goTo, kitOf, nameOfDocument, NOWHERE, ROLES, shelves, STAGES, STATES, toFix } from "./specs";
 
@@ -106,6 +106,7 @@ function Lane({ open, onOpen, ...props }: ViewProps & { spec: Spec; open: boolea
         <div className="spec-who">
           <button type="button" title={s.folder} onClick={() => (s.documents.length ? onAt(goTo(s)) : onOpen(!open))}><small>{s.key}</small><b>{s.name}</b></button>
           <small>{s.active && <span className="tag brand" title="Spec Kit trabaja en ella si no se dice otra">Activa</span>}{more > 0 && `Y ${plural(more, "documento")} más. `}{changed > 0 && `Cambió ${when(changed)}`}</small>
+          <Stories of={props.stories} spec={s} />
         </div>
         {cells.map((c, n) => <div key={n} className={`spec-cell ${c ? "" : "far"}`}>{c ?? <div className="spec-later">Después</div>}</div>)}
       </article>

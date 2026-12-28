@@ -42,7 +42,7 @@
 .word { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-variant-numeric: tabular-nums;
   .column & svg, .column-tip & svg { width: 13px; height: 13px; }
 }
-:is(.word, .mark):is([data-kind="proposals"], [data-kind="mockups"]) { color: var(--brand); }
+:is(.word, .mark):is([data-kind="proposals"], [data-kind="mockups"], [data-kind="work"]) { color: var(--brand); }
 :is(.word, .mark):is([data-kind="gone"], [data-kind="errors"]) { color: var(--error); }
 .column b > svg { margin-inline: auto; }
 /* With only the initials: how many proposals and mockups above, and below, that there are issues. */

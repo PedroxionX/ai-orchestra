@@ -1,5 +1,5 @@
 // The pieces that the three views share.
-import { EyeOff, FileCode, FileText, Plus, TriangleAlert } from "lucide-react";
+import { Bookmark, EyeOff, FileCode, FileText, Plus, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { decode, isMarkdown } from "@/components/Markdown";
@@ -37,6 +37,15 @@ export interface ViewProps {
   /** The ones of the notebook. */
   pieces: PieceView[];
   onNotebook: (made: PreparedStep) => void;
+  /** The cards of «Trabajo» that are linked to a spec. Without this, it is turned off. */
+  stories?: { of: (folder: string) => { done: number; total: number }; onGo: (folder: string) => void };
+}
+
+/** How many of its stories are done. It says nothing of the spec: neither of them finishes the other. */
+export function Stories({ of, spec }: { of: ViewProps["stories"]; spec: Spec }) {
+  const count = of?.of(spec.folder);
+  if (!of || !count?.total) return null;
+  return <button type="button" className="spec-stories" title="Verlas en Trabajo" onClick={() => of.onGo(spec.folder)}><Bookmark aria-hidden />{count.done} de {count.total} HU {count.total === 1 ? "hecha" : "hechas"}</button>;
 }
 
 /** How far the tasks are. Each stretch is as long as its phase. */

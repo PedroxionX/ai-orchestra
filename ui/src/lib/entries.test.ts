@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { OpenedProject } from "@/types/OpenedProject";
 import { type Entry, entryOf, GONE, placed, told, troubleOf, unread, wordsOf } from "./entries.ts";
 
-const NONE = { proposals: 0, mockups: 0, issues: 0, errors: false };
+const NONE = { proposals: 0, mockups: 0, work: 0, issues: 0, errors: false };
 const project = (root: string, version = 1, pending = NONE) => ({ view: { root, name: root.split("/").at(-1) }, version, pending }) as unknown as OpenedProject;
 const names = (all: readonly Entry[]) => all.map((e) => `${e.root}${e.project ? ` ${e.project.version}` : ""}`);
 
@@ -22,7 +22,7 @@ test("a folder that is found in another place keeps its row, and is never twice"
 
 test("what is told only changes its own row", () => {
   const all = [entryOf(project("/a")), entryOf(project("/b"))];
-  const pending = { proposals: 1, mockups: 0, issues: 0, errors: false };
+  const pending = { proposals: 1, mockups: 0, work: 0, issues: 0, errors: false };
   const next = told(all, { root: "/b", pending, gone: false });
   assert.equal(next[0], all[0]);
   assert.deepEqual(next[1]?.pending, pending);
@@ -40,11 +40,11 @@ test("a row says it with words", () => {
   assert.deepEqual(say(unread("/a")), ["reading: Leyendo"]);
   assert.deepEqual(say({ ...a, trouble: GONE }), ["gone: No se encuentra"]);
   assert.deepEqual(say({ ...unread("/a"), trouble: "AI Orchestra no responde." }), ["gone: No se pudo abrir"]);
-  assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, issues: 2, errors: true } }), ["proposals: 1 propuesta", "errors: 2 problemas"]);
-  assert.deepEqual(say({ ...a, pending: { proposals: 2, mockups: 0, issues: 1, errors: false } }), ["proposals: 2 propuestas", "issues: 1 problema"]);
-  assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, issues: 0, errors: false }, sync: { kind: "sync", text: "2 por traer" } }), ["proposals: 1 propuesta", "sync: 2 por traer"]);
-  const drawn = { ...a, pending: { proposals: 0, mockups: 2, issues: 0, errors: false } };
-  assert.deepEqual([say(drawn), wordsOf(drawn, false)], [["mockups: 2 mockups"], []], "with the section turned off, they are not said");
+  assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, work: 0, issues: 2, errors: true } }), ["proposals: 1 propuesta", "errors: 2 problemas"]);
+  assert.deepEqual(say({ ...a, pending: { proposals: 2, mockups: 0, work: 0, issues: 1, errors: false } }), ["proposals: 2 propuestas", "issues: 1 problema"]);
+  assert.deepEqual(say({ ...a, pending: { proposals: 1, mockups: 0, work: 0, issues: 0, errors: false }, sync: { kind: "sync", text: "2 por traer" } }), ["proposals: 1 propuesta", "sync: 2 por traer"]);
+  const drawn = { ...a, pending: { proposals: 0, mockups: 2, work: 3, issues: 0, errors: false } };
+  assert.deepEqual([say(drawn), wordsOf(drawn, ["mockups", "work"])], [["mockups: 2 mockups", "work: 3 tarjetas"], []], "with the section turned off, they are not said");
   assert.equal(unread("C:\\casa\\sitio\\").name, "sitio");
   assert.equal(troubleOf("No encuentro la carpeta «/a»."), GONE);
   assert.equal(troubleOf("AI Orchestra no responde."), "AI Orchestra no responde.");

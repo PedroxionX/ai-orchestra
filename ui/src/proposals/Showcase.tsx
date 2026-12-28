@@ -61,9 +61,11 @@ function useDrafts(list: Mockup[] | null) {
 }
 
 /** It stays mounted once opened, so coming back finds it where it was. */
-export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover }: {
+export function Showcase({ mockups, hidden: away, wanted, onNotice, onNotebook, onCover }: {
   mockups: Mockups;
   hidden: boolean;
+  /** The file of the one to see. Another one each time it is asked for. */
+  wanted?: { to: string } | null;
   onNotice: (text: string) => void;
   onNotebook: () => void;
   /** One mockup takes the whole window, or not anymore. */
@@ -93,6 +95,13 @@ export function Showcase({ mockups, hidden: away, onNotice, onNotebook, onCover 
   const shelves = SHELVES.map(([state, name]) => ({ state, name, all: all.filter((m) => m.state === state), visible: visible.filter((m) => m.state === state) }));
   const current = open && all.find((m) => m.id === open.id);
   const covered = !!current && !hidden;
+  const seen = useRef<typeof wanted>(null);
+  useEffect(() => {
+    if (!wanted || !list || seen.current === wanted) return;
+    seen.current = wanted;
+    const it = list.find((m) => m.file === wanted.to);
+    if (it) setOpen({ id: it.id, from: null });
+  }, [wanted, list]);
   const resting = hidden || (covered && settled);
 
   useLayoutEffect(() => onCover(covered), [covered, onCover]);

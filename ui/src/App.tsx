@@ -13,7 +13,6 @@ import { core, coreOf, messageOf } from "@/lib/core";
 import { type Entry, GONE, placed, told, troubleOf, unread, type Word } from "@/lib/entries";
 import { focusAgain, useTheme, useWindowWidth } from "@/lib/hooks";
 import { placesOf } from "@/lib/names";
-import { shows } from "@/lib/order";
 import { under } from "@/lib/room";
 import { isUnsaved, type Place, type Unsaved, unsavedOf } from "@/lib/unsaved";
 import { OnPhone, useSmallScreen } from "@/phone/screens";
@@ -402,13 +401,14 @@ export function App() {
     home: startup?.home ?? "", recent: startup?.recent ?? NONE, version: startup?.version ?? "", sections: startup?.sections ?? NONE, menu, theme, settings, appearance,
     onLooked: count, onSync, onAppearance: setAppearance, onSections: setSections, onSettings: setSettings, onOpen: open, onChoose: choose, onUpdate, onNotify: notify, onCover: setCovered,
   };
+  const off = useMemo(() => startup?.sections.filter((s) => !s.shown).map((s) => s.id) ?? NONE, [startup?.sections]);
   const opener = startup && { startup, open: opened.map((o) => o.root), onOpen: open, ...(core.picksFolders && { onChoose: () => { setChoosing(false); void choose(); } }) };
 
   return (
     <OnPhone value={phone}>
       <div className="frame">
         {several && opener && root !== null && (
-          <Column {...opener} projects={opened} current={root} wide={small ? over : !narrow} over={small && over} hidden={hidden} mockups={shows(startup?.sections ?? NONE, "mockups")} opening={choosing} onOpening={setChoosing} asking={closing} onKeep={keep}
+          <Column {...opener} projects={opened} current={root} wide={small ? over : !narrow} over={small && over} hidden={hidden} off={off} opening={choosing} onOpening={setChoosing} asking={closing} onKeep={keep}
             onGo={go} onClose={close} onDrop={drop} onSee={seeFirst} onWide={setWide} onSettings={() => setSettings(true)} />
         )}
         <div className="stages" onPointerDownCapture={() => setOver(false)}>

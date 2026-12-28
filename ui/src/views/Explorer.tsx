@@ -11,29 +11,34 @@ import { type Menu, TopBar } from "@/components/TopBar";
 import { core as every, messageOf, useCore } from "@/lib/core";
 import { isLater, relevant, useInstructions } from "@/lib/instructions";
 import { iconNamed, toneStyle } from "@/lib/look";
+import { copy } from "@/lib/hooks";
 import { shows } from "@/lib/order";
 import { groupId, parentOf, type Project } from "@/lib/project";
 import { useRoom } from "@/lib/room";
-import type { Section } from "@/lib/sections";
+import { barWidth, type Section } from "@/lib/sections";
 import type { Word } from "@/lib/entries";
 import type { Place } from "@/lib/unsaved";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
 import { Proposals, useTray } from "@/proposals/Proposals";
 import { Showcase, useMockups } from "@/proposals/Showcase";
-import { allSpecs, type At, specOf } from "@/specs/specs";
+import { allSpecs, type At, goTo as goToFirst, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { ScriptsSection, useScripts } from "@/scripts/ScriptsSection";
 import { useTerminals } from "@/scripts/Terminal";
 import { SyncBar } from "@/sync/SyncBar";
 import type { SyncStatus } from "@/types/SyncStatus";
 import { TestsSection, useTests } from "@/tests/TestsSection";
+import { useWork } from "@/work/useWork";
+import { storiesOf } from "@/work/work";
+import { WorkSection } from "@/work/WorkSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
 import type { Issue } from "@/types/Issue";
 import type { PreparedStep } from "@/types/PreparedStep";
 import type { RecentProject } from "@/types/RecentProject";
 import type { SectionChoice } from "@/types/SectionChoice";
+import type { WorkLink } from "@/types/WorkLink";
 import { FileReading, useEdits } from "./FileReading";
 import { FolderReading } from "./FolderReading";
 import { FolderTiles } from "./FolderTiles";
@@ -96,9 +101,16 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   // Turned off while looking at it, it leaves.
   const off = sections.filter((s) => !s.shown).map((s) => s.id).join();
   useEffect(() => setSection((now) => (off.split(",").includes(now) ? "project" : now)), [off]);
+  // The two sides of the bar take 611 with their words and 413 without them. Without the project's name, less.
+  const bar = barWidth(inBar);
+  const sides = menu === "none" ? -144 : 0;
   const tests = useTests(project, section === "tests", onNotice);
   const scripts = useScripts(project, section === "scripts", onNotice);
   const terminals = useTerminals();
+  const work = useWork(project, shows(sections, "work") || section === "work", onNotice);
+  /** What a card is linked to, to see it in its section. */
+  const [linked, setLinked] = useState<WorkLink | null>(null);
+  useEffect(() => { if (section !== "notebook" && section !== "mockups") setLinked(null); }, [section]);
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
   const [mockupsOpened, setMockupsOpened] = useState(false);
@@ -224,6 +236,26 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const goToSpec = (at: At) => {
     specs.onAt(at);
     setSection("specs");
+  };
+  const goToLink = async (link: WorkLink) => {
+    if (link.kind === "commit") return onNotice(await copy(link.to) ? `Copié el commit ${link.to.slice(0, 7)}.` : `Es el commit ${link.to}.`);
+    if (link.kind === "spec") {
+      const spec = specs.view && specOf(specs.view, link.to);
+      return spec ? goToSpec(goToFirst(spec)) : onNotice("Prende Specs en Ajustes para verla.");
+    }
+    if (link.kind === "tdd") {
+      tests.onLook("tdd");
+      tests.onBench({ at: "change", number: Number(link.to) });
+      return goTo("tests");
+    }
+    setLinked({ ...link });
+    goTo(link.kind === "prompt" ? "notebook" : "mockups");
+  };
+  /** The cards of a spec: everything else that was being looked for is left aside. */
+  const goToStories = (folder: string) => {
+    work.acts.open(null);
+    work.set((s) => ({ look: "columns", by: { ...s.by, columns: "state" }, filter: { query: folder, epic: null, tag: null, state: null } }));
+    goTo("work");
   };
 
   useEffect(() => {
@@ -381,13 +413,13 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       <p className="sr-only" aria-live="polite">{item.id || project.view.name}</p>
       </div>
       <div className="contents" data-no-files="Suéltalo sobre el texto de un prompt.">
-      {notebookOpened && <Notebook version={version} active={section === "notebook"} made={made} onMade={() => setSection("notebook")} onOpenFile={go} onNotice={onNotice} />}
+      {notebookOpened && <Notebook version={version} active={section === "notebook"} made={made} onMade={() => setSection("notebook")} {...(linked?.kind === "prompt" && { screen: { at: "prompt", origin: "project", name: linked.to } as const })} onOpenFile={go} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="El diagrama lo propone un agente. Aquí no se sueltan archivos.">
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las specs solo se leen. Aquí no se sueltan archivos.">
-      {section === "specs" && specs.view && <SpecsSection git={git} specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
+      {section === "specs" && specs.view && <SpecsSection git={git} specs={specs} view={specs.view} project={project} version={version} {...(work.view && { stories: { of: (folder: string) => storiesOf(work.view!, folder), onGo: goToStories } })} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Los reportes se guardan desde la terminal. Aquí no se sueltan archivos.">
       {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
@@ -395,14 +427,17 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       <div className="contents" data-no-files="Aquí no se sueltan archivos. Para agregar un script, usa «Escoger un archivo».">
       {section === "scripts" && <ScriptsSection scripts={scripts} terminals={terminals} project={project} onOpenFile={goToLine} onNotice={onNotice} />}
       </div>
+      <div className="contents" data-no-files="Aquí no se sueltan archivos. En una tarjeta se enlaza lo que ya está en el proyecto.">
+      {section === "work" && <WorkSection work={work} version={version} onGo={(link) => void goToLink(link)} onNotebook={keep} onNotice={onNotice} />}
+      </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
       {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Los mockups los entrega un agente. Aquí no se sueltan archivos.">
-      {mockupsOpened && <Showcase mockups={mockups} hidden={section !== "mockups"} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
+      {mockupsOpened && <Showcase mockups={mockups} hidden={section !== "mockups"} wanted={linked?.kind === "mockup" ? linked : null} onNotice={onNotice} onNotebook={() => goTo("notebook")} onCover={cover} />}
       </div>
       <div className="contents" inert={covered}>
-      <TopBar section={section} sections={inBar} onSettings={() => onSettings(true)} proposals={tray?.proposals.length ?? 0} mockups={mockups.waiting} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} roomy={width >= 1320} narrow={narrow} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
+      <TopBar section={section} sections={inBar} onSettings={() => onSettings(true)} proposals={tray?.proposals.length ?? 0} waiting={{ mockups: mockups.waiting, work: work.waiting }} onSection={goTo} project={project} home={home} recent={recent} menu={menu} appearance={appearance} roomy={width >= Math.max(1320, bar + sides + 611)} narrow={narrow || width < bar + sides + 413} onAppearance={onAppearance} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate} onSearch={() => setSearching(true)} onIssue={goToIssue} />
       </div>
       {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} sections={sections} onSections={onSections} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
