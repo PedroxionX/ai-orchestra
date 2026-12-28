@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Mockup aprobado el 2026-12-28, versión 2, con la indicación de implementarlo. Se construye con [tasks.md](tasks.md).
+**Status**: Hecha el 2026-12-28, con la versión 2 del mockup. Se construyó con [tasks.md](tasks.md).
 
 **Input**: «Quiero gestión de HU, épicas, KANBAN tipo Trello/Taiga.»
 

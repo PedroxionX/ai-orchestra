@@ -28,7 +28,7 @@
 
 ## Phase 4: Cierre
 
-- [ ] T014 SC-001 a SC-005, con uso real en Chrome a 1440 × 900 y 900 × 600, en claro y en oscuro
-- [ ] T015 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`
-- [ ] T016 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md` y `BITACORA.md`
-- [ ] T017 Proponer la versión
+- [x] T014 SC-001 a SC-005, con uso real en Chrome a 1440 × 900 y 900 × 600, en claro y en oscuro
+- [x] T015 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`
+- [x] T016 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md` y `BITACORA.md`
+- [x] T017 Proponer la versión
