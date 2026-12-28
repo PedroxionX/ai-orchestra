@@ -1,6 +1,5 @@
 "use strict";
 /* La columna de proyectos, las situaciones, el dibujo y los eventos. */
-function dockDeHoy(v, _, cls) { return v ? `<div class="views ${cls}">${v}</div>` : ""; }
 const PROPUESTAS = { a: ["A. Columnas", "Todo a la vista: backlog, columnas y la ficha al lado."], b: ["B. Mesa", "Cada épica es un área que acomodas; el estado se cambia en la barra de abajo."], c: ["C. Lista", "Un renglón por tarjeta y la que eliges, siempre abierta. Con el teclado basta."] };
 const SITUACIONES = {
   tablero: ["El trabajo, con 30 tarjetas", { a: "Arrastra una tarjeta, o elígela con Tab y usa Mayús y flechas. Clic la abre.", b: "Arrastra una tarjeta a la barra de abajo o a otra épica. Un área se mueve desde su título, y el fondo se arrastra.", c: "Con ↑ y ↓ eliges; con 0 a 4 la mandas a esa parte; con Mayús y ↑ ↓ cambia de lugar. El círculo la avanza un paso." }],
@@ -54,7 +53,7 @@ const crece = (el) => { el.style.height = "auto"; el.style.height = `${el.scroll
 function draw() {
   const had = document.activeElement?.closest("#app") ? document.activeElement : null, key = had?.dataset.foco ? `[data-foco="${had.dataset.foco}"]` : had?.dataset.do ? `[data-do="${had.dataset.do}"][data-a="${CSS.escape(had.dataset.a ?? "")}"], [data-do="${had.dataset.do}"]:not([data-a])` : null, cur = had && "selectionStart" in had && had.type !== "number" ? had.selectionStart : null;
   for (const el of $$("[data-keep]", app)) scrolls[el.dataset.keep] = el.scrollTop; for (const el of $$("[data-keep-x]", app)) scrolls[el.dataset.keepX] = el.scrollLeft;
-  document.documentElement.className = S.mode; $("#frame").classList.toggle("chica", !!S.chica); S.appWidth = app.clientWidth; S.stageWidth = S.appWidth - (angosta() ? 64 : 240); app.dataset.prop = S.prop; TRABAJO[S.now] = W;
+  document.documentElement.className = S.mode; $("#frame").classList.toggle("chica", !!S.chica); S.appWidth = app.clientWidth; S.stageWidth = S.appWidth - (angosta() ? 64 : 240); app.dataset.forma = S.prop; TRABAJO[S.now] = W;
   const id = S.now;
   app.innerHTML = `${columna()}<main class="stage ${isNarrow() ? "narrow" : ""}" id="stage" aria-label="${esc(P(id).name)}"><div class="under">${topbar(id, angosta() ? projectButton(id) : "")}${inside(id)}</div></main>${modal()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}${S.toastIr ? `<button data-do="${S.toastIr[0]}" data-a="${S.toastIr[1]}">Deshacer</button>` : ""}</div>` : ""}`;
   if (at(id).section === "work") VIEW[S.prop].luego?.(); $$(".f-titulo, .f-desc", app).forEach(crece);
@@ -112,6 +111,7 @@ document.addEventListener("keydown", (e) => {
   if (cerca) { const m = cerca.dataset.card; if (S.prop === "c" && anchaC()) { S.abre = +m; S.epi = null; S.focus = `[data-foco="t${m}"]`; draw(); } else $(".tj-b", cerca).focus(); }
 });
 new ResizeObserver(() => { if (app.clientWidth !== S.appWidth) draw(); }).observe(app);
+document.fonts.ready.then(() => { $$(".f-titulo, .f-desc", app).forEach(crece); if (at(S.now).section === "work") VIEW[S.prop].luego?.(); });
 // Con #b/hu/oscuro abre directo en una propuesta, una situación y un modo.
 const [prop, sit, mode, chica] = location.hash.slice(1).split("/"); S.chica = chica === "chica";
 if (mode === "oscuro" || (!mode && matchMedia("(prefers-color-scheme: dark)").matches)) S.mode = "dark";

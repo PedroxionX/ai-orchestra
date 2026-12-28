@@ -1,0 +1,15 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/kanban/index.html"
+carpeta = ".ai-orchestra/mockups/kanban"
+titulo = "Organizar el trabajo: HU, épicas y Kanban"
+trata = "Tres formas de llevar el backlog, el tablero y las épicas. Arriba se cambia de propuesta y de situación, y se simula a un agente."
+opciones = ["A. Columnas", "B. Mesa", "C. Lista"]
+autor = "Claude Code"
+creada = 1798450178116
+estado = "por_revisar"
+
+[[versiones]]
+creada = 1798450178116
+archivo = ".ai-orchestra/mockups/kanban/index.html"
+carpeta = ".ai-orchestra/mockups/kanban"
+copia = true

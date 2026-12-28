@@ -68,3 +68,10 @@
 .toast { display: flex; align-items: center; gap: 14px; } .toast button { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .fresh { animation: none; } .switch, .switch i { transition: none; } .sombra { rotate: none; } }
 @media (hover: none) { .enfila .pasa, .f-lista .x, .f-ligas .x, .papel .link { opacity: 1; } }
+
+/* ===== Ajustes después de verlo ===== */
+.columna { min-width: 0; } .columna > header { padding-right: 8px; } .enfila .tj-pie { padding-right: 30px; } .dos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nuevas .dos { grid-template-columns: minmax(0, 1fr); } .tj .estado { white-space: nowrap; flex: none; } .tj .dejo { max-width: 100%; overflow: hidden; }
+.tc .busca { min-width: 110px; } .busca input { width: 100%; } .tc .filtro { max-width: 152px; } .f-top .filtro { max-width: none; }
+.columna > header:has(small) { flex-wrap: wrap; row-gap: 0; } .columna > header small { flex-basis: 100%; margin: -3px 0 0 23px; } .columna > header:has(small) .grow { display: none; } .tj .dejo { white-space: normal; line-height: 1.3; }
+.narrow .ta .busca, .narrow .tb .busca { width: 132px; } .narrow .trabajo:is(.ta, .tb) .filtro { max-width: 132px; }
+.tc .cuantas + .btn { width: 32px; padding: 0; font-size: 0; gap: 0; } .ask.modal-ajusta { padding: 16px 20px; } .modal-ajusta .acts { margin-top: 8px; }

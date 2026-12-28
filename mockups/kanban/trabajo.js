@@ -1,6 +1,7 @@
 "use strict";
 /* Lo nuevo, igual en las tres propuestas: las tarjetas, lo que se puede hacer con ellas y lo que se lee al abrir una. Cada propuesta decide dónde va cada cosa. */
 const VIEW = {}, DO = {};
+function dockDeHoy(v, _, cls) { return v ? `<div class="views ${cls}">${v}</div>` : ""; }
 const TIPOS = { hu: ["HU", "bookmark", "Historia de usuario"], tarea: ["Tarea", "square-check", "Tarea suelta"], falla: ["Falla", "bug", "Falla"] };
 const PRIOS = { alta: ["Alta", "chevrons-up"], media: ["Media", "equal"], baja: ["Baja", "chevrons-down"] };
 const LIGAS = { prompt: ["Prompt", "message-square-text", "notebook"], spec: ["Spec", "clipboard-check", "specs"], mockup: ["Mockup", "panels-top-left", "same"], tdd: ["TDD", "flask-conical", "same"], commit: ["Commit", "git-commit-horizontal", "same"] };
@@ -26,7 +27,7 @@ const buscador = () => `<label class="busca">${I("search")}<input data-foco="q" 
 const selEpica = () => `<select class="filtro ${S.fe ? "on" : ""}" data-foco="fe" data-set="fe" aria-label="Filtrar por épica">${op("", "Todas las épicas", S.fe)}${W.epicas.map((e) => op(e.id, e.titulo, S.fe)).join("")}${op("sin", "Sin épica", S.fe)}</select>`;
 const selTag = () => `<select class="filtro ${S.ft ? "on" : ""}" data-foco="ft" data-set="ft" aria-label="Filtrar por etiqueta">${op("", "Etiquetas", S.ft)}${etiquetas().map((x) => op(x, x, S.ft)).join("")}</select>`;
 const selEstado = () => `<select class="filtro ${S.fs ? "on" : ""}" data-foco="fs" data-set="fs" aria-label="Filtrar por estado">${op("", "Todos los estados", S.fs)}${estados().map((c) => op(c, nombreCol(c), S.fs)).join("")}${op("bloqueada", "Bloqueadas", S.fs)}</select>`;
-const cuantas = () => (filtra() ? `<span class="cuantas" role="status">${W.tarjetas.filter(pasa).length} de ${W.tarjetas.length}</span><button class="btn plain small" data-do="limpia">${I("x")}Quitar filtros</button>` : "");
+const cuantas = () => (filtra() ? `<span class="cuantas" role="status">${W.tarjetas.filter(pasa).length} de ${W.tarjetas.length}</span><button class="btn plain small" data-do="limpia" aria-label="Quitar filtros" title="Quitar filtros">${I("x")}Quitar filtros</button>` : "");
 const filtros = (epica = true) => `${buscador()}${epica ? selEpica() : ""}${selTag()}${selEstado()}${cuantas()}`;
 
 /* ===== Señales ===== */
