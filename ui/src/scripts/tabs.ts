@@ -1,0 +1,341 @@
+// The terminals of one project: its shell, and one for each script. They live apart from the screen: they go on while
+// another section or project is in front.
+import type { FitAddon } from "@xterm/addon-fit";
+import type { ITheme, Terminal } from "@xterm/xterm";
+import type { ProjectCore } from "@/lib/core";
+import { type FromTerminal, messageOf } from "@/lib/core";
+import type { Run } from "./run";
+
+const LINES = 5000;
+
+function colors(): ITheme {
+  const all = getComputedStyle(document.documentElement);
+  const c = (name: string) => all.getPropertyValue(`--${name}`).trim();
+  const pairs = { red: "error", green: "ok", yellow: "warning", blue: "blue", magenta: "plum", cyan: "brand" };
+  const both = Object.entries(pairs).flatMap(([name, of]) => [[name, c(of)], [`bright${name[0]!.toUpperCase()}${name.slice(1)}`, c(of)]]);
+  return {
+    ...Object.fromEntries(both), background: c("surface-2"), foreground: c("ink"), cursor: c("brand"), cursorAccent: c("surface-2"),
+    selectionBackground: c("line-2"), black: c("line-2"), brightBlack: c("soft"), white: c("ink"), brightWhite: c("ink"),
+  };
+}
+
+type Size = { cols: number; rows: number };
+type Begin = (size: Size, tell: (said: FromTerminal) => void) => Promise<number>;
+/** Of the end of what it writes, to know whether it asks something. */
+const TAIL = 400;
+
+const fresh = (stays: boolean): Run => ({ state: "starting", startedAt: Date.now(), endedAt: null, wroteAt: Date.now(), tail: "", asks: false, stopAt: null, stays, code: 0, signal: null });
+
+export class Tab {
+  /** `null` until somebody opens it, so nothing of it is loaded. */
+  run: Run | null = null;
+  /** What the person has in their shell couldn't be read, so it runs without it. */
+  bare = false;
+  /** The script that it runs. The one of the person has none. */
+  readonly script: { id: string; title: string; stays: boolean } | null;
+  private readonly begin: Begin;
+  private readonly core: ProjectCore;
+  private readonly changed: () => void;
+  private readonly onLeave: () => void;
+  private readonly onRefused: (why: string) => void;
+  /** Each time that one starts. What an earlier one still says is not of this one. */
+  private turn = 0;
+  private id: Promise<number> | null = null;
+  private typed = "";
+  private sending = false;
+  private reads = new TextDecoder();
+  private drawing: Promise<{ term: Terminal; fit: FitAddon }> | null = null;
+  private readonly box = document.createElement("div");
+  private readonly look = new MutationObserver(() => void this.drawing?.then(({ term }) => { term.options.theme = colors(); }));
+  private readonly room = new ResizeObserver(() => this.fit());
+
+  constructor(of: { core: ProjectCore; script: Tab["script"]; begin: Begin; changed: () => void; onLeave: () => void; onRefused: (why: string) => void }) {
+    this.core = of.core;
+    this.script = of.script;
+    this.begin = of.begin;
+    this.changed = of.changed;
+    this.onLeave = of.onLeave;
+    this.onRefused = of.onRefused;
+    this.box.className = "scr-shell";
+  }
+
+  get alive() {
+    return this.run !== null && this.run.state !== "ended";
+  }
+
+  /** Puts it on screen, and starts it the first time. */
+  async show(host: HTMLElement) {
+    host.append(this.box);
+    this.room.observe(this.box);
+    const { term } = await (this.drawing ??= this.draw());
+    if (!this.box.isConnected) return;
+    this.fit();
+    if (!this.run || (!this.script && this.run.state === "ended")) this.start(term);
+    term.focus();
+  }
+
+  hide() {
+    this.room.disconnect();
+    this.box.remove();
+  }
+
+  /** It isn't on the list anymore. What it was running, the window ends. */
+  end() {
+    this.turn++;
+    this.hide();
+    this.look.disconnect();
+    void this.drawing?.then(({ term }) => term.dispose());
+    this.drawing = null;
+    this.id = null;
+    this.run = null;
+  }
+
+  stop() {
+    this.asked();
+    void this.id?.then((id) => this.core.stopTerminal(id)).catch(() => {});
+  }
+
+  force() {
+    void this.id?.then((id) => this.core.forceTerminal(id)).catch(() => {});
+  }
+
+  private asked() {
+    if (this.run?.state !== "on" || this.run.stopAt !== null) return;
+    this.run.stopAt = Date.now();
+    this.changed();
+  }
+
+  private async draw() {
+    const [{ Terminal }, { FitAddon }] = await Promise.all([
+      import("@xterm/xterm"), import("@xterm/addon-fit"), import("@xterm/xterm/css/xterm.css"),
+      // It measures one letter, once.
+      document.fonts.load('13px "JetBrains Mono Variable"'),
+    ]);
+    const term = new Terminal({
+      scrollback: LINES, fontSize: 13, lineHeight: 1.3, fontFamily: '"JetBrains Mono Variable", ui-monospace, monospace', theme: colors(),
+      // The colors that a program chooses may not be read on ours.
+      minimumContrastRatio: 4.5,
+      // A program can write a link that says one thing and opens another.
+      linkHandler: { activate: () => {} },
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(this.box);
+    term.textarea?.setAttribute("aria-label", "Terminal");
+    term.attachCustomKeyEventHandler((e) => this.key(e, term));
+    term.onData((text) => {
+      if (this.run?.state === "ended") {
+        if (!this.script && text === "\r") this.start(term);
+        return;
+      }
+      // As if it were asked to stop.
+      if (this.script && text === "\x03") this.asked();
+      void this.write(text);
+    });
+    term.onResize((size) => void this.id?.then((id) => this.core.resizeTerminal(id, size)).catch(() => {}));
+    this.look.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return { term, fit };
+  }
+
+  /** `false`: the shell doesn't get it. */
+  private key(e: KeyboardEvent, term: Terminal) {
+    if (!e.ctrlKey || e.metaKey || e.altKey) return true;
+    if (e.code === "Tab") {
+      e.preventDefault();
+      return false;
+    }
+    if (!e.shiftKey) return true;
+    const key = e.key.toLowerCase();
+    if (key === "c") {
+      e.preventDefault();
+      if (e.type === "keydown" && term.hasSelection()) void navigator.clipboard.writeText(term.getSelection()).catch(() => {});
+      return false;
+    }
+    if (key === "arrowup") {
+      e.preventDefault();
+      if (e.type === "keydown") this.onLeave();
+      return false;
+    }
+    // The page pastes it by itself: it can't read the clipboard in any other way.
+    return key !== "v";
+  }
+
+  private start(term: Terminal) {
+    const turn = ++this.turn;
+    term.reset();
+    this.typed = "";
+    this.reads = new TextDecoder();
+    const run = (this.run = fresh(this.script?.stays ?? true));
+    this.changed();
+    const ended = (code: number, signal: string | null, why: string) => {
+      if (turn !== this.turn) return;
+      Object.assign(run, { state: "ended", endedAt: Date.now(), asks: false, code, signal });
+      this.id = null;
+      // Whatever it left on, as the mouse or the other screen, goes off; what it wrote stays. Leaving the other screen
+      // moves the cursor, so it is only for who is in it, once all that it wrote is drawn.
+      term.write("", () => {
+        const other = term.buffer.active.type === "alternate" ? "\x1b[?1049l" : "";
+        term.write(`${other}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[0m\x1b[?25${this.script ? "l" : "h"}${why && `\r\n${why} Presiona Enter para abrir otra.\r\n`}`);
+      });
+      this.changed();
+    };
+    const id = this.begin({ cols: term.cols, rows: term.rows }, (said) => {
+      if (turn !== this.turn) return;
+      if ("ended" in said) return ended(said.ended.code, said.ended.signal, this.script ? "" : "La terminal se cerró.");
+      if ("asks" in said) {
+        run.asks = said.asks;
+        // Unless the person is writing somewhere else: a password must not end there, nor what they write here.
+        if (said.asks && this.box.isConnected && !document.activeElement?.closest("input, textarea, [contenteditable=true]")) term.focus();
+        return this.changed();
+      }
+      run.wroteAt = Date.now();
+      run.tail = (run.tail + this.reads.decode(said, { stream: true })).slice(-TAIL);
+      term.write(said, () => void id.then((one) => this.core.drawnTerminal(one, said.length)).catch(() => {}));
+    });
+    this.id = id;
+    id.then(() => {
+      if (turn !== this.turn || run.state !== "starting") return;
+      // Asking the shell of the person what they have set up isn't of the script.
+      Object.assign(run, { state: "on", startedAt: Date.now() });
+      this.changed();
+    }, (e) => {
+      if (turn !== this.turn) return;
+      if (this.script) this.onRefused(messageOf(e));
+      else ended(1, null, messageOf(e));
+    });
+  }
+
+  /** One after another: two at once could arrive in another order. */
+  private async write(text: string) {
+    this.typed += text;
+    if (this.sending) return;
+    this.sending = true;
+    try {
+      while (this.typed && this.id) {
+        const id = await this.id;
+        const now = this.typed;
+        this.typed = "";
+        await this.core.writeTerminal(id, now);
+      }
+    } catch {
+      this.typed = "";
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  private fit() {
+    // Out of sight it measures nothing.
+    if (this.box.clientWidth > 0 && this.box.clientHeight > 0) void this.drawing?.then(({ fit }) => fit.fit());
+  }
+}
+
+export class Terminals {
+  /** The one of the person goes first. */
+  tabs: Tab[];
+  current: Tab;
+  /** On screen, or kept in its bar. */
+  open = false;
+  height = 300;
+  private readonly core: ProjectCore;
+  private readonly onLeave: () => void;
+  private readonly watchers = new Set<() => void>();
+  private version = 0;
+  private clock: ReturnType<typeof setInterval> | undefined;
+
+  constructor(core: ProjectCore, onLeave: () => void) {
+    this.core = core;
+    this.onLeave = onLeave;
+    this.current = this.shell();
+    this.tabs = [this.current];
+  }
+
+  readonly watch = (watcher: () => void) => {
+    this.watchers.add(watcher);
+    return () => void this.watchers.delete(watcher);
+  };
+  readonly now = () => this.version;
+
+  private readonly changed = () => {
+    this.version++;
+    // How long each one takes, and whether it seems to wait.
+    const busy = this.tabs.some((t) => t.script && t.alive);
+    if (busy) this.clock ??= setInterval(this.changed, 1000);
+    else {
+      clearInterval(this.clock);
+      this.clock = undefined;
+    }
+    for (const w of this.watchers) w();
+  };
+
+  private shell() {
+    return new Tab({ core: this.core, script: null, begin: this.core.openTerminal, changed: () => this.changed(), onLeave: this.onLeave, onRefused: () => {} });
+  }
+
+  of(script: string) {
+    return this.tabs.find((t) => t.script?.id === script);
+  }
+
+  /** Runs what the person saw, in a tab that opens now. `refused`: it didn't run, and why. */
+  run(script: NonNullable<Tab["script"]>, seal: string, read: boolean, then: { started: () => void; refused: (why: string) => void }) {
+    const before = this.of(script.id);
+    if (before?.alive) return this.pick(before);
+    const [open, current] = [this.open, this.current];
+    const tab: Tab = new Tab({
+      core: this.core, script, changed: this.changed, onLeave: this.onLeave,
+      begin: async (size, tell) => {
+        const [id, whole] = await this.core.runScript(script.id, seal, read, size, tell);
+        tab.bare = !whole;
+        // Until now, what it wrote the last time could be needed.
+        before?.end();
+        then.started();
+        return id;
+      },
+      onRefused: (why) => {
+        // All as it was.
+        tab.end();
+        this.tabs = this.tabs.flatMap((t) => (t !== tab ? [t] : before ? [before] : []));
+        if (this.current === tab) [this.open, this.current] = [open, this.tabs.includes(current) ? current : this.tabs[0]!];
+        then.refused(why);
+        this.changed();
+      },
+    });
+    this.tabs = before ? this.tabs.map((t) => (t === before ? tab : t)) : [...this.tabs, tab];
+    this.pick(tab);
+  }
+
+  pick(tab: Tab) {
+    this.current = tab;
+    this.open = true;
+    this.changed();
+  }
+
+  /** What it wrote is forgotten. */
+  remove(tab: Tab) {
+    if (!tab.script) return;
+    const at = this.tabs.indexOf(tab);
+    tab.end();
+    this.tabs = this.tabs.filter((t) => t !== tab);
+    if (this.current === tab) this.current = this.tabs[Math.min(at, this.tabs.length - 1)]!;
+    this.changed();
+  }
+
+  toggle(open = !this.open) {
+    this.open = open;
+    this.changed();
+  }
+
+  resize(height: number) {
+    this.height = height;
+    this.changed();
+  }
+
+  /** The project closed. */
+  end() {
+    for (const t of this.tabs) t.end();
+    this.tabs = [this.tabs[0]!];
+    this.current = this.tabs[0]!;
+    this.open = false;
+    this.changed();
+  }
+}

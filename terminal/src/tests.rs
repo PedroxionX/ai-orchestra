@@ -22,9 +22,8 @@ impl Place {
         c.env("PS1", "$ ");
         c.env("TERM", "xterm-256color");
         let (tell, said) = channel();
-        let id = all.start(&self.0, c, SIZE, move |s| drop(tell.send(s))).unwrap();
-        let leader = lock(&all.0).all[&id].leader;
-        Seen { id, leader, said, text: String::new(), ended: false }
+        let id = all.open_with(&self.0, c, SIZE, move |s| drop(tell.send(s))).unwrap();
+        Seen::of(all, id, said)
     }
 }
 
@@ -39,10 +38,16 @@ struct Seen {
     leader: Pid,
     said: Receiver<Said>,
     text: String,
-    ended: bool,
+    asks: bool,
+    ended: Option<(u32, Option<String>)>,
 }
 
 impl Seen {
+    fn of(all: &Terminals, id: u32, said: Receiver<Said>) -> Self {
+        let leader = lock(&all.open).all.get(&id).map_or(Pid::from_raw(0), |t| t.leader);
+        Seen { id, leader, said, text: String::new(), asks: false, ended: None }
+    }
+
     /// Draws what arrives until `done`.
     fn until(&mut self, all: &Terminals, what: &str, done: impl Fn(&Self) -> bool) {
         let limit = Instant::now() + Duration::from_secs(10);
@@ -53,7 +58,8 @@ impl Seen {
                     self.text += &String::from_utf8_lossy(&b);
                     all.drawn(self.id, b.len());
                 }
-                Ok(Said::Ended) => self.ended = true,
+                Ok(Said::Asks(now)) => self.asks = now,
+                Ok(Said::Ended { code, signal }) => self.ended = Some((code, signal)),
                 Err(_) => {}
             }
         }
@@ -126,7 +132,7 @@ fn nothing_is_left_when_it_closes() {
     all.close_project(&place.0);
     wait_until("nothing left", || running(seen.leader) == 0);
     assert!(began.elapsed() < Duration::from_secs(4));
-    seen.until(&all, "the end", |s| s.ended);
+    seen.until(&all, "the end", |s| s.ended.is_some());
     assert_eq!(running(stays.leader), 1, "the other project goes on");
     all.close_all();
     wait_until("nothing left", || running(stays.leader) == 0);
@@ -149,9 +155,9 @@ fn leaving_the_shell_ends_what_it_left_behind() {
     let (all, place) = (Terminals::default(), Place::new());
     let mut seen = place.open(&all);
     all.write(seen.id, "sleep 307 & exit\r");
-    seen.until(&all, "the end", |s| s.ended);
+    seen.until(&all, "the end", |s| s.ended.is_some());
     assert_eq!(running(seen.leader), 0);
-    assert!(lock(&all.0).all.is_empty());
+    assert!(lock(&all.open).all.is_empty());
     // Nobody hears it, and nothing breaks.
     all.write(seen.id, "x");
     all.resize(seen.id, SIZE);
@@ -186,7 +192,7 @@ fn each_project_has_one() {
     let second = place.open(&all);
     wait_until("the first one ends", || running(first.leader) == 0);
     assert_eq!(running(second.leader), 1);
-    assert_eq!(lock(&all.0).all.len(), 1);
+    assert_eq!(lock(&all.open).all.len(), 1);
     all.close_all();
 }
 
@@ -195,4 +201,117 @@ fn a_folder_that_is_gone_says_so() {
     let all = Terminals::default();
     let said = all.open(Path::new("/this/is/not/here"), SIZE, |_| {}).unwrap_err();
     assert!(said.contains("ya no está"), "{said}");
+}
+
+impl Place {
+    fn run(&self, all: &Terminals, text: &str) -> Seen {
+        std::fs::write(self.0.join("a.sh"), text).unwrap();
+        let (tell, said) = channel();
+        let one = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: self.0.clone() };
+        let id = all.run_with(&self.0, one, None, SIZE, move |s| drop(tell.send(s))).unwrap();
+        Seen::of(all, id, said)
+    }
+}
+
+fn wait_for_end(all: &Terminals, seen: &mut Seen) -> (u32, Option<String>) {
+    seen.until(all, "the end", |s| s.ended.is_some());
+    seen.ended.clone().unwrap()
+}
+
+#[test]
+fn a_script_runs_in_its_folder_and_says_how_it_ended() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let mut good = place.run(&all, "pwd; echo \"$TERM\"; echo last");
+    assert_eq!(wait_for_end(&all, &mut good), (0, None));
+    assert!(
+        good.text.contains(place.0.to_str().unwrap()) && good.text.contains("xterm-256color") && good.text.contains("last"),
+        "{}",
+        good.text
+    );
+    let mut bad = place.run(&all, "echo no; exit 7");
+    assert_eq!(wait_for_end(&all, &mut bad), (7, None));
+    let gone = Script { id: "b".into(), words: vec!["./b.sh".into()], folder: place.0.clone() };
+    assert!(all.run_with(&place.0, gone, None, SIZE, |_| {}).is_err(), "it isn't there");
+    assert!(lock(&all.open).all.is_empty());
+}
+
+#[test]
+fn the_same_one_does_not_run_twice_and_the_shell_goes_apart() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let shell = place.open(&all);
+    let mut one = place.run(&all, "echo read''y; sleep 308");
+    one.says(&all, "ready");
+    let again = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone() };
+    assert!(all.run_with(&place.0, again, None, SIZE, |_| {}).unwrap_err().contains("ya está corriendo"));
+    // Another shell takes the place of the first one, and the script goes on.
+    let other = place.open(&all);
+    wait_until("the first shell ends", || running(shell.leader) == 0);
+    assert!(running(one.leader) >= 1);
+    all.close_project(&place.0);
+    assert_eq!((running(one.leader), running(other.leader)), (0, 0));
+}
+
+#[test]
+fn it_stops_as_with_control_c_and_what_does_not_listen_is_forced() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let mut one = place.run(&all, "echo read''y; sleep 309");
+    one.says(&all, "ready");
+    all.stop(one.id);
+    let (code, signal) = wait_for_end(&all, &mut one);
+    assert!(signal.is_some() || code == 130, "{code} {signal:?}");
+    let mut deaf = place.run(&all, "trap '' INT HUP TERM; echo read''y; while :; do sleep 0.1; done");
+    deaf.says(&all, "ready");
+    all.stop(deaf.id);
+    thread::sleep(Duration::from_millis(400));
+    assert!(running(deaf.leader) >= 1);
+    all.force(deaf.id);
+    assert!(wait_for_end(&all, &mut deaf).1.is_some());
+    assert_eq!(running(deaf.leader), 0);
+}
+
+#[test]
+fn it_says_when_a_password_is_asked_for() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let mut one = place.run(&all, "read -rp 'Seguro? ' a; read -rsp 'Clave: ' b; echo; echo \"len ${#b}\"; sleep 0.5");
+    one.says(&all, "Seguro? ");
+    thread::sleep(LOOK * 2);
+    one.until(&all, "nothing pending", |_| true);
+    assert!(!one.asks, "a question that is seen isn't a password");
+    all.write(one.id, "s\r");
+    one.until(&all, "it asks", |s| s.asks);
+    all.write(one.id, "hunter2\r");
+    one.says(&all, "len 7");
+    one.until(&all, "not anymore", |s| !s.asks);
+    assert!(!one.text.contains("hunter2"));
+    assert_eq!(wait_for_end(&all, &mut one).0, 0);
+}
+
+#[test]
+fn a_script_gets_what_the_person_has_in_their_shell_but_not_its_aliases() {
+    let place = Place::new();
+    // As the one of Ubuntu: it leaves if nobody is in front of it.
+    let rc = "case $- in *i*) ;; *) return;; esac\nexport PATH=\"$HOME/nvm:$PATH\" LINES_TOO=$'one\\ntwo=2'\nalias bash='echo another'\necho hello\n";
+    std::fs::write(place.0.join(".bashrc"), rc).unwrap();
+    std::fs::write(place.0.join(".bash_profile"), ". ~/.bashrc\n").unwrap();
+    let mut shell = CommandBuilder::new("/bin/bash");
+    shell.env("HOME", &place.0);
+    let environment = environment::ask(shell).unwrap();
+    let get = |name: &str| environment.iter().find(|(n, _)| n == name).map(|(_, v)| v.to_str().unwrap().to_string());
+    assert!(get("PATH").unwrap().starts_with(&format!("{}/nvm:", place.0.display())));
+    assert_eq!(get("LINES_TOO").as_deref(), Some("one\ntwo=2"));
+    assert_eq!(get("SHLVL"), None);
+
+    let all = Terminals::default();
+    std::fs::write(place.0.join("a.sh"), "echo \"it is $LINES_TOO\"").unwrap();
+    let (tell, said) = channel();
+    let one = Script { id: "a".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone() };
+    let id = all.run_with(&place.0, one, Some(&environment), SIZE, move |s| drop(tell.send(s))).unwrap();
+    let mut seen = Seen::of(&all, id, said);
+    wait_for_end(&all, &mut seen);
+    assert!(seen.text.contains("it is one\r\ntwo=2") && !seen.text.contains("another"), "{}", seen.text);
+}
+
+#[test]
+fn a_shell_that_does_not_answer_is_left() {
+    assert_eq!(environment::ask(CommandBuilder::new("/bin/true")), None);
 }

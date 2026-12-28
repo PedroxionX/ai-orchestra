@@ -43,6 +43,7 @@ import type { PromptState } from "@/types/PromptState";
 import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
 import type { ScriptNote } from "@/types/ScriptNote";
+import type { ScriptReview } from "@/types/ScriptReview";
 import type { ScriptSource } from "@/types/ScriptSource";
 import type { ScriptsView } from "@/types/ScriptsView";
 import type { SpecGuide } from "@/types/SpecGuide";
@@ -73,6 +74,10 @@ const isDevice = !!web && cameFromOutside;
 /** `project` is the folder of the one it is about. Each request says its own, so one that arrives late never ends up in another. */
 const askOf = <T>(project: string | null, name: string, args: Record<string, unknown>): Promise<T> => (web ? web.ask<T>(project, name, args) : invoke<T>("request", { project, name, args }));
 const ask = <T>(name: string, args: Record<string, unknown> = {}, project: string | null = null) => askOf<T>(project, name, args);
+
+/** What it writes, whether it asks for a password, and how it ended. */
+export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } };
+const heard = (tell: (said: FromTerminal) => void) => new Channel<ArrayBuffer | Exclude<FromTerminal, Uint8Array>>((said) => tell(said instanceof ArrayBuffer ? new Uint8Array(said) : said));
 
 /** What is common to every project. */
 export const core = {
@@ -139,9 +144,15 @@ const requestsOf = (root: string) => {
     receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
     /** In the window: the files that were just dropped. Only it knows where they are. */
     takeDropped: () => invoke<DroppedFiles>("take_dropped", { project: root }),
-    /** The shell of the project. `tell` gets what it writes, and `null` when it ends. Only the window has it. */
-    openTerminal: (size: { cols: number; rows: number }, tell: (bytes: Uint8Array | null) => void) =>
-      invoke<number>("open_terminal", { project: root, ...size, out: new Channel<ArrayBuffer | null>((b) => tell(b && new Uint8Array(b))) }),
+    /** The shell of the project. Only the window has it, as all that runs something. */
+    openTerminal: (size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) => invoke<number>("open_terminal", { project: root, ...size, out: heard(tell) }),
+    reviewScript: (id: string) => invoke<ScriptReview>("review_script", { project: root, id }),
+    /** Runs it if it is still what `seal` says. `read`: the person says now that they read it. Also says whether it goes with what they have in their shell. */
+    runScript: (id: string, seal: string, read: boolean, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) =>
+      invoke<[number, boolean]>("run_script", { project: root, id, seal, read, ...size, out: heard(tell) }),
+    /** As Control C does. What doesn't listen can be forced. */
+    stopTerminal: (id: number) => invoke<void>("stop_terminal", { id }),
+    forceTerminal: (id: number) => invoke<void>("force_terminal", { id }),
     writeTerminal: (id: number, text: string) => invoke<void>("write_terminal", { id, text }),
     resizeTerminal: (id: number, size: { cols: number; rows: number }) => invoke<void>("resize_terminal", { id, ...size }),
     drawnTerminal: (id: number, bytes: number) => invoke<void>("drawn_terminal", { id, bytes }),

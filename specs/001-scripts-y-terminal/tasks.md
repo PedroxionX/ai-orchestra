@@ -44,10 +44,10 @@
 
 ## Phase 5: Correr un script (US3)
 
-- [ ] T019 [US3] La huella y las revisiones en `core/src/scripts/reviewed.rs`: primera vez, cambió, dejó de ser delicado
-- [ ] T020 [US3] Correr por nombre y huella, y negarse si el archivo cambió
-- [ ] T021 [US3] Revisar y confirmar en la ficha, y el aviso del delicado
-- [ ] T022 [US3] Las pestañas: estado, tiempo, Detener, Forzar, «Pide tu contraseña» y «Parece que espera respuesta»
+- [x] T019 [US3] La huella y las revisiones en `core/src/scripts/reviewed.rs`: primera vez, cambió, dejó de ser delicado
+- [x] T020 [US3] Correr por nombre y huella, y negarse si el archivo cambió
+- [x] T021 [US3] Revisar y confirmar en la ficha, y el aviso del delicado
+- [x] T022 [US3] Las pestañas: estado, tiempo, Detener, Forzar, «Pide tu contraseña» y «Parece que espera respuesta»
 
 **PARADA 3**: enseñar los cuatro casos de la prueba de US3. Desde aquí ya sirve para el día a día.
 

@@ -1,8 +1,10 @@
 //! The scripts of a project: which ones there are and what a person says of each one. **Nothing runs from here**: the browser
 //! uses these requests too, and only the window may run something.
 
-use super::{Context, Reply, text};
-use app_core::scripts::{self, ScriptNote, ScriptSource, ScriptsView};
+use super::{App, Context, Reply, text};
+use app_core::Project;
+use app_core::scripts::{self, Order, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
+use std::path::Path;
 
 pub(super) fn scripts(app: &Context) -> Reply<ScriptsView> {
     let personal = app.personal();
@@ -28,4 +30,18 @@ pub(super) fn choose_script(app: &Context, path: String) -> Reply<String> {
 pub(super) fn forget_script(app: &Context, id: String) -> Reply<()> {
     let personal = app.personal();
     scripts::forget(app.project()?, personal.folder(), &id).map_err(text)
+}
+
+/// Not among the requests: only the window has where to run it. The project is read again, because what was seen must be what is there.
+impl App {
+    pub fn review_script(&self, project: &Path, id: &str) -> Reply<ScriptReview> {
+        let project = Project::open(project).map_err(text)?;
+        scripts::review(&project, self.personal().folder(), id).map_err(text)
+    }
+
+    /// `read` is that the person says now that they read it.
+    pub fn script_to_run(&self, project: &Path, id: &str, seal: &str, read: bool) -> Reply<Order> {
+        let project = Project::open(project).map_err(text)?;
+        scripts::to_run(&project, self.personal().folder(), id, seal, read).map_err(text)
+    }
 }

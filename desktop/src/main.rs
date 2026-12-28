@@ -164,6 +164,10 @@ fn main() {
             install_update,
             reopen,
             terminal::open_terminal,
+            terminal::review_script,
+            terminal::run_script,
+            terminal::stop_terminal,
+            terminal::force_terminal,
             terminal::write_terminal,
             terminal::resize_terminal,
             terminal::drawn_terminal

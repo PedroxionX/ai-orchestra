@@ -42,11 +42,15 @@ pub fn end(leaders: &[Pid]) {
     let limit = Instant::now() + PATIENCE;
     while !members(leaders).is_empty() {
         if Instant::now() > limit {
-            tell(leaders, Signal::SIGKILL);
-            // One that was starting another may have left it behind.
-            sleep(Duration::from_millis(20));
-            return tell(leaders, Signal::SIGKILL);
+            return force(leaders);
         }
         sleep(Duration::from_millis(10));
     }
+}
+
+pub fn force(leaders: &[Pid]) {
+    tell(leaders, Signal::SIGKILL);
+    // One that was starting another may have left it behind.
+    sleep(Duration::from_millis(20));
+    tell(leaders, Signal::SIGKILL);
 }

@@ -7,15 +7,16 @@
 .scr-list > .title { padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
 .scr-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 14px; }
 .scr-shelf { padding: 16px 18px 4px; font-size: 13px; font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
-.scr-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 18px; text-align: left; }
+.scr-row { display: flex; align-items: center; gap: 10px; padding-right: 18px; }
 .scr-row + .scr-row { border-top: 1px solid var(--line); }
 .scr-row:hover { background: var(--surface-2); }
-.scr-row[aria-pressed="true"] { background: var(--brand-soft); }
-.scr-row:focus-visible { outline-offset: -2px; }
-.scr-row > span:first-child { flex: 1 1 0; min-width: 0; }
+.scr-row[data-on] { background: var(--brand-soft); }
+.scr-row > button:first-child { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 9px 0 9px 18px; text-align: left; }
+.scr-row > button:first-child:focus-visible { outline-offset: -2px; }
+.scr-row > button > span:first-child { flex: 1 1 0; min-width: 0; }
 .scr-row b { font-weight: 600; overflow-wrap: anywhere; }
-.scr-row span > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scr-row > .tag { flex: none; }
+.scr-row > button > span:first-child > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-row .tag, .scr-row > .btn { flex: none; }
 .scr-from { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
 .scr-more { display: block; margin: 12px 18px 0; color: var(--brand); font-weight: 550; text-align: left; }
 .scr-more:hover, .scr-link:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -51,14 +52,21 @@ blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2);
 .scr-source > ol { padding: 7px 0; font-family: var(--font-mono, monospace); font-size: 12.5px; line-height: 1.65; font-variant-ligatures: none; }
 .scr-source li { position: relative; padding: 0 12px 0 48px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .scr-source li::before { content: attr(data-line); position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); }
+.scr-source li.fresh { background: var(--ok-soft); }
+.scr-source li.fresh::before { color: var(--ok); font-weight: 700; }
+.scr-body:focus { outline: none; }
+.scr-why { padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); }
+.scr-panel footer.scr-confirm { background: var(--brand-soft); }
+.scr-careful { display: grid; gap: 14px; }
+.scr-careful h3 { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .scr-blank { display: grid; gap: 10px; flex: 1; place-content: center; justify-items: center; padding: 32px 24px; text-align: center; color: var(--soft); }
 .scr-blank > svg { width: 28px; height: 28px; }
 
 .scr-form label > .field { margin-top: 5px; font-weight: 400; }
 .scr-form textarea.field { resize: vertical; min-height: 84px; }
-.scr-form fieldset { display: grid; gap: 10px; min-width: 0; }
+:is(.scr-form fieldset, .scr-marks) { display: grid; gap: 10px; min-width: 0; }
 .scr-form legend { margin-bottom: 8px; }
-.scr-form .scr-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.scr-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .scr-check input { width: 17px; height: 17px; margin-top: 1px; flex: none; accent-color: var(--brand); }
 .scr-check :is(b, small) { display: block; font-weight: 550; }
 .scr-check small { font-weight: 400; }
@@ -66,12 +74,33 @@ blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2);
 /* The terminal, at the bottom. Its height is what the person gives it, without covering the list. */
 .scr-term { grid-column: 1 / -1; position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .scr-term.open { height: min(var(--tall), max(140px, 100cqh - 180px)); }
-.scr-term > header > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 14px 0 16px; text-align: left; }
-.scr-term > header > button:hover { background: var(--surface-3); }
-.scr-term > header > button:focus-visible { outline-offset: -3px; }
-.scr-term > header svg { width: 16px; height: 16px; flex: none; color: var(--soft); }
-.scr-term > header svg:last-child { margin-left: auto; }
-.scr-term > header small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-term > header { display: flex; align-items: center; gap: 10px; height: 42px; padding-right: 8px; }
+.scr-tabs { flex: 1; min-width: 0; align-self: stretch; display: flex; overflow-x: auto; scrollbar-width: none; }
+.scr-tabs > button { display: flex; align-items: center; gap: 8px; flex: none; max-width: 260px; padding: 0 14px 0 16px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.scr-tabs > button:first-child:not(:only-child) > small { display: none; }
+.scr-tabs > button:only-child { flex: 1; max-width: none; }
+.scr-tabs > button:hover { background: var(--surface-3); color: var(--ink); }
+.scr-tabs > button:focus-visible { outline-offset: -3px; }
+.scr-tabs > button[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--brand); }
+.scr-tabs > button > svg { width: 16px; height: 16px; flex: none; color: var(--soft); }
+.scr-tabs > button > :is(span, small):not(.tag, .scr-going) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.scr-tabs small { font-weight: 400; }
+.scr-term > header > .icon-btn { height: 30px; }
+.scr-term > header > .icon-btn svg { width: 16px; height: 16px; }
+.scr-bare { padding: 7px 16px; background: var(--warning-soft); line-height: 1.45; }
+
+/* How one is going: a shape, a word and its time */
+.scr-going { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--soft); white-space: nowrap; }
+.scr-going > svg { width: 15px; height: 15px; flex: none; }
+.scr-going > i { width: 9px; height: 9px; margin: 0 3px; border-radius: 50%; background: var(--ok); }
+.scr-going time { font-weight: 500; font-variant-numeric: tabular-nums; }
+.scr-going.busy { color: var(--brand); }
+.scr-going:is(.open, .good) { color: var(--ok); }
+.scr-going.waits { color: var(--warning); }
+.scr-going.bad { color: var(--error); }
+.scr-going.busy > svg { animation: scr-turn 2.4s linear infinite; }
+@keyframes scr-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .scr-going.busy > svg { animation: none; } }
 .scr-term.open > header { border-bottom: 1px solid var(--line); }
 .scr-pull { position: absolute; inset: 0 0 auto; z-index: 1; height: 7px; cursor: ns-resize; touch-action: none; }
 .scr-pull:is(:hover, :focus-visible) { background: var(--brand); outline: none; }

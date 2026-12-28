@@ -1,10 +1,12 @@
-//! The terminals of the window: one shell for each project. This is the only part that runs something of a project,
+//! The terminals of the window: a shell for each project, and one more for each script that runs. This is the only part that runs something of a project,
 //! and only the window has it inside: the browser and the command can't run anything, not even by mistake.
 //! What is written here stays in memory.
 #![cfg(unix)]
 
+mod environment;
 mod session;
 
+use nix::sys::termios::LocalFlags;
 use nix::unistd::Pid;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::collections::HashMap;
@@ -13,7 +15,7 @@ use std::io::{Read, Write};
 use std::os::fd::BorrowedFd;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -23,10 +25,27 @@ const PACKET: usize = 64 * 1024;
 /// A frame of the screen has 16 ms: what arrives in half of it goes together.
 const GATHER: Duration = Duration::from_millis(8);
 
+/// How often it is seen whether a script asks for a password.
+const LOOK: Duration = Duration::from_millis(200);
+
+#[derive(Debug, PartialEq)]
 pub enum Said {
     Wrote(Vec<u8>),
-    /// The shell ended, and nothing that it opened is left.
-    Ended,
+    /// A script asks for something that must not be seen, or not anymore.
+    Asks(bool),
+    /// It ended, and nothing that it opened is left. If something ended it, `signal` says what.
+    Ended {
+        code: u32,
+        signal: Option<String>,
+    },
+}
+
+/// What a script needs to run.
+pub struct Script {
+    pub id: String,
+    /// The order, word by word.
+    pub words: Vec<String>,
+    pub folder: PathBuf,
 }
 
 #[derive(Clone, Copy)]
@@ -51,6 +70,8 @@ struct Pace {
 
 struct Terminal {
     project: PathBuf,
+    /// `None` is the shell of the person.
+    script: Option<String>,
     /// The shell. What it opens belongs to its session.
     leader: Pid,
     master: Box<dyn MasterPty + Send>,
@@ -65,41 +86,100 @@ struct Open {
 }
 
 #[derive(Default)]
-pub struct Terminals(Arc<Mutex<Open>>);
+pub struct Terminals {
+    open: Arc<Mutex<Open>>,
+    /// What the person has in their shell, since the first script that ran.
+    environment: OnceLock<Option<environment::Environment>>,
+}
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The one of the person. On a Mac each terminal starts its session again; on Linux the desktop already did.
-fn shell(folder: &Path) -> CommandBuilder {
-    let program = CommandBuilder::new_default_prog().get_shell();
-    let mut c = CommandBuilder::new(program);
-    if cfg!(target_os = "macos") {
-        c.arg("-l");
-    }
+/// The one of the person.
+fn shell() -> CommandBuilder {
+    CommandBuilder::new(CommandBuilder::new_default_prog().get_shell())
+}
+
+fn placed(mut c: CommandBuilder, folder: &Path) -> CommandBuilder {
     c.cwd(folder);
     c.env("TERM", "xterm-256color");
     c.env("COLORTERM", "truecolor");
     c
 }
 
+fn failed(e: &dyn std::fmt::Display) -> String {
+    format!("No pude abrir la terminal: {e:#}")
+}
+
 impl Terminals {
     /// Opens the shell of a project in its folder. There is one for each: if it had another, that one ends.
-    pub fn open(&self, project: &Path, size: Size, tell: impl Fn(Said) + Send + 'static) -> Result<u32, String> {
-        self.start(project, shell(project), size, tell)
+    pub fn open(&self, project: &Path, size: Size, tell: impl Fn(Said) + Send + Sync + 'static) -> Result<u32, String> {
+        let mut c = shell();
+        // On a Mac each terminal starts its session again; on Linux the desktop already did.
+        if cfg!(target_os = "macos") {
+            c.arg("-l");
+        }
+        self.open_with(project, placed(c, project), size, tell)
     }
 
-    fn start(&self, project: &Path, command: CommandBuilder, size: Size, tell: impl Fn(Said) + Send + 'static) -> Result<u32, String> {
-        self.close_project(project);
-        let failed = |e: &dyn std::fmt::Display| format!("No pude abrir la terminal: {e:#}");
-        if !project.is_dir() {
-            return Err(failed(&"la carpeta del proyecto ya no está"));
+    fn open_with(&self, project: &Path, c: CommandBuilder, size: Size, tell: impl Fn(Said) + Send + Sync + 'static) -> Result<u32, String> {
+        self.close(|t| t.project == project && t.script.is_none());
+        self.start(project, None, c, size, tell)
+    }
+
+    /// Runs what a person asked for, exactly as they saw it. Also says whether it goes with what they have in their shell.
+    pub fn run(
+        &self,
+        project: &Path,
+        script: Script,
+        size: Size,
+        tell: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Result<(u32, bool), String> {
+        let environment = self.environment.get_or_init(|| environment::ask(shell()));
+        self.run_with(project, script, environment.as_ref(), size, tell).map(|id| (id, environment.is_some()))
+    }
+
+    fn run_with(
+        &self,
+        project: &Path,
+        script: Script,
+        environment: Option<&environment::Environment>,
+        size: Size,
+        tell: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Result<u32, String> {
+        if lock(&self.open).all.values().any(|t| t.project == project && t.script.as_ref() == Some(&script.id)) {
+            return Err("Ese script ya está corriendo.".into());
+        }
+        let mut c = CommandBuilder::from_argv(script.words.into_iter().map(Into::into).collect());
+        if let Some(all) = environment {
+            c.env_clear();
+            for (name, value) in all {
+                c.env(name, value);
+            }
+        }
+        self.start(project, Some(script.id), placed(c, &script.folder), size, tell)
+    }
+
+    fn start(
+        &self,
+        project: &Path,
+        script: Option<String>,
+        command: CommandBuilder,
+        size: Size,
+        tell: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Result<u32, String> {
+        if !command.get_cwd().is_some_and(|f| Path::new(f).is_dir()) {
+            return Err(failed(&"la carpeta ya no está"));
         }
         let pair = native_pty_system().openpty(size.into()).map_err(|e| failed(&e))?;
         let reader = pair.master.try_clone_reader().map_err(|e| failed(&e))?;
         let writer = writer_of(&*pair.master).map_err(|e| failed(&e))?;
-        let mut child = pair.slave.spawn_command(command).map_err(|e| failed(&e))?;
+        let program = command.get_argv().first().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut child = pair
+            .slave
+            .spawn_command(command)
+            .map_err(|_| format!("No pude correr «{program}»: no lo encontré, o no se puede ejecutar."))?;
         // Only the shell keeps it: when it is gone, reading ends.
         drop(pair.slave);
         let leader = child
@@ -111,47 +191,66 @@ impl Terminals {
         let (keys, typed) = channel();
         let (chunks, read) = sync_channel(16);
         let pace = Arc::new(Pace::default());
+        let asks = script.is_some();
         let id = {
-            let mut open = lock(&self.0);
+            let mut open = lock(&self.open);
             open.last += 1;
             let id = open.last;
-            open.all.insert(id, Terminal { project: project.to_path_buf(), leader, master: pair.master, keys, pace: pace.clone() });
+            open.all.insert(id, Terminal { project: project.to_path_buf(), script, leader, master: pair.master, keys, pace: pace.clone() });
             id
         };
         thread::spawn(move || write_keys(writer, &typed));
         thread::spawn(move || read_chunks(reader, &chunks));
-        let open = self.0.clone();
+        let tell = Arc::new(tell);
+        let (finished, how) = channel();
+        let (open, told) = (self.open.clone(), tell.clone());
         thread::spawn(move || {
-            send_packets(&read, &pace, &tell);
+            send_packets(&read, &pace, &*told);
+            let (code, signal) = how.recv().unwrap_or((1, None));
             lock(&open).all.remove(&id);
-            tell(Said::Ended);
+            told(Said::Ended { code, signal });
         });
         thread::spawn(move || {
-            let _ = child.wait();
-            // What the shell left behind would keep the terminal open, with nobody in front of it.
+            let how = child.wait().map_or((1, None), |s| (s.exit_code(), s.signal().map(String::from)));
+            // What it left behind would keep the terminal open, with nobody in front of it.
             session::end(&[leader]);
+            let _ = finished.send(how);
         });
+        if asks {
+            let open = self.open.clone();
+            thread::spawn(move || watch(&open, id, &*tell));
+        }
         Ok(id)
     }
 
     /// One that ended has nobody to hear it.
     pub fn write(&self, id: u32, text: &str) {
-        if let Some(t) = lock(&self.0).all.get(&id) {
+        if let Some(t) = lock(&self.open).all.get(&id) {
             let _ = t.keys.send(text.as_bytes().to_vec());
         }
     }
 
     pub fn resize(&self, id: u32, size: Size) {
-        if let Some(t) = lock(&self.0).all.get(&id) {
+        if let Some(t) = lock(&self.open).all.get(&id) {
             let _ = t.master.resize(size.into());
         }
     }
 
     /// The screen drew that much, so more can go.
     pub fn drawn(&self, id: u32, bytes: usize) {
-        if let Some(t) = lock(&self.0).all.get(&id) {
+        if let Some(t) = lock(&self.open).all.get(&id) {
             t.pace.moved_on(bytes);
         }
+    }
+
+    /// As the person would do it. What doesn't listen can be forced.
+    pub fn stop(&self, id: u32) {
+        self.write(id, "\x03");
+    }
+
+    pub fn force(&self, id: u32) {
+        let leader = lock(&self.open).all.get(&id).map(|t| t.leader);
+        session::force(leader.as_slice());
     }
 
     /// Ends all that it has running. Returns when nothing is left.
@@ -165,7 +264,7 @@ impl Terminals {
 
     fn close(&self, which: impl Fn(&Terminal) -> bool) {
         let closed: Vec<Terminal> = {
-            let mut open = lock(&self.0);
+            let mut open = lock(&self.open);
             let ids: Vec<u32> = open.all.iter().filter(|(_, t)| which(t)).map(|(id, _)| *id).collect();
             ids.iter().filter_map(|id| open.all.remove(id)).collect()
         };
@@ -200,6 +299,20 @@ fn read_chunks(mut from: Box<dyn Read + Send>, chunks: &SyncSender<Vec<u8>>) {
     while let Ok(n @ 1..) = from.read(&mut buffer) {
         if chunks.send(buffer[..n].to_vec()).is_err() {
             return;
+        }
+    }
+}
+
+/// Whoever asks for a password turns off that it is seen, and waits for a whole line. An editor turns off both things.
+fn watch(open: &Mutex<Open>, id: u32, tell: &impl Fn(Said)) {
+    let mut before = false;
+    loop {
+        thread::sleep(LOOK);
+        let Some(t) = lock(open).all.get(&id).map(|t| t.master.get_termios()) else { return };
+        let now = t.is_some_and(|t| !t.local_flags.contains(LocalFlags::ECHO) && t.local_flags.contains(LocalFlags::ICANON));
+        if now != before {
+            before = now;
+            tell(Said::Asks(now));
         }
     }
 }

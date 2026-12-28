@@ -24,7 +24,7 @@ import { Showcase, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { ScriptsSection, useScripts } from "@/scripts/ScriptsSection";
-import { useShell } from "@/scripts/Terminal";
+import { useTerminals } from "@/scripts/Terminal";
 import { SyncBar } from "@/sync/SyncBar";
 import type { SyncStatus } from "@/types/SyncStatus";
 import { TestsSection, useTests } from "@/tests/TestsSection";
@@ -98,7 +98,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   useEffect(() => setSection((now) => (off.split(",").includes(now) ? "project" : now)), [off]);
   const tests = useTests(project, section === "tests", onNotice);
   const scripts = useScripts(project, section === "scripts", onNotice);
-  const shell = useShell();
+  const terminals = useTerminals();
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
   const [mockupsOpened, setMockupsOpened] = useState(false);
@@ -393,7 +393,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Aquí no se sueltan archivos. Para agregar un script, usa «Escoger un archivo».">
-      {section === "scripts" && <ScriptsSection scripts={scripts} shell={shell} project={project} onOpenFile={goToLine} onNotice={onNotice} />}
+      {section === "scripts" && <ScriptsSection scripts={scripts} terminals={terminals} project={project} onOpenFile={goToLine} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
       {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}

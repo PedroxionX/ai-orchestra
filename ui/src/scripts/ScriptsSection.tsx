@@ -1,6 +1,6 @@
 // The scripts that the project already has: which ones there are, what each one says and what the person says of it.
-import { FileTerminal, FolderSearch, FolderOpen, Monitor, PencilLine, ShieldAlert, TriangleAlert } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowDownRight, FileTerminal, FolderSearch, Monitor, PencilLine, Play, RotateCcw, ShieldAlert, Square, TriangleAlert } from "lucide-react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { SearchDialog } from "@/components/SearchDialog";
 import { core as every, messageOf, useCore } from "@/lib/core";
 import { useLoaded } from "@/lib/hooks";
@@ -10,10 +10,13 @@ import { useUnsaved } from "@/lib/unsaved";
 import type { Script } from "@/types/Script";
 import type { ScriptMark } from "@/types/ScriptMark";
 import type { ScriptNote } from "@/types/ScriptNote";
+import type { ScriptReview } from "@/types/ScriptReview";
 import type { ScriptsView } from "@/types/ScriptsView";
-import type { Shell } from "./shell";
-import { Terminal } from "./Terminal";
-import { EMPTY, groupsOf, linesOf, MARKS, same, saysOf, shelves, titleOf, turned } from "./scripts";
+import { Head, OrderOf, SourceOf } from "./parts";
+import { CarefulDialog, Confirm, ReadIt } from "./Review";
+import { EMPTY, groupsOf, MARKS, same, saysOf, shelves, titleOf, turned } from "./scripts";
+import type { Tab, Terminals } from "./tabs";
+import { Going, Terminal, useChanges } from "./Terminal";
 
 type Drafts = ReadonlyMap<string, ScriptNote>;
 
@@ -49,16 +52,19 @@ export function useScripts(version: unknown, on: boolean, onNotice: (text: strin
 
 interface Props {
   scripts: Scripts;
-  shell: Shell;
+  terminals: Terminals;
   project: Project;
   onOpenFile: (path: string, line?: number) => void;
   onNotice: (text: string) => void;
 }
 
-export function ScriptsSection({ scripts, shell, project, onOpenFile, onNotice }: Props) {
+export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNotice }: Props) {
   const core = useCore();
   const { view, pick, onPick, drafts, onDraft, reload } = scripts;
   const [choosing, setChoosing] = useState(false);
+  /** What is asked before running one. `read`: they have just read it. */
+  const [asking, setAsking] = useState<{ review: ScriptReview; step: "read" | "confirm" | "careful"; read: boolean; refused?: boolean } | null>(null);
+  useChanges(terminals);
   const list = useMemo(() => (view ? shelves(view.scripts) : []), [view]);
   if (!view) return <div className="spec-section"><p className="test-wait" role="status">Buscando los scripts…</p></div>;
   const chosen = view.scripts.find((s) => s.id === pick) ?? null;
@@ -81,8 +87,40 @@ export function ScriptsSection({ scripts, shell, project, onOpenFile, onNotice }
     onDraft(id, null);
     await reload();
   };
+  const pickOne = (id: string) => {
+    setAsking(null);
+    onPick(id);
+  };
+  const ask = async (script: Script) => {
+    const tab = terminals.of(script.id);
+    pickOne(script.id);
+    if (tab?.alive) return terminals.pick(tab);
+    const draft = drafts.get(script.id);
+    if (draft && !same(draft, script.note)) return onNotice("Primero guarda o cancela lo que cambiaste en su ficha.");
+    try {
+      const review = await core.reviewScript(script.id);
+      onDraft(script.id, null);
+      setAsking({ review, step: review.state !== "reviewed" ? "read" : script.note.marks.includes("careful") ? "careful" : "confirm", read: false });
+    } catch (e) {
+      onNotice(messageOf(e));
+    }
+  };
+  const run = (script: Script, review: ScriptReview, read: boolean, marks = script.note.marks) => {
+    setAsking(null);
+    terminals.run({ id: script.id, title: titleOf(script), stays: marks.includes("stays_open") }, review.seal, read, {
+      // The list says that it was read.
+      started: () => void reload(),
+      refused: async (why) => {
+        void reload();
+        // If it isn't what was read, it is shown again. If it is, the reason is another.
+        const now = await core.reviewScript(script.id).catch(() => null);
+        if (now && now.state !== "reviewed" && now.seal !== review.seal) setAsking({ review: now, step: "read", read: false, refused: true });
+        else onNotice(why);
+      },
+    });
+  };
   const search = <SearchDialog project={project} open={choosing} onOpenChange={setChoosing} onPick={(path) => void choose(path)} only="files" title="Escoger un script" />;
-  const terminal = every.cannotRun === null && <Terminal shell={shell} name={project.view.name} />;
+  const terminal = every.cannotRun === null && <Terminal all={terminals} name={project.view.name} />;
   if (!view.scripts.length) return (
     <div className="spec-section">
       <div className="scr-desk">
@@ -109,7 +147,7 @@ export function ScriptsSection({ scripts, shell, project, onOpenFile, onNotice }
             {list.map((shelf) => (
               <section key={`${shelf.own} ${shelf.name}`}>
                 <h2 className="scr-shelf">{shelf.name}</h2>
-                {shelf.scripts.map((s) => <Row key={s.id} script={s} own={shelf.own} on={s.id === pick} pending={drafts.has(s.id) && !same(drafts.get(s.id)!, s.note)} onPick={() => onPick(s.id)} />)}
+                {shelf.scripts.map((s) => <Row key={s.id} script={s} own={shelf.own} on={s.id === pick} pending={drafts.has(s.id) && !same(drafts.get(s.id)!, s.note)} tab={terminals.of(s.id)} onRun={every.cannotRun || s.gone ? undefined : () => void ask(s)} onStop={() => terminals.of(s.id)?.stop()} onPick={() => pickOne(s.id)} />)}
               </section>
             ))}
             <button type="button" className="scr-more" onClick={() => setChoosing(true)}>¿Falta alguno? Escoger un archivo</button>
@@ -117,13 +155,20 @@ export function ScriptsSection({ scripts, shell, project, onOpenFile, onNotice }
         </section>
         <aside className="panel scr-panel" aria-label="El script elegido">
           {!chosen ? <div className="scr-blank"><FileTerminal aria-hidden /><p>Elige un script para ver qué hace.</p></div>
-            : drafts.has(chosen.id)
-              ? <Edit key={chosen.id} script={chosen} draft={drafts.get(chosen.id)!} groups={groupsOf(view.scripts)} travels={view.travels} onDraft={(n) => onDraft(chosen.id, n)} onSave={(n) => save(chosen.id, n)} />
-              : <Card key={chosen.id} script={chosen} project={project} onEdit={() => onDraft(chosen.id, chosen.note)} onForget={() => forget(chosen.id)} onOpenFile={onOpenFile} onNotice={onNotice} />}
+            : asking?.review.id === chosen.id && asking.step === "read"
+              ? <ReadIt key={asking.review.seal} script={chosen} review={asking.review} refused={asking.refused} onOpenFile={onOpenFile} onClose={() => setAsking(null)}
+                onMarks={(marks) => save(chosen.id, { ...chosen.note, marks })}
+                onRun={(marks) => (marks.includes("careful") ? setAsking({ ...asking, step: "careful", read: true }) : run(chosen, asking.review, true, marks))} />
+              : drafts.has(chosen.id)
+                ? <Edit key={chosen.id} script={chosen} draft={drafts.get(chosen.id)!} groups={groupsOf(view.scripts)} travels={view.travels} onDraft={(n) => onDraft(chosen.id, n)} onSave={(n) => save(chosen.id, n)} />
+                : <Card key={chosen.id} script={chosen} project={project} onEdit={() => onDraft(chosen.id, chosen.note)} onForget={() => forget(chosen.id)} onOpenFile={onOpenFile} onNotice={onNotice}
+                  tab={terminals.of(chosen.id)} onRun={every.cannotRun ? undefined : () => void ask(chosen)} onSee={(tab) => terminals.pick(tab)}
+                  confirm={asking?.review.id === chosen.id && asking.step === "confirm" ? <Confirm review={asking.review} onRun={() => run(chosen, asking.review, false)} onClose={() => setAsking(null)} /> : null} />}
         </aside>
         {terminal}
       </div>
       {search}
+      {chosen && asking?.review.id === chosen.id && asking.step === "careful" && <CarefulDialog script={chosen} review={asking.review} onRun={() => run(chosen, asking.review, asking.read)} onClose={() => setAsking(null)} />}
     </div>
   );
 }
@@ -137,38 +182,49 @@ function Warnings({ view }: { view: ScriptsView }) {
   );
 }
 
-function Row({ script, own, on, pending, onPick }: { script: Script; own: boolean; on: boolean; pending: boolean; onPick: () => void }) {
+function Row({ script, own, on, pending, tab, onPick, onRun, onStop }: { script: Script; own: boolean; on: boolean; pending: boolean; tab?: Tab; onPick: () => void; onRun?: () => void; onStop: () => void }) {
   const says = saysOf(script);
   return (
-    <button type="button" className="scr-row" aria-pressed={on} onClick={onPick}>
-      <span>
-        <b>{titleOf(script)}</b>
-        <small>{script.gone ? "Ya no está en el proyecto" : says ? (says.from === "order" ? <code>{says.text}</code> : says.text) : "Su archivo no dice qué hace"}</small>
-      </span>
-      {pending && <span className="tag">Sin guardar</span>}
-      {script.note.marks.includes("careful") && <span className="tag warning"><ShieldAlert />Delicado</span>}
-      {/* In the other shelves, their name already says it. */}
-      {(own || script.note.title) && <small className="scr-from">{script.id === script.file ? script.file : `${script.file}: ${script.name}`}</small>}
-    </button>
+    <div className="scr-row" data-on={on || undefined}>
+      <button type="button" aria-pressed={on} onClick={onPick}>
+        <span>
+          <b>{titleOf(script)}</b>
+          <small>{script.gone ? "Ya no está en el proyecto" : says ? (says.from === "order" ? <code>{says.text}</code> : says.text) : "Su archivo no dice qué hace"}</small>
+        </span>
+        {pending && <span className="tag">Sin guardar</span>}
+        {script.note.marks.includes("careful") && <span className="tag warning"><ShieldAlert />Delicado</span>}
+        {onRun && script.review === "changed" && <span className="tag brand">Cambió</span>}
+        {tab?.run ? <Going run={tab.run} />
+          // In the other shelves, their name already says it.
+          : (own || script.note.title) && <small className="scr-from">{script.id === script.file ? script.file : `${script.file}: ${script.name}`}</small>}
+      </button>
+      {onRun && (tab?.alive
+        ? <button type="button" className="btn small" aria-label={`Detener ${titleOf(script)}`} disabled={tab.run?.state !== "on" || tab.run.stopAt !== null} onClick={onStop}><Square className="size-3.5" />Detener</button>
+        : <button type="button" className="btn small" aria-label={`Correr ${titleOf(script)}`} onClick={onRun}><Play className="size-3.5" />Correr</button>)}
+    </div>
   );
 }
 
-const Head = ({ script, children }: { script: Script; children?: React.ReactNode }) => (
-  <header>
-    <div>
-      <h2 className="title">{titleOf(script)}</h2>
-      <small><code>{script.file}</code></small>
-    </div>
-    {children}
-  </header>
-);
-
-function Card({ script, project, onEdit, onForget, onOpenFile, onNotice }: { script: Script; project: Project; onEdit: () => void; onForget: () => Promise<void>; onOpenFile: Props["onOpenFile"]; onNotice: Props["onNotice"] }) {
+function Card({ script, project, tab, confirm, onRun, onSee, onEdit, onForget, onOpenFile, onNotice }: {
+  script: Script;
+  project: Project;
+  /** Where it runs, or ran. */
+  tab?: Tab;
+  /** What is asked before running it, if it is being asked. */
+  confirm: ReactNode;
+  onRun?: () => void;
+  onSee: (tab: Tab) => void;
+  onEdit: () => void;
+  onForget: () => Promise<void>;
+  onOpenFile: Props["onOpenFile"];
+  onNotice: Props["onNotice"];
+}) {
   const core = useCore();
   const [asking, setAsking] = useState(false);
   const { data: source, error } = useLoaded(async () => (script.gone ? [] : core.scriptSource(script.id)), script.id, [core, project, script.gone]);
   const { note } = script;
   const said = !same(note, EMPTY);
+  const runs = onRun && !script.gone;
   const forget = () => void onForget().catch((e) => onNotice(messageOf(e)));
   return (
     <>
@@ -176,9 +232,10 @@ function Card({ script, project, onEdit, onForget, onOpenFile, onNotice }: { scr
         <button type="button" className="icon-btn" title="Cambiar nombre, grupo y qué hace" aria-label="Cambiar nombre, grupo y qué hace" onClick={onEdit}><PencilLine className="size-4" /></button>
       </Head>
       <div className="scr-body">
-        {(note.marks.length > 0 || script.gone) && (
+        {(note.marks.length > 0 || script.gone || (onRun && script.review !== "reviewed")) && (
           <p className="scr-tags">
             {script.gone && <span className="tag error">Ya no está</span>}
+            {onRun && !script.gone && script.review !== "reviewed" && <span className={script.review === "changed" ? "tag brand" : "tag"}>{script.review === "changed" ? "Cambió desde que lo leíste" : "Sin leer en esta computadora"}</span>}
             {note.marks.map((m) => <span key={m} className={m === "careful" ? "tag warning" : "tag"}>{m === "careful" && <ShieldAlert />}{MARKS[m].name}</span>)}
           </p>
         )}
@@ -194,33 +251,25 @@ function Card({ script, project, onEdit, onForget, onOpenFile, onNotice }: { scr
               <h3>Qué dice su archivo</h3>
               {script.comment ? <blockquote className="scr-words selectable">{script.comment}</blockquote> : <p className="text-soft">Nada: no tiene un comentario{script.id === script.file ? " al principio" : " junto a él"}.</p>}
             </section>}
-            <section>
-              <h3>La orden</h3>
-              <div className="scr-order"><code className="selectable">{script.command}</code><small><FolderOpen aria-hidden />{script.folder ? `En ${script.folder}/` : "En la carpeta del proyecto"}</small></div>
-            </section>
-            <section>
-              <h3>Su contenido</h3>
-              {error && <p className="text-error">{error}</p>}
-              {source?.[0] && (
-                <div className="scr-source">
-                  <button type="button" onClick={() => onOpenFile(script.file, source[0]!.line)}><code>{script.file}</code><small>Verlo en el archivo</small></button>
-                  <ol className="selectable">{linesOf(source).map(([n, text]) => <li key={n} data-line={n}>{text || " "}</li>)}</ol>
-                </div>
-              )}
-              {source && <small>Es solo lo de este archivo. Si llama a otros, no se ven aquí.</small>}
-            </section>
+            <OrderOf {...script} />
+            {error ? <p className="text-error">{error}</p> : source && <SourceOf file={script.file} source={source} onOpenFile={onOpenFile} />}
           </>
         )}
       </div>
-      {(script.chosen || script.gone) && (
+      {confirm ?? (asking ? (
         <footer>
-          {asking ? <>
-            <p>Se borra lo que escribiste de él. El archivo no se toca.</p>
-            <button type="button" className="btn small text-error!" onClick={forget}>Borrarlo</button>
-            <button type="button" className="btn plain small" autoFocus onClick={() => setAsking(false)}>Cancelar</button>
-          </> : <button type="button" className="btn small" onClick={() => (said ? setAsking(true) : forget())}>Quitar de la lista</button>}
+          <p>Se borra lo que escribiste de él. El archivo no se toca.</p>
+          <button type="button" className="btn small text-error!" onClick={forget}>Borrarlo</button>
+          <button type="button" className="btn plain small" autoFocus onClick={() => setAsking(false)}>Cancelar</button>
         </footer>
-      )}
+      ) : (runs || script.chosen || script.gone) && (
+        <footer>
+          {runs && (tab?.alive
+            ? <button type="button" className="btn primary" onClick={() => onSee(tab)}><ArrowDownRight className="size-4" />Ver cómo va</button>
+            : <button type="button" className="btn primary" onClick={onRun}>{tab ? <RotateCcw className="size-4" /> : <Play className="size-4" />}{tab ? "Correr otra vez" : "Correr"}</button>)}
+          {(script.chosen || script.gone) && <button type="button" className="btn plain" onClick={() => (said ? setAsking(true) : forget())}>Quitar de la lista</button>}
+        </footer>
+      ))}
     </>
   );
 }

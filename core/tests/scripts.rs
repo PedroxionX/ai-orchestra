@@ -1,7 +1,8 @@
 //! The scripts that a project has, and what a person says about each one. None of them runs here.
 mod common;
 use app_core::bring_home;
-use app_core::scripts::{Script, ScriptMark, ScriptNote, ScriptsView, choose, forget, note, source, view};
+use app_core::scripts::{Order, ReviewState, Script, ScriptMark, ScriptNote, ScriptsView};
+use app_core::scripts::{choose, forget, note, review, source, to_run, view};
 use common::*;
 use std::path::Path;
 
@@ -289,4 +290,93 @@ fn notes_that_cannot_be_read_are_not_written_over() {
     assert!(ids(&v) == ["run.sh"] && v.notes_error.as_deref().unwrap().contains("fichas.toml"), "{v:?}");
     assert!(note(&open(&d), me.path(), "run.sh", taller()).is_err());
     assert_eq!(std::fs::read_to_string(d.path().join(file)).unwrap(), "<<<<<<< esto no se entiende\n");
+}
+
+fn read_it(d: &tempfile::TempDir, me: &Path, id: &str) -> Order {
+    let p = open(d);
+    let seen = review(&p, me, id).unwrap();
+    to_run(&p, me, id, &seen.seal, true).unwrap()
+}
+
+fn state(d: &tempfile::TempDir, me: &Path, id: &str) -> ReviewState {
+    let listed = find(&seen(d, me), id).review;
+    assert_eq!(review(&open(d), me, id).unwrap().state, listed, "the list and the review say the same");
+    listed
+}
+
+#[test]
+fn one_runs_only_if_it_is_what_a_person_read() {
+    let d = temp_project(&[("run.sh", "#!/bin/sh\n# Uno\nset -e\necho uno\n"), (".ai-orchestra/x.md", "")]);
+    let me = tempfile::tempdir().unwrap();
+    assert_eq!(state(&d, me.path(), "run.sh"), ReviewState::Never);
+    let first = review(&open(&d), me.path(), "run.sh").unwrap();
+    assert!(to_run(&open(&d), me.path(), "run.sh", &first.seal, false).is_err(), "nobody read it");
+    let order = read_it(&d, me.path(), "run.sh");
+    assert_eq!((order.words, order.folder), (vec!["sh".to_string(), "run.sh".into()], open(&d).root().join("")));
+    assert_eq!(state(&d, me.path(), "run.sh"), ReviewState::Reviewed);
+    assert!(to_run(&open(&d), me.path(), "run.sh", &first.seal, false).is_ok());
+
+    // It changes between seeing it and running it, even if they say that they read it.
+    write_files(d.path(), &[("run.sh", "#!/bin/sh\n# Uno\necho uno\nrm -rf cosas\n")]);
+    for read in [false, true] {
+        let no = to_run(&open(&d), me.path(), "run.sh", &first.seal, read).unwrap_err().to_string();
+        assert!(no.contains("cambió desde que lo leíste"), "{no}");
+    }
+    let again = review(&open(&d), me.path(), "run.sh").unwrap();
+    assert_eq!((again.state, again.fresh, again.removed, again.elsewhere), (ReviewState::Changed, vec![4], 1, false));
+    read_it(&d, me.path(), "run.sh");
+    assert_eq!(state(&d, me.path(), "run.sh"), ReviewState::Reviewed);
+    // What it has isn't copied anywhere, and nothing of this travels.
+    let kept = contents(me.path());
+    assert_eq!(kept.len(), 1);
+    assert!(kept.values().all(|(b, _)| !String::from_utf8_lossy(b).contains("cosas")));
+    assert!(!d.path().join(".ai-orchestra/scripts").exists());
+}
+
+#[test]
+fn what_is_not_delicate_anymore_is_read_again() {
+    let d = temp_project(&[("run.sh", "echo\n"), (".ai-orchestra/x.md", "")]);
+    let me = tempfile::tempdir().unwrap();
+    let careful = |on: bool| ScriptNote { marks: if on { vec![ScriptMark::Careful] } else { vec![] }, ..ScriptNote::default() };
+    read_it(&d, me.path(), "run.sh");
+    note(&open(&d), me.path(), "run.sh", careful(true)).unwrap();
+    assert_eq!(state(&d, me.path(), "run.sh"), ReviewState::Reviewed, "being more careful needs no reading");
+    // Somebody takes it away with Git.
+    note(&open(&d), me.path(), "run.sh", careful(false)).unwrap();
+    let r = review(&open(&d), me.path(), "run.sh").unwrap();
+    assert_eq!((r.state, r.no_longer_careful, r.fresh.len(), r.elsewhere), (ReviewState::Changed, true, 0, false));
+    // If what the person said can't be read, nobody knows whether it is delicate.
+    write_files(d.path(), &[(".ai-orchestra/scripts/fichas.toml", "esto no")]);
+    assert!(to_run(&open(&d), me.path(), "run.sh", &r.seal, true).is_err());
+}
+
+#[test]
+fn each_kind_of_file_says_what_counts() {
+    let d = temp_project(&[
+        ("a/package.json", "{\n  \"scripts\": {\n    \"prebuild\": \"uno\",\n    \"build\": \"dos\",\n    \"otro\": \"tres\"\n  }\n}\n"),
+        ("Makefile", "X = 1\nuno:\n\techo $(X)\ndos:\n\techo\n"),
+    ]);
+    let me = tempfile::tempdir().unwrap();
+    let order = read_it(&d, me.path(), "a/package.json#build");
+    assert_eq!((order.words, order.folder), (vec!["npm".to_string(), "run".into(), "build".into()], open(&d).root().join("a")));
+    read_it(&d, me.path(), "Makefile#uno");
+    let change = |file: &str, from: &str, to: &str| {
+        let text = std::fs::read_to_string(d.path().join(file)).unwrap();
+        write_files(d.path(), &[(file, &text.replace(from, to))]);
+    };
+    // Another script of the same package doesn't matter; the one that npm runs before, it does.
+    change("a/package.json", "tres", "cuatro");
+    assert_eq!(state(&d, me.path(), "a/package.json#build"), ReviewState::Reviewed);
+    change("a/package.json", "uno", "rm");
+    let r = review(&open(&d), me.path(), "a/package.json#build").unwrap();
+    assert_eq!((r.state, r.fresh, r.removed), (ReviewState::Changed, vec![3], 1));
+    // In a Makefile what changes may be out of what is shown.
+    change("Makefile", "X = 1", "X = 2");
+    let r = review(&open(&d), me.path(), "Makefile#uno").unwrap();
+    assert_eq!((r.state, r.fresh.len(), r.elsewhere), (ReviewState::Changed, 0, true));
+    // With another manager, another program runs.
+    read_it(&d, me.path(), "a/package.json#build");
+    write_files(d.path(), &[("a/pnpm-lock.yaml", "")]);
+    assert_eq!(state(&d, me.path(), "a/package.json#build"), ReviewState::Changed);
+    assert!(review(&open(&d), me.path(), "no.sh").is_err());
 }

@@ -91,8 +91,13 @@ pub fn note(p: &Project, personal: &Path, id: &str, note: ScriptNote) -> Result<
             saved.scripts.push(Stored { id: id.into(), file: known.file, chosen: false, note });
         }
     }
+    let careful = saved.scripts.iter().any(|s| s.id == id && s.note.marks.contains(&ScriptMark::Careful));
     saved.scripts.retain(|s| s.chosen || s.note != ScriptNote::default());
-    save(&file, saved)
+    save(&file, saved)?;
+    if careful {
+        super::reviewed::is_delicate(p, personal, id)?;
+    }
+    Ok(())
 }
 
 /// Adds a file that wasn't recognized. Returns how it is identified.

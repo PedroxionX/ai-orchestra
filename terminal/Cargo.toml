@@ -9,5 +9,5 @@ publish.workspace = true
 
 # On Windows it is empty: nothing runs there yet.
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.28", features = ["process", "signal"] }
+nix = { version = "0.28", features = ["process", "signal", "term"] }
 portable-pty = "0.9"

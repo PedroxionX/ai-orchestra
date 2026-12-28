@@ -2,6 +2,7 @@
 //! here, and nobody is told what a script does unless its file or a person says it. What is looked for is in `config/tecnologias.toml`.
 
 mod notes;
+mod reviewed;
 
 use crate::detect::{Rules, ScriptRule, ScriptShape, package_manager};
 use crate::language::say;
@@ -17,6 +18,8 @@ use std::path::Path;
 use ts_rs::TS;
 
 pub use notes::{ScriptMark, ScriptNote, choose, forget, note};
+use reviewed::Reviews;
+pub use reviewed::{Order, ReviewState, ScriptReview, review, to_run};
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -53,6 +56,8 @@ pub struct Script {
     pub chosen: bool,
     /// A person said something of it, and it isn't in the project anymore.
     pub gone: bool,
+    /// Whether a person read it in this computer, as it is now.
+    pub review: ReviewState,
 }
 
 /// A part of a file, as it is.
@@ -69,6 +74,10 @@ pub struct ScriptSource {
 struct Found {
     script: Script,
     source: Vec<ScriptSource>,
+    /// The order, word by word.
+    words: Vec<String>,
+    /// All that would change what it does, if it changed.
+    all: String,
 }
 
 impl ScriptsView {
@@ -87,19 +96,25 @@ impl ScriptsView {
 pub fn view(p: &Project, personal: &Path) -> Result<ScriptsView, Error> {
     let rules = Rules::load()?;
     let (found, unread) = find(p, &rules);
-    let mut scripts: Vec<Script> = found.into_iter().map(|f| f.script).collect();
+    let mut found = found;
     let (notes, notes_error) = match notes::all(p, personal) {
         Ok(notes) => (notes, None),
         Err(e) => (vec![], Some(e.to_string())),
     };
+    let mut missing = vec![];
     for n in notes {
-        if let Some(s) = scripts.iter_mut().find(|s| s.id == n.id) {
-            s.note = n.note;
-            continue;
+        if let Some(f) = found.iter_mut().find(|f| f.script.id == n.id) {
+            f.script.note = n.note;
+        } else if let Some(mut f) = n.chosen.then(|| by_hand(p, &rules, &n.id).ok()).flatten() {
+            f.script = Script { note: n.note, chosen: true, ..f.script };
+            found.push(f);
+        } else {
+            missing.push(Script { note: n.note, chosen: n.chosen, ..gone(&n.id, &n.file) });
         }
-        let one = if n.chosen { by_hand(p, &rules, &n.id).ok().map(|f| f.script) } else { None };
-        scripts.push(Script { note: n.note, chosen: n.chosen, ..one.unwrap_or_else(|| gone(&n.id, &n.file)) });
     }
+    let reviews = Reviews::of(p, personal);
+    let known = |f: Found| Script { review: reviews.state(&f, f.script.note.marks.contains(&ScriptMark::Careful)), ..f.script };
+    let mut scripts: Vec<Script> = found.into_iter().map(known).chain(missing).collect();
     // The ones of the same file are together already, and stay in their order.
     scripts.sort_by(|a, b| in_order(&a.file).cmp(&in_order(&b.file)));
     let looked_for = rules.scripts.iter().filter(|r| !r.chosen).flat_map(|r| r.files.clone()).collect();
@@ -108,9 +123,13 @@ pub fn view(p: &Project, personal: &Path) -> Result<ScriptsView, Error> {
 
 /// All that would run, to read it before: only of its own file, not of the ones that it calls.
 pub fn source(p: &Project, id: &str) -> Result<Vec<ScriptSource>, Error> {
+    named(p, id).map(|f| f.source)
+}
+
+fn named(p: &Project, id: &str) -> Result<Found, Error> {
     let rules = Rules::load()?;
     let found = find(p, &rules).0.into_iter().find(|f| f.script.id == id);
-    found.map_or_else(|| by_hand(p, &rules, id), Ok).map(|f| f.source)
+    found.map_or_else(|| by_hand(p, &rules, id), Ok)
 }
 
 fn in_order(file: &str) -> (usize, &str) {
@@ -169,18 +188,21 @@ fn gone(id: &str, file: &str) -> Script {
         note: ScriptNote::default(),
         chosen: false,
         gone: true,
+        review: ReviewState::Never,
     }
 }
 
-fn made(file: &str, name: Option<&str>, command: &[&str], folder: &str) -> Script {
-    Script {
+fn made(file: &str, name: Option<&str>, command: &[&str], folder: &str, source: Vec<ScriptSource>) -> Found {
+    let script = Script {
         id: name.map_or_else(|| file.to_string(), |n| format!("{file}#{n}")),
         name: name.unwrap_or(paths::name(file)).into(),
         command: command.iter().map(|w| quoted(w)).collect::<Vec<_>>().join(" "),
         folder: folder.into(),
         gone: false,
         ..gone("", file)
-    }
+    };
+    let all = source.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join("\n");
+    Found { script, source, words: command.iter().map(|w| w.to_string()).collect(), all }
 }
 
 /// As a terminal needs it.
@@ -213,8 +235,9 @@ fn whole(p: &Project, path: &str, text: &str, rule: Option<&ScriptRule>) -> Resu
         [&with[..], &[if path.starts_with('-') { &alone } else { path }]].concat()
     };
     let mark = rule.map_or("#", |r| r.comment.as_str());
-    let script = Script { comment: shown(first_comment(text, mark)), ..made(path, None, &command, "") };
-    Ok(Found { script, source: vec![ScriptSource { file: path.into(), line: 1, text: text.into() }] })
+    let mut found = made(path, None, &command, "", vec![ScriptSource { file: path.into(), line: 1, text: text.into() }]);
+    found.script.comment = shown(first_comment(text, mark));
+    Ok(found)
 }
 
 #[cfg(unix)]
@@ -275,7 +298,9 @@ fn declared(p: &Project, path: &str, text: &str, rule: &ScriptRule) -> Option<Ve
         };
         let mut source: Vec<ScriptSource> = rule.around.iter().filter_map(|a| part(&format!("{a}{name}"))).chain(part(name)).collect();
         source.sort_by_key(|b| b.line);
-        Found { script: Script { runs: shown(runs), ..made(path, Some(name), &[&before[..], &[name]].concat(), folder) }, source }
+        let mut found = made(path, Some(name), &[&before[..], &[name]].concat(), folder, source);
+        found.script.runs = shown(runs);
+        found
     };
     Some(names.into_iter().map(one).collect())
 }
@@ -310,8 +335,11 @@ fn targets(path: &str, text: &str, rule: &ScriptRule) -> Vec<Found> {
         let part = ScriptSource { file: path.into(), line: at - above + 1, text: lines[at - above..=at + below].join("\n") };
         for name in names.split_whitespace().filter(|n| seen.insert(n.to_string())) {
             let command: Vec<&str> = rule.command.split(' ').chain([name]).collect();
-            let script = Script { comment: shown(comment.clone()), ..made(path, Some(name), &command, folder) };
-            found.push(Found { script, source: vec![part.clone()] });
+            let mut one = made(path, Some(name), &command, folder, vec![part.clone()]);
+            one.script.comment = shown(comment.clone());
+            // What it needs may be anywhere in its file.
+            one.all = text.into();
+            found.push(one);
         }
     }
     found
