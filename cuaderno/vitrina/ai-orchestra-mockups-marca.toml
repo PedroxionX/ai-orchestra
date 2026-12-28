@@ -1,0 +1,16 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/marca/index.html"
+carpeta = ".ai-orchestra/mockups/marca"
+titulo = "Marca: logotipo e icono"
+trata = "Tres ideas distintas, cada una con sus cinco tipos, el icono a cuatro tamaños y ejemplos en uso"
+opciones = ["Calderón", "Compás", "Planta"]
+autor = "Claude Code"
+creada = 1798439518969
+estado = "aprobado"
+aprobada = 1
+
+[[versiones]]
+creada = 1798439518969
+archivo = ".ai-orchestra/mockups/marca/index.html"
+carpeta = ".ai-orchestra/mockups/marca"
+copia = true

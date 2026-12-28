@@ -1,9 +1,10 @@
 +++
 formato = 1
 titulo = "Dos mockups para correr los scripts del proyecto"
+estado = "archivado"
 +++
 
-Quiero correr desde AI Orchestra los scripts que ya tiene cada proyecto: el que lo abre, como `run.sh`, los que llenan la base de datos, los que corren pruebas automatizadas y los demás. Hoy tengo que recordar cuáles hay y abrir una terminal para cada uno.
+Quiero correr desde AI Orchestra los scripts que ya tiene cada proyecto: el que lo abre, como `run.sh`, install sh o alguno otro dependiendo las necesidades del proyecto, los que llenan la base de datos, los que corren pruebas automatizadas y los demás. Hoy tengo que recordar cuáles hay y abrir una terminal para cada uno.
 
 En este encargo haz solo dos mockups. No escribas código de la aplicación, ni el diseño técnico, ni cambies `REGLAS.md`.
 
@@ -14,10 +15,10 @@ En este encargo haz solo dos mockups. No escribas código de la aplicación, ni 
 ```
 
 ```pieza-propia restricciones Cómo debe comportarse
-- Un script corre solo cuando una persona lo pide. Nunca al abrir un proyecto, ni porque lo pida un agente, un mockup o un archivo.
+- Un script corre solo cuando una persona lo pide. Nunca al abrir un proyecto, ni porque lo pida un agente (a no ser que tenga permiso de hacerlo, podriamos agregar un interruptor en la vista para activar o desactivar eso
 - Antes de la primera vez se ve la orden exacta, su carpeta y el contenido del script. Si el script cambió desde entonces, se vuelve a mostrar.
-- La aplicación no adivina qué hace un script. Muestra su nombre, de qué archivo sale y su comentario inicial, si tiene. Yo puedo ponerle nombre, grupo y si es delicado.
-- Uno delicado, como el que borra o llena la base de datos o el que publica, pide confirmar cada vez y dice qué va a correr.
+- La aplicación no adivina qué hace un script. Muestra su nombre, de qué archivo sale y su comentario inicial, si tiene. Yo puedo ponerle nombre, grupo y si es delicado. Tambien me gustaria una descripcion propia dentro de ai orchesta personaliza en la que puedas entender bien que hace el script
+- El script pide confirmar cada vez y dice qué va a correr.
 - Se ve lo que escribe mientras corre, cuánto lleva y cómo terminó. Se puede detener, y uno que se queda abierto, como un servidor, se distingue de uno que termina.
 - Si pide escribir algo, como una contraseña o un «sí», no se queda trabado en silencio: la pantalla lo dice.
 - Lo que escribe un script puede traer secretos: no se guarda sin que yo lo pida.

@@ -1,0 +1,39 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+titulo = "Correr los scripts del proyecto"
+trata = "Queda solo Tablero, con una terminal hasta abajo. Arriba se cambia de situación y de modo."
+opciones = ["Tablero"]
+autor = "Claude Code"
+creada = 1798435497170
+estado = "en_correccion"
+
+[[versiones]]
+creada = 1798433770277
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+copia = true
+
+[[versiones.comentarios]]
+texto = "Todo se mira muy bien en cuanto al flujo etc pero podriamos incluir una terminal embebida? la agregamos hasta abajo, podriamos embeber kitty?"
+hizo = "Hay una terminal hasta abajo de Scripts, una por proyecto: se escribe, se estira, se guarda en una barra y sigue viva al cambiar de sección. No es kitty: en Wayland una ventana no se mete dentro de otra. Un botón abre esa carpeta en kitty. También se quitó Cajón, como pediste."
+
+[[versiones]]
+creada = 1798435497170
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+copia = true
+
+[[versiones.comentarios]]
+texto = 'No quiero la linea de contenido que dice "Lo que escribes aquí corre sin preguntar. Solo tú la usas: los agentes no entran, ni con su permiso prendido."'
+x = 34.1
+y = 93.2
+en = "Terminal"
+ruta = '[id="stage"] > div > div > section > footer > small'
+
+[[versiones.comentarios]]
+texto = "Dado que ya tenemos la terminal debajo, ya no quiero este recuadro lateral para los comandos, se queda solo para ver la ficha"
+x = 14.3
+y = 58.0
+en = "Abrir el taller"
+ruta = '[id="stage"] > div > div > aside > header > div:nth-of-type(1) > h2'
