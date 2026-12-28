@@ -31,6 +31,8 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
 - Lo que una persona escribe sobre un proyecto vive en su `.ai-orchestra/`: comentarios de specs, cambios de TDD, mockups y corridas. En la carpeta personal queda solo lo de esa computadora, como la apariencia, los permisos, los dispositivos y la vista del lienzo, y lo de proyectos que no tienen `.ai-orchestra/`. Al abrir uno que ya la tiene, lo suyo se muda y no se borra nada. Las guías del proyecto, como `AGENTS.md`, `CLAUDE.md` y `BITACORA.md`, siguen en su lugar.
 - Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
+- El trabajo de un proyecto, sus HU, épicas, tareas y fallas, vive en `.ai-orchestra/trabajo/`, un archivo por tarjeta. Un agente propone tarjetas y mueve las aceptadas hasta el estado que la persona escogió; pasar a terminado le toca solo a ella. Specs, prompts, mockups y cambios de TDD se enlazan, no se copian, y la bitácora sigue siendo el registro.
+- Una HU terminada no termina su spec, ni al revés: cada una dice cómo va la otra.
 - La sección Pruebas sale solo en los proyectos con código, y se apaga en Ajustes. Si no se sabe qué prueba cuida un archivo, dice «Ninguna prueba lo nombra», no que le falte.
 - La aplicación corre las pruebas solo si una persona corre su script, o un agente con permiso. Cómo salieron lo sigue leyendo del reporte que deja la herramienta o de lo que escribió en la terminal, nunca de lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
 - Un script del proyecto corre solo desde la ventana y cuando una persona lo pide, o un agente si ella lo permitió en esa computadora. Antes de la primera vez, y si cambió, se enseña completo. Lo que escribe no se guarda sin pedirlo.
@@ -62,6 +64,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | Varios proyectos abiertos | Columna |
 | `.ai-orchestra/` al día con Git | Renglón |
 | Scripts y terminal | Tablero |
+| Trabajo | Columnas, Mesa y Lista |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.

@@ -38,6 +38,11 @@ La aplicación **no ejecuta agentes ni llama a modelos de IA**. Tú copias el pr
 - **Recorrerlo.** Archivos y conexiones en un lienzo, con la estructura del código en quince lenguajes.
 - **Ver su arquitectura.** Un diagrama que escribe tu agente. La aplicación lo dibuja y avisa si una de sus fuentes cambió.
 
+**Organizar el trabajo**
+
+- **Ver qué falta, qué va y qué está hecho.** HU, épicas, tareas y fallas, en columnas, sobre una mesa o en una lista. Con un título basta; el orden del backlog, los sprints, los puntos y los límites son opcionales.
+- **Repartirlo con tu agente.** Propone tarjetas y tú aceptas. Las que toma las deja «Por revisar»; a «Hecho» las pasas tú. Cada una se copia como prompt, con su spec y sus criterios.
+
 **Preparar el trabajo del agente**
 
 - **Armar prompts con piezas.** Límites, entregas o condiciones que se escriben una vez y se ajustan en cada encargo.

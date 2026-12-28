@@ -20,11 +20,11 @@
 
 ## Phase 3: Pantalla (US1, US2, US3, US5, US6, US7)
 
-- [ ] T009 La sección, los filtros, agrupar y las tres vistas
-- [ ] T010 La tarjeta y la épica abiertas, y en grande
-- [ ] T011 Arrastrar y mover con el teclado
-- [ ] T012 Estados, lo opcional y el sprint
-- [ ] T013 Las HU en Specs, y el avance de la spec en la tarjeta
+- [x] T009 La sección, los filtros, agrupar y las tres vistas
+- [x] T010 La tarjeta y la épica abiertas, y en grande
+- [x] T011 Arrastrar y mover con el teclado
+- [x] T012 Estados, lo opcional y el sprint
+- [x] T013 Las HU en Specs, y el avance de la spec en la tarjeta
 
 ## Phase 4: Cierre
 

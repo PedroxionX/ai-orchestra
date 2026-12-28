@@ -360,7 +360,7 @@ La carpeta de un proyecto tiene además, en su raíz, `ajustes.toml` y `arquitec
 
 ### Lo que escribes sobre un proyecto
 
-Va con él, para que llegue a tus otras computadoras: comentarios de specs, cambios de TDD, mockups y corridas. La lógica está en `core/src/kept.rs`.
+Va con él, para que llegue a tus otras computadoras: tarjetas de Trabajo, comentarios de specs, cambios de TDD, mockups y corridas. La lógica está en `core/src/kept.rs`.
 
 - **Lo que ya estaba en la carpeta personal** se muda al abrir el proyecto, si tiene `.ai-orchestra/`. Lo que había en los dos lados se junta. El original se queda, con `.mudado` al final de su nombre.
 - **Si no se puede escribir en el proyecto,** todo sigue funcionando desde la carpeta personal.
@@ -430,7 +430,7 @@ huella = "…"
 Ajustes tiene una lista con todas: cada una se prende, se apaga y se mueve de lugar. El orden y lo apagado se guardan en `state.toml`, en la carpeta personal, y la lógica está en `core/src/personal.rs` y `ui/src/lib/order.ts`.
 
 - **Proyecto** se puede mover, pero no apagar. **Propuestas** no es una sección: su botón siempre está.
-- **Apagar** no borra nada. Specs, Pruebas y Mockups, apagadas, tampoco se leen, y la columna deja de contar los mockups.
+- **Apagar** no borra nada. Specs, Pruebas, Mockups y Trabajo, apagadas, tampoco se leen, y la columna deja de contar los mockups y las tarjetas.
 - **Si algo lleva a una apagada**, como «Abrir en el Cuaderno», se abre y sale en la barra mientras estás ahí.
 - **Una versión nueva** con otra sección la pone al final, prendida. Lo que ya estaba apagado en una versión anterior sigue apagado.
 - En el teléfono no cambia nada.
@@ -864,6 +864,21 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 **Falta en Windows:** ahí no existe `/dev/stdout`, y las órdenes de pytest, Vitest y Node se escriben distinto. Mientras, sirve `ai-orchestra tests --save reporte.xml`. **En teléfono** no se agrega nada en esta versión.
 
+### Trabajo: HU, épicas, tareas y fallas
+
+**Hecho.** Qué falta, qué va y qué está terminado en un proyecto. La spec está en [specs/002-trabajo/](../specs/002-trabajo/spec.md) y dice cómo es cada archivo. El mockup aprobado es la versión 2 de `kanban`, en `.ai-orchestra/mockups/`.
+
+- **Tres vistas de las mismas tarjetas:** Columnas, Mesa y Lista. «Agrupar por» escoge estado o épica en cualquiera, y cada vista recuerda lo suyo.
+- **Los archivos** están en `.ai-orchestra/trabajo/`: uno por tarjeta, uno por épica y `tablero.toml` con los estados y lo opcional. Viajan con la carpeta. Si el proyecto no la tiene, se guardan en la personal y la pantalla lo dice.
+- **Dos papeles siempre tienen un estado:** hasta dónde llega un agente y qué es lo terminado. Lo demás se renombra, se ordena, se agrega y se quita.
+- **Un agente** usa `ai-orchestra work`. Lo que propone espera a que la persona acepte, y no puede dejar una tarjeta en el estado de lo terminado: eso lo cuida el núcleo, no el comando.
+- **Escribir se guarda solo,** campo por campo. Si alguien cambió ese mismo dato por fuera, no se pisa: la pantalla enseña los dos caminos.
+- **Enlaza, no copia.** Un enlace a algo que ya no está lo dice. En Specs, cada una dice cuántas de sus HU están hechas; en la tarjeta, cuántas tareas de su spec. Ninguna termina a la otra.
+- **El teclado hace lo mismo que el ratón:** flechas para ir, Mayús con flechas para mover, Enter para abrir, N para agregar y / para buscar. En la Lista, un número la pasa a ese estado.
+- **Medido en esta computadora:** con 500 tarjetas, la sección abre en 0.24 s y mover una se ve en 0.05 s.
+
+**En el teléfono** todavía no sale.
+
 ### Al día con Git
 
 **Aprobado, y se construye por partes.** Están hechas las dos primeras: el núcleo y la terminal, y el renglón con su cajón. Falta decidir los choques en la pantalla y «Todo el proyecto». El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
@@ -969,6 +984,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
 | `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |
 | `ai-orchestra tdd [número]` | Los cambios con pruebas primero, en qué paso va cada uno y las pruebas que se rompieron. Con `--next`, el texto de lo que sigue; recibe `--piece`. |
+| `ai-orchestra work [número]` | Las tarjetas y su estado; con un número, lo que dice una. Con `--next`, el texto para trabajar en ella. Con `--to` y `--author`, un agente la mueve, hasta donde llega. Con `--title`, propone una; recibe `--reason`, `--about`, `--criterion`, `--epic` y `--kind`. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
