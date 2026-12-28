@@ -3,6 +3,7 @@
 mod open;
 mod scripts;
 mod sync;
+mod work;
 
 use app_core::architecture::{self, ArchitectureView};
 use app_core::claude::{Instructions, OutsidePlace, instructions};
@@ -22,6 +23,7 @@ use app_core::received::{self, DroppedFiles, ReceivedFile};
 use app_core::runs::{self, CareZone, NewTddChange, TddChange, TddUpdate, TestsRequest, TestsView};
 use app_core::specs::{self, Comment, CommentChange, FixRequest, NewComment, PreparedStep, SpecGuide, SpecsView, StepRequest};
 use app_core::structure::Structure;
+use app_core::work::WorkUndo;
 use app_core::{FileContent, Pending, Project, ProjectView, fingerprint};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -36,6 +38,7 @@ pub use open::{OnChange, ProjectChange};
 use open::{OpenProjects, Version};
 use scripts::*;
 use sync::*;
+use work::*;
 
 /// Errors reach the UI as text that can be shown as is.
 pub type Reply<T> = Result<T, String>;
@@ -113,6 +116,8 @@ pub struct App {
     secret: [u8; 32],
     /// The last thing decided about a proposal in each project, to take it back.
     decided: Mutex<HashMap<PathBuf, Undo>>,
+    /// The last thing done with the cards of each project.
+    worked: Mutex<HashMap<PathBuf, WorkUndo>>,
 }
 
 impl App {
@@ -129,6 +134,7 @@ impl App {
             shown: Mutex::default(),
             secret,
             decided: Mutex::default(),
+            worked: Mutex::default(),
         }
     }
 
@@ -357,6 +363,22 @@ requests! {
         note_script(id, note),
         choose_script(path),
         forget_script(id),
+        work(),
+        work_targets(),
+        add_card(card),
+        edit_card(id, before, after),
+        move_card(id, to),
+        remove_card(id),
+        accept_card(id),
+        renumber_card(id),
+        add_epic(title),
+        edit_epic(id, before, after),
+        remove_epic(id),
+        save_work_board(board, hash),
+        start_sprint(sprint),
+        end_sprint(backlog),
+        undo_work(),
+        prepare_card(id),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -836,13 +858,16 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
         let said = || new().startup().sections.iter().map(|s| format!("{:?} {}", s.id, s.shown)).collect::<Vec<_>>().join(", ");
-        assert_eq!(said(), "Project true, Notebook true, Architecture true, Specs true, Tests true, Mockups true, Scripts true");
+        assert_eq!(said(), "Project true, Notebook true, Architecture true, Specs true, Tests true, Mockups true, Scripts true, Work true");
         // Whatever is missing goes last, nothing is twice, and the project can't be turned off.
         let sections = serde_json::json!([
             { "id": "mockups", "shown": true }, { "id": "project", "shown": false }, { "id": "tests", "shown": false }, { "id": "mockups", "shown": false },
         ]);
         new().call(None, "save_sections", serde_json::json!({ "sections": sections })).unwrap();
-        assert_eq!(said(), "Mockups true, Project true, Tests false, Notebook true, Architecture true, Specs true, Scripts true");
+        assert_eq!(
+            said(),
+            "Mockups true, Project true, Tests false, Notebook true, Architecture true, Specs true, Scripts true, Work true"
+        );
     }
 
     #[test]

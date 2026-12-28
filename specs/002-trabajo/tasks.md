@@ -15,8 +15,8 @@
 
 ## Phase 2: Peticiones y comando (US4)
 
-- [ ] T007 Las peticiones en `requests/src/work.rs` y `ui/src/lib/core.ts`
-- [ ] T008 `ai-orchestra work`, y decirlo en la guía del cuaderno en los dos idiomas
+- [x] T007 Las peticiones en `requests/src/work.rs` y `ui/src/lib/core.ts`
+- [x] T008 `ai-orchestra work`, y decirlo en la guía del cuaderno en los dos idiomas
 
 ## Phase 3: Pantalla (US1, US2, US3, US5, US6, US7)
 

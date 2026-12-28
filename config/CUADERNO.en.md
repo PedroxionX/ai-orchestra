@@ -1,8 +1,6 @@
 # Notebook
 
-A prompt is made of free text and pieces: parts that are reused and say what they are. Here is how to use them, how to design one and how to propose it. Don't write directly in `piezas/`, `prompts/`, `INDICE.md`, `arquitectura.toml` or `contexto/`: propose, and a person decides.
-
-The names of files and options are in Spanish, whatever the language of the text. Write them as they are here.
+A prompt is made of free text and pieces: parts that are reused and say what they are. Here is how to use them, how to design one and how to propose it. Don't write directly in `piezas/`, `prompts/`, `INDICE.md`, `arquitectura.toml` or `contexto/`: propose, and a person decides. The names of files and options are in Spanish, whatever the language of the text. Write them as they are here.
 
 ## Use a piece
 
@@ -105,5 +103,7 @@ For a piece to ask for its result to be delivered this way, put `se_ve_en = "vit
 
 ## When you finish: logbook and archive
 
+- `ai-orchestra work` says what there is to do, and `ai-orchestra work 21 --next` gives the text to work on a card. When you finish it, leave it to be reviewed with the command in that text: only the person moves it to what is finished. Don't write in `.ai-orchestra/trabajo/`.
+- If you find something missing, propose a card: `ai-orchestra work --title "…" --reason "why" --author "your name"`.
 - If the project has a `BITACORA.md`, look for the row of your request when you finish: the one that links to your prompt and doesn't say what was done. Complete it instead of adding another one. If there is none, follow what the project's guide asks.
 - When you finish the task of a prompt from the notebook, archive it: `ai-orchestra archive its-name`; if it is personal, with `--personal`. It leaves the list without being moved or deleted. If it will be used several times, it has `estado = "conservado"` in its header and isn't archived.

@@ -4,7 +4,11 @@ export type Pending = {
 /**
  * Texts to review. The ones for the personal notebook are not of a project: they would be in all of them.
  */
-proposals: number, mockups: number, issues: number, 
+proposals: number, mockups: number, 
+/**
+ * Cards that an agent proposes, or that are ready to be reviewed.
+ */
+work: number, issues: number, 
 /**
  * Some of those issues is an error.
  */

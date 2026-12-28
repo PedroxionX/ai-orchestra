@@ -32,6 +32,89 @@ fn lists_the_scripts_without_running_them() {
     assert!(code == 0 && out.starts_with("No scripts were found. These were looked for: *.sh, package.json,"), "{out}");
 }
 
+#[test]
+fn an_agent_reads_the_cards_proposes_one_and_leaves_them_to_be_reviewed() {
+    let base = tempfile::tempdir().unwrap();
+    let project = base.path().join("p");
+    let card = |n: u8, state: &str, title: &str| {
+        let text = format!(
+            "+++\nformato = 1\nnumero = {n}\n{state}\nlugar = {n}\n\ntitulo = \"{title}\"\n+++\n\nDe qué trata.\n\n## Criterios de aceptación\n\n- [ ] Se nota\n"
+        );
+        let path = project.join(format!(".ai-orchestra/trabajo/tarjetas/{n}-x.md"));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    card(1, "estado = \"en-curso\"", "Avisar");
+    card(2, "", "Después");
+    let work = |args: &[&str], input: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ai-orchestra"));
+        c.arg("work").args(args).current_dir(&project).env("XDG_DATA_HOME", base.path().join("data")).env("HOME", base.path());
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let o = child.wait_with_output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap(), o.status.code().unwrap())
+    };
+    let (out, err, code) = work(&[], "");
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert_eq!(out, "En curso\n  1 HU: Avisar\n\nBacklog\n  2 HU: Después\n\nThe text to work on one: `ai-orchestra work number --next`\n");
+    let (out, ..) = work(&["1"], "");
+    assert!(out.starts_with("1 HU: Avisar\n  En curso\n\nDe qué trata.\n\nIt is ready when\n  [ ] Se nota\n"), "{out}");
+    let (out, ..) = work(&["1", "--next"], "");
+    assert!(out.contains("\n    ai-orchestra work 1 --to \"Por revisar\" --author \"tu nombre\"\n"), "{out}");
+    assert!(!work(&["1", "--next", "--plain"], "").0.contains('<'));
+
+    // The line that the text gives is the one that works.
+    let (out, _, code) = work(&["1", "--to", "Por revisar", "--author", "Claude Code"], "");
+    assert_eq!(
+        (out.as_str(), code),
+        ("1 HU: Avisar is now in \"Por revisar\".\nThe person reviews it and moves it to \"Hecho\". There is 1 criterion to check.\n", 0)
+    );
+    assert!(work(&[], "").0.starts_with("Por revisar (this is as far as an agent moves them)\n  1 HU: Avisar (left by Claude Code)\n"));
+    for no in ["Hecho", "backlog", "nada"] {
+        let (out, err, code) = work(&["1", "--to", no, "--author", "Claude Code"], "");
+        assert!(out.is_empty() && code == 1 && !err.is_empty(), "{no}: {err}");
+    }
+    assert_eq!(work(&["1", "--to", "En curso"], "").2, 2);
+
+    let (out, _, code) = work(
+        &[
+            "--title",
+            "De noche no",
+            "--author",
+            "Codex",
+            "--reason",
+            "Se quejaron",
+            "--kind",
+            "bug",
+            "--about",
+            "-",
+            "--criterion",
+            "Espera",
+            "--criterion",
+            "Avisa",
+        ],
+        "Con **texto**.\n",
+    );
+    assert_eq!((out.as_str(), code), ("Proposed: 3 Bug: De noche no. It isn't work yet: the person accepts it or not, in Trabajo.\n", 0));
+    assert!(work(&[], "").0.contains("\nProposed, for the person to accept\n  3 Bug: De noche no, by Codex\n"));
+    let data: serde_json::Value = serde_json::from_str(&work(&["3", "--json"], "").0).unwrap();
+    assert_eq!((data["text"]["about"].as_str(), data["text"]["criteria"][1]["text"].as_str()), (Some("Con **texto**."), Some("Avisa")));
+    assert_eq!(work(&["3", "--to", "En curso", "--author", "Codex"], "").2, 1);
+    for bad in [
+        &["--title", "x"][..],
+        &["--title", "x", "--author", "y"],
+        &["--criterion", "x"],
+        &["1", "--title", "x"],
+        &["--next"],
+        &["--to", "En curso"],
+        &["1", "--author", "x"],
+        &["1", "2"],
+        &["--kind", "cosa"],
+    ] {
+        assert_eq!(work(bad, "").2, 2, "{bad:?}");
+    }
+}
+
 const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 
 #[test]

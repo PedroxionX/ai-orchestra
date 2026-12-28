@@ -3,4 +3,4 @@
 /**
  * A section of the bar. The proposals are not one: what waits for an answer is always at hand.
  */
-export type SectionId = "project" | "notebook" | "architecture" | "specs" | "tests" | "mockups" | "scripts";
+export type SectionId = "project" | "notebook" | "architecture" | "specs" | "tests" | "mockups" | "scripts" | "work";

@@ -9,11 +9,12 @@ mod store;
 
 pub use change::{
     EpicText, NewCard, NewCardProposal, NewSprint, WorkEdit, WorkMove, WorkSpot, WorkTo, WorkUndo, accept_card, add_card, add_epic,
-    edit_card, edit_epic, end_sprint, hand_over, move_card, propose_card, remove_card, remove_epic, renumber_card, save_board,
+    edit_card, edit_epic, end_sprint, hand_over, move_card, one, propose_card, remove_card, remove_epic, renumber_card, save_board,
     start_sprint, undo,
 };
 pub use links::{WorkTarget, targets};
 pub use prompt::prepare;
+pub use store::kind_from;
 
 use crate::kept;
 use crate::language::Language;

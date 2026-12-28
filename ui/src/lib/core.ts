@@ -46,6 +46,15 @@ import type { ScriptNote } from "@/types/ScriptNote";
 import type { ScriptReview } from "@/types/ScriptReview";
 import type { ScriptSource } from "@/types/ScriptSource";
 import type { ScriptsView } from "@/types/ScriptsView";
+import type { WorkView } from "@/types/WorkView";
+import type { WorkText } from "@/types/WorkText";
+import type { WorkTarget } from "@/types/WorkTarget";
+import type { WorkMove } from "@/types/WorkMove";
+import type { WorkEdit } from "@/types/WorkEdit";
+import type { WorkBoard } from "@/types/WorkBoard";
+import type { NewSprint } from "@/types/NewSprint";
+import type { NewCard } from "@/types/NewCard";
+import type { EpicText } from "@/types/EpicText";
 import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
 import type { StepRequest } from "@/types/StepRequest";
@@ -195,6 +204,28 @@ const requestsOf = (root: string) => {
     chooseScript: (path: string) => ask<string>("choose_script", { path }),
     /** What was said of it, and that it was chosen. */
     forgetScript: (id: string) => ask<void>("forget_script", { id }),
+    /** What there is to do: the cards, their epics and the states they go through. */
+    work: () => ask<WorkView>("work"),
+    /** What a card can be linked to. */
+    workTargets: () => ask<WorkTarget[]>("work_targets"),
+    /** Returns how its file is called. */
+    addCard: (card: NewCard) => ask<string>("add_card", { card }),
+    /** Only what changed is written. If somebody else changed the same, nothing is saved and it says what. */
+    editCard: (id: string, before: WorkText, after: WorkText) => ask<WorkEdit>("edit_card", { id, before, after }),
+    moveCard: (id: string, to: WorkMove) => ask<void>("move_card", { id, to }),
+    removeCard: (id: string) => ask<void>("remove_card", { id }),
+    acceptCard: (id: string) => ask<void>("accept_card", { id }),
+    renumberCard: (id: string) => ask<string>("renumber_card", { id }),
+    addEpic: (title: string) => ask<string>("add_epic", { title }),
+    editEpic: (id: string, before: EpicText, after: EpicText) => ask<WorkEdit>("edit_epic", { id, before, after }),
+    /** Its cards stay, without an epic. */
+    removeEpic: (id: string) => ask<void>("remove_epic", { id }),
+    saveWorkBoard: (board: WorkBoard, hash: string) => ask<void>("save_work_board", { board, hash }),
+    startSprint: (sprint: NewSprint) => ask<void>("start_sprint", { sprint }),
+    endSprint: (backlog: boolean) => ask<void>("end_sprint", { backlog }),
+    /** The last thing that was done with the cards, except for what was written in them. */
+    undoWork: () => ask<void>("undo_work"),
+    prepareCard: (id: string) => ask<PreparedStep>("prepare_card", { id }),
     preparation: () => ask<Plan>("preparation"),
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),

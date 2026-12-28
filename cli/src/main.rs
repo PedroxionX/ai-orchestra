@@ -5,6 +5,7 @@ mod run;
 mod sync;
 mod tdd;
 mod tests;
+mod work;
 
 use app_core::architecture;
 use app_core::claude::{When, instructions};
@@ -23,6 +24,7 @@ use app_core::specs::{
     StepRequest,
 };
 use app_core::structure::Symbol;
+use app_core::work::{WorkKind, kind_from};
 use app_core::{Project, outline, update};
 use serde_json::{Value, json};
 use server::{Server, Visitor};
@@ -62,6 +64,14 @@ Nothing is changed unless a person accepts it.
   ai-orchestra tdd number --next    The text that asks an agent for what comes next in one of them, the same that the window copies
   ai-orchestra scripts              The scripts that the project has, what a person says of each one and what it runs. They run from
                                     the window
+  ai-orchestra work [number]        What there is to do: the cards and the state of each one. With a number, what it says
+  ai-orchestra work number --next   The text to work on it, the same that the window copies
+  ai-orchestra work number --to \"state\" --author \"name\"
+                                    Leaves an accepted card in another state. An agent gets up to the one that the person chose,
+                                    and never to the last one, which is what is finished
+  ai-orchestra work --title \"…\" --author \"name\" --reason \"why\"
+                                    Proposes a card. It isn't work until the person accepts it. It can also have --about,
+                                    --criterion, --epic and --kind
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra sync                 How .ai-orchestra/ is next to the online repository, if a person turned that on for the project.
@@ -72,14 +82,17 @@ Nothing is changed unless a person accepts it.
   ai-orchestra migrate              Moves folders with the earlier name to the new one, if you accept
   ai-orchestra update               Looks for a new version on GitHub, says what changes and installs it, if you accept
 
-  --plain                           For build, specs, tests and tdd: without tags
-  --author \"name\"                 For propose and mockup: who does it
+  --plain                           For build, specs, tests, tdd and work: without tags
+  --author \"name\"                 For propose, mockup and work: who does it
   --personal                        For archive: the prompt is in the personal notebook, not in the project's
-  --reason \"…\"                    For propose: why
+  --reason \"…\"                    For propose and work: why
   --target file                     For propose: what it changes, if the name doesn't say it: contexto/arquitectura.md
   --about, --option, --with, --run, --corrects, --did
                                     For mockup: run it alone to see what they are for
   --piece name                      For specs: a piece that the text also carries. Once for each one. For tests and tdd: instead of `tdd`
+  --criterion \"…\"                 For work: what tells that it is ready. Once for each one
+  --epic name                       For work: the number or the title of an epic
+  --kind name                       For work: story, task or bug
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
   --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
@@ -200,6 +213,10 @@ struct Args {
     run: Option<String>,
     corrects: Option<u32>,
     did: Vec<String>,
+    to: Option<String>,
+    kind: Option<WorkKind>,
+    epic: Option<String>,
+    criteria: Vec<String>,
 }
 
 fn main() -> ExitCode {
@@ -267,6 +284,10 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
                 args.corrects = Some(number.ok_or("--corrects needs the number of the version that you started from.")?);
             }
             "--did" => args.did.push(list.next().ok_or("--did needs a text.")?),
+            "--to" => args.to = Some(list.next().ok_or("--to needs the name of a state, as `ai-orchestra work` gives it.")?),
+            "--kind" => args.kind = Some(list.next().and_then(|k| kind_from(&k)).ok_or("--kind needs one of these: story, task, bug.")?),
+            "--epic" => args.epic = Some(list.next().ok_or("--epic needs the number or the title of an epic.")?),
+            "--criterion" => args.criteria.push(list.next().ok_or("--criterion needs a text.")?),
             "--next" => args.next = true,
             "--change" => {
                 let number = list.next().and_then(|n| n.parse().ok());
@@ -302,13 +323,15 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     let step = args.next || args.step.is_some();
     let preparing = step || args.fix.is_some();
     if args.only_text && order.first() != Some(&"build") && !preparing {
-        return Err(Failure::Usage("`--plain` only works with `build`, and with `specs`, `tests` and `tdd` to prepare a text.".into()));
+        return Err(Failure::Usage(
+            "`--plain` only works with `build`, and with `specs`, `tests`, `tdd` and `work` to prepare a text.".into(),
+        ));
     }
     if (args.step.is_some() || args.ask.is_some() || args.agent.is_some()) && order.first() != Some(&"specs") {
         return Err(Failure::Usage("`--step`, `--ask` and `--agent` only work with `specs`.".into()));
     }
-    if args.next && !matches!(order.first(), Some(&("specs" | "tdd"))) {
-        return Err(Failure::Usage("`--next` only works with `specs` and `tdd`.".into()));
+    if args.next && !matches!(order.first(), Some(&("specs" | "tdd" | "work"))) {
+        return Err(Failure::Usage("`--next` only works with `specs`, `tdd` and `work`.".into()));
     }
     if args.fix.is_some() && !matches!(order.first(), Some(&("specs" | "tests"))) {
         return Err(Failure::Usage("`--fix` only works with `specs` and `tests`.".into()));
@@ -328,13 +351,20 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if [args.next, args.step.is_some(), args.fix.is_some()].iter().filter(|x| **x).count() > 1 {
         return Err(Failure::Usage("Use only one of `--next`, `--step` and `--fix`.".into()));
     }
-    if (args.reason.is_some() || args.target.is_some()) && order.first() != Some(&"propose") {
-        return Err(Failure::Usage("`--reason` and `--target` only work with `propose`.".into()));
+    if args.target.is_some() && order.first() != Some(&"propose") {
+        return Err(Failure::Usage("`--target` only works with `propose`.".into()));
     }
-    if args.author.is_some() && !matches!(order.first(), Some(&("propose" | "mockup"))) {
-        return Err(Failure::Usage("`--author` only works with `propose` and `mockup`.".into()));
+    if args.reason.is_some() && !matches!(order.first(), Some(&("propose" | "work"))) {
+        return Err(Failure::Usage("`--reason` only works with `propose` and `work`.".into()));
     }
-    let designing = [&args.title, &args.about, &args.run].iter().any(|x| x.is_some()) || !args.options.is_empty() || !args.with.is_empty();
+    if args.author.is_some() && !matches!(order.first(), Some(&("propose" | "mockup" | "work"))) {
+        return Err(Failure::Usage("`--author` only works with `propose`, `mockup` and `work`.".into()));
+    }
+    if (args.to.is_some() || args.kind.is_some() || args.epic.is_some() || !args.criteria.is_empty()) && order.first() != Some(&"work") {
+        return Err(Failure::Usage("`--to`, `--kind`, `--epic` and `--criterion` only work with `work`.".into()));
+    }
+    let titled = args.title.is_some() || args.about.is_some();
+    let designing = args.run.is_some() || !args.options.is_empty() || !args.with.is_empty();
     let correcting = args.corrects.is_some() || !args.did.is_empty();
     if correcting && order.first() != Some(&"mockup") {
         return Err(Failure::Usage("`--corrects` and `--did` only work with `mockup`.".into()));
@@ -343,7 +373,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         return Err(Failure::Usage("`--did` needs `--corrects` and the version that you started from.".into()));
     }
     if designing && order.first() != Some(&"mockup") {
-        return Err(Failure::Usage("`--title`, `--about`, `--option`, `--with` and `--run` only work with `mockup`.".into()));
+        return Err(Failure::Usage("`--option`, `--with` and `--run` only work with `mockup`.".into()));
+    }
+    if titled && !matches!(order.first(), Some(&("mockup" | "work"))) {
+        return Err(Failure::Usage("`--title` and `--about` only work with `mockup` and `work`.".into()));
     }
     if args.personal && order.first() != Some(&"archive") {
         return Err(Failure::Usage("`--personal` only works with `archive`.".into()));
@@ -416,6 +449,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["devices", ..] => Err(Failure::Usage("To take one out: `ai-orchestra devices remove \"name\"`.".into())),
         ["check"] => check::show(args),
         ["scripts"] => run::list(args),
+        ["work"] => work::run(args, None),
+        ["work", which] => work::run(args, Some(which)),
         ["init"] => prepare_project(args),
         ["migrate"] => relocate(args),
         ["update"] => bring_new_version(args),
@@ -424,9 +459,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["check" | "scripts" | "init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
-        ["pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "web", ..] => {
-            Err(Failure::Usage(format!("`{}` takes a single argument.", order[0])))
-        }
+        [
+            "pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "work" | "web",
+            ..,
+        ] => Err(Failure::Usage(format!("`{}` takes a single argument.", order[0]))),
         [other, ..] => Err(Failure::Usage(unknown("command", other))),
     }
 }

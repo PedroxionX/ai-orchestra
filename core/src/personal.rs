@@ -108,11 +108,13 @@ pub enum SectionId {
     Tests,
     Mockups,
     Scripts,
+    Work,
 }
 
 impl SectionId {
     /// In the order they come at first.
-    const ALL: [Self; 7] = [Self::Project, Self::Notebook, Self::Architecture, Self::Specs, Self::Tests, Self::Mockups, Self::Scripts];
+    const ALL: [Self; 8] =
+        [Self::Project, Self::Notebook, Self::Architecture, Self::Specs, Self::Tests, Self::Mockups, Self::Scripts, Self::Work];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
