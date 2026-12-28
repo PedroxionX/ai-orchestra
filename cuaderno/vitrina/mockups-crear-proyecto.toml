@@ -13,3 +13,6 @@ creada = 1798251565090
 archivo = ".ai-orchestra/mockups/crear-proyecto/index.html"
 carpeta = ".ai-orchestra/mockups/crear-proyecto"
 copia = false
+
+[[versiones.comentarios]]
+texto = "En general esta pantalla me parece buena, pero al igual que en la version pasada de este mockup (la cual ya no es acesible), siento que esta muy amarrada a tecnologias especificas,"
