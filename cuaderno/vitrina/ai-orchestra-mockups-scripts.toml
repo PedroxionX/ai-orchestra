@@ -6,7 +6,7 @@ trata = "Queda solo Tablero, con una terminal hasta abajo. Arriba se cambia de s
 opciones = ["Tablero"]
 autor = "Claude Code"
 creada = 1798435497170
-estado = "por_revisar"
+estado = "en_correccion"
 
 [[versiones]]
 creada = 1798433770277
@@ -23,3 +23,17 @@ creada = 1798435497170
 archivo = ".ai-orchestra/mockups/scripts/index.html"
 carpeta = ".ai-orchestra/mockups/scripts"
 copia = true
+
+[[versiones.comentarios]]
+texto = 'No quiero la linea de contenido que dice "Lo que escribes aquí corre sin preguntar. Solo tú la usas: los agentes no entran, ni con su permiso prendido."'
+x = 34.1
+y = 93.2
+en = "Terminal"
+ruta = '[id="stage"] > div > div > section > footer > small'
+
+[[versiones.comentarios]]
+texto = "Dado que ya tenemos la terminal debajo, ya no quiero este recuadro lateral para los comandos, se queda solo para ver la ficha"
+x = 14.3
+y = 58.0
+en = "Abrir el taller"
+ruta = '[id="stage"] > div > div > aside > header > div:nth-of-type(1) > h2'
