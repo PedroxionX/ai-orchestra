@@ -415,3 +415,27 @@ fn an_earlier_guide_is_updated_only_if_nobody_changed_it() {
         }
     }
 }
+
+#[test]
+fn the_index_leads_to_the_specs_without_moving_them() {
+    let d = temp_project(&[
+        ("core/src/main.rs", "fn main() {}\n"),
+        ("cli/src/main.rs", "fn main() {}\n"),
+        (".specify/memory/constitution.md", "# Constitución\n"),
+        ("specs/001-a/spec.md", "# A\n"),
+    ]);
+    let task = "## Seguir una spec\n- Entra a: specs/\n- Lee antes: .specify/memory/constitution.md\n";
+    let text = prepare(&d).read(INDEX).unwrap().text;
+    assert_eq!(text.matches(task).count(), 1, "{text}");
+    assert!(d.path().join("specs/001-a/spec.md").is_file());
+
+    // An index from before is offered it, and only if nothing leads there yet.
+    let old = text.replace(task, "").trim_end().to_string() + "\n";
+    let missing = || index::view(&open(&d)).unwrap().unwrap().unlisted.iter().any(|u| u.folder == "specs");
+    assert!(!missing());
+    write_files(d.path(), &[(INDEX, &old)]);
+    assert!(missing());
+    assert!(prepare(&d).read(INDEX).unwrap().text.contains(task));
+    write_files(d.path(), &[(INDEX, &(old + "\n## Lo mío\n- Entra a: specs/001-a/\n"))]);
+    assert!(!missing());
+}

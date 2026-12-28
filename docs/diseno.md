@@ -931,6 +931,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 - **Lo automático** lo lleva la pantalla: revisa al abrir el proyecto, cada 5 minutos y cuando vuelve la red; sube un minuto después de lo último guardado. No trae mientras haya algo sin guardar en el proyecto, y no sube si hay un choque, si está en pausa o si no hay permiso. Que se pueda traer sin preguntar lo decide el núcleo según lo que escogió la persona, no la pantalla.
 - **Lo que llegó** queda señalado hasta tocar «Ya lo vi». Se guarda en `.git/ai-orchestra/`, que no se sube.
 - **Con Traer en «Nunca»,** si en línea hay algo que no tienes, Subir se detiene y lo dice. Con las dos en «Nunca» no se conecta ni al prender.
+- **Las specs no van en esta rama,** sino con el código. Al decir cómo va, también se mira, sin tocar nada, qué hay de `specs/` y `.specify/` sin commit, en commits que ninguna rama en línea tiene, o ignorado por Git. Mientras falte algo, el renglón dice «Specs sin respaldo», nunca «Al día», y el cajón, la sección Specs y `ai-orchestra sync` dicen cuáles y qué falta. Vale para el Spec Kit de la raíz, no para el de una carpeta de adentro. Apagada, no se sabe y no se dice.
 - **Dónde se guarda:** si está prendida y los tres ajustes, en `state.toml`, en tu carpeta personal.
 - **Para agentes:** `ai-orchestra sync` dice en qué va. `sync on`, `off`, `pull`, `push` y `clean` preguntan antes a una persona; sin ella no se conectan ni escriben. Los choques se deciden en la ventana o en el navegador.
 

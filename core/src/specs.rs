@@ -322,6 +322,19 @@ fn at(folder: &str, name: &str) -> String {
     paths::join(folder, name).unwrap_or_default()
 }
 
+/// What Spec Kit writes in this folder, if it was prepared with it: what is its own and the specs.
+pub(crate) fn own_folders(root: &Path) -> Option<[&'static str; 2]> {
+    root.join(&SETTINGS.folder).is_dir().then(|| [SETTINGS.folder.as_str(), SETTINGS.specs.as_str()])
+}
+
+/// The folder with the specs of the whole project, and its constitution if there is one. `None` without any of them.
+pub(crate) fn to_follow(p: &Project) -> Option<(&'static str, Option<String>)> {
+    let [own, specs] = own_folders(p.root())?;
+    let constitution = at(own, &SETTINGS.constitution);
+    let there = p.root().join(specs).is_dir() && !p.is_left_out(specs);
+    there.then(|| (specs, p.root().join(&constitution).is_file().then_some(constitution)))
+}
+
 /// The folders prepared with Spec Kit.
 fn kits(p: &Project) -> Vec<String> {
     let own = |f: &str| f.split('/').any(|x| x == SETTINGS.folder);

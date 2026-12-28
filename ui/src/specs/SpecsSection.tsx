@@ -7,6 +7,8 @@ import { useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
 import { plural } from "@/lib/look";
 import type { PieceView } from "@/types/PieceView";
+import type { SyncStatus } from "@/types/SyncStatus";
+import { specsMissing } from "@/sync/sync";
 import type { SpecsView } from "@/types/SpecsView";
 import { Board } from "./Board";
 import { type Comments, useComments } from "./comments";
@@ -55,7 +57,7 @@ export function useSpecs(version: unknown, on: boolean, onNotice: (text: string)
 const NO_PIECES: PieceView[] = [];
 
 /** `version` changes when the notebook may have. */
-export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "comments" | "pieces">) {
+export function SpecsSection({ git, specs, view, version, ...rest }: { git: SyncStatus | null; specs: Specs; version: unknown } & Omit<ViewProps, "spec" | "at" | "onAt" | "choices" | "comments" | "pieces">) {
   const core = useCore();
   const { at, onAt, look, onLook, choices, comments } = specs;
   const { value: notebook } = useLatest(core.notebook, version, rest.onNotice);
@@ -66,8 +68,9 @@ export function SpecsSection({ specs, view, version, ...rest }: { specs: Specs; 
   // It may have been deleted outside the app.
   const props = { ...rest, view, spec, at: at.spec !== null && !spec ? NOWHERE : at, onAt, choices, comments, pieces };
   return (
-    <div className="spec-section">
-      {look === "board" ? <Board {...props} /> : look === "list" ? <List {...props} /> : <SideBySide {...props} last={find(specs.last)} />}
+    <div className="spec-section" data-warned={git?.specs ? "" : undefined}>
+      {git?.specs && <div className="spec-here"><Tip>{specsMissing(git.specs, git.branch).map((x) => <span key={x.todo}><code>{x.folders}</code>. {x.todo} </span>)}Hasta entonces, no llega a tus otras computadoras.</Tip></div>}
+      <div className="spec-views">{look === "board" ? <Board {...props} /> : look === "list" ? <List {...props} /> : <SideBySide {...props} last={find(specs.last)} />}</div>
       <nav className="glass bar spec-dock" aria-label="Vistas de las specs">
         {LOOKS.map(([id, name, Icon]) => <button type="button" key={id} className="nav" aria-pressed={id === look} onClick={() => onLook(id)}><Icon className="size-4" />{name}</button>)}
       </nav>

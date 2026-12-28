@@ -7,6 +7,7 @@ import { messageOf, useCore } from "@/lib/core";
 import type { Project } from "@/lib/project";
 import { useRoom } from "@/lib/room";
 import { when } from "@/lib/when";
+import type { SyncStatus } from "@/types/SyncStatus";
 import { ChangesPanel, FirstPanel, OffPanel, SettingsPanel } from "./panels";
 import { saying, type Sign, wordOf } from "./sync";
 import { useSync } from "./useSync";
@@ -15,7 +16,7 @@ const SIGNS: Record<Sign, typeof Check> = { branch: GitBranch, power: Power, bus
 type Panel = "changes" | "settings" | "first" | "off";
 const TITLES: Record<Panel, string> = { changes: "La carpeta y el repositorio en línea", settings: "Cómo se mantiene al día", first: "Mantener .ai-orchestra/ al día con Git", off: "Git está apagado" };
 
-export function SyncBar({ project, hidden, onNotice, onWord }: { project: Project; hidden: boolean; onNotice: (text: string) => void; onWord: (root: string, word: Word | null) => void }) {
+export function SyncBar({ project, hidden, onNotice, onWord, onStatus }: { project: Project; hidden: boolean; onNotice: (text: string) => void; onWord: (root: string, word: Word | null) => void; onStatus: (status: SyncStatus | null) => void }) {
   const { root } = useCore();
   const { width, shown } = useRoom();
   const narrow = width < 1180;
@@ -32,6 +33,7 @@ export function SyncBar({ project, hidden, onNotice, onWord }: { project: Projec
   const settings = view?.settings;
   const on = settings?.on ?? false;
   const status = on ? view?.status : null;
+  useEffect(() => onStatus(status ?? null), [status, onStatus]);
   const say = saying(view, problem, busy);
   const Icon = SIGNS[say.sign];
   const close = () => { setPanel(null); state.current?.focus({ preventScroll: true }); };

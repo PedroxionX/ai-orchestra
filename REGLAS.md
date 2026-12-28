@@ -27,6 +27,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Los mockups tienen su sección, Mockups. En Propuestas solo están los textos por aceptar.
 - Corregir un mockup es hacer su versión siguiente, no otro mockup. Las anteriores se conservan con sus comentarios, y el agente dice qué hizo con cada punto.
 - Un mockup descartado se queda en la biblioteca con su razón y se puede recuperar.
+- Las specs se quedan en `specs/` y `.specify/`, y viajan con el código, como espera Spec Kit: no se mueven ni se copian a `.ai-orchestra/`. El índice lleva a ellas y, con la sincronización prendida, la aplicación avisa cuáles no están en línea. Subirlas le toca a la persona.
 - La sección Specs sale solo en los proyectos que usan Spec Kit, y se apaga en Ajustes.
 - Lo que una persona escribe sobre un proyecto vive en su `.ai-orchestra/`: comentarios de specs, cambios de TDD, mockups y corridas. En la carpeta personal queda solo lo de esa computadora, como la apariencia, los permisos, los dispositivos y la vista del lienzo, y lo de proyectos que no tienen `.ai-orchestra/`. Al abrir uno que ya la tiene, lo suyo se muda y no se borra nada. Las guías del proyecto, como `AGENTS.md`, `CLAUDE.md` y `BITACORA.md`, siguen en su lugar.
 - Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.

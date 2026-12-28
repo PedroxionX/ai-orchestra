@@ -3,12 +3,12 @@ import { test } from "node:test";
 import type { SyncProblem } from "../types/SyncProblem.ts";
 import type { SyncStatus } from "../types/SyncStatus.ts";
 import type { SyncView } from "../types/SyncView.ts";
-import { counted, orders, saying, settled, thing, uploads, wordOf } from "./sync.ts";
+import { counted, orders, saying, settled, specsMissing, thing, uploads, wordOf } from "./sync.ts";
 
 const change = (path: string) => ({ path, action: "changed" as const, author: null, at: null, before: "a", after: "b" });
 const view = (status: Partial<SyncStatus> = {}, settings: Partial<SyncView["settings"]> = {}): SyncView => ({
   settings: { on: true, pull: "auto", push: "button", ...settings }, known: true, problem: null,
-  status: { address: "github.com/a/b", remote: "origin", branch: "main", paused: null, carried: [], incoming: [], outgoing: [], arrived: [], checked: null, conflicts: [], held: [], ...status },
+  status: { address: "github.com/a/b", remote: "origin", branch: "main", paused: null, carried: [], incoming: [], outgoing: [], arrived: [], checked: null, conflicts: [], held: [], specs: null, ...status },
 });
 const problem = (kind: SyncProblem["kind"]): SyncProblem => ({ kind, text: "…" });
 
@@ -28,6 +28,14 @@ test("never says that all is fine when it isn't known, or something stays out", 
   assert.equal(saying(view({ held: [{ path: "a.md", why: "…", line: 1, fingerprint: "x" }] }), null, null).tone, "warning");
   assert.equal(saying(view({ held: [{ path: ".env", why: "…", line: null, fingerprint: null }] }), null, null).text, "Al día", "nothing to decide");
   assert.equal(saying(null, null, null).tone, "off");
+});
+
+test("it isn't up to date while a spec is only in this computer", () => {
+  const specs = { uncommitted: ["specs/002-b"], unpushed: ["specs/001-a"], ignored: [] };
+  assert.deepEqual(saying(view({ specs }), null, null), { tone: "warning", sign: "up", text: "Specs sin respaldo" });
+  assert.equal(saying(view({ specs, outgoing: [change("a.md")] }), null, null).text, "Falta subir");
+  assert.deepEqual(specsMissing(specs, "main").map((x) => x.todo), ["Falta hacer commit y subir la rama main.", "Solo falta subir la rama main."]);
+  assert.deepEqual(specsMissing({ uncommitted: [], unpushed: ["a", "b", "c", "d", "e"], ignored: [] }, null), [{ folders: "a, b, c y 2 más", todo: "Solo falta subir tu rama." }]);
 });
 
 test("the column only says what needs the person", () => {

@@ -507,6 +507,42 @@ fn knowing_how_it_is_does_not_need_the_online_repository() {
 
 #[cfg(unix)]
 #[test]
+fn it_says_which_specs_are_only_in_this_computer() {
+    let w = World::ready();
+    let here = || sync::status(&w.ana, &[]).unwrap().specs;
+    write_files(&w.ana, &[("specs/001-a/spec.md", "a\n")]);
+    assert_eq!(here(), None, "without Spec Kit, that folder is something else");
+
+    write_files(
+        &w.ana,
+        &[(".specify/memory/constitution.md", "x\n"), (".specify/.gitignore", "feature.json\n"), (".specify/feature.json", "{}")],
+    );
+    let s = here().unwrap();
+    assert_eq!(s.uncommitted, [".specify", "specs/001-a"]);
+    assert!(s.unpushed.is_empty() && s.ignored.is_empty(), "{s:?}");
+
+    git(&w.ana, &["add", ".specify", "specs"]);
+    git(&w.ana, &["commit", "-qm", "spec"]);
+    let s = here().unwrap();
+    assert!(s.uncommitted.is_empty() && s.unpushed == [".specify", "specs/001-a"], "{s:?}");
+    // Uploading the folder doesn't upload the code.
+    write_files(&w.ana, &[(".ai-orchestra/INDICE.md", "# Otro\n")]);
+    assert!(sync::push(&w.ana, &[], true).unwrap().specs.is_some());
+
+    git(&w.ana, &["push", "-q", "origin", "main"]);
+    assert_eq!(here(), None);
+    let beto = w.another("beto");
+    assert!(beto.join("specs/001-a/spec.md").is_file());
+
+    // In another branch that is already online, they aren't missing either.
+    git(&w.ana, &["switch", "-qc", "otra"]);
+    assert_eq!(here(), None);
+    write_files(&w.ana, &[("specs/001-a/spec.md", "b\n"), ("specs/002-b/plan.md", "b\n"), (".gitignore", "/specs/002-b\n")]);
+    let s = here().unwrap();
+    assert!(s.uncommitted == ["specs/001-a"] && s.ignored == ["specs/002-b"], "{s:?}");
+}
+
+#[test]
 fn the_hooks_of_the_project_do_not_run() {
     use std::os::unix::fs::PermissionsExt;
     let w = World::new();

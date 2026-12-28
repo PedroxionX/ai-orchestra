@@ -13,7 +13,7 @@ import type { SyncList } from "@/types/SyncList";
 import type { SyncMode } from "@/types/SyncMode";
 import type { SyncStatus } from "@/types/SyncStatus";
 import type { SyncView } from "@/types/SyncView";
-import { counted, MODES, online, orders, thing } from "./sync";
+import { counted, MODES, online, orders, specsMissing, thing } from "./sync";
 import type { Sync } from "./useSync";
 
 type Notice = (text: string) => void;
@@ -257,6 +257,12 @@ function Troubles({ sync, view, status: s, there, onNotice }: { sync: Sync; view
         </Aside>
       )}
       {(problem?.kind === "no_access" || (problem?.kind === "other" && !s.conflicts.length)) && <Aside tone="error" icon={problem.kind === "other" ? TriangleAlert : KeyRound} title={problem.kind === "other" ? "Algo falló" : "Sin permiso para leer"}><p className="selectable">{problem.text}</p><div className="sync-acts">{retry}</div></Aside>}
+      {s.specs && (
+        <Aside tone="warning" icon={TriangleAlert} title={`Hay specs que no están en ${online(s.address)}`}>
+          {specsMissing(s.specs, s.branch).map((x) => <p key={x.todo}><code>{x.folders}</code>. {x.todo}</p>)}
+          <p>Las specs viajan con tu código, no en esta carpeta. Subirlo te toca a ti.</p>
+        </Aside>
+      )}
       {s.carried.length > 0 && (
         <Aside tone="warning" icon={GitBranch} title={`Falta un paso: ${plural(s.carried.length, "rama tiene", "ramas tienen")} su propia copia de la carpeta`}>
           <p>{names(s.carried)}. {s.paused ? "Estás en una de ellas: mientras tanto no se trae ni se sube nada nuevo." : "Git no te dejará pasar a ellas, o pondrá su copia vieja sobre la tuya."} Se saca con un commit en cada una, sin entrar en ella y sin borrar tus archivos. Subir esos commits te toca a ti.</p>

@@ -132,6 +132,19 @@ impl Zone {
     }
 }
 
+/// Where the specs are, if the project uses Spec Kit and no task leads there. They stay in their place: it is only a way in.
+pub(crate) fn specs_zone(p: &Project, zones: &[Zone], l: Language) -> Option<Zone> {
+    let (folder, constitution) = crate::specs::to_follow(p)?;
+    let leads = |path: String| path == folder || paths::inside(&path, folder);
+    (!zones.iter().flat_map(Zone::enters).any(leads)).then(|| Zone {
+        task: l.of("Seguir una spec", "Follow a spec").into(),
+        enter: format!("{folder}/"),
+        read: constitution.into_iter().collect(),
+        detected: true,
+        ..Zone::default()
+    })
+}
+
 /// Everything a person writes fits in one line.
 fn line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -216,12 +229,20 @@ pub fn view(p: &Project) -> Result<Option<IndexView>, Error> {
     let Some((mut index, hash)) = read(p) else { return Ok(None) };
     let rules = Rules::load()?;
     let places = rules.places(p).list;
-    let found = rules.zones(p, &places, p.language());
+    let mut found = rules.zones(p, &places, p.language());
+    found.extend(specs_zone(p, &[], p.language()));
     for z in &mut index.zones {
         z.detected = z.extra.is_empty() && found.iter().any(|f| f.same(z));
     }
     let new = index.unlisted(p, places);
     let zones = rules.zones(p, &new, p.language());
+    let mut unlisted: Vec<Unlisted> =
+        new.into_iter().zip(zones).map(|(x, zone)| Unlisted { folder: x.folder, files: x.files, zone }).collect();
+    let known: Vec<Zone> = index.zones.iter().chain(unlisted.iter().map(|u| &u.zone)).cloned().collect();
+    if let Some(zone) = specs_zone(p, &known, p.language()) {
+        let folder = zone.enter.trim_end_matches('/').to_string();
+        unlisted.push(Unlisted { files: p.files.keys().filter(|f| paths::inside(f, &folder)).count(), folder, zone });
+    }
     let linked = |c: &&Connection| c.to == INDEX && crate::claude::guided_folder(&c.from).is_some_and(|f| f.is_empty());
     Ok(Some(IndexView {
         path: INDEX.into(),
@@ -229,7 +250,7 @@ pub fn view(p: &Project) -> Result<Option<IndexView>, Error> {
         when_empty: no_zones(p.language()).into(),
         reviews: review(p, &index.zones),
         zones: index.zones,
-        unlisted: new.into_iter().zip(zones).map(|(x, zone)| Unlisted { folder: x.folder, files: x.files, zone }).collect(),
+        unlisted,
         linked_from: p.connections.iter().find(linked).map(|c| c.from.clone()),
         hash,
     }))

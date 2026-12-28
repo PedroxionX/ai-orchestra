@@ -15,6 +15,7 @@ use crate::places::{self, FOLDER};
 use crate::project::{Project, with_slashes};
 use crate::runs;
 use crate::secrets;
+use crate::specs;
 use git::{Git, Pushed};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -153,6 +154,21 @@ pub struct SyncStatus {
     /// Files that changed here and there, in the same place.
     pub conflicts: Vec<String>,
     pub held: Vec<Held>,
+    /// The specs don't go in this branch, but with the code. `None` if nothing of them is missing online.
+    pub specs: Option<SpecsHere>,
+}
+
+/// What of Spec Kit is only in this computer, by folder, and what is missing for it to be online. It is only told: the
+/// branch with the code belongs to the person.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct SpecsHere {
+    /// New, or changed since the last commit.
+    pub uncommitted: Vec<String>,
+    /// In commits that no branch of the online repository has.
+    pub unpushed: Vec<String>,
+    /// Git was told not to look at them, so they never go up.
+    pub ignored: Vec<String>,
 }
 
 /// What happened with each branch when taking the folder out of it.
@@ -922,6 +938,7 @@ impl Repo {
             checked: self.checked()?,
             conflicts: vec![],
             held: self.choose(&self.inner)?.1,
+            specs: self.specs_here()?,
         };
         let Some(there) = there else {
             s.outgoing = self.changes(None, &here)?;
@@ -943,6 +960,36 @@ impl Repo {
         }
         s.incoming = self.signed(s.incoming, &here, &there)?;
         Ok(s)
+    }
+
+    /// Only looks: nothing of the code is touched. Only what is in the root of the project.
+    fn specs_here(&self) -> Result<Option<SpecsHere>, Error> {
+        let Some([own, specs]) = specs::own_folders(&self.root) else { return Ok(None) };
+        let short = |path: &str| match path.split('/').collect::<Vec<_>>()[..] {
+            [first, second, ..] if first == specs && !second.is_empty() => format!("{first}/{second}"),
+            [first, ..] => first.into(),
+            [] => String::new(),
+        };
+        let listed = |all: BTreeSet<String>| all.into_iter().collect::<Vec<_>>();
+        let args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignored=matching", "--", own, specs];
+        let (mut changed, mut ignored) = (BTreeSet::new(), BTreeSet::new());
+        for line in self.git.bytes(&args)?.split(|b| *b == 0) {
+            let line = String::from_utf8_lossy(line);
+            let Some((state, path)) = line.split_at_checked(3) else { continue };
+            // Spec Kit itself leaves some of its own things out.
+            match state {
+                "!! " if path.trim_end_matches('/') != specs && !path.starts_with(&format!("{specs}/")) => {}
+                "!! " => drop(ignored.insert(short(path))),
+                _ => drop(changed.insert(short(path))),
+            }
+        }
+        // Without any commit yet, it says no.
+        let online = format!("--remotes={}", self.remote()?);
+        let log = ["log", "--format=", "--name-only", "-z", "--no-renames", "HEAD", "--not", &online, "--", own, specs];
+        let log = self.git.try_run(&log)?.unwrap_or_default();
+        let unpushed = log.split('\0').map(str::trim).filter(|x| !x.is_empty() && self.root.join(x).exists()).map(short).collect();
+        let here = SpecsHere { uncommitted: listed(changed), unpushed: listed(unpushed), ignored: listed(ignored) };
+        Ok((here != SpecsHere::default()).then_some(here))
     }
 
     /// With who made each one, and when.

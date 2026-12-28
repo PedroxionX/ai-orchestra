@@ -722,6 +722,13 @@
 /* ===== Specs: what the three views share ===== */
 .spec-section { position: absolute; inset: 0; background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px; }
 .spec-section small { line-height: 1.4; }
+.spec-views { position: absolute; inset: 0; }
+/* What isn't online goes above the view, and the view gets what is left. */
+.spec-section[data-warned] { display: flex; flex-direction: column; padding-top: 80px; }
+.spec-here { flex: none; padding-inline: 28px; }
+.spec-here > .spec-tip { max-width: none; }
+.spec-section[data-warned] > .spec-views { position: relative; inset: auto; flex: 1; min-height: 0; }
+.spec-section[data-warned] > .spec-views > * { top: 0; }
 .spec-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 8; }
 .spec-progress { display: flex; gap: 3px; height: 6px; margin-top: 6px; }
 .spec-progress > i { flex: var(--n) 1 0; border-radius: 3px; background: linear-gradient(90deg, var(--ok) var(--done), var(--line-2) var(--done)); }

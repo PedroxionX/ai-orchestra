@@ -2,7 +2,7 @@
 
 use super::{Answer, Args, Failure, ask, count, personal_folder, project_root};
 use app_core::personal::Personal;
-use app_core::sync::{self, Held, SyncAction, SyncChange, SyncMode, SyncSettings, SyncStatus};
+use app_core::sync::{self, Held, SpecsHere, SyncAction, SyncChange, SyncMode, SyncSettings, SyncStatus};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -265,6 +265,18 @@ fn changes(title: &str, list: &[SyncChange]) -> String {
     format!("{title}\n{}", short(&list.iter().map(line).collect::<Vec<_>>()))
 }
 
+/// They go with the code, so uploading them is up to the person.
+fn specs_here(s: &SpecsHere, branch: Option<&str>) -> String {
+    let push = branch.map_or("push your branch".into(), |b| format!("push `{b}`"));
+    let part = |list: &[String], what: &str| if list.is_empty() { String::new() } else { format!("  {}: {what}\n", list.join(", ")) };
+    format!(
+        "These specs aren't online: they go with your code, not in this folder\n{}{}{}",
+        part(&s.uncommitted, &format!("commit them and {push}")),
+        part(&s.unpushed, &push),
+        part(&s.ignored, "Git ignores them, so they never go up")
+    )
+}
+
 fn tell(s: &SyncStatus) -> String {
     let mut parts = vec![format!("`.ai-orchestra/` and {}, as of the last time it connected\n", s.address)];
     if let Some(b) = &s.paused {
@@ -286,6 +298,7 @@ fn tell(s: &SyncStatus) -> String {
         parts.push("Both are the same.\n".into());
     }
     parts.push(held(&s.held).trim_start().into());
+    parts.push(s.specs.as_ref().map(|x| specs_here(x, s.branch.as_deref())).unwrap_or_default());
     parts.retain(|p| !p.is_empty());
     parts.join("\n")
 }

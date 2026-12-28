@@ -24,6 +24,7 @@ import { Showcase, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { SyncBar } from "@/sync/SyncBar";
+import type { SyncStatus } from "@/types/SyncStatus";
 import { TestsSection, useTests } from "@/tests/TestsSection";
 import type { Appearance } from "@/types/Appearance";
 import type { CanvasLayout } from "@/types/CanvasLayout";
@@ -79,6 +80,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const panel = narrow ? 304 : 360;
 
   const [chosen, setSection] = useState<Section>("project");
+  /** Off, or in another device, nothing is known. */
+  const [git, setGit] = useState<SyncStatus | null>(null);
   const specs = useSpecs(project, shows(sections, "specs"), onNotice);
   /** A step to keep in the notebook. */
   const [made, setMade] = useState<PreparedStep | null>(null);
@@ -380,7 +383,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {architectureOpened && <ArchitectureSection project={project} version={version} hidden={section !== "architecture"} onOpen={go} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las specs solo se leen. Aquí no se sueltan archivos.">
-      {section === "specs" && specs.view && <SpecsSection specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
+      {section === "specs" && specs.view && <SpecsSection git={git} specs={specs} view={specs.view} project={project} version={version} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Los reportes se guardan desde la terminal. Aquí no se sueltan archivos.">
       {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
@@ -397,7 +400,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {settings && shown && <SettingsDialog appearance={appearance} onAppearance={onAppearance} sections={sections} onSections={onSections} name={project.view.name} specs={specs.view && allSpecs(specs.view).length} version={appVersion} onUpdate={onUpdate} onClose={() => onSettings(false)} />}
       <SearchDialog project={project} open={searching} onOpenChange={setSearching} onPick={go} />
     </div>
-    {every.syncs && <SyncBar project={project} hidden={covered} onNotice={onNotice} onWord={onSync} />}
+    {every.syncs && <SyncBar project={project} hidden={covered} onNotice={onNotice} onWord={onSync} onStatus={setGit} />}
     </>
   );
 }

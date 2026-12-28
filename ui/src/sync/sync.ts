@@ -1,5 +1,6 @@
 // What is said about Git and `.ai-orchestra/`. Without anything of the screen, to be able to test it.
 import type { Word } from "../lib/entries.ts";
+import type { SpecsHere } from "../types/SpecsHere.ts";
 import type { SyncChange } from "../types/SyncChange.ts";
 import type { SyncMode } from "../types/SyncMode.ts";
 import type { SyncProblem } from "../types/SyncProblem.ts";
@@ -36,6 +37,7 @@ export function saying(view: SyncView | null, problem: SyncProblem | null, busy:
   // The ones that can never go up are only told inside: there is nothing to decide about them.
   const asked = new Set(s.held.filter((h) => h.fingerprint).map((h) => h.path)).size;
   if (asked) return { tone: "warning", sign: "key", text: `${some(asked, "archivo")} sin subir` };
+  if (s.specs) return { tone: "warning", sign: "up", text: "Specs sin respaldo" };
   if (view.settings.pull === "never" && view.settings.push === "never") return { tone: "off", sign: "branch", text: "No trae ni sube" };
   return { tone: "ok", sign: "check", text: "Al día" };
 }
@@ -72,6 +74,23 @@ export function counted(files: readonly string[]): string {
 export function uploads(view: SyncView | null, problem: SyncProblem | null): boolean {
   const s = view?.status;
   return !!s && view.settings.on && view.settings.push === "auto" && s.outgoing.length > 0 && !s.conflicts.length && !s.paused && !problem;
+}
+
+export interface SpecsMissing {
+  /** The first ones, and how many more. */
+  folders: string;
+  /** What is left to do, to go after the folders. */
+  todo: string;
+}
+
+/** The specs go with the code: here it is only said what is missing. One for each thing to do. */
+export function specsMissing(s: SpecsHere, branch: string | null): SpecsMissing[] {
+  const push = branch ? `subir la rama ${branch}` : "subir tu rama";
+  return [
+    { folders: s.uncommitted, todo: `Falta hacer commit y ${push}.` },
+    { folders: s.unpushed, todo: `Solo falta ${push}.` },
+    { folders: s.ignored, todo: "Git ignora esa parte, así que nunca se sube." },
+  ].filter((x) => x.folders.length > 0).map(({ folders, todo }) => ({ folders: folders.slice(0, 3).join(", ") + (folders.length > 3 ? ` y ${folders.length - 3} más` : ""), todo }));
 }
 
 /** Another one each time that something else is waiting to go up. */

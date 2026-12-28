@@ -269,13 +269,15 @@ fn plan_index(p: &Project, rules: &Rules, places: &Places, l: Language, plan: &m
                 "The index fits on one screen: {left}. Add by hand whatever is needed."
             ));
         }
-        let index = Index { head: index::head(l), zones: rules.zones(p, &places.list, l) };
+        let mut index = Index { head: index::head(l), zones: rules.zones(p, &places.list, l) };
+        index.zones.extend(index::specs_zone(p, &index.zones, l));
         plan.files.push(PlannedFile::new(INDEX, about, index.written(l)));
         return Ok(index);
     };
     let mut index = index::parse(&text);
     plan.notes.extend(p.issues.iter().filter(|i| i.kind == IssueKind::StaleIndex).map(|i| format!("{} {}", i.message, i.fix)));
-    let new = rules.zones(p, &index.unlisted(p, places.list.clone()), l);
+    let mut new = rules.zones(p, &index.unlisted(p, places.list.clone()), l);
+    new.extend(index::specs_zone(p, &[&index.zones[..], &new[..]].concat(), l));
     if !new.is_empty() {
         let before = index.written(l).lines().count();
         index.zones.extend(new);
