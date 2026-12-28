@@ -35,12 +35,12 @@
 
 ## Phase 4: La terminal (US2)
 
-- [ ] T015 [US2] La carpeta `terminal/`: abrir el shell, escribir, cambiar de tamaño, cerrar y contar procesos, con pruebas
-- [ ] T016 [US2] Los comandos en `desktop/src/terminal.rs`, y una prueba de que `server` y `cli` no dependen de `terminal/`
-- [ ] T017 [US2] La terminal en la pantalla: barra, alto, ventana chica, una por proyecto, y sin la línea que se pidió quitar
-- [ ] T018 [US2] Los atajos con el foco en la terminal
+- [x] T015 [US2] La carpeta `terminal/`: abrir el shell, escribir, cambiar de tamaño, cerrar y contar procesos, con pruebas
+- [x] T016 [US2] Los comandos en `desktop/src/terminal.rs`, y una prueba de que `server` y `cli` no dependen de `terminal/`
+- [x] T017 [US2] La terminal en la pantalla: barra, alto, ventana chica, una por proyecto, y sin la línea que se pidió quitar
+- [x] T018 [US2] Los atajos con el foco en la terminal
 
-**PARADA 2**: enseñar la terminal en la ventana.
+**PARADA 2**: enseñar la terminal en la ventana. Comprobada con teclas del sistema en una pantalla oculta. Hasta T024, cerrar la ventana o el proyecto termina lo que corre sin preguntar.
 
 ## Phase 5: Correr un script (US3)
 

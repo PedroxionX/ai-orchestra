@@ -29,6 +29,7 @@ Una ventana mínima con WebKitGTK 2.54.5, xterm.js, `portable-pty` y las mismas 
 ## El proceso de atrás
 
 - **`portable-pty` 0.9.0**, MIT, del proyecto WezTerm. Abre una terminal de verdad en Linux, Mac y Windows. Su última versión es de febrero de 2025. Si se abandona, solo la usa una carpeta y se puede cambiar.
+  Al soltar su escritor presiona Enter: una orden a medias podría correr en un shell abierto con `sudo`, que no se puede terminar desde aquí. Por eso `terminal/` usa uno propio.
 - **`tauri-plugin-pty`** se descartó: se describe como en desarrollo, y daría a la pantalla permiso de correr cualquier cosa. Aquí la pantalla solo puede pedir un script por su nombre o abrir el shell.
 
 ## Saber si espera una respuesta

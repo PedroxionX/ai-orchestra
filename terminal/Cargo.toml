@@ -1,0 +1,13 @@
+[package]
+name = "terminal"
+description = "The terminals of the window. The only part that runs something of a project"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# On Windows it is empty: nothing runs there yet.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.28", features = ["process", "signal"] }
+portable-pty = "0.9"

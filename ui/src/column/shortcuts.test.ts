@@ -30,3 +30,9 @@ test("with one there is nowhere to go", () => {
   assert.equal(shortcut(press("Tab"), 1, true), null);
   assert.equal(shortcut(press("1"), 1, true), null);
 });
+
+test("with the focus in the terminal, the shell has them, except changing of project", () => {
+  for (const key of ["t", "w", "2"]) assert.equal(shortcut(press(key), 3, true, true), null);
+  assert.deepEqual(shortcut(press("Tab"), 3, true, true), { do: "turn", by: 1 });
+  assert.deepEqual(shortcut(press("w", { ctrlKey: false, metaKey: true }), 3, true, true), { do: "close" }, "on a Mac");
+});

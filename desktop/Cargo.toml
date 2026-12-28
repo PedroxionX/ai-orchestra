@@ -17,5 +17,9 @@ tauri = "2"
 tauri-plugin-dialog = "2"
 serde_json = "1"
 
+# On Windows nothing runs yet: there the section only shows the scripts.
+[target.'cfg(unix)'.dependencies]
+terminal = { path = "../terminal" }
+
 [features]
 custom-protocol = ["tauri/custom-protocol"]

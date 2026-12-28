@@ -1,5 +1,5 @@
 // The only door to the core. The requests are the same in the window and in the browser; only how they travel changes.
-import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createContext, useContext } from "react";
 import type { ArchitectureView } from "@/types/ArchitectureView";
@@ -90,8 +90,8 @@ export const core = {
   picksFolders: !web,
   /** Ctrl T, Ctrl W and Ctrl Tab. A browser has them for its own tabs. */
   ownsTabKeys: !web,
-  /** Only the window runs something of a project. */
-  runsScripts: !web,
+  /** Why nothing of a project runs from here, or `null` if it does. Only the window can, and on Windows not yet. */
+  cannotRun: web ? "browser" : navigator.userAgent.includes("Windows") ? "windows" : null,
   /** Only the window installs a new version of itself. */
   updates: !web,
   lookForUpdate: () => invoke<Update>("look_for_update"),
@@ -139,6 +139,12 @@ const requestsOf = (root: string) => {
     receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
     /** In the window: the files that were just dropped. Only it knows where they are. */
     takeDropped: () => invoke<DroppedFiles>("take_dropped", { project: root }),
+    /** The shell of the project. `tell` gets what it writes, and `null` when it ends. Only the window has it. */
+    openTerminal: (size: { cols: number; rows: number }, tell: (bytes: Uint8Array | null) => void) =>
+      invoke<number>("open_terminal", { project: root, ...size, out: new Channel<ArrayBuffer | null>((b) => tell(b && new Uint8Array(b))) }),
+    writeTerminal: (id: number, text: string) => invoke<void>("write_terminal", { id, text }),
+    resizeTerminal: (id: number, size: { cols: number; rows: number }) => invoke<void>("resize_terminal", { id, ...size }),
+    drawnTerminal: (id: number, bytes: number) => invoke<void>("drawn_terminal", { id, bytes }),
     instructions: (folder: string) => ask<Instructions>("received_instructions", { folder }),
     outline: (folder: string) => ask<string>("outline", { folder }),
     setPermission: (place: OutsidePlace, allowed: boolean) => ask<void>("set_permission", { place, allowed }),

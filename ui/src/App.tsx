@@ -366,7 +366,7 @@ export function App() {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const { opened, current, phone } = latest.current;
-      const asked = phone || current === null ? null : shortcut(e, opened.length, core.ownsTabKeys);
+      const asked = phone || current === null ? null : shortcut(e, opened.length, core.ownsTabKeys, e.target instanceof Element && !!e.target.closest(".xterm"));
       if (!asked) return;
       e.preventDefault();
       e.stopPropagation();

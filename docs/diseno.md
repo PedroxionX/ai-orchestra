@@ -20,6 +20,7 @@ core/          el núcleo: reglas y pruebas
 desktop/       la ventana, con Tauri 2
 cli/           el comando
 requests/      lo que la pantalla puede pedir, igual en la ventana y en el navegador
+terminal/      lo único que corre algo de un proyecto; solo lo lleva la ventana
 server/        la versión para el navegador; la abre `ai-orchestra web`
 ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/

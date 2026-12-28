@@ -1,6 +1,8 @@
 //! Desktop window. Forwards the UI's requests to the core and has no rules of its own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod terminal;
+
 use app_core::personal::data_folder;
 use app_core::received::{DraggedFiles, DroppedFiles};
 use app_core::update::{self, Update};
@@ -11,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::http;
 use tauri::ipc::{InvokeResponseBody, Response};
-use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, Window, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewWindow, Window, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 struct AppState {
@@ -20,12 +22,17 @@ struct AppState {
     dropped: Mutex<Vec<PathBuf>>,
     /// The UI has something that would be lost, so it is asked before closing.
     unsaved: AtomicBool,
+    terminals: terminal::Terminals,
 }
 
 /// Everything that the browser can ask for too. `project` is the folder of the one it is about.
 #[tauri::command(async)]
 fn request(project: Option<PathBuf>, name: String, args: Value, state: State<AppState>) -> Reply<Response> {
-    Ok(Response::new(InvokeResponseBody::Json(state.app.call(project.as_deref(), &name, args)?)))
+    let reply = state.app.call(project.as_deref(), &name, args)?;
+    if let ("close", Some(project)) = (name.as_str(), &project) {
+        state.terminals.close_project(project);
+    }
+    Ok(Response::new(InvokeResponseBody::Json(reply)))
 }
 
 /// The files that were just dropped on the screen of a project. Only once.
@@ -130,7 +137,7 @@ fn main() {
             let app = cx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || responder.respond(mockup(&app, request.uri().path())));
         })
-        .manage(AppState { app, dropped: Mutex::default(), unsaved: AtomicBool::new(false) })
+        .manage(AppState { app, dropped: Mutex::default(), unsaved: AtomicBool::new(false), terminals: Default::default() })
         .setup(move |app| {
             let _ = window.set(app.handle().clone());
             Ok(())
@@ -155,8 +162,18 @@ fn main() {
             export_text,
             look_for_update,
             install_update,
-            reopen
+            reopen,
+            terminal::open_terminal,
+            terminal::write_terminal,
+            terminal::resize_terminal,
+            terminal::drawn_terminal
         ])
-        .run(context)
-        .expect("no se pudo abrir la ventana");
+        .build(context)
+        .expect("no se pudo abrir la ventana")
+        .run(|app, event| {
+            // Nothing that was opened here goes on without the window.
+            if let RunEvent::Exit = event {
+                app.state::<AppState>().terminals.close_all();
+            }
+        });
 }

@@ -11,6 +11,8 @@ import type { Script } from "@/types/Script";
 import type { ScriptMark } from "@/types/ScriptMark";
 import type { ScriptNote } from "@/types/ScriptNote";
 import type { ScriptsView } from "@/types/ScriptsView";
+import type { Shell } from "./shell";
+import { Terminal } from "./Terminal";
 import { EMPTY, groupsOf, linesOf, MARKS, same, saysOf, shelves, titleOf, turned } from "./scripts";
 
 type Drafts = ReadonlyMap<string, ScriptNote>;
@@ -47,12 +49,13 @@ export function useScripts(version: unknown, on: boolean, onNotice: (text: strin
 
 interface Props {
   scripts: Scripts;
+  shell: Shell;
   project: Project;
   onOpenFile: (path: string, line?: number) => void;
   onNotice: (text: string) => void;
 }
 
-export function ScriptsSection({ scripts, project, onOpenFile, onNotice }: Props) {
+export function ScriptsSection({ scripts, shell, project, onOpenFile, onNotice }: Props) {
   const core = useCore();
   const { view, pick, onPick, drafts, onDraft, reload } = scripts;
   const [choosing, setChoosing] = useState(false);
@@ -79,6 +82,7 @@ export function ScriptsSection({ scripts, project, onOpenFile, onNotice }: Props
     await reload();
   };
   const search = <SearchDialog project={project} open={choosing} onOpenChange={setChoosing} onPick={(path) => void choose(path)} only="files" title="Escoger un script" />;
+  const terminal = every.cannotRun === null && <Terminal shell={shell} name={project.view.name} />;
   if (!view.scripts.length) return (
     <div className="spec-section">
       <div className="scr-desk">
@@ -89,6 +93,7 @@ export function ScriptsSection({ scripts, project, onOpenFile, onNotice }: Props
           <button type="button" className="btn" onClick={() => setChoosing(true)}><FolderSearch className="size-4" />Escoger un archivo</button>
           <Warnings view={view} />
         </section>
+        {terminal}
       </div>
       {search}
     </div>
@@ -99,7 +104,7 @@ export function ScriptsSection({ scripts, project, onOpenFile, onNotice }: Props
         <section className="sheet scr-list" aria-label="Scripts del proyecto">
           <h1 className="title">Scripts</h1>
           <div className="scr-scroll">
-            {!every.runsScripts && <p className="scr-note"><Monitor aria-hidden /><span><b>Desde aquí no se corren</b>Solo desde la ventana de AI Orchestra, en la computadora donde está el proyecto. Aquí ves cuáles hay y qué hacen.</span></p>}
+            {every.cannotRun && <p className="scr-note"><Monitor aria-hidden /><span><b>Desde aquí no se corren</b>{every.cannotRun === "browser" ? "Solo desde la ventana de AI Orchestra, en la computadora donde está el proyecto." : "En Windows todavía no se puede."} Aquí ves cuáles hay y qué hacen.</span></p>}
             <Warnings view={view} />
             {list.map((shelf) => (
               <section key={`${shelf.own} ${shelf.name}`}>
@@ -116,6 +121,7 @@ export function ScriptsSection({ scripts, project, onOpenFile, onNotice }: Props
               ? <Edit key={chosen.id} script={chosen} draft={drafts.get(chosen.id)!} groups={groupsOf(view.scripts)} travels={view.travels} onDraft={(n) => onDraft(chosen.id, n)} onSave={(n) => save(chosen.id, n)} />
               : <Card key={chosen.id} script={chosen} project={project} onEdit={() => onDraft(chosen.id, chosen.note)} onForget={() => forget(chosen.id)} onOpenFile={onOpenFile} onNotice={onNotice} />}
         </aside>
+        {terminal}
       </div>
       {search}
     </div>
