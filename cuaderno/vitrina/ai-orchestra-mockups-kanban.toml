@@ -6,7 +6,7 @@ trata = "Tres formas de llevar el backlog, el tablero y las épicas. Arriba se c
 opciones = ["A. Columnas", "B. Mesa", "C. Lista"]
 autor = "Claude Code"
 creada = 1798450178116
-estado = "por_revisar"
+estado = "en_correccion"
 
 [[versiones]]
 creada = 1798450178116
@@ -27,3 +27,20 @@ x = 24.5
 y = 77.2
 en = "Spec specs/002-avisos-de-entrega"
 ruta = '[id="stage"] > div > div > div:nth-of-type(2) > aside > div:nth-of-type(1) > section:nth-of-type(3) > ul > li > button:nth-of-type(1) > span'
+
+[[versiones.comentarios]]
+texto = "Tambien queiro saber si en las specs agregaremos algo para mostrar que la HU ya se resolvio, por lo tanto la spec tambien, o no siempre van relacionadas? que opinas de eso"
+
+[[versiones.comentarios]]
+texto = "Me gusta tanto la propuesta A como la B, pero no estoy tan seguro de como las separaste, una parece un filtro de las epicas, y el otro edl estado, pero me gustan los dos disenos solo deberiamos arreglar ese pequeno detalle"
+x = 29.5
+y = 39.8
+en = "Columnas"
+ruta = '[id="stage"] > div > div:nth-of-type(2) > div > button:nth-of-type(2)'
+
+[[versiones.comentarios]]
+texto = "La opcion C tambien es util, tambien creo deberia quedarse"
+x = 40.7
+y = 34.7
+en = "C. Lista"
+ruta = '[id="meta"] > div > div:nth-of-type(1) > button:nth-of-type(3)'
