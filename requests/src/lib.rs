@@ -1,6 +1,7 @@
 //! What the UI can ask for, the same from the window and from the browser. It has no rules of its own.
 
 mod open;
+mod scripts;
 mod sync;
 
 use app_core::architecture::{self, ArchitectureView};
@@ -33,6 +34,7 @@ use ts_rs::TS;
 
 pub use open::{OnChange, ProjectChange};
 use open::{OpenProjects, Version};
+use scripts::*;
 use sync::*;
 
 /// Errors reach the UI as text that can be shown as is.
@@ -350,6 +352,11 @@ requests! {
         prepare_tests(asked),
         add_tdd_change(asked),
         update_tdd_change(number, update),
+        scripts(),
+        script_source(id),
+        note_script(id, note),
+        choose_script(path),
+        forget_script(id),
         preparation(),
         accept_preparation(seen),
         proposals(),
@@ -829,13 +836,13 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
         let said = || new().startup().sections.iter().map(|s| format!("{:?} {}", s.id, s.shown)).collect::<Vec<_>>().join(", ");
-        assert_eq!(said(), "Project true, Notebook true, Architecture true, Specs true, Tests true, Mockups true");
+        assert_eq!(said(), "Project true, Notebook true, Architecture true, Specs true, Tests true, Mockups true, Scripts true");
         // Whatever is missing goes last, nothing is twice, and the project can't be turned off.
         let sections = serde_json::json!([
             { "id": "mockups", "shown": true }, { "id": "project", "shown": false }, { "id": "tests", "shown": false }, { "id": "mockups", "shown": false },
         ]);
         new().call(None, "save_sections", serde_json::json!({ "sections": sections })).unwrap();
-        assert_eq!(said(), "Mockups true, Project true, Tests false, Notebook true, Architecture true, Specs true");
+        assert_eq!(said(), "Mockups true, Project true, Tests false, Notebook true, Architecture true, Specs true, Scripts true");
     }
 
     #[test]

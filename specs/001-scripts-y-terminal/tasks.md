@@ -8,7 +8,7 @@
 
 - [x] T001 Confirmar que la persona aprobó la spec y anotarlo en su `Status`
 - [x] T002 Cambiar las frases de `REGLAS.md`, `README.md` y `docs/diseno.md` que dice el plan, y poner la sección en `AGENTS.md`
-- [ ] T003 Correr todas las pruebas y anotar cuántas pasan: es lo que no puede romperse
+- [x] T003 Correr todas las pruebas y anotar cuántas pasan: es lo que no puede romperse. Antes de esta función: 484 de Rust y 121 de la pantalla
 
 ## Phase 2: La prueba corta (bloquea las fases 4 en adelante)
 
@@ -24,14 +24,14 @@
 
 ## Phase 3: Ver los scripts (US1)
 
-- [ ] T009 [US1] Agregar scripts inventados a `examples/taller-ronda`: `.sh`, `Makefile` y `package.json` con `pre`, uno sin comentario y uno sin permiso de ejecución
-- [ ] T010 [US1] La lista en `core/src/scripts.rs`, con sus pruebas: qué se busca, el comentario inicial, la orden y la carpeta
-- [ ] T011 [US1] Las fichas en `core/src/scripts/notes.rs`, y `scripts/` en `ALSO`, de `core/src/sync.rs`, con la prueba de las dos computadoras
-- [ ] T012 [US1] Las peticiones en `requests/src/scripts.rs` y `ui/src/lib/core.ts`
-- [ ] T013 [US1] La sección en `ui/src/scripts/` y en Ajustes: lista, ficha, editar, sin scripts y fuera de la ventana
-- [ ] T014 [P] [US1] `ai-orchestra scripts` en `cli/src/run.rs`: lo mismo en texto y con `--json`
+- [x] T009 [US1] Agregar scripts inventados a `examples/taller-ronda`: `.sh`, `Makefile` y `package.json` con `pre`, uno sin comentario y uno sin permiso de ejecución
+- [x] T010 [US1] La lista en `core/src/scripts.rs`, con sus pruebas: qué se busca, el comentario inicial, la orden y la carpeta
+- [x] T011 [US1] Las fichas en `core/src/scripts/notes.rs`, y `scripts/` en `ALSO`, de `core/src/sync.rs`, con la prueba de las dos computadoras
+- [x] T012 [US1] Las peticiones en `requests/src/scripts.rs` y `ui/src/lib/core.ts`
+- [x] T013 [US1] La sección en `ui/src/scripts/` y en Ajustes: lista, ficha, editar, sin scripts y fuera de la ventana
+- [x] T014 [P] [US1] `ai-orchestra scripts` en `cli/src/run.rs`: lo mismo en texto y con `--json`
 
-**PARADA 1**: enseñar la lista y las fichas con proyectos de verdad.
+**PARADA 1**: enseñar la lista y las fichas con proyectos de verdad. SC-003 comprobado en la ventana: 200 scripts entre 4,400 archivos, en 0.2 s. En el teléfono la sección todavía no sale.
 
 ## Phase 4: La terminal (US2)
 

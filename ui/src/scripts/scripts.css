@@ -1,0 +1,64 @@
+/* ===== Scripts: the list on the left, the chosen one on the right ===== */
+.scr-desk { position: absolute; inset: 80px 16px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 20px; }
+[data-under~="1180"] .scr-desk { grid-template-columns: minmax(0, 1fr) minmax(0, 396px); gap: 14px; }
+.scr-none { grid-column: 1 / -1; }
+.scr-list, .scr-panel, .scr-form { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.scr-form { flex: 1; }
+.scr-list > .title { padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
+.scr-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 14px; }
+.scr-shelf { padding: 16px 18px 4px; font-size: 13px; font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
+.scr-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 18px; text-align: left; }
+.scr-row + .scr-row { border-top: 1px solid var(--line); }
+.scr-row:hover { background: var(--surface-2); }
+.scr-row[aria-pressed="true"] { background: var(--brand-soft); }
+.scr-row:focus-visible { outline-offset: -2px; }
+.scr-row > span:first-child { flex: 1 1 0; min-width: 0; }
+.scr-row b { font-weight: 600; overflow-wrap: anywhere; }
+.scr-row span > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-row > .tag { flex: none; }
+.scr-from { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
+.scr-more { display: block; margin: 12px 18px 0; color: var(--brand); font-weight: 550; text-align: left; }
+.scr-more:hover, .scr-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.scr-link { color: var(--brand); font-weight: 550; }
+.scr-note { display: flex; gap: 10px; margin: 14px 18px 0; padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); line-height: 1.45; text-align: left; }
+.scr-note > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--warning); }
+.scr-note > span { min-width: 0; overflow-wrap: anywhere; }
+.scr-note b { display: block; }
+
+.scr-panel header { display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
+.scr-panel header > div { flex: 1; min-width: 0; }
+.scr-panel header small { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.scr-panel header .icon-btn { margin: -5px -8px -5px 0; }
+.scr-panel footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 14px; border-top: 1px solid var(--line); }
+.scr-panel footer > p { flex: 1 1 100%; }
+.scr-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding: 14px 18px 22px; }
+.scr-body h3, .scr-form :is(label, legend) { font-size: 13px; font-weight: 600; }
+.scr-body h3 { margin-bottom: 4px; }
+.scr-body p { line-height: 1.55; overflow-wrap: anywhere; }
+.scr-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.scr-words { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2); }
+.scr-order { display: grid; gap: 5px; padding: 10px 13px; border-radius: 10px; background: var(--surface-3); }
+.scr-order > code { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.scr-order > small { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.scr-order svg { width: 13px; height: 13px; flex: none; }
+.scr-source { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.scr-source > button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); text-align: left; }
+.scr-source > button:hover { background: var(--surface-3); }
+.scr-source > button:focus-visible { outline-offset: -2px; }
+.scr-source > button code { min-width: 0; overflow-wrap: anywhere; }
+.scr-source > button small { flex: none; }
+.scr-source > ol { padding: 7px 0; font-family: var(--font-mono, monospace); font-size: 12.5px; line-height: 1.65; font-variant-ligatures: none; }
+.scr-source li { position: relative; padding: 0 12px 0 48px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.scr-source li::before { content: attr(data-line); position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); }
+.scr-blank { display: grid; gap: 10px; flex: 1; place-content: center; justify-items: center; padding: 32px 24px; text-align: center; color: var(--soft); }
+.scr-blank > svg { width: 28px; height: 28px; }
+
+.scr-form label > .field { margin-top: 5px; font-weight: 400; }
+.scr-form textarea.field { resize: vertical; min-height: 84px; }
+.scr-form fieldset { display: grid; gap: 10px; min-width: 0; }
+.scr-form legend { margin-bottom: 8px; }
+.scr-form .scr-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.scr-check input { width: 17px; height: 17px; margin-top: 1px; flex: none; accent-color: var(--brand); }
+.scr-check :is(b, small) { display: block; font-weight: 550; }
+.scr-check small { font-weight: 400; }

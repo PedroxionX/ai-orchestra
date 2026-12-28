@@ -33,8 +33,8 @@ const BEFORE: &str = "refs/ai-orchestra/before";
 /// In the first commit of the branch, to tell it from another one with the same name.
 const MARK: &str = "AI-Orchestra: folder";
 /// Their `.gitignore` keeps them out of the branches with the code, not out of this one.
-const ALSO: [&str; 7] =
-    ["comentarios/", "cambios/", "cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/", "borradores/"];
+const ALSO: [&str; 8] =
+    ["comentarios/", "cambios/", "scripts/", "cuaderno/propuestas/", "cuaderno/usados/", "cuaderno/vitrina/", "pruebas/", "borradores/"];
 /// Online repositories refuse big files, and here everything is text.
 const MAX_SIZE: u64 = 10_000_000;
 /// What came and nobody has said that they saw.

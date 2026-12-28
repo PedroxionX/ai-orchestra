@@ -33,6 +33,13 @@ pub(crate) fn find(text: &str) -> Vec<(usize, String)> {
     text.lines().enumerate().filter_map(|(n, l)| Some((n + 1, looks(l)?))).collect()
 }
 
+/// The same text, without the lines that look like a secret.
+pub(crate) fn cover(text: &str) -> String {
+    let secret: Vec<usize> = find(text).into_iter().map(|(n, _)| n).collect();
+    let hidden = spoken().of("[oculto: parece un secreto]", "[hidden: it looks like a secret]");
+    text.lines().enumerate().map(|(n, l)| if secret.contains(&(n + 1)) { hidden } else { l }).collect::<Vec<_>>().join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,6 +60,11 @@ mod tests {
         ] {
             assert_eq!(find(&format!("hola\n{line}\n")).iter().map(|f| f.0).collect::<Vec<_>>(), [2], "{line}");
         }
+    }
+
+    #[test]
+    fn covers_only_those_lines() {
+        assert_eq!(cover("uno\ncontraseña: Taller2026\ntres"), "uno\n[oculto: parece un secreto]\ntres");
     }
 
     #[test]

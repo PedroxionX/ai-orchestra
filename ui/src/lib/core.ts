@@ -42,6 +42,9 @@ import type { PromptRef } from "@/types/PromptRef";
 import type { PromptState } from "@/types/PromptState";
 import type { ReceivedFile } from "@/types/ReceivedFile";
 import type { SaveResult } from "@/types/SaveResult";
+import type { ScriptNote } from "@/types/ScriptNote";
+import type { ScriptSource } from "@/types/ScriptSource";
+import type { ScriptsView } from "@/types/ScriptsView";
 import type { SpecGuide } from "@/types/SpecGuide";
 import type { SpecsView } from "@/types/SpecsView";
 import type { StepRequest } from "@/types/StepRequest";
@@ -87,6 +90,8 @@ export const core = {
   picksFolders: !web,
   /** Ctrl T, Ctrl W and Ctrl Tab. A browser has them for its own tabs. */
   ownsTabKeys: !web,
+  /** Only the window runs something of a project. */
+  runsScripts: !web,
   /** Only the window installs a new version of itself. */
   updates: !web,
   lookForUpdate: () => invoke<Update>("look_for_update"),
@@ -164,6 +169,15 @@ const requestsOf = (root: string) => {
     /** Something to build with tests first. It is of the person: nothing is written in the project. Returns its number. */
     addTddChange: (asked: NewTddChange) => ask<number>("add_tdd_change", { asked }),
     updateTddChange: (number: number, update: TddUpdate) => ask<void>("update_tdd_change", { number, update }),
+    /** The scripts that the project has, and what the person says of each one. Nothing runs from here. */
+    scripts: () => ask<ScriptsView>("scripts"),
+    /** All that would run, to read it. */
+    scriptSource: (id: string) => ask<ScriptSource[]>("script_source", { id }),
+    noteScript: (id: string, note: ScriptNote) => ask<void>("note_script", { id, note }),
+    /** A file that wasn't recognized. Returns how it is identified. */
+    chooseScript: (path: string) => ask<string>("choose_script", { path }),
+    /** What was said of it, and that it was chosen. */
+    forgetScript: (id: string) => ask<void>("forget_script", { id }),
     preparation: () => ask<Plan>("preparation"),
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),

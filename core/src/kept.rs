@@ -5,7 +5,7 @@ use crate::files;
 use crate::notebook::showcase;
 use crate::places::FOLDER;
 use crate::project::Project;
-use crate::{runs, specs};
+use crate::{runs, scripts, specs};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fmt::Display;
@@ -23,6 +23,7 @@ pub fn bring_home(project: &Project, personal: &Path) {
     runs::bring_home(project, personal);
     // Reading them is enough.
     let _ = specs::comments(project, personal);
+    let _ = scripts::view(project, personal);
 }
 
 /// A folder of the app inside a project. `None` if the project has none, or if it would lead somewhere else: another worktree

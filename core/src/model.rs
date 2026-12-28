@@ -201,6 +201,7 @@ pub enum Error {
     Step(String),
     Comment(String),
     Tests(String),
+    Script(String),
     Sync(String),
     /// Git could not get to the online repository.
     Offline,
@@ -253,6 +254,7 @@ impl fmt::Display for Error {
             | Self::Step(x)
             | Self::Comment(x)
             | Self::Tests(x)
+            | Self::Script(x)
             | Self::Sync(x) => x.clone(),
             Self::Offline => say!(
                 "No pude conectarme al repositorio en línea. Revisa tu conexión e inténtalo otra vez.",

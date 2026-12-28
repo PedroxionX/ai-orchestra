@@ -183,6 +183,92 @@ lenguajes = ["dart"]
 archivos = ["pubspec.yaml"]
 contiene = "flutter"
 
+# Los scripts que se ven en la sección Scripts. `forma` dice cómo es el archivo:
+#   "archivo"     El archivo entero es un script. Corre solo si tiene permiso y su primer renglón dice con qué; si no,
+#                 va delante lo que diga ese renglón o, si no lo tiene, `con`.
+#   "declarados"  Un JSON que los declara en `scripts`. `alrededor` son los que la herramienta corre también, antes y después.
+#   "objetivos"   Los de un Makefile. Si una carpeta tiene varios, cuenta el primero de `archivos`, como hace make.
+# `orden` va antes del nombre; ahí, `{gestor}` es npm, pnpm, yarn o bun, según el proyecto. `comentario` es cómo empieza
+# uno en ese archivo. Con `escogido` no se buscan: se usa si una persona escoge el archivo.
+[[scripts]]
+archivos = ["*.sh"]
+forma = "archivo"
+con = "bash"
+comentario = "#"
+
+[[scripts]]
+archivos = ["package.json"]
+forma = "declarados"
+orden = "{gestor} run"
+alrededor = ["pre", "post"]
+
+[[scripts]]
+archivos = ["composer.json"]
+forma = "declarados"
+orden = "composer run"
+
+[[scripts]]
+archivos = ["GNUmakefile", "makefile", "Makefile"]
+forma = "objetivos"
+orden = "make"
+comentario = "#"
+
+[[scripts]]
+archivos = ["*.bash"]
+forma = "archivo"
+con = "bash"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.zsh"]
+forma = "archivo"
+con = "zsh"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.fish"]
+forma = "archivo"
+con = "fish"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.py"]
+forma = "archivo"
+con = "python3"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.js", "*.mjs", "*.cjs"]
+forma = "archivo"
+con = "node"
+comentario = "//"
+escogido = true
+
+[[scripts]]
+archivos = ["*.rb"]
+forma = "archivo"
+con = "ruby"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.pl"]
+forma = "archivo"
+con = "perl"
+comentario = "#"
+escogido = true
+
+[[scripts]]
+archivos = ["*.php"]
+forma = "archivo"
+con = "php"
+comentario = "//"
+escogido = true
+
 # Cómo se le pide su reporte a cada herramienta. Gana la primera que tenga algo de `en` en su orden, o en el guion
 # de package.json o de Makefile que esa orden corre. Una herramienta que no esté aquí se guarda tal como lo escribió.
 # `antes` va al principio de la orden y `agrega`, al final. El reporte sale por la terminal, salvo con `deja`:

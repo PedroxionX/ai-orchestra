@@ -18,6 +18,20 @@ fn run(args: &[&str], input: &str) -> (String, String, i32) {
 }
 
 const PROMPT: &str = ".ai-orchestra/cuaderno/prompts/redisenar-disponibilidad.md";
+#[test]
+fn lists_the_scripts_without_running_them() {
+    let on = |args: &[&str]| run(&[&["scripts", "--project", "../taller-ronda"], args].concat(), "");
+    let (out, err, code) = on(&[]);
+    assert_eq!((err.as_str(), code), ("", 0));
+    assert!(out.starts_with("Makefile\n  make ayuda\n    Its file says: Dice qué se puede hacer\n"), "{out}");
+    assert!(out.contains("\nsitio/package.json\n  npm run prebuild, from sitio/\n    It runs: node -e"), "{out}");
+    assert!(out.ends_with("They run from the window, when a person asks for it.\n"), "{out}");
+    let data: serde_json::Value = serde_json::from_str(&on(&["--json"]).0).unwrap();
+    assert_eq!(data["scripts"][3]["id"], "run.sh");
+    let (out, _, code) = run(&["scripts", "--project", "docs"], "");
+    assert!(code == 0 && out.starts_with("No scripts were found. These were looked for: *.sh, package.json,"), "{out}");
+}
+
 const HEAD: &str = "+++\nformato = 1\ntitulo = \"T\"\n+++\n";
 
 #[test]

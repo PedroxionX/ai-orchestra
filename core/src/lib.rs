@@ -27,6 +27,7 @@ pub mod prepare;
 mod project;
 pub mod received;
 pub mod runs;
+pub mod scripts;
 mod secrets;
 pub mod specs;
 pub mod structure;

@@ -4,6 +4,7 @@ use app_core::Project;
 use app_core::model::Error;
 use app_core::notebook::Notebooks;
 use app_core::notebook::showcase::{self, MockupNote, NewMockup};
+use app_core::scripts::{self, ScriptNote};
 use app_core::sync::{self, SyncAction, SyncList, SyncStatus};
 use common::*;
 use std::fs;
@@ -598,6 +599,28 @@ fn what_came_stays_marked_until_the_person_has_seen_it() {
     assert!(sync::text(&w.ana, &[], SyncList::Arrived, uno).is_ok());
     assert!(sync::seen(&w.ana, &[]).unwrap().arrived.is_empty());
     assert!(same(&sync::status(&w.ana, &[]).unwrap()), "what was marked isn't uploaded");
+}
+
+#[test]
+fn what_is_said_of_the_scripts_reaches_the_other_computer() {
+    let w = World::ready();
+    let beto = w.another("Beto");
+    sync::turn_on(&beto, &[], true).unwrap();
+    write_files(&w.ana, &[("run.sh", "echo\n")]);
+    git(&w.ana, &["add", "run.sh"]);
+    git(&w.ana, &["commit", "-qm", "run"]);
+    git(&w.ana, &["push", "-q", "origin", "main"]);
+    git(&beto, &["pull", "-q"]);
+    let (hers, his) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let project = |root: &Path| app_core::Project::open(root).unwrap();
+    let said = ScriptNote { title: "Abrir el taller".into(), ..ScriptNote::default() };
+    scripts::note(&project(&w.ana), hers.path(), "run.sh", said.clone()).unwrap();
+    assert!(same(&sync::push(&w.ana, &[], true).unwrap()));
+    sync::check(&beto, &[]).unwrap();
+    sync::pull(&beto, &[]).unwrap();
+    assert_eq!(scripts::view(&project(&beto), his.path()).unwrap().scripts[0].note, said);
+    // The Git of the code doesn't see it.
+    assert_eq!(git(&beto, &["status", "--porcelain"]), "");
 }
 
 #[test]

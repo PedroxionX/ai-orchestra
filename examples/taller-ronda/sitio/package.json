@@ -1,0 +1,9 @@
+{
+  "name": "sitio-del-taller",
+  "private": true,
+  "scripts": {
+    "prebuild": "node -e \"console.log('Reviso la página')\"",
+    "build": "node -e \"console.log('Armo la página')\"",
+    "dev": "npx --yes serve ."
+  }
+}

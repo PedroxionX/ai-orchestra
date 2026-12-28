@@ -23,6 +23,7 @@ import { Proposals, useTray } from "@/proposals/Proposals";
 import { Showcase, useMockups } from "@/proposals/Showcase";
 import { allSpecs, type At, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
+import { ScriptsSection, useScripts } from "@/scripts/ScriptsSection";
 import { SyncBar } from "@/sync/SyncBar";
 import type { SyncStatus } from "@/types/SyncStatus";
 import { TestsSection, useTests } from "@/tests/TestsSection";
@@ -95,6 +96,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const off = sections.filter((s) => !s.shown).map((s) => s.id).join();
   useEffect(() => setSection((now) => (off.split(",").includes(now) ? "project" : now)), [off]);
   const tests = useTests(project, section === "tests", onNotice);
+  const scripts = useScripts(project, section === "scripts", onNotice);
   const [notebookOpened, setNotebookOpened] = useState(false);
   const [trayOpened, setTrayOpened] = useState(false);
   const [mockupsOpened, setMockupsOpened] = useState(false);
@@ -387,6 +389,9 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       </div>
       <div className="contents" data-no-files="Los reportes se guardan desde la terminal. Aquí no se sueltan archivos.">
       {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
+      </div>
+      <div className="contents" data-no-files="Aquí no se sueltan archivos. Para agregar un script, usa «Escoger un archivo».">
+      {section === "scripts" && <ScriptsSection scripts={scripts} project={project} onOpenFile={goToLine} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Las propuestas las entrega un agente. Aquí no se sueltan archivos.">
       {trayOpened && <Proposals tray={tray} home={home} hidden={section !== "proposals"} reload={reload} onNotice={onNotice} />}

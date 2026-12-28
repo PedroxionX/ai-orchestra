@@ -42,6 +42,48 @@ pub(crate) struct Rules {
     tests: Vec<Clue>,
     #[serde(rename = "reportes")]
     reports: Vec<Reporter>,
+    pub scripts: Vec<ScriptRule>,
+}
+
+/// Which files have scripts, and how each one runs.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ScriptRule {
+    #[serde(rename = "archivos")]
+    pub files: Vec<String>,
+    #[serde(rename = "forma")]
+    pub shape: ScriptShape,
+    /// What runs a file that doesn't say it.
+    #[serde(default, rename = "con")]
+    pub with: String,
+    /// What goes before its name.
+    #[serde(default, rename = "orden")]
+    pub command: String,
+    /// The ones whose name is this and then its own run with it.
+    #[serde(default, rename = "alrededor")]
+    pub around: Vec<String>,
+    #[serde(default, rename = "comentario")]
+    pub comment: String,
+    /// Only if a person chooses the file.
+    #[serde(default, rename = "escogido")]
+    pub chosen: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) enum ScriptShape {
+    #[serde(rename = "archivo")]
+    File,
+    #[serde(rename = "declarados")]
+    Declared,
+    #[serde(rename = "objetivos")]
+    Targets,
+}
+
+impl ScriptRule {
+    /// Where the name of the file is among the ones it looks for.
+    pub fn place(&self, path: &str) -> Option<usize> {
+        self.files.iter().position(|n| matches(paths::name(path), n))
+    }
 }
 
 /// How a tool is asked for a report that can be read.
@@ -538,7 +580,7 @@ fn make_targets(p: &Project, path: &str) -> BTreeSet<String> {
 }
 
 /// By the lock file closest to the folder.
-fn package_manager(p: &Project, folder: &str) -> String {
+pub(crate) fn package_manager(p: &Project, folder: &str) -> String {
     const LOCKS: [(&str, &str); 5] = [
         ("package-lock.json", "npm"),
         ("pnpm-lock.yaml", "pnpm"),

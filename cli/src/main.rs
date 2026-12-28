@@ -1,6 +1,7 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
 mod check;
+mod run;
 mod sync;
 mod tdd;
 mod tests;
@@ -59,6 +60,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra tdd [number]         What is built with tests first: each change, how far it is and what comes next. A person adds
                                     them in the window
   ai-orchestra tdd number --next    The text that asks an agent for what comes next in one of them, the same that the window copies
+  ai-orchestra scripts              The scripts that the project has, what a person says of each one and what it runs. They run from
+                                    the window
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra sync                 How .ai-orchestra/ is next to the online repository, if a person turned that on for the project.
@@ -412,12 +415,13 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["devices", "remove", name] => remove_device(name),
         ["devices", ..] => Err(Failure::Usage("To take one out: `ai-orchestra devices remove \"name\"`.".into())),
         ["check"] => check::show(args),
+        ["scripts"] => run::list(args),
         ["init"] => prepare_project(args),
         ["migrate"] => relocate(args),
         ["update"] => bring_new_version(args),
         ["structure"] => Err(Failure::Usage("It needs a file: `ai-orchestra structure src/main.rs`.".into())),
         ["validate" | "build" | "propose"] => Err(Failure::Usage(format!("It needs a file: `ai-orchestra {} file.md`.", order[0]))),
-        ["check" | "init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
+        ["check" | "scripts" | "init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
         ["pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "web", ..] => {

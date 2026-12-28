@@ -21,14 +21,22 @@ function search(paths: string[], query: string): string[] {
   return found.sort((a, b) => a[0] - b[0]).slice(0, LIMIT).map((f) => f[1]);
 }
 
-export function SearchDialog({ project, open, onOpenChange, onPick }: { project: Project; open: boolean; onOpenChange: (open: boolean) => void; onPick: (id: string) => void }) {
+export function SearchDialog({ project, open, onOpenChange, onPick, only, title = "Buscar" }: {
+  project: Project;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (id: string) => void;
+  /** To choose a file, and not to go somewhere. */
+  only?: "files";
+  title?: string;
+}) {
   const [query, setQuery] = useState("");
-  const paths = useMemo(() => [...project.files.keys(), ...project.view.folders.filter(Boolean)], [project]);
+  const paths = useMemo(() => [...project.files.keys(), ...(only ? [] : project.view.folders.filter(Boolean))], [project, only]);
   const results = useMemo(() => (open ? search(paths, query) : []), [paths, query, open]);
   return (
-    <CommandDialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQuery(""); }} title="Buscar" description="Busca un archivo o una carpeta del proyecto" showCloseButton={false} className="top-[22%] translate-y-0 sm:max-w-[600px]">
+    <CommandDialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQuery(""); }} title={title} description={only ? "Busca un archivo del proyecto" : "Busca un archivo o una carpeta del proyecto"} showCloseButton={false} className="top-[22%] translate-y-0 sm:max-w-[600px]">
       <Command shouldFilter={false}>
-        <CommandInput value={query} onValueChange={setQuery} placeholder="Buscar archivo o carpeta" />
+        <CommandInput value={query} onValueChange={setQuery} placeholder={only ? "Buscar un archivo del proyecto" : "Buscar archivo o carpeta"} />
         <CommandList>
           {query.trim() && <CommandEmpty>Nada con ese nombre.</CommandEmpty>}
           {results.map((path) => {
