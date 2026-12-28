@@ -109,7 +109,7 @@ Se muestra el comportamiento **de fábrica**. Claude Code permite cambiarlo en s
 ### Seguridad
 - Los archivos con secretos (`.env`, llaves, credenciales) no se leen ni se muestran. Solo se dice cuántos se ocultaron.
 - No se siguen accesos directos que salgan de la carpeta permitida.
-- El contenido de un proyecto se muestra como texto: no corre código, HTML ni imágenes remotas.
+- El contenido de un proyecto se muestra como texto: ni HTML ni imágenes remotas. Su código corre solo si una persona corre un script o escribe en la terminal, o si un agente tiene su permiso.
 - Al guardar se compara la huella. Si el archivo cambió por fuera, no se pisa y se avisa.
 
 ### Corregir un `.md` del proyecto
@@ -708,7 +708,7 @@ Una sección nueva, **Pruebas**, con tres vistas en la barra de abajo:
 - Con una sola corrida por carpeta, la sección abre en Código, porque todavía no hay historia que ver. Después abre en la última vista que usaste.
 - Sale en los proyectos con código. Se apaga en Ajustes, como Specs; apagada, la pantalla no lee los reportes, y se conservan.
 
-**AI Orchestra no corre las pruebas.** Las corre el agente o la persona, y la aplicación lee el reporte que queda. También se pensó en una orden que las corriera y guardara el reporte en un solo paso. Sería más cómoda, pero la aplicación ejecutaría código del proyecto. Queda fuera.
+**AI Orchestra no corre las pruebas por su cuenta.** Las corre el agente, la persona en su terminal o un script desde la ventana, y la aplicación lee el reporte que queda. Cómo se decidió que un script pueda correr está en [`specs/001-scripts-y-terminal/`](../specs/001-scripts-y-terminal/spec.md).
 
 **De dónde sale un reporte**
 

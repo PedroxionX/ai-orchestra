@@ -6,8 +6,8 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirmar que la persona aprobó la spec y anotarlo en su `Status`
-- [ ] T002 Cambiar las frases de `REGLAS.md`, `README.md` y `docs/diseno.md` que dice el plan, y poner la sección en `AGENTS.md`
+- [x] T001 Confirmar que la persona aprobó la spec y anotarlo en su `Status`
+- [x] T002 Cambiar las frases de `REGLAS.md`, `README.md` y `docs/diseno.md` que dice el plan, y poner la sección en `AGENTS.md`
 - [ ] T003 Correr todas las pruebas y anotar cuántas pasan: es lo que no puede romperse
 
 ## Phase 2: La prueba corta (bloquea las fases 4 en adelante)

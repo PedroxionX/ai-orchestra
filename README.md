@@ -134,7 +134,7 @@ Cómo usar, diseñar y proponer piezas: [guía del cuaderno](config/CUADERNO.md)
 - Los archivos con secretos, como `.env` o llaves, no se leen ni se muestran.
 - Las instrucciones de fuera del proyecto, como `~/.claude/CLAUDE.md`, se leen solo si das permiso.
 
-**Código ajeno.** El contenido de un proyecto se muestra como texto. La excepción son los mockups, que sí se ejecutan: se abren aislados, sin internet y sin poder pedirle nada a la aplicación.
+**Código ajeno.** El contenido de un proyecto se muestra como texto y no se cargan imágenes remotas. Su código corre solo si tú corres un script o escribes en la terminal, o si un agente tiene tu permiso. Los mockups sí se ejecutan: se abren aislados, sin internet y sin poder pedirle nada a la aplicación.
 
 **Otros dispositivos.** En el navegador solo responde a quien tiene la llave, y solo abre proyectos dentro de la carpeta que indiques. Con `--devices`, lo que ves viaja cifrado entre tus dispositivos y cada uno se acepta una vez en la terminal. `ai-orchestra devices` muestra cuáles pueden entrar y les quita el permiso.
 

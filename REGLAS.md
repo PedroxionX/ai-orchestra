@@ -31,7 +31,9 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que una persona escribe sobre un proyecto vive en su `.ai-orchestra/`: comentarios de specs, cambios de TDD, mockups y corridas. En la carpeta personal queda solo lo de esa computadora, como la apariencia, los permisos, los dispositivos y la vista del lienzo, y lo de proyectos que no tienen `.ai-orchestra/`. Al abrir uno que ya la tiene, lo suyo se muda y no se borra nada. Las guías del proyecto, como `AGENTS.md`, `CLAUDE.md` y `BITACORA.md`, siguen en su lugar.
 - Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
 - La sección Pruebas sale solo en los proyectos con código, y se apaga en Ajustes. Si no se sabe qué prueba cuida un archivo, dice «Ninguna prueba lo nombra», no que le falte.
-- La aplicación no corre las pruebas de un proyecto: lee el reporte que deja la herramienta o lo que escribió en la terminal, nunca lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
+- La aplicación corre las pruebas solo si una persona corre su script, o un agente con permiso. Cómo salieron lo sigue leyendo del reporte que deja la herramienta o de lo que escribió en la terminal, nunca de lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
+- Un script del proyecto corre solo desde la ventana y cuando una persona lo pide, o un agente si ella lo permitió en esa computadora. Antes de la primera vez, y si cambió, se enseña completo. Lo que escribe no se guarda sin pedirlo.
+- La terminal es de la persona: lo que escribe ahí corre sin preguntar, también un script delicado, y la pantalla no lo avisa. Los agentes no la usan.
 - En TDD, el paso de un cambio sale de las corridas, no de lo que diga un agente. Si no se sabe cuál es su prueba, se le pide a la persona. Terminarlo también le toca a ella.
 - `.ai-orchestra/` viaja completa entre computadoras: si una persona prendió la sincronización, se sube todo lo que tiene, menos lo que parece un secreto y lo que la aplicación escribe para sí misma, como `pruebas/huella-*.json`.
 - Cada corrida se guarda en `.ai-orchestra/pruebas/`; sin esa carpeta, en la personal. Es lo único que se escribe ahí sin preguntar, como la bandeja de propuestas. Cómo se le pide su reporte a cada herramienta está en `config/tecnologias.toml`.
@@ -58,6 +60,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | Pruebas y TDD | Corridas, Código y TDD |
 | Varios proyectos abiertos | Columna |
 | `.ai-orchestra/` al día con Git | Renglón |
+| Scripts y terminal | Tablero |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.

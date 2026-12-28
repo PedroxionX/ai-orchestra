@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Esperando aprobación. No se escribe código hasta que la persona la apruebe.
+**Status**: Aprobada el 2026-12-28. Se construye con [tasks.md](tasks.md).
 
 **Input**: «Quiero correr desde AI Orchestra los scripts que ya tiene cada proyecto. Hoy tengo que recordar cuáles hay y abrir una terminal para cada uno.»
 
