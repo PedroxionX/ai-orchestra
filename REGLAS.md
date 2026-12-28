@@ -42,7 +42,7 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que se copia lleva cada parte en una etiqueta en español que dice qué es. Nunca cambia lo que escribió la persona. La única excepción es el comando de un prompt, como `/speckit-plan`: va primero y sin etiqueta, porque si no el agente no lo reconoce.
 
 ## Pantallas
-Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado`, `mockup-specs-aprobado`, `mockup-pestanas-aprobado`, `mockup-pruebas-aprobado`, `mockup-git-aprobado` y `mockup-biblioteca-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
+Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` (piezas con propósito, resultado por secciones, índice y preparar el proyecto), `mockup-bitacora-aprobado`, `mockup-estructura-aprobado`, `mockup-editor-aprobado`, `mockup-vitrina-aprobado`, `mockup-specs-aprobado`, `mockup-pestanas-aprobado`, `mockup-pruebas-aprobado`, `mockup-git-aprobado`, `mockup-biblioteca-aprobado` y `mockup-marca-aprobado`. Base visual: la propuesta **Mesa**. Las vistas se alternan con una barra abajo, al centro.
 
 | Pantalla | Vistas |
 |---|---|
@@ -73,6 +73,12 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 - Pensada para pantallas de alta resolución.
 - En modo oscuro ningún archivo se muestra con fondo claro.
 - Hay paletas opcionales: Laguna (inicial), Cobalto, Ciruela y Grafito.
+
+## Marca
+- Es «Calderón»: el signo que detiene a la orquesta hasta que quien dirige da la entrada. Se aprobó el 2026-12-27.
+- Vino `#64122F` sobre claro y en el fondo del icono; rosa palo `#F7DFD8` sobre oscuro y en el icono. Sin efectos ni degradados.
+- El icono de 16 y el de 32 píxeles tienen su propio dibujo: no se encoge el grande.
+- El nombre va en trazos, a partir de Gloock, de licencia SIL Open Font 1.1. No se escribe con otra letra.
 
 ## Versiones de un prompt
 - Al aceptar una propuesta, la versión anterior se borra de la carpeta por completo. La pantalla lo avisa antes de aceptar. Si `.ai-orchestra/` se mantiene al día con Git, sigue en su historial.
