@@ -20,7 +20,7 @@ const llano = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 
 /* ===== Buscar y filtrar ===== */
 const filtra = () => S.q.trim() || S.fe || S.ft || S.fs;
-const pasa = (t) => (!S.q.trim() || llano(`${t.titulo} ${TIPOS[t.tipo][0]} ${t.n} ${t.tags.join(" ")} ${ep(t.epica)?.titulo ?? ""}`).includes(llano(S.q.trim()))) && (!S.fe || (S.fe === "sin" ? !t.epica : t.epica === S.fe)) && (!S.ft || t.tags.includes(S.ft)) && (!S.fs || (S.fs === "bloqueada" ? !!t.bloqueo : t.col === S.fs));
+const pasa = (t) => (!S.q.trim() || llano(`${t.titulo} ${TIPOS[t.tipo][0]} ${t.n} ${t.tags.join(" ")} ${ep(t.epica)?.titulo ?? ""} ${t.enlaces.map((x) => x[1]).join(" ")}`).includes(llano(S.q.trim()))) && (!S.fe || (S.fe === "sin" ? !t.epica : t.epica === S.fe)) && (!S.ft || t.tags.includes(S.ft)) && (!S.fs || (S.fs === "bloqueada" ? !!t.bloqueo : t.col === S.fs));
 const etiquetas = () => [...new Set(W.tarjetas.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b));
 const op = (v, n, now) => `<option value="${esc(v)}" ${v === (now ?? "") ? "selected" : ""}>${esc(n)}</option>`;
 const buscador = () => `<label class="busca">${I("search")}<input data-foco="q" data-q value="${esc(S.q)}" placeholder="Buscar" aria-label="Buscar una tarjeta" autocomplete="off"></label>`;
@@ -28,6 +28,12 @@ const selEpica = () => `<select class="filtro ${S.fe ? "on" : ""}" data-foco="fe
 const selTag = () => `<select class="filtro ${S.ft ? "on" : ""}" data-foco="ft" data-set="ft" aria-label="Filtrar por etiqueta">${op("", "Etiquetas", S.ft)}${etiquetas().map((x) => op(x, x, S.ft)).join("")}</select>`;
 const selEstado = () => `<select class="filtro ${S.fs ? "on" : ""}" data-foco="fs" data-set="fs" aria-label="Filtrar por estado">${op("", "Todos los estados", S.fs)}${estados().map((c) => op(c, nombreCol(c), S.fs)).join("")}${op("bloqueada", "Bloqueadas", S.fs)}</select>`;
 const cuantas = () => (filtra() ? `<span class="cuantas" role="status">${W.tarjetas.filter(pasa).length} de ${W.tarjetas.length}</span><button class="btn plain small" data-do="limpia" aria-label="Quitar filtros" title="Quitar filtros">${I("x")}Quitar filtros</button>` : "");
+/** Dos preguntas distintas: cómo se ven las tarjetas (la vista, abajo) y qué las junta (esto). Cada vista recuerda la suya. */
+const porEpica = () => S.grupo[S.prop] === "epica";
+const agrupa = () => `<span class="agrupa" role="group" aria-label="Agrupar por"><small>Agrupar por</small><span class="seg">${[["estado", "Estado"], ["epica", "Épica"]].map(([k, n]) => `<button data-do="agrupa" data-a="${k}" data-foco="g-${k}" aria-pressed="${S.grupo[S.prop] === k}">${n}</button>`).join("")}</span></span>`;
+const VISTAS = [["a", "Columnas", "square-kanban"], ["b", "Mesa", "shapes"], ["c", "Lista", "rows-3"]];
+const vistasT = (chica = false) => VISTAS.map(([k, n, i]) => `<button class="nav" data-do="vista" data-a="${k}" data-foco="v-${k}" aria-label="${n}" title="${n}" aria-current="${S.prop === k ? "page" : "false"}">${I(i)}${!chica || S.prop === k ? n : ""}</button>`).join("");
+const dockT = () => `<nav class="glass bar dock" aria-label="Vista">${vistasT()}</nav>`;
 const filtros = (epica = true) => `${buscador()}${epica ? selEpica() : ""}${selTag()}${selEstado()}${cuantas()}`;
 
 /* ===== Señales ===== */
@@ -58,24 +64,28 @@ const F = {
   mover: (t) => `<div class="f-mover" role="group" aria-label="Estado">${estados().map((c) => `<button data-do="lleva" data-a="${c}" data-foco="m-${c}" aria-pressed="${t.col === c}">${anillo(c)}${esc(nombreCol(c))}</button>`).join("")}</div>`,
   aviso: (t) => (papel(t.col) === "revisar" ? `<div class="f-aviso">${I(deAgente(t) ? "bot" : "eye")}<div class="grow"><b>${deAgente(t) ? `${esc(t.por[0])} la dejó aquí ${t.por[1]}` : "Lista para que la revises"}</b><small>${pendientes(t)}</small></div><button class="btn primary small" data-do="lleva" data-a="${hecho()}">${I("check")}Pasar a ${esc(nombreCol(hecho()))}</button></div>` : "") + (t.bloqueo !== null ? `<div class="f-aviso mal">${I("octagon-alert")}<label class="grow"><b>Bloqueada</b><input class="llano" data-foco="f-bloqueo" data-texto="bloqueo" value="${esc(t.bloqueo)}" placeholder="Por qué" aria-label="Por qué está bloqueada"></label><button class="btn small" data-do="bloquea">Quitar</button></div>` : ""),
   datos: (t) => `<div class="f-datos"><label>Épica<select class="field" data-foco="f-epica" data-campo="epica">${op("", "Ninguna", t.epica)}${W.epicas.map((e) => op(e.id, e.titulo, t.epica)).join("")}</select></label><label>Prioridad<select class="field" data-foco="f-prio" data-campo="prio">${op("", "Sin marcar", t.prio)}${Object.entries(PRIOS).map(([k, v]) => op(k, v[0], t.prio)).join("")}</select></label>${W.extra.puntos ? `<label>Puntos<input class="field" type="number" min="0" data-foco="f-pts" data-texto="pts" value="${t.pts ?? ""}"></label>` : ""}<div class="f-tags"><span>Etiquetas</span><div>${t.tags.map((x) => `<span class="tag">${esc(x)}<button data-do="quitaTag" data-a="${esc(x)}" aria-label="Quitar ${esc(x)}">${I("x")}</button></span>`).join("")}<form data-suma="tags"><input class="llano" data-foco="f-tag" list="tags" placeholder="Agregar" aria-label="Agregar una etiqueta" autocomplete="off"></form><datalist id="tags">${etiquetas().map((x) => `<option value="${esc(x)}">`).join("")}</datalist></div></div></div>`,
-  desc: (t) => `<section><h3>De qué trata</h3><textarea class="f-desc" rows="2" data-foco="f-desc" data-texto="desc" placeholder="${t.tipo === "hu" ? "Como… quiero… para…, o como prefieras" : "Opcional"}" aria-label="De qué trata">${esc(t.desc)}</textarea></section>`,
-  lista: (t, k, titulo, agrega, vacio) => `<section><h3>${titulo}${t[k].length ? ` <small>${t[k].filter((c) => c.ok).length} de ${t[k].length}</small>` : ""}</h3><ul class="f-lista">${t[k].map((c, i) => `<li><button role="checkbox" aria-checked="${c.ok}" data-do="marca" data-a="${k}-${i}" data-foco="${k}-${i}" aria-label="${esc(c.t)}">${c.ok ? I("check") : ""}</button><span>${esc(c.t)}</span><button class="x" data-do="borra" data-a="${k}-${i}" aria-label="Quitar: ${esc(c.t)}">${I("x")}</button></li>`).join("")}</ul><form class="crea" data-suma="${k}">${I("plus")}<input data-foco="suma-${k}" placeholder="${t[k].length ? agrega : vacio}" aria-label="${agrega}" autocomplete="off"></form></section>`,
+  desc: (t) => `<section><h3>De qué trata</h3>${editor("desc", t.desc, "Escribe de qué trata", t.tipo === "hu")}</section>`,
+  lista: (t, k, titulo, agrega, vacio) => `<section><h3>${titulo}${t[k].length ? ` <small>${t[k].filter((c) => c.ok).length} de ${t[k].length}</small>` : ""}</h3><ul class="f-lista">${t[k].map((c, i) => `<li><button role="checkbox" aria-checked="${c.ok}" data-do="marca" data-a="${k}-${i}" data-foco="${k}-${i}" aria-label="${esc(c.t)}">${c.ok ? I("check") : ""}</button><textarea class="f-item" rows="1" data-foco="it-${k}-${i}" data-item="${k}-${i}" aria-label="${titulo}, ${i + 1}">${esc(c.t)}</textarea><span class="mango" data-mango="${k}-${i}" title="Arrastra para ordenar, o Alt y flechas">${I("grip-vertical")}</span><button class="x" data-do="borra" data-a="${k}-${i}" aria-label="Quitar: ${esc(c.t)}">${I("x")}</button></li>`).join("")}</ul><form class="crea" data-suma="${k}">${I("plus")}<input data-foco="suma-${k}" placeholder="${t[k].length ? agrega : vacio}" aria-label="${agrega}" autocomplete="off"></form></section>`,
   criterios: (t) => F.lista(t, "criterios", "Criterios de aceptación", "Agregar un criterio", "¿Cómo se sabe que está lista?"),
   tareas: (t) => (t.tipo === "tarea" ? "" : F.lista(t, "tareas", "Tareas", "Agregar una tarea", "Dividir en tareas")),
-  enlaces: (t) => `<section><h3>Enlaces</h3><ul class="f-ligas">${t.enlaces.map(([k, x], i) => `<li><button data-do="same">${I(LIGAS[k][1])}<span class="grow"><small>${LIGAS[k][0]}</small>${k === "commit" ? `<code>${esc(x)}</code>` : esc(x)}</span></button><button class="x" data-do="borraLiga" data-a="${i}" aria-label="Quitar enlace a ${esc(x)}">${I("x")}</button></li>`).join("")}</ul><div class="f-ligar">${Object.entries(LIGAS).filter(([k]) => !t.enlaces.some(([x]) => x === k)).map(([k, v]) => `<button data-do="liga" data-a="${k}">${I("plus")}${v[0]}</button>`).join("")}</div></section>`,
+  enlaces: (t) => `<section><h3>Enlaces</h3><ul class="f-ligas">${t.enlaces.map(([k, x], i) => `<li><button data-do="${k === "spec" ? "section" : "same"}" data-a="specs">${I(LIGAS[k][1])}<span class="grow"><small>${LIGAS[k][0]}${k === "spec" && ESPECS[x] ? `: ${ESPECS[x][0]} de ${ESPECS[x][1]} tareas` : ""}</small>${k === "commit" ? `<code>${esc(x)}</code>` : esc(x)}</span></button><button class="x" data-do="borraLiga" data-a="${i}" aria-label="Quitar enlace a ${esc(x)}">${I("x")}</button></li>`).join("")}</ul><div class="f-ligar">${Object.entries(LIGAS).filter(([k]) => !t.enlaces.some(([x]) => x === k)).map(([k, v]) => `<button data-do="liga" data-a="${k}">${I("plus")}${v[0]}</button>`).join("")}</div></section>`,
   pie: (t) => `<div class="f-pie"><button class="btn primary" data-do="prompt" data-a="${t.n}" data-foco="prompt">${I("copy")}Copiar como prompt</button><span class="grow"></span>${t.bloqueo === null ? `<button class="btn plain" data-do="bloquea">${I("octagon-alert")}Bloquear</button>` : ""}<button class="icon-btn" data-do="quita" data-a="${t.n}" aria-label="Quitar la tarjeta" title="Quitar">${I("trash-2")}</button></div>`,
 };
 const pendientes = (t) => { const f = t.criterios.filter((c) => !c.ok).length; return f ? `${plural(f, "criterio sin marcar", "criterios sin marcar")}` : t.criterios.length ? "Todos los criterios marcados" : "Sin criterios escritos"; };
-const cierraBtn = `<button class="icon-btn f-cierra" data-do="cierra" aria-label="Cerrar">${I("x")}</button>`;
+const cierraBtn = (amplia = true) => `${amplia ? `<button class="icon-btn f-amplia" data-do="amplia" data-foco="amplia" aria-label="${S.ancha ? "Regresar al lado" : "Ver en grande"}" title="${S.ancha ? "Regresar al lado" : "Ver en grande"}">${I(S.ancha ? "minimize-2" : "maximize-2")}</button>` : ""}<button class="icon-btn f-cierra" data-do="cierra" aria-label="Cerrar">${I("x")}</button>`;
 
+const porAvance = (l) => [...l].sort((a, b) => W.columnas.findIndex((c) => c.id === b.col) - W.columnas.findIndex((c) => c.id === a.col));
+const hechasBtn = (id, n, ver) => (n ? `<button class="hechas" data-do="hechas" data-a="${id}" data-foco="h-${id}" aria-expanded="${ver}">${anillo(hecho())}${plural(n, "hecha", "hechas")}${I(ver ? "chevron-up" : "chevron-down")}</button>` : "");
 /** Una épica abierta: su objetivo y sus tarjetas, por estado. */
 function fichaEpica(e) {
   const l = W.tarjetas.filter((t) => t.epica === e.id);
-  return `<div class="f-top" style="--tone:var(--${e.tono})"><span class="tipo epica">${I("layers")}Épica ${e.n}</span><span class="grow"></span></div><textarea class="f-titulo" rows="1" data-foco="e-titulo" data-epi="titulo" aria-label="Nombre de la épica">${esc(e.titulo)}</textarea>${barraAvance(e.id)}<section><h3>Para qué</h3><textarea class="f-desc" rows="2" data-foco="e-obj" data-epi="objetivo" placeholder="Opcional" aria-label="Para qué es la épica">${esc(e.objetivo)}</textarea></section>
+  return `<div class="f-top" style="--tone:var(--${e.tono})"><span class="tipo epica">${I("layers")}Épica ${e.n}</span><span class="grow"></span></div><textarea class="f-titulo" rows="1" data-foco="e-titulo" data-epi="titulo" aria-label="Nombre de la épica">${esc(e.titulo)}</textarea>${barraAvance(e.id)}<section><h3>Para qué</h3>${editor("objetivo", e.objetivo, "Escribe para qué es")}</section>
 ${[...W.columnas].reverse().map((c) => c.id).concat("backlog").sort((a, b) => (a === hecho()) - (b === hecho())).map((c) => { const x = l.filter((t) => t.col === c); return x.length ? `<section><h3 class="conanillo">${anillo(c)}${esc(nombreCol(c))} <small>${x.length}</small></h3><ul class="e-lista">${x.map((t) => `<li><button data-do="abre" data-a="${t.n}" data-foco="e${t.n}">${tipo(t)}<span class="grow">${esc(t.titulo)}</span>${t.bloqueo !== null ? `<span class="alto solo" title="Bloqueada">${I("octagon-alert")}</span>` : ""}${prio(t)}</button></li>`).join("")}</ul></section>` : ""; }).join("")}<section>${crea("backlog", "Agregar una HU a esta épica", e.id)}</section>`;
 }
 
 const listaEpicas = () => `<h2 class="title">Épicas</h2><ul class="e-lista">${W.epicas.map((e) => `<li><button data-do="abreE" data-a="${e.id}"><span class="tipo epica" style="--tone:var(--${e.tono})">${I("layers")}${e.n}</span><span class="grow">${esc(e.titulo)}${barraAvance(e.id)}</span><small>${W.tarjetas.filter((t) => t.epica === e.id).length}</small></button></li>`).join("") || "<li><p>Todavía no hay. Una épica junta varias HU del mismo tema.</p></li>"}</ul><button class="btn small" data-do="nuevaE">${I("plus")}Nueva épica</button>`;
+/** La ficha en grande: en la Mesa siempre; en las otras dos, al ampliarla. */
+const hoja = (t, e, amplia) => `<div class="velo" data-do="${amplia ? "amplia" : "cierra"}"></div><article class="panel hoja" aria-label="${t ? "Tarjeta" : "Épica"}">${cierraBtn(amplia)}${t ? `<div class="scroll hoja-dos" data-keep="ficha-${t.n}"><div>${F.cabeza(t)}${F.aviso(t)}${F.desc(t)}${F.criterios(t)}${F.tareas(t)}</div><div>${F.mover(t)}${F.datos(t)}${F.enlaces(t)}</div></div>${F.pie(t)}` : `<div class="scroll" data-keep="ficha-${e.id}">${fichaEpica(e)}</div>`}</article>`;
 /* ===== Sprint ===== */
 function banda() {
   if (!W.extra.sprints) return "";
@@ -125,9 +135,12 @@ function agrega(col, titulo, epica = "") {
   const m = titulo.match(/^(falla|tarea|hu)\s*:\s*(.+)/i); if (m) { t.tipo = m[1].toLowerCase(); t.titulo = m[2]; }
   if (S.fe && S.fe !== "sin" && !epica) t.epica = S.fe; W.tarjetas.push(t); S.nueva = t.n; return t;
 }
+function ponEpica(n, id) { const t = tj(n), e = id === "sin" ? null : id; if (t.epica === e) return; guarda(); t.epica = e; say(`${TIPOS[t.tipo][0]} ${t.n} ahora es de «${e ? ep(e).titulo : "Sin épica"}».`, ["deshace", ""]); }
 const act = () => tj(S.abre);
 const EJEMPLO = { prompt: "avisar-bicicleta-lista", spec: "specs/002-avisos-de-entrega", mockup: "Aviso en el teléfono, versión 2", tdd: "Cambio 10", commit: "9c2e7ab Último commit" };
 Object.assign(DO, {
+  vista(v) { S.prop = v; S.bl = false; if (v === "b") S.ancha = false; if (v !== "a" && S.epi === "*") S.epi = null; }, agrupa(k) { S.grupo[S.prop] = k; S.pos = {}; S.px = S.py = 0; }, amplia() { S.ancha = !S.ancha; },
+  huDe(x) { at(S.now).section = "work"; limpiaVista(); S.prop = "a"; S.q = x; },
   abre(n) { if (arrastro) return; S.abre = +n; S.epi = null; S.bl = false; }, abreE(id) { S.epi = id; S.abre = null; S.bl = false; },
   cierra() { const n = S.abre; S.abre = S.epi = null; S.focus = n ? `[data-foco="t${n}"]` : null; },
   lleva(c) { mueve(S.abre, c); }, limpia() { S.q = ""; S.fe = S.ft = S.fs = null; S.focus = '[data-foco="q"]'; },
@@ -172,12 +185,14 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", () => {
   if (!toma?.sombra) return void (toma = null); const { n, d, ante } = toma; suelta_(); setTimeout(() => { arrastro = false; }, 0); if (!d) return draw();
   const [que, id] = d.dataset.drop.split(":"), t = tj(n);
+  if (que === "epi" && S.prop === "a") return void (ponEpica(n, id), t.col === "backlog" && mueve(n, primera()), S.nueva = t.n, S.focus = `[data-foco="t${n}"]`, draw());
   if (que === "col") mueve(n, id, "orden" in d.dataset ? ante ?? "fin" : null); else { guarda(); const e = id === "sin" ? null : id; if (t.epica !== e) { t.epica = e; say(`${TIPOS[t.tipo][0]} ${t.n} ahora es de «${e ? ep(e).titulo : "Sin épica"}».`, ["deshace", ""]); } if (t.col === "backlog" && S.prop === "b") mueve(n, primera()); }
   S.nueva = t.n; S.focus = `[data-foco="t${n}"]`; draw();
 });
 document.addEventListener("pointercancel", suelta_);
 /** Shift y flechas: a los lados cambia de columna; arriba y abajo, de lugar. */
 function conTeclas(e, n) {
+  if (S.prop === "a" && porEpica() && tj(n).col !== "backlog" && /Left|Right/.test(e.key)) { const g = [...W.epicas.map((x) => x.id), "sin"], i = g.indexOf(tj(n).epica ?? "sin") + (e.key === "ArrowLeft" ? -1 : 1); if (!g[i]) return false; ponEpica(n, g[i]); S.focus = `[data-foco="t${n}"]`; return true; }
   const t = tj(n), l = estados(), i = l.indexOf(t.col), hermanas = en(t.col).filter(pasa), j = hermanas.indexOf(t);
   if (e.key === "ArrowRight" && l[i + 1]) mueve(n, l[i + 1]); else if (e.key === "ArrowLeft" && l[i - 1]) mueve(n, l[i - 1]);
   else if (e.key === "ArrowUp" && j > 0) mueve(n, t.col, hermanas[j - 1].n); else if (e.key === "ArrowDown" && j < hermanas.length - 1) mueve(n, t.col, hermanas[j + 2]?.n ?? "fin"); else return false;

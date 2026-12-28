@@ -1,12 +1,14 @@
 "use strict";
 /* La columna de proyectos, las situaciones, el dibujo y los eventos. */
-const PROPUESTAS = { a: ["A. Columnas", "Todo a la vista: backlog, columnas y la ficha al lado."], b: ["B. Mesa", "Cada épica es un área que acomodas; el estado se cambia en la barra de abajo."], c: ["C. Lista", "Un renglón por tarjeta y la que eliges, siempre abierta. Con el teclado basta."] };
+const PROPUESTAS = { a: ["Columnas"], b: ["Mesa"], c: ["Lista"] };
 const SITUACIONES = {
   tablero: ["El trabajo, con 30 tarjetas", { a: "Arrastra una tarjeta, o elígela con Tab y usa Mayús y flechas. Clic la abre.", b: "Arrastra una tarjeta a la barra de abajo o a otra épica. Un área se mueve desde su título, y el fondo se arrastra.", c: "Con ↑ y ↓ eliges; con 0 a 4 la mandas a esa parte; con Mayús y ↑ ↓ cambia de lugar. El círculo la avanza un paso." }],
   vacio: ["Sin tarjetas", "Escribe la primera y presiona Enter. Con «falla: …» o «tarea: …» se crea de ese tipo."],
   backlog: ["El backlog", { a: "Arriba, lo que propone un agente. La flecha de cada renglón la pasa a «Por hacer».", b: "La pila sale desde su lugar en la barra. Arrastra una a la mesa, o usa su flecha.", c: "El backlog es otra parte de la misma lista. El círculo, la tecla 1 o arrastrar la pasan a «Por hacer»." }],
   buscar: ["Buscando", { a: "Busca «avis» sin importar acentos, y se combina con los filtros.", b: "Lo que no coincide se atenúa y nada cambia de lugar.", c: "Lo que no coincide se va; las terminadas salen aunque estén guardadas." }],
-  hu: ["Una HU abierta", "Todo se corrige ahí mismo. Solo el título es obligatorio."],
+  grupo: ["Agrupadas al revés", { a: "Las columnas son épicas: soltar una tarjeta en otra cambia su épica, y el estado se lee en ella.", b: "Las áreas son los estados, y las épicas pasan a la barra de abajo.", c: "Las partes son épicas; el círculo sigue diciendo el estado." }],
+  hu: ["Editar una HU", "Todo se corrige en su lugar: selecciona texto y usa la barra. En criterios y tareas, Enter agrega otro, pegar varios renglones los separa y el asa los ordena. El botón de las flechas la abre en grande."],
+  spec: ["Las HU en Specs", "Cada spec dice cuántas de sus HU están hechas, y lleva a ellas. No la marca como terminada: 001 ya tiene sus tareas y le faltan HU."],
   epica: ["Una épica", "Su para qué y sus tarjetas, por estado."],
   bloqueada: ["Bloqueada", "Dice por qué, también desde fuera. No impide moverla."],
   falla: ["Una falla", "Tiene su propio ícono, nombre y color."],
@@ -27,7 +29,7 @@ function columna() {
   const rail = angosta(), ini = (n) => { const w = n.split("-").filter((x) => !["de", "la"].includes(x)); return (w[0][0] + (w.length > 1 ? w.at(-1)[0] : w[0][1])).toUpperCase(); };
   return `<div id="nav" class="column ${rail ? "rail" : "wide"}"><div class="inner"><div role="tablist" aria-orientation="vertical" aria-label="Proyectos abiertos">${S.open.map((id) => `<div class="entry ${S.now === id ? "on" : ""}" role="presentation" data-tab="${id}"><button role="tab" aria-selected="${S.now === id}" data-do="go" data-a="${id}" aria-label="${esc(P(id).name)}">${rail ? `<span class="letters">${ini(P(id).name)}</span>` : `<b>${esc(P(id).name)}</b><small>${signWords(id) || "Al día"}</small>`}</button></div>`).join("")}</div><button class="add" data-do="same" aria-label="Abrir otro proyecto">${I("plus")}${rail ? "" : "Abrir otro"}</button><span class="grow"></span><div class="foot"><button class="add" data-do="same" aria-label="Ajustes">${I("settings-2")}${rail ? "" : "Ajustes"}</button></div></div></div>`;
 }
-const limpiaVista = () => Object.assign(S, { q: "", fe: null, ft: null, fs: null, abre: null, epi: null, modal: null, bl: false, blA: null, nueva: null, vh: new Set(), pos: {}, z: 1, px: 0, py: 0, plegadas: new Set(["hecho"]), destino: "backlog", elige: false });
+const limpiaVista = () => Object.assign(S, { q: "", fe: null, ft: null, fs: null, abre: null, epi: null, modal: null, bl: false, blA: null, nueva: null, vh: new Set(), pos: {}, z: 1, px: 0, py: 0, plegadas: new Set(["hecho"]), destino: "backlog", elige: false, ancha: false, exacto: false });
 function proyecto(id) { S.now = id; if (!TRABAJO[id]) { llena(id !== "taller"); TRABAJO[id] = W; } W = TRABAJO[id]; }
 Object.assign(DO, {
   go(id) { S.menu = null; limpiaVista(); proyecto(id); }, section(s) { at(S.now).section = s; S.menu = null; }, view(v) { at(S.now).view = v; }, menu(m) { S.menu = S.menu === m ? null : m; },
@@ -36,12 +38,13 @@ Object.assign(DO, {
 });
 
 function salta(prop, sit) {
-  Object.assign(S, { prop, sit, open: [...VARIOS], per: {}, menu: null, toast: "", foco: null }); limpiaVista(); for (const k in TRABAJO) delete TRABAJO[k]; for (const k in scrolls) delete scrolls[k];
+  Object.assign(S, { grupo: { a: "estado", b: "epica", c: "estado" }, prop, sit, open: [...VARIOS], per: {}, menu: null, toast: "", foco: null }); limpiaVista(); for (const k in TRABAJO) delete TRABAJO[k]; for (const k in scrolls) delete scrolls[k];
   proyecto(sit === "vacio" ? "espiga" : "taller"); at(S.now).section = "work"; let foco = null;
   if (sit === "vacio") foco = { a: '[data-foco="crea-hacer-"]', b: '[data-foco="crea-hacer-"]', c: '[data-foco="escribe"]' }[prop];
   if (sit === "backlog") { S.blA = S.bl = true; foco = '[data-foco="t36"]'; }
   if (sit === "buscar") S.q = "avis"; if (["hu", "prompt"].includes(sit)) S.abre = 21; if (sit === "epica") { S.epi = "avisos"; if (prop === "c") S.fe = "avisos"; }
   if (sit === "bloqueada") S.abre = 28; if (sit === "falla") S.abre = 32; if (sit === "revisar") S.abre = 16; if (sit === "propuesta") S.blA = true;
+  if (sit === "grupo") S.grupo[prop] = prop === "b" ? "estado" : "epica"; if (sit === "spec") at("taller").section = "specs"; if (sit === "hu" && prop === "a") S.ancha = false;
   if (sit === "prompt") DO.prompt(21); if (sit === "columnas") S.modal = "ajusta";
   if (sit === "sprint") { W.extra = { sprints: true, puntos: true, limites: true, avance: true }; W.sprint = { nombre: "Sprint 3", objetivo: "Que el cliente sepa solo cómo va su bicicleta", fin: "8 de enero" }; W.tarjetas.filter((t) => t.col === "hecho" && t.n < 11).forEach((t) => { t.sprint = "antes"; }); }
   S.focus ??= foco; draw(); if (foco) $(foco, app)?.scrollIntoView({ block: "center" });
@@ -56,16 +59,16 @@ function draw() {
   document.documentElement.className = S.mode; $("#frame").classList.toggle("chica", !!S.chica); S.appWidth = app.clientWidth; S.stageWidth = S.appWidth - (angosta() ? 64 : 240); app.dataset.forma = S.prop; TRABAJO[S.now] = W;
   const id = S.now;
   app.innerHTML = `${columna()}<main class="stage ${isNarrow() ? "narrow" : ""}" id="stage" aria-label="${esc(P(id).name)}"><div class="under">${topbar(id, angosta() ? projectButton(id) : "")}${inside(id)}</div></main>${modal()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}${S.toastIr ? `<button data-do="${S.toastIr[0]}" data-a="${S.toastIr[1]}">Deshacer</button>` : ""}</div>` : ""}`;
-  if (at(id).section === "work") VIEW[S.prop].luego?.(); $$(".f-titulo, .f-desc", app).forEach(crece);
+  if (at(id).section === "work") VIEW[S.prop].luego?.(); $$(".f-titulo, .f-desc, .f-item", app).forEach(crece);
   for (const el of $$("[data-keep]", app)) el.scrollTop = scrolls[el.dataset.keep] ?? 0; for (const el of $$("[data-keep-x]", app)) el.scrollLeft = scrolls[el.dataset.keepX] ?? 0;
-  meta(); const to = [S.focus, key].filter(Boolean).map((s) => $(s, app)).find(Boolean); to?.focus({ preventScroll: !S.focus }); if (to && S.elige) to.select?.(); else if (to && !S.focus && cur !== null) try { to.setSelectionRange(cur, cur); } catch {} S.focus = null; S.elige = false; S.nueva = null;
+  meta(); const to = [S.focus, key].filter(Boolean).map((s) => $(s, app)).find(Boolean); to?.focus({ preventScroll: !S.focus }); if (to && S.cursor && to.setSelectionRange) { const n = S.cursor === "end" ? to.value.length : 0; to.setSelectionRange(n, n); } S.cursor = null; if (to && S.elige) to.select?.(); else if (to && !S.focus && cur !== null) try { to.setSelectionRange(cur, cur); } catch {} S.focus = null; S.elige = false; S.nueva = null;
   if (S.modal && !document.activeElement?.closest(".ask")) $(".ask input, .ask button", app)?.focus();
 }
 
 /* ===== Lo de afuera ===== */
 function meta() {
   const b = (g, a, n, on, t = "") => `<button data-meta="${g}" data-a="${a}" ${on === null ? "" : `aria-pressed="${on}"`} ${t}>${n}</button>`; let mira = SITUACIONES[S.sit][1]; if (typeof mira !== "string") mira = mira[S.prop];
-  $("#meta").innerHTML = `<div class="row"><div class="set">${Object.entries(PROPUESTAS).map(([id, [n]]) => b("prop", id, n, S.prop === id)).join("")}</div><div class="set">${b("va", "-1", I("chevron-left"), null, 'aria-label="Situación anterior"')}<select data-meta-sit aria-label="Situación">${Object.entries(SITUACIONES).map(([id, [n]]) => `<option value="${id}" ${S.sit === id ? "selected" : ""}>${n}</option>`).join("")}</select>${b("va", "1", I("chevron-right"), null, 'aria-label="Situación siguiente"')}</div><div class="set fin">${b("agente", "", `${I("bot")}Simular a un agente`, null, 'title="Un agente deja en «Por revisar» la primera que está en curso"')}${b("chica", "", "900 × 600", !!S.chica)}${b("mode", S.mode === "light" ? "dark" : "light", S.mode === "light" ? "Oscuro" : "Claro", null)}</div></div><p class="mira"><b>${PROPUESTAS[S.prop][1]}</b> ${mira}</p>`;
+  $("#meta").innerHTML = `<div class="row"><b>Trabajo</b><div class="set">${b("va", "-1", I("chevron-left"), null, 'aria-label="Situación anterior"')}<select data-meta-sit aria-label="Situación">${Object.entries(SITUACIONES).map(([id, [n]]) => `<option value="${id}" ${S.sit === id ? "selected" : ""}>${n}</option>`).join("")}</select>${b("va", "1", I("chevron-right"), null, 'aria-label="Situación siguiente"')}</div><div class="set fin">${b("agente", "", `${I("bot")}Simular a un agente`, null, 'title="Un agente deja en «Por revisar» la primera que está en curso"')}${b("chica", "", "900 × 600", !!S.chica)}${b("mode", S.mode === "light" ? "dark" : "light", S.mode === "light" ? "Oscuro" : "Claro", null)}</div></div><p class="mira">${mira}</p>`;
 }
 $("#meta").addEventListener("click", (e) => {
   const el = e.target.closest("[data-meta]"); if (!el) return; const { meta: g, a } = el.dataset, l = Object.keys(SITUACIONES);
@@ -97,9 +100,9 @@ document.addEventListener("input", (e) => {
 document.addEventListener("compositionend", (e) => { if ("q" in (e.target.dataset ?? {})) busca(); });
 document.addEventListener("change", (e) => { const d = e.target.dataset; if (d.set) { S[d.set] = e.target.value || null; if (d.set === "fe" && S.epi && S.epi !== "*") S.epi = null; draw(); } if (d.campo) { act()[d.campo] = e.target.value || null; draw(); } });
 document.addEventListener("keydown", (e) => {
-  const caja = $(".ask", app), escribe = e.target.closest?.("input, textarea, select");
+  const caja = $(".ask", app), escribe = e.target.closest?.("input, textarea, select, [contenteditable]");
   if (e.key === "Tab" && caja) { const all = $$("button:not(:disabled), input, [tabindex]", caja), i = all.indexOf(document.activeElement); if ((e.shiftKey && i <= 0) || (!e.shiftKey && i === all.length - 1)) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0).focus(); } return; }
-  if (e.key === "Escape") { if (toma?.sombra) { suelta_(); arrastro = false; return; } if (S.modal) S.modal = null; else if (S.menu) S.menu = null; else if (S.abre || S.epi) DO.cierra(); else if (S.bl) S.bl = false; else if (filtra()) DO.limpia(); else return; return draw(); }
+  if (e.key === "Escape") { if (toma?.sombra) { suelta_(); arrastro = false; return; } if (S.modal) S.modal = null; else if (S.menu) S.menu = null; else if (S.ancha) S.ancha = false; else if (S.abre || S.epi) DO.cierra(); else if (S.bl) S.bl = false; else if (filtra()) DO.limpia(); else return; return draw(); }
   if (caja || e.target.closest?.("#meta") || at(S.now).section !== "work" || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Enter" && e.target.matches?.(".f-titulo")) { e.preventDefault(); return; } if (escribe) return;
   if (e.key === "/") { e.preventDefault(); return $("[data-q]", app)?.focus(); } if (e.key.toLowerCase() === "n") { e.preventDefault(); return ($("[data-foco=escribe]", app) ?? $(".crea input", app))?.focus(); }
@@ -111,7 +114,7 @@ document.addEventListener("keydown", (e) => {
   if (cerca) { const m = cerca.dataset.card; if (S.prop === "c" && anchaC()) { S.abre = +m; S.epi = null; S.focus = `[data-foco="t${m}"]`; draw(); } else $(".tj-b", cerca).focus(); }
 });
 new ResizeObserver(() => { if (app.clientWidth !== S.appWidth) draw(); }).observe(app);
-document.fonts.ready.then(() => { $$(".f-titulo, .f-desc", app).forEach(crece); if (at(S.now).section === "work") VIEW[S.prop].luego?.(); });
+document.fonts.ready.then(() => { $$(".f-titulo, .f-desc, .f-item", app).forEach(crece); if (at(S.now).section === "work") VIEW[S.prop].luego?.(); });
 // Con #b/hu/oscuro abre directo en una propuesta, una situación y un modo.
 const [prop, sit, mode, chica] = location.hash.slice(1).split("/"); S.chica = chica === "chica";
 if (mode === "oscuro" || (!mode && matchMedia("(prefers-color-scheme: dark)").matches)) S.mode = "dark";
