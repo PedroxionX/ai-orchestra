@@ -47,3 +47,7 @@ Busca tu tarea y empieza por ahí. Para ver una carpeta por dentro: ai-orchestra
 - Entra a: ui/
 - Lee antes: docs/diseno.md
 - Prueba: npm test, desde ui/
+
+## Seguir una spec
+- Entra a: specs/
+- Lee antes: .specify/memory/constitution.md
