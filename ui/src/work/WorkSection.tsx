@@ -86,7 +86,7 @@ export function WorkSection({ work, version, onGo, onNotebook, onNotice }: Props
     if (!among && to === stateOf(it)) return;
     void now.acts.move(id, { to: to === stateOf(it) ? null : toState(to), epic: null, spot: among ? spotIn(among.ids, among.before) : "usual" });
   }, []);
-  const dragged = useDrag(host, layer, drop);
+  const dragged = useDrag(host, layer, drop, w !== null);
 
   /** The keyboard does the same as the mouse. */
   const keys = (e: KeyboardEvent) => {

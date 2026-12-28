@@ -12,8 +12,8 @@ export interface Drop {
 const EDGE = 40;
 const FAR = 6;
 
-/** `layer` holds the copy and the line of where it will go. Returns whether what just ended was a drag, for the click that comes after. */
-export function useDrag(host: RefObject<HTMLElement | null>, layer: RefObject<HTMLElement | null>, onDrop: (drop: Drop) => void) {
+/** `layer` holds the copy and the line of where it will go. `there`: both are drawn, and not while the cards are being read. Returns whether what just ended was a drag, for the click that comes after. */
+export function useDrag(host: RefObject<HTMLElement | null>, layer: RefObject<HTMLElement | null>, onDrop: (drop: Drop) => void, there: boolean) {
   const latest = useRef(onDrop);
   latest.current = onDrop;
   const dragged = useRef(false);
@@ -145,6 +145,6 @@ export function useDrag(host: RefObject<HTMLElement | null>, layer: RefObject<HT
       removeEventListener("blur", away);
       removeEventListener("keydown", keys, true);
     };
-  }, [host, layer]);
+  }, [host, layer, there]);
   return dragged;
 }
