@@ -2,11 +2,11 @@ formato = 1
 archivo = ".ai-orchestra/mockups/kanban/index.html"
 carpeta = ".ai-orchestra/mockups/kanban"
 titulo = "Organizar el trabajo: HU, épicas y Kanban"
-trata = "Tres formas de llevar el backlog, el tablero y las épicas. Arriba se cambia de propuesta y de situación, y se simula a un agente."
-opciones = ["A. Columnas", "B. Mesa", "C. Lista"]
+trata = "Una sola sección con tres vistas abajo: Columnas, Mesa y Lista. «Agrupar por» separa estado y épica en las tres, y la tarjeta se escribe con formato."
+opciones = ["Trabajo"]
 autor = "Claude Code"
-creada = 1798450178116
-estado = "en_correccion"
+creada = 1798452557972
+estado = "por_revisar"
 
 [[versiones]]
 creada = 1798450178116
@@ -20,6 +20,7 @@ x = 32.8
 y = 55.6
 en = "De qué trata"
 ruta = '[id="stage"] > div > div > div:nth-of-type(2) > aside > div:nth-of-type(1) > section:nth-of-type(1) > h3'
+hizo = "La descripción se escribe con formato, con el editor que ya tiene la aplicación. Criterios y tareas se corrigen en su renglón, se ordenan y se pegan varios a la vez. Un botón abre la tarjeta en grande."
 
 [[versiones.comentarios]]
 texto = "El mockup solo me deja enlazar la spec 002 por alguna razon, quiero pensar que es por ser mockup (no lo csambies si es asi, solo lo menciono por si acaso, deajlo asi en el mockup para no quemar tokens)"
@@ -27,9 +28,11 @@ x = 24.5
 y = 77.2
 en = "Spec specs/002-avisos-de-entrega"
 ruta = '[id="stage"] > div > div > div:nth-of-type(2) > aside > div:nth-of-type(1) > section:nth-of-type(3) > ul > li > button:nth-of-type(1) > span'
+hizo = "Sí, es por ser mockup: en la aplicación se escogerá de la lista. Lo dejé igual."
 
 [[versiones.comentarios]]
 texto = "Tambien queiro saber si en las specs agregaremos algo para mostrar que la HU ya se resolvio, por lo tanto la spec tambien, o no siempre van relacionadas? que opinas de eso"
+hizo = "No siempre van juntas: una spec puede tener varias HU, y una HU ninguna spec. Specs dice cuántas de sus HU están hechas y la tarjeta dice cuánto va su spec; ninguna termina a la otra."
 
 [[versiones.comentarios]]
 texto = "Me gusta tanto la propuesta A como la B, pero no estoy tan seguro de como las separaste, una parece un filtro de las epicas, y el otro edl estado, pero me gustan los dos disenos solo deberiamos arreglar ese pequeno detalle"
@@ -37,6 +40,7 @@ x = 29.5
 y = 39.8
 en = "Columnas"
 ruta = '[id="stage"] > div > div:nth-of-type(2) > div > button:nth-of-type(2)'
+hizo = "Son dos preguntas separadas: la vista, abajo, y «Agrupar por: Estado o Épica», arriba. Las dos sirven en Columnas y en Mesa."
 
 [[versiones.comentarios]]
 texto = "La opcion C tambien es util, tambien creo deberia quedarse"
@@ -44,3 +48,10 @@ x = 40.7
 y = 34.7
 en = "C. Lista"
 ruta = '[id="meta"] > div > div:nth-of-type(1) > button:nth-of-type(3)'
+hizo = "Lista se queda, como tercera vista."
+
+[[versiones]]
+creada = 1798452557972
+archivo = ".ai-orchestra/mockups/kanban/index.html"
+carpeta = ".ai-orchestra/mockups/kanban"
+copia = true

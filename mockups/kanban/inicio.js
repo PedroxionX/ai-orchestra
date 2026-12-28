@@ -15,8 +15,8 @@ const SITUACIONES = {
   propuesta: ["Propuesta por un agente", "Punteada, con quién y por qué. No cuenta como trabajo hasta que la aceptas."],
   revisar: ["La dejó en «Por revisar»", "Dice quién, cuándo y qué falta marcar. Pasarla a «Hecho» solo te toca a ti."],
   prompt: ["Copiar como prompt", "Se ve el texto exacto antes. El nombre del comando es de ejemplo."],
-  columnas: ["Cambiar las columnas", "Prueba quitar «En curso», agregar otra o darle el papel del agente a otra columna."],
-  sprint: ["Con un sprint", "Están prendidos también puntos, límites y avance. Cada uno se apaga por separado en Columnas."],
+  columnas: ["Cambiar los estados", "Prueba quitar «En curso», agregar otro o darle el papel del agente a otro."],
+  sprint: ["Con un sprint", "Están prendidos también puntos, límites y avance. Cada uno se apaga por separado en Estados."],
 };
 const TRABAJO = {};
 const insignia = (id) => { const w = TRABAJO[id]; if (!w) return ""; const n = w.propuestas.length + w.tarjetas.filter((t) => t.col === w.revisar).length; return n ? `<span class="count brand" title="Esperan que las revises">${n}</span>` : ""; };
