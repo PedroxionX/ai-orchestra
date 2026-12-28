@@ -10,7 +10,7 @@
     const k = S.sel; if (!k) return '<div class="blank small"><p>Elige un script para ver qué hace y correrlo.</p></div>';
     const g = de(k), r = S.corridas[k], src = `<code>${esc(g.archivo)}</code>`;
     if (S.edita === k) return `${cabeza(k, src)}<div class="scroll body">${formulario(k)}</div><footer>${btn("guarda", k, "Guardar", "check", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}</footer>`;
-    if (S.revisa === k) { const [t, s] = tituloRevisa(g); return `<header><div class="grow"><h2 class="title">${t}</h2><small>${s}</small></div></header><div class="scroll body">${ordenDe(k)}${fuente(g, g.cambio)}${revisaMarcas(g)}</div><footer>${btn("arranca", k, "Ya lo leí, correr", "play", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}</footer>`; }
+    if (S.revisa === k) { return `${cabeza(k, porQue(g))}<div class="scroll body">${ordenDe(k)}${fuente(g, g.cambio)}${revisaMarcas(g)}</div><footer>${btn("arranca", k, "Ya lo leí, correr", "play", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}</footer>`; }
     const caras = r ? `<div class="seg" role="group" aria-label="Qué ver">${[["salida", "Corrida"], ["ficha", "Ficha"]].map(([c, n]) => `<button data-do="cara" data-a="${c}" aria-pressed="${S.cara === c}">${n}</button>`).join("")}</div>` : "";
     const lapiz = S.fuera ? "" : `<button class="icon-btn" data-do="edita" data-a="${k}" aria-label="Cambiar nombre, grupo y lo que hace" title="Cambiar nombre, grupo y lo que hace">${I("pencil-line")}</button>`;
     const otra = viva(r) ? btn("detiene", k, "Detener", "square") : S.fuera ? "" : btn("corre", k, r ? "Correr otra vez" : "Correr", r ? "rotate-ccw" : "play", r?.estado === "mal" ? "" : "primary");

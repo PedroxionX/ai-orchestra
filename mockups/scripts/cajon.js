@@ -15,7 +15,7 @@
   function cuerpo() {
     const k = S.revisa ?? S.delicado ?? S.confirma ?? S.edita, g = k && de(k);
     if (S.edita) return `<div class="solo scroll body"><h2 class="title">${esc(nom(g))}</h2>${formulario(k)}</div><footer class="pie">${btn("guarda", k, "Guardar", "check", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}</footer>`;
-    if (S.revisa) { const [t, s] = tituloRevisa(g); return dos(`<div class="scroll grow">${fuente(g, g.cambio)}</div>`, `<div><h2 class="title">${t}</h2><p class="suave">${s}</p></div>${ordenDe(k)}${revisaMarcas(g)}`, `${btn("arranca", k, "Ya lo leí, correr", "play", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}`); }
+    if (S.revisa) { return dos(`<div class="scroll grow">${fuente(g, g.cambio)}</div>`, `<div><h2 class="title">${esc(nom(g))}</h2><p class="suave">${porQue(g)}</p></div>${ordenDe(k)}${revisaMarcas(g)}`, `${btn("arranca", k, "Ya lo leí, correr", "play", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}`); }
     if (S.delicado) return `<div class="franja delicada"><div class="cuidado">${I("shield")}<h2 class="title">${esc(nom(g))}</h2></div>${g.que ? `<p class="fuerte">${esc(g.que)}</p>` : ""}${ordenDe(k)}<div class="acts">${btn("cancela", "", "No correr")}${btn("arranca", k, `Sí, correr ${esc(g.orden)}`, "play", "peligro")}</div></div>`;
     if (S.confirma) return `<div class="franja"><h2 class="title">¿Correr «${esc(nom(g))}»?</h2>${ordenDe(k)}<div class="acts">${btn("arranca", k, "Correr", "play", "primary")}${btn("cancela", "", "Cancelar", "", "plain")}<small><kbd>Enter</kbd> lo corre, <kbd>Esc</kbd> regresa</small></div></div>`;
     const r = S.corridas[S.tab]; if (!r) return todos();
@@ -31,7 +31,7 @@
     viendo: (k) => S.cajon && S.tab === k && !S.confirma && !S.revisa && !S.delicado && !S.edita,
     muestra(k) { S.cajon = true; S.tab = S.corridas[k] && !S.confirma && !S.revisa && !S.delicado ? k : "todos"; if (S.corridas[k]) S.corridas[k].vista = true; },
     avisa() {}, // La tira de abajo ya lo dice, en cualquier sección y proyecto.
-    alto: () => (S.cajon ? "abierto" : Object.keys(S.corridas).length ? "tira" : ""),
+    alto: () => (S.cajon ? "con-cajon" : Object.keys(S.corridas).length ? "con-tira" : ""),
     sobre() {
       const rs = Object.values(S.corridas); if (!S.cajon) return rs.length ? `<div class="tira" role="region" aria-label="Scripts">${rs.map((r) => pestana(r)).join("")}</div>` : "";
       const libre = !(S.revisa || S.delicado || S.confirma || S.edita);

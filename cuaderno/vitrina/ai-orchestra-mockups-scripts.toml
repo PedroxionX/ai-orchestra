@@ -1,0 +1,15 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+titulo = "Correr los scripts del proyecto"
+trata = "Dos formas de correr los scripts de un proyecto: una sección propia, o un cajón que sale desde abajo en cualquiera. Arriba se cambia de propuesta, situación y modo."
+opciones = ["A. Tablero", "B. Cajón"]
+autor = "Claude Code"
+creada = 1798433770277
+estado = "por_revisar"
+
+[[versiones]]
+creada = 1798433770277
+archivo = ".ai-orchestra/mockups/scripts/index.html"
+carpeta = ".ai-orchestra/mockups/scripts"
+copia = true

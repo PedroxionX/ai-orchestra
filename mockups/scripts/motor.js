@@ -81,7 +81,7 @@ const salida = (r) => `<div class="salida scroll" data-salida="${r.k}" data-keep
 function respuesta(r) {
   if (r.estado !== "pide") return "";
   const clave = r.pide.pide === "clave";
-  return `<form class="pide" data-envia="${r.k}"><p><b>${clave ? "El script te pide una contraseña" : "Parece que el script espera una respuesta"}</b><small>${clave ? "Va directo al script. No se muestra ni se guarda." : "Lleva 8 segundos callado y su última línea quedó a medias."}</small></p><div><input class="field" data-valor data-foco="respuesta" ${clave ? 'type="password" autocomplete="off"' : 'type="text"'} aria-label="${esc(r.pide.texto)}" placeholder="${clave ? "Contraseña" : "Escribe s o n"}" value="${esc(S.valor)}"><button class="btn primary">Enviar</button></div></form>`;
+  return `<form class="pregunta" data-envia="${r.k}"><p><b>${clave ? "El script te pide una contraseña" : "Parece que el script espera una respuesta"}</b><small>${clave ? "Va directo al script. No se muestra ni se guarda." : "Lleva 8 segundos callado y su última línea quedó a medias."}</small></p><div><input class="field" data-valor data-foco="respuesta" ${clave ? 'type="password" autocomplete="off"' : 'type="text"'} aria-label="${esc(r.pide.texto)}" placeholder="${clave ? "Contraseña" : "Escribe s o n"}" value="${esc(S.valor)}"><button class="btn primary">Enviar</button></div></form>`;
 }
 const partes = (r) => { const g = de(r.k); return [["tarea", `Encuentra por qué falló este script y dime cómo corregirlo.${S.agentes[proy(r.k)] && !g.delicado ? "" : " No lo corras tú: lo corro yo."}`], ["script", `${g.orden}\nCarpeta: ${donde(r.k)}\nArchivo: ${g.archivo}\nTerminó con el código ${r.codigo}, a los ${r.t} segundos.`], ["lo-que-escribio", r.lineas.slice(-12).join("\n")]]; };
 const textoAgente = (r, plano) => partes(r).map(([t, x]) => (plano ? `<${t}>\n${x}\n</${t}>` : `<b>&lt;${t}&gt;</b>\n${esc(x)}\n<b>&lt;/${t}&gt;</b>`)).join("\n\n");
@@ -91,7 +91,7 @@ const aPruebas = (r) => (de(r.k).reporte && ["bien", "mal"].includes(r.estado) ?
 const olvido = (r) => (viva(r) ? "" : `<small class="olvido">Esto se olvida al cerrar la ventana. <button class="link" data-do="archivo">Guardarlo en un archivo</button></small>`);
 const casilla = (que, on, titulo, sub) => `<button type="button" class="casilla" role="checkbox" aria-checked="${!!on}" data-do="marca" data-a="${que}"><i>${on ? I("check") : ""}</i><span><b>${titulo}</b><small>${sub}</small></span></button>`;
 const revisaMarcas = (g) => `<div class="marcas">${casilla("delicado", g.delicado, "Es delicado", "Se detiene a preguntarte con más cuidado, y un agente nunca lo corre.")}${casilla("abierto", g.abierto, "Se queda abierto", "Como un servidor: corre hasta que lo detengas.")}</div>`;
-const tituloRevisa = (g) => (g.cambio ? ["Cambió desde que lo revisaste", "Léelo otra vez antes de correrlo. Lo marcado es lo nuevo."] : ["Léelo antes de correrlo", "Es la primera vez en esta computadora. AI Orchestra no sabe qué hace: solo te lo enseña."]);
+const porQue = (g) => (g.cambio ? "Cambió desde que lo revisaste. Léelo otra vez: lo marcado es lo nuevo." : "Es la primera vez en esta computadora. Léelo antes de correrlo: AI Orchestra no sabe qué hace.");
 
 function ficha(k) {
   const g = de(k);
