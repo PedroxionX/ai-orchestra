@@ -11,4 +11,8 @@ open_folders: Array<string> | null,
 /**
  * How far each tile was moved from its place.
  */
-moved: { [key in string]: [number, number] }, };
+moved: { [key in string]: [number, number] }, 
+/**
+ * Of a network, the last way in which it was seen: `plan` or `lanes`.
+ */
+look: string | null, };

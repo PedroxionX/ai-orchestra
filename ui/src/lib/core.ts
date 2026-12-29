@@ -2,6 +2,15 @@
 import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createContext, useContext } from "react";
+import type { NetworkView } from "@/types/NetworkView";
+import type { NetworkChange } from "@/types/NetworkChange";
+import type { TriedChange } from "@/types/TriedChange";
+import type { NewMachine } from "@/types/NewMachine";
+import type { RemoteScript } from "@/types/RemoteScript";
+import type { RemoteReview } from "@/types/RemoteReview";
+import type { RemoteWrote } from "@/types/RemoteWrote";
+import type { RestartReview } from "@/types/RestartReview";
+import type { NetworkDoneEnd } from "@/types/NetworkDoneEnd";
 import type { ArchitectureView } from "@/types/ArchitectureView";
 import type { Appearance } from "@/types/Appearance";
 import type { BlockView } from "@/types/BlockView";
@@ -93,6 +102,8 @@ export interface Busy {
   project: string;
   script: string | null;
   name: string;
+  /** The one of the network where it runs, if it isn't this computer. A shell there doesn't say what it is doing. */
+  machine: string | null;
 }
 
 /** One shell of the person: the name of the folder where it is, if it isn't the one of the project, and what runs in it. */
@@ -119,8 +130,23 @@ export interface AgentAsks {
 }
 
 /** What it writes, whether it asks for a password, and how it ended. */
-export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } } | { kept: { runs: number; error: string | null } };
+export type FromTerminal =
+  | Uint8Array
+  /** In another machine: what is known of how it ended, and why it couldn't get in. It goes before `ended`. */
+  | { far: { end: NetworkDoneEnd; why: string | null; error: string | null } }
+  | { asks: boolean } | { ended: { code: number; signal: string | null } } | { kept: { runs: number; error: string | null } };
 const heard = (tell: (said: FromTerminal) => void) => new Channel<ArrayBuffer | Exclude<FromTerminal, Uint8Array>>((said) => tell(said instanceof ArrayBuffer ? new Uint8Array(said) : said));
+
+/** How restarting a service ended. `ran`: the order got there. `said` is what the machine answered. */
+export interface Restarted {
+  end: NetworkDoneEnd;
+  /** It got in, although what was asked may not have worked. */
+  inside: boolean;
+  ran: boolean;
+  seconds: number;
+  said: string;
+  why: string | null;
+}
 
 /** What is common to every project. */
 export const core = {
@@ -154,6 +180,8 @@ export const core = {
   installUpdate: (version: string) => invoke<void>("install_update", { version }),
   reopen: () => invoke<void>("reopen"),
   chooseFolder: () => invoke<string | null>("choose_folder"),
+  /** A new network, with this computer and nothing else. Only the window makes one. Returns its folder. */
+  createNetwork: (name: string) => invoke<string>("create_network", { name }),
   /** `again`: it was open, and nobody chose it now. */
   open: (path: string, again = false) => (web ? web.open(path, again) : ask<OpenedProject>("open", { path, again })),
   /** Nobody looks at it anymore. */
@@ -281,6 +309,34 @@ const requestsOf = (root: string) => {
     /** The last thing that was done with the cards, except for what was written in them. */
     undoWork: () => ask<void>("undo_work"),
     prepareCard: (id: string) => ask<PreparedStep>("prepare_card", { id }),
+    /** What is written of a network and what this computer knows of it. It doesn't connect. */
+    network: () => ask<NetworkView>("network"),
+    /** How it would be with that change. Nothing is written. */
+    tryNetworkChange: (change: NetworkChange) => ask<TriedChange>("try_network_change", { change }),
+    noteNetworkChange: (change: NetworkChange) => ask<void>("note_network_change", { change }),
+    /** Returns how they are called: a name may be taken. */
+    addMachines: (machines: NewMachine[]) => ask<string[]>("add_machines", { machines }),
+    readdressMachine: (id: string, address: string) => ask<void>("readdress_machine", { id, address }),
+    /** What asks an agent to write the network down. */
+    networkPrompt: () => ask<string>("network_prompt"),
+    refuseWanted: (id: string) => ask<void>("refuse_wanted", { id }),
+    /** From here to `networkForAgent`, only the window: it is what reaches the machines, or decides up to where. */
+    permitMachine: (id: string, level: number, allows: string[]) => invoke<void>("permit_machine", { project: root, id, level, allows }),
+    forgetPermits: () => invoke<void>("forget_permits", { project: root }),
+    checkMachine: (id: string) => invoke<void>("check_machine", { project: root, id }),
+    /** Says how many answered. */
+    searchNetwork: () => invoke<number>("search_network", { project: root }),
+    reviewRemote: (asked: RemoteScript) => invoke<RemoteReview>("review_remote", { project: root, asked }),
+    /** Runs in one of the machines what `seal` says that the person saw in all of them. */
+    runRemote: (asked: RemoteScript, seal: string, read: boolean, machine: string, by: string | null, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) =>
+      invoke<number>("run_remote", { project: root, asked, seal, read, machine, by, ...size, out: heard(tell) }),
+    openMachineTerminal: (id: string, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) => invoke<number>("open_machine_terminal", { project: root, id, ...size, out: heard(tell) }),
+    reviewRestart: (id: string, service: string) => invoke<RestartReview>("review_restart", { project: root, id, service }),
+    /** `ran`: the order got there. What is left is to see whether it comes back. */
+    restartService: (id: string, service: string, seal: string, by: string | null, ran: () => void) => invoke<Restarted>("restart_service", { project: root, id, service, seal, by, ran: new Channel<boolean>(ran) }),
+    /** Says which agent had asked for it. */
+    acceptWanted: (id: string) => invoke<string | null>("accept_wanted", { project: root, id }),
+    networkForAgent: (about: RemoteWrote) => invoke<AgentText>("network_for_agent", { project: root, about }),
     preparation: () => ask<Plan>("preparation"),
     acceptPreparation: (seen: PlannedFile[]) => ask<void>("accept_preparation", { seen }),
     proposals: () => ask<TrayState>("proposals"),

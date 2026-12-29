@@ -173,7 +173,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       first.current = false;
       return;
     }
-    const timer = setTimeout(() => core.saveCanvas({ open_folders: [...open], moved }).catch((e) => onNotice(messageOf(e))), 500);
+    const timer = setTimeout(() => core.saveCanvas({ open_folders: [...open], moved, look: null }).catch((e) => onNotice(messageOf(e))), 500);
     return () => clearTimeout(timer);
   }, [core, open, moved, onNotice]);
 

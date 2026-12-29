@@ -6,6 +6,11 @@ mod agents;
 #[cfg(windows)]
 #[path = "agents_windows.rs"]
 mod agents;
+#[cfg(unix)]
+mod network;
+#[cfg(windows)]
+#[path = "network_windows.rs"]
+mod network;
 mod terminal;
 
 use app_core::personal::data_folder;
@@ -188,6 +193,18 @@ fn main() {
             agents::let_agents,
             agents::run_asked,
             agents::refuse_asked,
+            network::create_network,
+            network::permit_machine,
+            network::forget_permits,
+            network::check_machine,
+            network::search_network,
+            network::review_remote,
+            network::run_remote,
+            network::open_machine_terminal,
+            network::review_restart,
+            network::restart_service,
+            network::accept_wanted,
+            network::network_for_agent,
             terminal::open_terminal,
             terminal::review_script,
             terminal::run_script,

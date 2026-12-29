@@ -142,7 +142,7 @@ fn a_page_finds_out_that_a_folder_is_gone() {
     let s = site();
     let one = s.dir.path().join("projects/one").canonicalize().unwrap();
     let opened = s.open(&one).body;
-    assert_eq!(opened["pending"], json!({ "proposals": 0, "mockups": 0, "work": 0, "issues": 0, "errors": false }));
+    assert_eq!(opened["pending"], json!({ "proposals": 0, "mockups": 0, "work": 0, "issues": 0, "errors": false, "network": false }));
     std::fs::rename(&one, s.dir.path().join("projects/moved")).unwrap();
     let got = s.ask(None, "changes", json!({ "seen": { one.to_str().unwrap(): opened["version"] } }));
     assert_eq!((&got.body[0]["root"], &got.body[0]["gone"]), (&json!(one), &json!(true)));

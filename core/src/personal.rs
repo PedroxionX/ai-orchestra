@@ -189,6 +189,8 @@ pub struct CanvasLayout {
     pub open_folders: Option<Vec<String>>,
     /// How far each tile was moved from its place.
     pub moved: BTreeMap<String, (f64, f64)>,
+    /// Of a network, the last way in which it was seen: `plan` or `lanes`.
+    pub look: Option<String>,
 }
 
 impl Personal {

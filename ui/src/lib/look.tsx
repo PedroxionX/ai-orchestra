@@ -63,6 +63,7 @@ export const ISSUE_ICONS: Record<IssueKind, LucideIcon> = {
   invalid_settings: iconNamed("settings"),
   stale_index: iconNamed("signpost"),
   unlisted_folder: iconNamed("signpost"),
+  invalid_network: iconNamed("network"),
 };
 
 export const ISSUE_TITLES: Record<IssueKind, string> = {
@@ -74,6 +75,7 @@ export const ISSUE_TITLES: Record<IssueKind, string> = {
   invalid_settings: "Ajustes con error",
   stale_index: "Índice desactualizado",
   unlisted_folder: "Falta en el índice",
+  invalid_network: "Red con error",
 };
 
 /** Enough of a path to tell apart files with the same name. */

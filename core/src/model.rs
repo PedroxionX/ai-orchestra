@@ -98,6 +98,8 @@ pub enum IssueKind {
     StaleIndex,
     /// An important folder the index says nothing about.
     UnlistedFolder,
+    /// Something in `red.toml`.
+    InvalidNetwork,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
@@ -203,6 +205,7 @@ pub enum Error {
     Tests(String),
     Script(String),
     Work(String),
+    Network(String),
     Sync(String),
     /// Git could not get to the online repository.
     Offline,
@@ -257,6 +260,7 @@ impl fmt::Display for Error {
             | Self::Tests(x)
             | Self::Script(x)
             | Self::Work(x)
+            | Self::Network(x)
             | Self::Sync(x) => x.clone(),
             Self::Offline => say!(
                 "No pude conectarme al repositorio en línea. Revisa tu conexión e inténtalo otra vez.",

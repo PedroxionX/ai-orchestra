@@ -36,7 +36,7 @@ export function placed(all: readonly Entry[], project: OpenedProject, from = pro
   return all.some((e) => e.root === from) ? all.map((e) => (e.root === from ? now : e)) : [...all, now];
 }
 
-const same = (a: Pending | null, b: Pending) => a?.proposals === b.proposals && a.mockups === b.mockups && a.work === b.work && a.issues === b.issues && a.errors === b.errors;
+const same = (a: Pending | null, b: Pending) => a?.proposals === b.proposals && a.mockups === b.mockups && a.work === b.work && a.issues === b.issues && a.errors === b.errors && a.network === b.network;
 
 /** With what is told of one of them. The same list if it was already known. */
 export function told(all: readonly Entry[], { root, pending, gone }: Pick<ProjectChange, "root" | "pending" | "gone">): readonly Entry[] {

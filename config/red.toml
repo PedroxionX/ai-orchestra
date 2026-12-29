@@ -1,0 +1,156 @@
+# Qué puede haber en una red: sus equipos, lo que hacen y cómo se reconocen.
+# `palabras` sirve para entender un renglón escrito a mano, como «frambuesa, Raspberry Pi 4, servidor de Git».
+formato = 1
+
+# lugar: "casa" o "afuera". entra: si se puede entrar por SSH.
+[[tipos]]
+id = "router"
+nombre = "Router"
+en_ingles = "Router"
+icono = "router"
+lugar = "casa"
+entra = false
+palabras = ["router", "modem"]
+
+[[tipos]]
+id = "laptop"
+nombre = "Laptop"
+en_ingles = "Laptop"
+icono = "laptop"
+lugar = "casa"
+entra = true
+palabras = ["laptop", "portatil"]
+
+[[tipos]]
+id = "mac"
+nombre = "Mac"
+en_ingles = "Mac"
+icono = "monitor"
+lugar = "casa"
+entra = true
+palabras = ["mac", "imac", "macbook"]
+
+[[tipos]]
+id = "raspberry"
+nombre = "Raspberry"
+en_ingles = "Raspberry"
+icono = "circuit-board"
+lugar = "casa"
+entra = true
+palabras = ["raspberry", "raspi"]
+
+[[tipos]]
+id = "vps"
+nombre = "VPS"
+en_ingles = "VPS"
+icono = "server"
+lugar = "afuera"
+entra = true
+palabras = ["vps", "servidor rentado", "nube propia"]
+
+[[tipos]]
+id = "servicio"
+nombre = "Servicio de otros"
+en_ingles = "Someone else's service"
+icono = "cloud"
+lugar = "afuera"
+entra = false
+palabras = ["servicio de otros", "vercel", "github", "netlify", "servicio"]
+
+[[tipos]]
+id = "pc"
+nombre = "PC"
+en_ingles = "PC"
+icono = "pc-case"
+lugar = "casa"
+entra = true
+palabras = ["pc", "computadora", "escritorio", "torre"]
+
+[[tipos]]
+id = "otro"
+nombre = "Otro aparato"
+en_ingles = "Another device"
+icono = "plug"
+lugar = "casa"
+entra = false
+palabras = ["otro aparato", "tele", "foco", "sensor", "enchufe", "camara"]
+
+# unidad: cómo se llama en systemd, para reiniciarlo. puerto: dónde contesta, para saber si volvió.
+# Un equipo puede decir otros en su `red.toml`: `unidades = { dns = "pihole-FTL" }` y `puertos = { git = 3001 }`.
+[[servicios]]
+id = "git"
+nombre = "Servidor de Git"
+corto = "Git"
+en_ingles = "Git server"
+icono = "git-branch"
+tono = "plum"
+unidad = "gitea"
+puerto = 3000
+palabras = ["git", "repositorio", "repositorios"]
+
+[[servicios]]
+id = "archivos"
+nombre = "Archivos y respaldos"
+corto = "Archivos"
+en_ingles = "Files and backups"
+icono = "hard-drive"
+tono = "blue"
+unidad = "smbd"
+puerto = 445
+palabras = ["nas", "archivo", "archivos", "respaldo", "respaldos"]
+
+[[servicios]]
+id = "dns"
+nombre = "DNS"
+corto = "DNS"
+en_ingles = "DNS"
+icono = "signpost"
+tono = "ochre"
+unidad = "unbound"
+puerto = 53
+para_todos = true
+palabras = ["dns"]
+
+[[servicios]]
+id = "compilar"
+nombre = "Compilar para Mac"
+corto = "Compilar"
+en_ingles = "Mac builds"
+icono = "hammer"
+tono = "green"
+palabras = ["compila", "compilar"]
+
+[[servicios]]
+id = "publicar"
+nombre = "Publicar sitios"
+corto = "Publicar"
+en_ingles = "Site publishing"
+icono = "cloud-upload"
+tono = "gray"
+palabras = ["publica", "publicar", "despliega", "desplegar"]
+
+[[servicios]]
+id = "web"
+nombre = "Sitio web"
+corto = "Web"
+en_ingles = "Website"
+icono = "globe"
+tono = "orange"
+unidad = "caddy"
+puerto = 443
+palabras = ["web", "sitio", "sitios", "pagina"]
+
+# A qué puertos se toca cuando no se puede entrar, y cómo se llama lo que contesta en cada uno.
+[puertos]
+toca = [22, 53, 80, 443, 445, 3000, 5900, 8080]
+nombres = { 22 = "SSH", 53 = "DNS", 80 = "Web, sin cifrar", 139 = "Archivos, el viejo", 443 = "Web", 445 = "Archivos", 631 = "Impresión", 2049 = "Archivos de Linux", 3000 = "Git", 3306 = "MySQL", 5432 = "PostgreSQL", 5900 = "Pantalla compartida", 6379 = "Redis", 8080 = "Web" }
+
+# Lo que suele ser un aparato, por quién lo fabricó.
+[fabricantes]
+Espressif = "Suele ser un foco, un enchufe o un sensor"
+
+# Un archivo de un proyecto que dice que depende de un equipo con ese nombre.
+[[pistas]]
+archivo = "vercel.json"
+equipo = "vercel"
+servicio = "publicar"

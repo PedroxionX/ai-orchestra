@@ -49,7 +49,7 @@ pub(super) fn as_seen(wrote: &[u8]) -> String {
 }
 
 /// The end of a text without what looks like a secret. `known` are passwords that another part of it already told.
-pub(super) fn end_of(written: &str, known: &[String]) -> AgentText {
+pub(crate) fn end_of(written: &str, known: &[String]) -> AgentText {
     // Covered before it is cut: what says that something is a secret may be in the part that is left out.
     let (safe, _) = secrets::covered_with(written.trim_end(), known);
     let all: Vec<&str> = safe.trim_matches('\n').lines().collect();

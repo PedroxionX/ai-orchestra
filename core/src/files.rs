@@ -3,6 +3,7 @@
 use sha2::{Digest, Sha256};
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Tells whether a file changed since it was read.
 pub fn fingerprint(data: &[u8]) -> String {
@@ -14,10 +15,15 @@ pub fn replace(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
+    // Two at once each have their own: with a common one, the first to finish leaves the other without it.
+    static TURN: AtomicU32 = AtomicU32::new(0);
     let mut side = path.as_os_str().to_owned();
-    side.push(".new");
-    std::fs::write(&side, text)?;
-    std::fs::rename(&side, path)
+    side.push(format!(".{}-{}.new", std::process::id(), TURN.fetch_add(1, Ordering::Relaxed)));
+    let written = std::fs::write(&side, text).and_then(|()| std::fs::rename(&side, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&side);
+    }
+    written
 }
 
 /// Does writing in this path of a project stay inside it? A symlink in between could lead anywhere.

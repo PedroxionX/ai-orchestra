@@ -26,6 +26,10 @@ pub struct ScriptNote {
     /// What it does, in their words.
     pub about: String,
     pub marks: Vec<ScriptMark>,
+    /// In a network, the machines where it usually runs.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub places: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
@@ -75,8 +79,13 @@ pub fn note(p: &Project, personal: &Path, id: &str, note: ScriptNote) -> Result<
     let mut marks = note.marks;
     marks.sort();
     marks.dedup();
-    let note =
-        ScriptNote { title: line(&note.title), group: line(&note.group), about: note.about.replace("\r\n", "\n").trim().into(), marks };
+    let note = ScriptNote {
+        title: line(&note.title),
+        group: line(&note.group),
+        about: note.about.replace("\r\n", "\n").trim().into(),
+        marks,
+        places: note.places,
+    };
     if [&note.title, &note.group].iter().any(|t| t.chars().count() > MAX_NAME) || note.about.chars().count() > MAX_ABOUT {
         return Err(Error::Script(say!(
             "Es demasiado largo: caben {MAX_NAME} letras en el nombre y en el grupo, y {MAX_ABOUT} en lo que hace.",

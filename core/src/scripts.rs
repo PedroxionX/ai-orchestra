@@ -22,6 +22,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use ts_rs::TS;
 
+pub(crate) use agent::end_of;
 pub use agent::{AgentText, Outcome, for_agent, order_for, to_save};
 pub use asked::{Allowed, Ask, Heard, Refusal, Told, asked};
 pub use notes::{ScriptMark, ScriptNote, choose, forget, note};
@@ -143,6 +144,12 @@ pub fn view(p: &Project, personal: &Path) -> Result<ScriptsView, Error> {
 }
 
 /// All that would run, to read it before: only of its own file, not of the ones that it calls.
+/// Its order, word by word, and the folder where it runs.
+pub(crate) fn words_of(p: &Project, id: &str) -> Result<(Vec<String>, std::path::PathBuf), Error> {
+    let found = named(p, id)?;
+    Ok((found.words, p.root().join(&found.script.folder)))
+}
+
 pub fn source(p: &Project, id: &str) -> Result<Vec<ScriptSource>, Error> {
     named(p, id).map(|f| f.source)
 }
@@ -228,7 +235,7 @@ fn made(file: &str, name: Option<&str>, command: &[&str], folder: &str, source: 
 }
 
 /// As a terminal needs it.
-fn quoted(word: &str) -> String {
+pub(crate) fn quoted(word: &str) -> String {
     let plain = |c: char| c.is_alphanumeric() || "_-./:@%+=,".contains(c);
     if !word.is_empty() && word.chars().all(plain) { word.into() } else { format!("'{}'", word.replace('\'', r"'\''")) }
 }

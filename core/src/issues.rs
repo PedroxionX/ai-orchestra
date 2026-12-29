@@ -16,8 +16,24 @@ pub fn find_issues(p: &Project) -> Vec<Issue> {
     folders_without_guide(p, &mut v);
     unmentioned_guides(p, &mut v);
     crate::index::find_issues(p, &mut v);
+    network(p, &mut v);
     v.sort_by(|a, b| (a.severity, a.kind, &a.path, a.line).cmp(&(b.severity, b.kind, &b.path, b.line)));
     v
+}
+
+/// What isn't understood in the file of a network, or repeats.
+fn network(p: &Project, v: &mut Vec<Issue>) {
+    if !crate::network::is_network(p.root()) {
+        return;
+    }
+    v.extend(crate::network::written_issues(p.root()).into_iter().map(|i| Issue {
+        kind: IssueKind::InvalidNetwork,
+        severity: i.severity,
+        path: format!("{}/{}", places::FOLDER, crate::network::FILE),
+        line: None,
+        message: format!("{}.", i.text),
+        fix: i.why,
+    }));
 }
 
 fn broken_links(p: &Project, v: &mut Vec<Issue>) {

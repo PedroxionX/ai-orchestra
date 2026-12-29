@@ -1,6 +1,7 @@
 //! Reads the project again when its files change.
 
 use crate::model::Error;
+use crate::network;
 use crate::notebook::showcase;
 use crate::places;
 use crate::project::Project;
@@ -77,7 +78,7 @@ fn watch_new(os_watcher: &mut RecommendedWatcher, root: &Path, watched: &mut BTr
     // Git may ignore all of the app's folder, and there the first run creates its own.
     others.push(places::FOLDER.into());
     others.push(runs::folder_in_project());
-    others.extend([specs::COMMENTS, runs::CHANGES].map(|f| format!("{}/{f}", places::FOLDER)));
+    others.extend([specs::COMMENTS, runs::CHANGES, network::WANTED].map(|f| format!("{}/{f}", places::FOLDER)));
     others.extend(work::folders(p));
     others.extend(specs::folders(p));
     others.retain(|f| root.join(f).is_dir());

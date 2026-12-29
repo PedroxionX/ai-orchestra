@@ -52,7 +52,7 @@ const tabOf = ({ project, script, id }: Pick<Busy, "project" | "script"> & { id?
 };
 
 /** How the person would call it. */
-export const nameOf = (one: Busy) => (one.script === null ? `${one.name || "Una orden"}, en la terminal` : (tabOf(one).tab?.script?.title ?? one.script));
+export const nameOf = (one: Busy) => (one.script === null ? one.machine ? `La terminal en ${one.machine}` : `${one.name || "Una orden"}, en la terminal` : `${tabOf(one).tab?.script?.title ?? one.script}${one.machine ? `, en ${one.machine}` : ""}`);
 
 /** Leaves it in front, for when its section is on screen. Without a script, the shell with that `id`. */
 export function bring(one: Parameters<typeof tabOf>[0]) {

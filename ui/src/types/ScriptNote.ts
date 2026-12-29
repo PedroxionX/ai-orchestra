@@ -9,4 +9,8 @@ title: string, group: string,
 /**
  * What it does, in their words.
  */
-about: string, marks: Array<ScriptMark>, };
+about: string, marks: Array<ScriptMark>, 
+/**
+ * In a network, the machines where it usually runs.
+ */
+places?: Array<string>, };

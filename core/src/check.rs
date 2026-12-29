@@ -78,7 +78,7 @@ fn of(path: &str, severity: Severity, d: Diagnostic) -> Finding {
 fn stray_files(p: &Project, v: &mut Vec<Finding>) {
     for path in p.files.keys().filter(|f| !f.contains('/')) {
         let ours = match path.as_str() {
-            "INDICE.md" | "arquitectura.toml" => true,
+            "INDICE.md" | "arquitectura.toml" | "red.toml" => true,
             f if f.ends_with(".md") => p.read(path).is_ok_and(|t| is_draft(&t.text)),
             _ => false,
         };

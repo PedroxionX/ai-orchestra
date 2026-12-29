@@ -17,6 +17,7 @@ pub mod language;
 mod links;
 pub mod logbook;
 pub mod model;
+pub mod network;
 pub mod notebook;
 pub mod outline;
 pub mod outside;

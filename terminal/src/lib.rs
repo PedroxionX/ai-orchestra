@@ -1,16 +1,18 @@
-//! The terminals of the window: as many shells for each project as the person opens, and one more for each script that runs. This is the only part that runs something of a project,
-//! and only the window has it inside: the browser and the command can't run anything, not even by mistake.
+//! The terminals of the window: as many shells for each project as the person opens, and one more for each script that runs. This is
+//! the only part that runs something of a project or reaches another machine, and only the window has it inside: the browser and the command can't run anything, not even by mistake.
 //! What is written here stays in memory.
 #![cfg(unix)]
 
 mod environment;
 pub mod outside;
+pub mod remote;
 mod session;
 
 use nix::sys::termios::LocalFlags;
 use nix::unistd::Pid;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::BorrowedFd;
@@ -47,6 +49,8 @@ pub struct Running {
     /// Which terminal.
     pub id: u32,
     pub project: PathBuf,
+    /// The one of the network where it runs. `None` is this computer.
+    pub machine: Option<String>,
     pub what: What,
 }
 
@@ -55,6 +59,8 @@ pub enum What {
     Script(String),
     /// What the person ran in their shell, by its name. Nothing if it just ended.
     Order(String),
+    /// A shell in another machine: from here nobody knows what runs in it.
+    Away,
 }
 
 /// Where a shell of the person is and what they have in front. Neither is known if the system doesn't say it.
@@ -71,6 +77,10 @@ pub struct Script {
     /// The order, word by word.
     pub words: Vec<String>,
     pub folder: PathBuf,
+    /// The machine of the network where it runs, if it isn't this computer.
+    pub machine: Option<String>,
+    /// A file that is given to it, instead of what is written.
+    pub input: Option<PathBuf>,
     /// What goes at the end of a variable, after what the person has there.
     pub adds: Vec<(String, String)>,
 }
@@ -99,6 +109,7 @@ struct Terminal {
     project: PathBuf,
     /// `None` is the shell of the person.
     script: Option<String>,
+    machine: Option<String>,
     /// The shell. What it opens belongs to its session.
     leader: Pid,
     master: Box<dyn MasterPty + Send>,
@@ -164,7 +175,20 @@ impl Terminals {
     }
 
     fn open_with(&self, project: &Path, c: CommandBuilder, size: Size, tell: impl Fn(Said) + Send + Sync + 'static) -> Result<u32, String> {
-        self.start(project, None, c, size, tell)
+        self.start(project, None, None, c, size, tell)
+    }
+
+    /// A shell in another machine, through SSH. What SSH asks, like a password, is only between it and the person.
+    pub fn open_away(
+        &self,
+        project: &Path,
+        machine: &str,
+        words: Vec<String>,
+        size: Size,
+        tell: impl Fn(Said) + Send + Sync + 'static,
+    ) -> Result<u32, String> {
+        let c = CommandBuilder::from_argv(words.into_iter().map(Into::into).collect());
+        self.start(project, None, Some(machine.into()), placed(c, project), size, tell)
     }
 
     /// Runs what a person asked for, exactly as they saw it. Also says whether it goes with what they have in their shell.
@@ -190,7 +214,13 @@ impl Terminals {
         if lock(&self.open).all.values().any(|t| t.project == project && t.script.as_ref() == Some(&script.id)) {
             return Err("Ese script ya está corriendo.".into());
         }
-        let mut c = CommandBuilder::from_argv(script.words.into_iter().map(Into::into).collect());
+        let mut words: Vec<OsString> = script.words.into_iter().map(Into::into).collect();
+        if let Some(file) = script.input {
+            // The file goes as one more word: nothing in its name can be taken as an order.
+            let give = ["sh".into(), "-c".into(), r#"exec "$@" < "$0""#.into(), file.into_os_string()];
+            words = give.into_iter().chain(words).collect();
+        }
+        let mut c = CommandBuilder::from_argv(words);
         if let Some(all) = environment {
             c.env_clear();
             for (name, value) in all {
@@ -205,13 +235,14 @@ impl Terminals {
             all.push(value);
             c.env(name, all);
         }
-        self.start(project, Some(script.id), placed(c, &script.folder), size, tell)
+        self.start(project, Some(script.id), script.machine, placed(c, &script.folder), size, tell)
     }
 
     fn start(
         &self,
         project: &Path,
         script: Option<String>,
+        machine: Option<String>,
         command: CommandBuilder,
         size: Size,
         tell: impl Fn(Said) + Send + Sync + 'static,
@@ -245,7 +276,16 @@ impl Terminals {
             let id = open.last;
             open.all.insert(
                 id,
-                Terminal { project: project.to_path_buf(), script, leader, master: pair.master, keys, pace: pace.clone(), stopped: false },
+                Terminal {
+                    project: project.to_path_buf(),
+                    script,
+                    machine,
+                    leader,
+                    master: pair.master,
+                    keys,
+                    pace: pace.clone(),
+                    stopped: false,
+                },
             );
             id
         };
@@ -315,8 +355,10 @@ impl Terminals {
     pub fn shells(&self, project: &Path) -> Vec<Shell> {
         let open = lock(&self.open);
         let own = open.all.iter().filter(|(_, t)| t.project == project && t.script.is_none());
-        let mut all: Vec<Shell> =
-            own.map(|(id, t)| Shell { id: *id, folder: folder_of(t.leader), order: t.in_front().map(session::name) }).collect();
+        let mut all: Vec<Shell> = own
+            .filter(|(_, t)| t.machine.is_none())
+            .map(|(id, t)| Shell { id: *id, folder: folder_of(t.leader), order: t.in_front().map(session::name) })
+            .collect();
         all.sort_by_key(|s| s.id);
         all
     }
@@ -329,12 +371,13 @@ impl Terminals {
         for (id, t) in open.all.iter().filter(|(_, t)| project.is_none_or(|p| p == t.project)) {
             let what = match &t.script {
                 Some(script) => What::Script(script.clone()),
+                None if t.machine.is_some() => What::Away,
                 None => match t.in_front() {
                     Some(front) => What::Order(session::name(front)),
                     None => continue,
                 },
             };
-            found.push(Running { id: *id, project: t.project.clone(), what });
+            found.push(Running { id: *id, project: t.project.clone(), machine: t.machine.clone(), what });
         }
         found.sort_by_key(|r| r.id);
         found
@@ -343,6 +386,14 @@ impl Terminals {
     /// Ends all that it has running. Returns when nothing is left.
     pub fn close_project(&self, project: &Path) {
         self.close(|_, t| t.project == project);
+    }
+
+    /// Ends what is in a machine of the network, because the person doesn't allow it anymore. `None` is all of them.
+    pub fn close_machine(&self, project: &Path, machine: Option<&str>, shells: bool, scripts: bool) {
+        self.close(|_, t| {
+            let there = t.machine.is_some() && (machine.is_none() || t.machine.as_deref() == machine);
+            t.project == project && there && if t.script.is_some() { scripts } else { shells }
+        });
     }
 
     /// Ends one, with all that it has running.

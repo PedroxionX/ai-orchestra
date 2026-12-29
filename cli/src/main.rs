@@ -1,6 +1,7 @@
 //! The terminal command, meant for agents as much as for people. All the rules are in the core.
 
 mod check;
+mod network;
 mod run;
 mod sync;
 mod tdd;
@@ -65,6 +66,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra scripts              The scripts that the project has, what a person says of each one and what it runs
   ai-orchestra run script           Asks the window to run one of them, and gives you what it wrote. Only if a person let agents do it,
                                     and only the ones that they read and aren't delicate
+  ai-orchestra run script --on machine,other --author \"name\" --reason \"why\"
+                                    In a network: leaves it for the person, who sees it and accepts it each time. It never runs by itself
   ai-orchestra work [number]        What there is to do: the cards and the state of each one. With a number, what it says
   ai-orchestra work number --next   The text to work on it, the same that the window copies
   ai-orchestra work number --to \"state\" --author \"name\"
@@ -73,6 +76,8 @@ Nothing is changed unless a person accepts it.
   ai-orchestra work --title \"…\" --author \"name\" --reason \"why\"
                                     Proposes a card. It isn't work until the person accepts it. It can also have --about,
                                     --criterion, --epic and --kind
+  ai-orchestra network              In a network: its machines, what each one does, what changed and what this computer read of
+                                    them. It never connects. With --restart service --on machine, asks the person to restart it
   ai-orchestra web [folder]         The same as the window, in a browser of this computer; it only opens projects in that folder
   ai-orchestra devices              The devices that can come in with `web --devices`; `devices remove \"name\"` takes one out
   ai-orchestra sync                 How .ai-orchestra/ is next to the online repository, if a person turned that on for the project.
@@ -220,6 +225,8 @@ struct Args {
     kind: Option<WorkKind>,
     epic: Option<String>,
     criteria: Vec<String>,
+    on: Vec<String>,
+    restart: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -292,6 +299,11 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             "--kind" => args.kind = Some(list.next().and_then(|k| kind_from(&k)).ok_or("--kind needs one of these: story, task, bug.")?),
             "--epic" => args.epic = Some(list.next().ok_or("--epic needs the number or the title of an epic.")?),
             "--criterion" => args.criteria.push(list.next().ok_or("--criterion needs a text.")?),
+            "--on" => {
+                let named = list.next().ok_or("--on needs the machines, such as frambuesa,router.")?;
+                args.on.extend(named.split(',').map(str::trim).filter(|m| !m.is_empty()).map(String::from));
+            }
+            "--restart" => args.restart = Some(list.next().ok_or("--restart needs a service, as `ai-orchestra network` gives it.")?),
             "--next" => args.next = true,
             "--change" => {
                 let number = list.next().and_then(|n| n.parse().ok());
@@ -358,11 +370,17 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.target.is_some() && order.first() != Some(&"propose") {
         return Err(Failure::Usage("`--target` only works with `propose`.".into()));
     }
-    if args.reason.is_some() && !matches!(order.first(), Some(&("propose" | "work"))) {
-        return Err(Failure::Usage("`--reason` only works with `propose` and `work`.".into()));
+    if (!args.on.is_empty() && !matches!(order.first(), Some(&("run" | "network"))))
+        || (args.restart.is_some() && order.first() != Some(&"network"))
+    {
+        return Err(Failure::Usage("`--on` only works with `run` and `network`, and `--restart` with `network`.".into()));
     }
-    if args.author.is_some() && !matches!(order.first(), Some(&("propose" | "mockup" | "work"))) {
-        return Err(Failure::Usage("`--author` only works with `propose`, `mockup` and `work`.".into()));
+    let far = !args.on.is_empty();
+    if args.reason.is_some() && !far && !matches!(order.first(), Some(&("propose" | "work"))) {
+        return Err(Failure::Usage("`--reason` only works with `propose`, `work` and, with `--on`, `run` and `network`.".into()));
+    }
+    if args.author.is_some() && !far && !matches!(order.first(), Some(&("propose" | "mockup" | "work"))) {
+        return Err(Failure::Usage("`--author` only works with `propose`, `mockup`, `work` and, with `--on`, `run` and `network`.".into()));
     }
     if (args.to.is_some() || args.note.is_some() || args.kind.is_some() || args.epic.is_some() || !args.criteria.is_empty())
         && order.first() != Some(&"work")
@@ -455,7 +473,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["devices", ..] => Err(Failure::Usage("To take one out: `ai-orchestra devices remove \"name\"`.".into())),
         ["check"] => check::show(args),
         ["scripts"] => run::list(args),
+        ["network"] if args.restart.is_some() || !args.on.is_empty() => network::want(args, None),
+        ["network"] => network::show(args),
         ["run"] => Err(Failure::Usage("Say which one: `ai-orchestra run script`. To see them: `ai-orchestra scripts`.".into())),
+        ["run", id] if !args.on.is_empty() => network::want(args, Some(id)),
         ["run", id] => run::ask(args, id),
         ["work"] => work::run(args, None),
         ["work", which] => work::run(args, Some(which)),
@@ -464,7 +485,7 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["update"] => bring_new_version(args),
         ["structure"] => Err(Failure::Usage("It needs a file: `ai-orchestra structure src/main.rs`.".into())),
         ["validate" | "build" | "propose"] => Err(Failure::Usage(format!("It needs a file: `ai-orchestra {} file.md`.", order[0]))),
-        ["check" | "scripts" | "init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
+        ["check" | "scripts" | "network" | "init" | "migrate" | "update" | "proposals" | "mockups" | "architecture", ..] => {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
         [

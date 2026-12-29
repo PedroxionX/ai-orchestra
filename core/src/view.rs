@@ -15,6 +15,8 @@ const MAX_MEMBERS: usize = 8;
 pub struct ProjectView {
     pub name: String,
     pub root: String,
+    /// It is a network, with its own screen.
+    pub network: bool,
     pub files: Vec<ProjectFile>,
     pub folders: Vec<String>,
     pub connections: Vec<Connection>,
@@ -73,6 +75,7 @@ impl From<&Project> for ProjectView {
         Self {
             name: p.name(),
             root: p.root().display().to_string(),
+            network: crate::network::is_network(p.root()),
             files: p.files.values().cloned().collect(),
             folders: p.folders.iter().cloned().collect(),
             connections: p.connections.clone(),

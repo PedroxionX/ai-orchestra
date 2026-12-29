@@ -36,20 +36,23 @@ pub struct Busy {
     project: PathBuf,
     script: Option<String>,
     name: String,
+    /// The one of the network where it runs, if it isn't this computer.
+    machine: Option<String>,
 }
 
 #[cfg(unix)]
 pub fn busy(all: &Terminals, project: Option<&Path>) -> Vec<Busy> {
     let one = |r: ::terminal::Running| match r.what {
-        What::Script(script) => Busy { id: r.id, project: r.project, script: Some(script), name: String::new() },
-        What::Order(name) => Busy { id: r.id, project: r.project, script: None, name },
+        What::Script(script) => Busy { id: r.id, project: r.project, script: Some(script), name: String::new(), machine: r.machine },
+        What::Order(name) => Busy { id: r.id, project: r.project, script: None, name, machine: r.machine },
+        What::Away => Busy { id: r.id, project: r.project, script: None, name: String::new(), machine: r.machine },
     };
     all.running(project).into_iter().map(one).collect()
 }
 
 /// What the program writes goes as it is; the rest, as JSON.
 #[cfg(unix)]
-fn tell(out: &Channel<InvokeResponseBody>, said: Said) {
+pub fn tell(out: &Channel<InvokeResponseBody>, said: Said) {
     let _ = out.send(match said {
         Said::Wrote(bytes) => InvokeResponseBody::Raw(bytes),
         Said::Asks(now) => InvokeResponseBody::Json(json!({ "asks": now }).to_string()),
@@ -128,7 +131,7 @@ pub fn started(
     caller: Option<Caller>,
 ) -> Reply<(u32, bool)> {
     let adds = listening.as_ref().map(|l| l.adds().to_vec()).unwrap_or_default();
-    let script = Script { id, words: order.words, folder: order.folder, adds };
+    let script = Script { id, words: order.words, folder: order.folder, machine: None, input: None, adds };
     let telling = telling(out, app.clone(), project.clone(), listening, caller);
     app.state::<AppState>().terminals.run(&project, script, size, telling)
 }

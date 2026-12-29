@@ -1,5 +1,6 @@
 //! What the UI can ask for, the same from the window and from the browser. It has no rules of its own.
 
+mod network;
 mod open;
 mod scripts;
 mod sync;
@@ -34,6 +35,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
 
+use network::*;
 pub use open::{OnChange, ProjectChange};
 use open::{OpenProjects, Version};
 use scripts::*;
@@ -378,6 +380,13 @@ requests! {
         start_sprint(sprint),
         end_sprint(backlog),
         undo_work(),
+        network(),
+        try_network_change(change),
+        note_network_change(change),
+        add_machines(machines),
+        readdress_machine(id, address),
+        network_prompt(),
+        refuse_wanted(id),
         prepare_card(id),
         preparation(),
         accept_preparation(seen),

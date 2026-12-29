@@ -11,6 +11,7 @@ use crate::files;
 use crate::index;
 use crate::language::{say, spoken};
 use crate::model::Error;
+use crate::network;
 use crate::places::{self, INDEX};
 use crate::project::{Project, read_text};
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,7 @@ enum Target {
     Index,
     Context(String),
     Architecture,
+    Network,
 }
 
 impl Target {
@@ -48,6 +50,9 @@ impl Target {
         }
         if inner == "arquitectura.toml" {
             return Some(Target::Architecture);
+        }
+        if inner == network::FILE {
+            return Some(Target::Network);
         }
         let (folder, file) = inner.split_once('/')?;
         let name = file.strip_suffix(".md").filter(|n| is_name(n))?.to_string();
@@ -65,6 +70,7 @@ impl Target {
             Target::Prompt(n) => format!("prompts/{n}.md"),
             Target::Index => "INDICE.md".into(),
             Target::Architecture => "arquitectura.toml".into(),
+            Target::Network => network::FILE.into(),
             Target::Context(n) => format!("contexto/{n}.md"),
         }
     }
@@ -73,7 +79,7 @@ impl Target {
         match self {
             Target::Piece(n) => Some((Kind::Piece, n)),
             Target::Prompt(n) => Some((Kind::Prompt, n)),
-            Target::Index | Target::Context(_) | Target::Architecture => None,
+            Target::Index | Target::Context(_) | Target::Architecture | Target::Network => None,
         }
     }
 
@@ -82,6 +88,7 @@ impl Target {
             Target::Piece(n) | Target::Prompt(n) | Target::Context(n) => n,
             Target::Index => "indice",
             Target::Architecture => "arquitectura",
+            Target::Network => "red",
         }
     }
 }
@@ -445,6 +452,7 @@ impl<'a> Tray<'a> {
         let path = match target {
             Target::Index => root.join(INDEX),
             Target::Architecture => root.join(architecture::PATH),
+            Target::Network => network::file(root),
             other => root.join(CONTEXT).join(format!("{}.md", other.name())),
         };
         if files::stays_inside(root, &path) { Ok(path) } else { Err(Error::Unavailable(target.written())) }
@@ -460,6 +468,7 @@ impl<'a> Tray<'a> {
             Target::Prompt(_) => Prompt::parse(text).and_then(|p| p.assemble(&library)).err().unwrap_or_default(),
             Target::Index => self.project.map(|p| index::check(p, text)).unwrap_or_default(),
             Target::Architecture => self.project.map(|p| architecture::check(p, text)).unwrap_or_default(),
+            Target::Network => network::check(text),
             Target::Context(_) if text.trim().is_empty() => {
                 vec![Diagnostic::error(1, say!("El archivo está vacío.", "The file is empty."), "")]
             }
@@ -601,6 +610,10 @@ impl<'a> Tray<'a> {
                 say!("Arquitectura", "Architecture"),
                 if exists { say!("Cambia el diagrama", "Changes the diagram") } else { say!("Diagrama nuevo", "New diagram") },
             ),
+            Target::Network => (
+                say!("La red", "The network"),
+                if exists { say!("Cambia lo anotado", "Changes what is written down") } else { say!("Red nueva", "New network") },
+            ),
             Target::Context(_) => (
                 name,
                 if exists {
@@ -686,8 +699,8 @@ impl<'a> Tray<'a> {
 fn guess(new: &NewProposal) -> Result<Target, Error> {
     if let Some(t) = new.target {
         let only = say!(
-            "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md`, `arquitectura.toml` o `contexto/nombre.md`",
-            "Proposals can only be for `piezas/name.md`, `prompts/name.md`, `INDICE.md`, `arquitectura.toml` or `contexto/name.md`"
+            "Solo se propone para `piezas/nombre.md`, `prompts/nombre.md`, `INDICE.md`, `arquitectura.toml`, `red.toml` o `contexto/nombre.md`",
+            "Proposals can only be for `piezas/name.md`, `prompts/name.md`, `INDICE.md`, `arquitectura.toml`, `red.toml` or `contexto/name.md`"
         );
         return Target::parse(t).ok_or_else(|| {
             Error::Proposal(say!(

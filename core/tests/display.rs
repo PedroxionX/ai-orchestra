@@ -53,7 +53,7 @@ fn remembers_recents_permissions_and_canvas() {
     p.set_permission(OutsidePlace::ParentFolders, true);
     p.state.appearance.mode = ThemeMode::Dark;
     p.save().unwrap();
-    let l = CanvasLayout { open_folders: Some(vec!["docs".into()]), moved: [("a.md".into(), (3.5, -2.0))].into() };
+    let l = CanvasLayout { open_folders: Some(vec!["docs".into()]), moved: [("a.md".into(), (3.5, -2.0))].into(), look: None };
     p.save_canvas("/a".as_ref(), &l).unwrap();
 
     let p = Personal::open(d.path().join("ai-orchestra"));

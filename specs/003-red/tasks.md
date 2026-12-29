@@ -16,10 +16,10 @@
 
 ## Phase 3: La red anotada (US1, US3, US6)
 
-- [ ] T005 Leer `red.toml`: equipos, cambios y qué hacía cada uno en una fecha; lo que no se entiende se dice
-- [ ] T006 Crear una red, agregar equipos, corregir una dirección y anotar un cambio, sin perder lo que ya estaba
-- [ ] T007 Qué proyectos dependen de cada equipo, y los avisos en Problemas y en `check`
-- [ ] T008 Las peticiones, y `ai-orchestra network` en texto y con `--json`
+- [x] T005 Leer `red.toml`: equipos, cambios y qué hacía cada uno en una fecha; lo que no se entiende se dice
+- [x] T006 Crear una red, agregar equipos, corregir una dirección y anotar un cambio, sin perder lo que ya estaba
+- [x] T007 Qué proyectos dependen de cada equipo, y los avisos en Problemas y en `check`
+- [x] T008 Las peticiones, y `ai-orchestra network` en texto y con `--json`
 
 ## Phase 4: Las dos vistas (US1, US3, US6)
 

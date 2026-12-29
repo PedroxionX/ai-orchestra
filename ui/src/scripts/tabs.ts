@@ -4,6 +4,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { ITheme, Terminal } from "@xterm/xterm";
 import type { ProjectCore } from "@/lib/core";
 import { type FromTerminal, messageOf } from "@/lib/core";
+import { allOf, type Batch, type Far, stateOf, type There, worst } from "./batch";
 import { newsOf, type Run, signalOf, wasStopped } from "./run";
 import { type Named, shellName } from "./shells";
 
@@ -48,6 +49,12 @@ export class Tab {
   now: { folder: string | null; order: string | null } = { folder: null, order: null };
   /** The script that it runs. The one of the person has none. */
   readonly script: { id: string; title: string; stays: boolean; tests: boolean; /** An agent asked for it, not the person. */ byAgent?: boolean } | null;
+  /** The one of the network where it is, if it isn't this computer. */
+  readonly machine: string | null;
+  /** Of one that runs in several machines: what all of them share. */
+  readonly batch: Batch | null;
+  /** In another machine: how it ended there. */
+  far: Far | null = null;
   private readonly begin: Begin;
   private readonly core: ProjectCore;
   private readonly changed: () => void;
@@ -66,9 +73,11 @@ export class Tab {
   private readonly look = new MutationObserver(() => void this.drawing?.then(({ term }) => { term.options.theme = colors(); }));
   private readonly room = new ResizeObserver(() => this.fit());
 
-  constructor(of: { core: ProjectCore; script: Tab["script"]; begin: Begin; changed: () => void; onLeave: () => void; onRefused?: (why: string) => void; onExit?: () => void }) {
+  constructor(of: { core: ProjectCore; script: Tab["script"]; begin: Begin; machine?: string | null; batch?: Batch; changed: () => void; onLeave: () => void; onRefused?: (why: string) => void; onExit?: () => void }) {
     this.core = of.core;
     this.script = of.script;
+    this.machine = of.machine ?? null;
+    this.batch = of.batch ?? null;
     this.begin = of.begin;
     this.changed = of.changed;
     this.onLeave = of.onLeave;
@@ -79,6 +88,11 @@ export class Tab {
 
   get alive() {
     return this.run !== null && this.run.state !== "ended";
+  }
+
+  /** How it is where it runs. `null` until it starts. */
+  get there(): There | null {
+    return this.run && stateOf(this.run, this.far);
   }
 
   /** Puts it on screen, and starts it the first time. */
@@ -224,24 +238,32 @@ export class Tab {
     this.typed = "";
     this.reads = new TextDecoder();
     const run = (this.run = fresh(this.script?.stays ?? true));
+    this.far = null;
     this.changed();
     const ended = (code: number, signal: string | null, why: string) => {
       if (turn !== this.turn) return;
       Object.assign(run, { state: "ended", endedAt: Date.now(), asks: false, code, signal });
       if (this.script?.tests && !wasStopped(run)) run.kept = "reading";
       this.opened = this.id = null;
-      if (!this.script && !why && run.endedAt! - run.startedAt > AT_ONCE) return this.onExit();
+      // One that SSH lost stays, to say so. What the person left, doesn't.
+      const lost = this.machine !== null && code === 255;
+      if (!this.script && !why && !lost && run.endedAt! - run.startedAt > AT_ONCE) return this.onExit();
       // Whatever it left on, as the mouse or the other screen, goes off; what it wrote stays. Leaving the other screen
       // moves the cursor, so it is only for who is in it, once all that it wrote is drawn.
       term.write("", () => {
         const other = term.buffer.active.type === "alternate" ? "\x1b[?1049l" : "";
-        term.write(`${other}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[0m\x1b[?25${this.script ? "l" : "h"}${this.script ? "" : `\r\n${why || "La terminal se cerró."} Presiona Enter para abrir otra.\r\n`}`);
+        term.write(`${other}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[0m\x1b[?25${this.script ? "l" : "h"}${this.script ? "" : `\r\n${why || (this.machine ? `Se cerró la conexión con ${this.machine}.` : "La terminal se cerró.")} Presiona Enter para abrir otra.\r\n`}`);
+        if (this.script && why) term.write(`${why}\r\n`);
       });
       this.changed();
     };
     const id = this.begin({ cols: term.cols, rows: term.rows }, (said) => {
       if (turn !== this.turn) return;
       if ("ended" in said) return ended(said.ended.code, said.ended.signal, "");
+      if ("far" in said) {
+        this.far = said.far;
+        return;
+      }
       if ("kept" in said) {
         if (run.kept !== null) run.kept = said.kept;
         return this.changed();
@@ -266,7 +288,11 @@ export class Tab {
       this.changed();
     }, (e) => {
       if (turn !== this.turn) return;
-      if (this.script) this.onRefused(messageOf(e));
+      if (this.batch) {
+        // The others go on: this one says why it didn't.
+        this.far = { end: "fail", why: messageOf(e) };
+        ended(1, null, messageOf(e));
+      } else if (this.script) this.onRefused(messageOf(e));
       else ended(1, null, messageOf(e));
     });
   }
@@ -306,6 +332,12 @@ export class Terminals {
   readonly project: string;
   /** Something happened where nobody is looking. */
   onNews: (script: string, text: string) => void = () => {};
+  /** In a network, what this computer is called in it. */
+  here: string | null = null;
+  /** Something ended in a machine: what is known of it may be other. */
+  onDone: (machine: string) => void = () => {};
+  /** Of each one that runs in several machines, the last that was looked at. */
+  private readonly seenIn = new Map<Batch, Tab>();
   private readonly core: ProjectCore;
   private readonly onLeave: () => void;
   private readonly watchers = new Set<() => void>();
@@ -344,6 +376,7 @@ export class Terminals {
   /** Each thing once, and only if it isn't in front. */
   private tell(t: Tab) {
     if (!t.script || !t.run) return;
+    if (t.batch) return this.tellAll(t);
     const news = newsOf(t.script.title, t.run, Date.now());
     if (news === t.told) return;
     t.told = news;
@@ -352,14 +385,31 @@ export class Terminals {
     this.onNews(t.script.id, news);
   }
 
+  /** Of the ones that run in several machines, only that they wait, or how all of them ended. */
+  private tellAll(t: Tab) {
+    const ended = !t.alive;
+    const asks = !ended && t.run!.asks;
+    const now = ended ? "ended" : asks ? "asks" : null;
+    if (now === t.told) return;
+    t.told = now;
+    if (now === null) return;
+    if (ended && t.machine !== null) this.onDone(t.machine);
+    const all = this.inBatch(t.batch!);
+    if (all.some((x) => x.seen)) return;
+    if (asks) return this.onNews(t.script!.id, `«${t.batch!.title}» pide una contraseña en ${t.machine ?? this.here ?? "esta computadora"}.`);
+    t.unseen = true;
+    if (all.every((x) => x.run && !x.alive)) this.onNews(t.script!.id, `«${t.batch!.title}»: ${allOf(all.map((x) => x.there!)).toLowerCase()}.`);
+  }
+
   signal() {
     return signalOf(this.tabs.flatMap((t) => (t.script && t.run ? [{ run: t.run, unseen: t.unseen }] : [])), Date.now());
   }
 
   /** The chosen one is in front of the person. */
   look() {
-    if (!this.current.unseen) return;
-    this.current.unseen = false;
+    const mine = this.current.batch ? this.inBatch(this.current.batch) : [this.current];
+    if (!mine.some((t) => t.unseen)) return;
+    for (const t of mine) t.unseen = false;
     this.changed();
   }
 
@@ -378,11 +428,69 @@ export class Terminals {
 
   /** The ones to show: one that nobody opened isn't there while there are others. */
   get listed() {
-    return this.tabs.filter((t) => t.script || t.run || t === this.current);
+    const there = this.tabs.filter((t) => t.script || t.run || t === this.current);
+    // One that runs in several machines is a single one: the machine that was looked at last.
+    return there.filter((t) => !t.batch || t === this.faceOf(t.batch));
+  }
+
+  inBatch(batch: Batch) {
+    return this.tabs.filter((t) => t.batch === batch);
+  }
+  faceOf(batch: Batch) {
+    const all = this.inBatch(batch);
+    return all.find((t) => t === this.current) ?? all.find((t) => t === this.seenIn.get(batch)) ?? all[0]!;
+  }
+  isOn(tab: Tab) {
+    return tab === this.current || (tab.batch !== null && tab.batch === this.current.batch);
+  }
+
+  /** A shell in a machine of the network. If there is one that is free, it goes to it. */
+  openIn(machine: string, another: boolean) {
+    const far = machine === this.here ? null : machine;
+    const free = another ? undefined : this.tabs.findLast((t) => !t.script && t.machine === far && t.alive && !t.now.order);
+    if (free) return this.pick(free);
+    if (far === null) return this.another();
+    const tab: Tab = new Tab({ core: this.core, script: null, machine: far, begin: (size, tell) => this.core.openMachineTerminal(far, size, tell), changed: () => this.changed(), onLeave: this.onLeave, onExit: () => this.remove(tab) });
+    this.tabs = [...this.tabs.filter((t) => t.script || t.run), tab];
+    this.pick(tab);
+  }
+
+  /** Runs what the person saw, in all the machines at once. The ones that ended leave their place. */
+  runIn(batch: Batch, seal: string, read: boolean, by: string | null, stays: boolean) {
+    const text = batch.asked.script ?? batch.asked.order;
+    const ended = this.tabs.filter((t) => t.batch && !this.inBatch(t.batch).some((x) => x.alive));
+    const tabs = batch.asked.machines.map((machine) => new Tab({
+      core: this.core, batch, machine, script: { id: `${machine}: ${text}`, title: batch.title, stays, tests: false }, changed: this.changed, onLeave: this.onLeave,
+      begin: (size, tell) => this.core.runRemote(batch.asked, seal, read, machine, by, size, tell),
+    }));
+    for (const t of ended) t.end();
+    this.tabs = [...this.tabs.filter((t) => !ended.includes(t) && (t.script || t.run)), ...tabs];
+    this.pick(tabs[0]!);
+    for (const t of tabs.slice(1)) void t.startAway().catch(() => this.remove(t));
+  }
+
+  shellsIn(machine: string) {
+    return this.tabs.filter((t) => !t.script && t.run && (t.machine ?? this.here) === machine).length;
+  }
+  /** What is running in a machine, or how it ended while its tab is there. */
+  thereIn(machine: string): { title: string; order: boolean; state: There } | null {
+    const t = this.tabs.findLast((x) => x.batch && x.machine === machine && x.run);
+    return t ? { title: t.batch!.title, order: t.batch!.asked.script === null, state: t.there! } : null;
+  }
+  stateOfAll(batch: Batch) {
+    const all = this.inBatch(batch).flatMap((t) => (t.there ? [t.there] : ["live" as const]));
+    return { state: worst(all), text: allOf(all) };
+  }
+  stopAll(batch: Batch) {
+    for (const t of this.inBatch(batch)) if (t.alive) t.stop();
+  }
+  /** What was using what isn't allowed anymore. The window already ended it. */
+  leave(machine: string | null, shells: boolean) {
+    if (shells) for (const t of this.tabs.filter((x) => !x.script && x.machine !== null && (machine === null || x.machine === machine))) this.remove(t);
   }
 
   nameOf(tab: Tab) {
-    const named = new Map(this.tabs.filter((t) => !t.script).map((t): [Tab, Named] => [t, { order: t.now.order, place: t.now.folder ?? (this.project.split("/").at(-1) || "/") }]));
+    const named = new Map(this.tabs.filter((t) => !t.script).map((t): [Tab, Named] => [t, { order: t.now.order, place: t.machine ?? this.here ?? t.now.folder ?? (this.project.split("/").at(-1) || "/") }]));
     return tab.script?.title ?? shellName(named.get(tab)!, [...named.values()]);
   }
 
@@ -453,6 +561,7 @@ export class Terminals {
   }
 
   pick(tab: Tab) {
+    if (tab.batch) this.seenIn.set(tab.batch, tab);
     this.current = tab;
     this.open = true;
     this.changed();
@@ -460,6 +569,10 @@ export class Terminals {
 
   /** What would stop by closing it, by its name. */
   async stops(tab: Tab) {
+    if (tab.batch) {
+      const on = this.inBatch(tab.batch).filter((t) => t.alive).map((t) => t.machine);
+      return on.length ? tab.batch.title : null;
+    }
     if (!tab.alive) return null;
     if (tab.script) return tab.script.title;
     await this.ask();
@@ -470,13 +583,14 @@ export class Terminals {
   remove(tab: Tab) {
     const at = this.tabs.indexOf(tab);
     if (at < 0) return;
-    tab.end();
-    this.tabs = this.tabs.filter((t) => t !== tab);
+    const gone = tab.batch ? this.inBatch(tab.batch) : [tab];
+    for (const t of gone) t.end();
+    this.tabs = this.tabs.filter((t) => !gone.includes(t));
     if (!this.tabs.length) {
       this.tabs = [this.shell()];
       this.open = false;
     }
-    if (this.current === tab) this.current = this.tabs[Math.min(at, this.tabs.length - 1)]!;
+    if (gone.includes(this.current)) this.current = this.tabs[Math.min(at, this.tabs.length - 1)]!;
     this.changed();
   }
 

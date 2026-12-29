@@ -7,7 +7,11 @@ import type { Issue } from "./Issue";
 import type { LanguageBadge } from "./LanguageBadge";
 import type { ProjectFile } from "./ProjectFile";
 
-export type ProjectView = { name: string, root: string, files: Array<ProjectFile>, folders: Array<string>, connections: Array<Connection>, issues: Array<Issue>, groups: Array<FileGroup>, 
+export type ProjectView = { name: string, root: string, 
+/**
+ * It is a network, with its own screen.
+ */
+network: boolean, files: Array<ProjectFile>, folders: Array<string>, connections: Array<Connection>, issues: Array<Issue>, groups: Array<FileGroup>, 
 /**
  * Each file's classes, already written as in UML.
  */

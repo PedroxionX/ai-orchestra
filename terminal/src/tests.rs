@@ -197,7 +197,14 @@ impl Place {
     fn run(&self, all: &Terminals, text: &str) -> Seen {
         std::fs::write(self.0.join("a.sh"), text).unwrap();
         let (tell, said) = channel();
-        let one = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: self.0.clone(), adds: vec![] };
+        let one = Script {
+            id: "a.sh".into(),
+            words: vec!["bash".into(), "a.sh".into()],
+            folder: self.0.clone(),
+            machine: None,
+            input: None,
+            adds: vec![],
+        };
         let id = all.run_with(&self.0, one, None, SIZE, move |s| drop(tell.send(s))).unwrap();
         Seen::of(all, id, said)
     }
@@ -220,7 +227,7 @@ fn a_script_runs_in_its_folder_and_says_how_it_ended() {
     );
     let mut bad = place.run(&all, "echo no; exit 7");
     assert_eq!(wait_for_end(&all, &mut bad), (7, None));
-    let gone = Script { id: "b".into(), words: vec!["./b.sh".into()], folder: place.0.clone(), adds: vec![] };
+    let gone = Script { id: "b".into(), words: vec!["./b.sh".into()], folder: place.0.clone(), machine: None, input: None, adds: vec![] };
     assert!(all.run_with(&place.0, gone, None, SIZE, |_| {}).is_err(), "it isn't there");
     assert!(lock(&all.open).all.is_empty());
 }
@@ -231,7 +238,14 @@ fn the_same_one_does_not_run_twice_and_the_shell_goes_apart() {
     let shell = place.open(&all);
     let mut one = place.run(&all, "echo read''y; sleep 308");
     one.says(&all, "ready");
-    let again = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone(), adds: vec![] };
+    let again = Script {
+        id: "a.sh".into(),
+        words: vec!["bash".into(), "a.sh".into()],
+        folder: place.0.clone(),
+        machine: None,
+        input: None,
+        adds: vec![],
+    };
     assert!(all.run_with(&place.0, again, None, SIZE, |_| {}).unwrap_err().contains("ya está corriendo"));
     assert!(running(shell.leader) >= 1 && running(one.leader) >= 1);
     all.close_project(&place.0);
@@ -291,7 +305,14 @@ fn a_script_gets_what_the_person_has_in_their_shell_but_not_its_aliases() {
     let all = Terminals::default();
     std::fs::write(place.0.join("a.sh"), "echo \"it is $LINES_TOO\"").unwrap();
     let (tell, said) = channel();
-    let one = Script { id: "a".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone(), adds: vec![] };
+    let one = Script {
+        id: "a".into(),
+        words: vec!["bash".into(), "a.sh".into()],
+        folder: place.0.clone(),
+        machine: None,
+        input: None,
+        adds: vec![],
+    };
     let id = all.run_with(&place.0, one, Some(&environment), SIZE, move |s| drop(tell.send(s))).unwrap();
     let mut seen = Seen::of(&all, id, said);
     wait_for_end(&all, &mut seen);
@@ -310,11 +331,11 @@ fn it_says_what_closing_would_stop() {
     shell_is_ready(&all, shell.id);
     assert_eq!(all.running(None), [], "a shell that waits isn't doing anything");
     all.write(shell.id, "sleep 314\r");
-    let order = Running { id: shell.id, project: place.0.clone(), what: What::Order("sleep".into()) };
+    let order = Running { id: shell.id, project: place.0.clone(), machine: None, what: What::Order("sleep".into()) };
     wait_until("the shell is busy", || all.running(None) == [order.clone()]);
     let mut one = other.run(&all, "echo read''y; sleep 315");
     one.says(&all, "ready");
-    let script = Running { id: one.id, project: other.0.clone(), what: What::Script("a.sh".into()) };
+    let script = Running { id: one.id, project: other.0.clone(), machine: None, what: What::Script("a.sh".into()) };
     assert_eq!(all.running(None), [order, script.clone()]);
     assert_eq!(all.running(Some(&other.0)), [script]);
     all.stop(one.id);
@@ -336,7 +357,14 @@ fn what_is_added_goes_after_what_the_person_has() {
     let (all, place) = (Terminals::default(), Place::new());
     let run = |id: &str, line: &str| {
         let words = ["bash", "-c", line].map(String::from).to_vec();
-        let one = Script { id: id.into(), words, folder: place.0.clone(), adds: vec![("PYTEST_ADDOPTS".into(), "--junitxml=x".into())] };
+        let one = Script {
+            id: id.into(),
+            words,
+            folder: place.0.clone(),
+            machine: None,
+            input: None,
+            adds: vec![("PYTEST_ADDOPTS".into(), "--junitxml=x".into())],
+        };
         let mine = vec![("PATH".into(), "/usr/bin:/bin".into()), ("PYTEST_ADDOPTS".into(), "-q".into())];
         let (tell, said) = channel();
         let id = all.run_with(&place.0, one, Some(&mine), SIZE, move |s| drop(tell.send(s))).unwrap();
@@ -414,5 +442,46 @@ fn several_shells_live_at_once_and_each_one_closes_alone() {
     assert_eq!(all.shells(&place.0), [free]);
     all.write(two.id, "echo and-$((40 + 3))\r");
     two.says(&all, "and-43");
+    all.close_all();
+}
+
+#[test]
+fn what_runs_away_gets_its_file_and_ends_when_it_is_not_allowed_anymore() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let file = place.0.join("it's $(a) file.sh");
+    std::fs::write(&file, "echo from-the-file\nlast line\n").unwrap();
+    let there = |id: &str, words: &[&str], input| Script {
+        id: id.into(),
+        words: words.iter().map(|w| w.to_string()).collect(),
+        folder: place.0.clone(),
+        machine: Some("frambuesa".into()),
+        input,
+        adds: vec![],
+    };
+    let run = |one: Script| {
+        let (tell, said) = channel();
+        let id = all.run_with(&place.0, one, None, SIZE, move |s| drop(tell.send(s))).unwrap();
+        Seen::of(&all, id, said)
+    };
+    // It gets the file as if somebody wrote it, and nothing of its name runs.
+    let mut given = run(there("a", &["cat"], Some(file)));
+    assert_eq!(wait_for_end(&all, &mut given), (0, None));
+    assert!(given.text.contains("echo from-the-file") && given.text.contains("last line"), "{}", given.text);
+
+    let mut script = run(there("b", &["sh", "-c", "echo read''y; sleep 316"], None));
+    script.says(&all, "ready");
+    let shell = all.open_away(&place.0, "frambuesa", vec!["sleep".into(), "317".into()], SIZE, |_| {}).unwrap();
+    let mine = place.open(&all);
+    let away = || all.running(Some(&place.0)).into_iter().filter(|r| r.machine.is_some()).collect::<Vec<_>>();
+    assert!(away().iter().any(|r| r.id == shell && r.what == What::Away && r.machine.as_deref() == Some("frambuesa")));
+    assert_eq!(all.shells(&place.0).len(), 1, "only the ones of this computer say where they are");
+    all.close_machine(&place.0, Some("other"), true, true);
+    assert_eq!(away().len(), 2);
+    all.close_machine(&place.0, Some("frambuesa"), true, false);
+    assert_eq!(away().len(), 1);
+    all.close_machine(&place.0, None, true, true);
+    script.until(&all, "it ends", |s| s.ended.is_some());
+    assert_eq!(running(script.leader), 0);
+    assert!(running(mine.leader) >= 1, "the one of this computer goes on");
     all.close_all();
 }

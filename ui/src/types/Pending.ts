@@ -2,7 +2,8 @@
 
 export type Pending = { 
 /**
- * Texts to review. The ones for the personal notebook are not of a project: they would be in all of them.
+ * Texts to review and, in a network, what an agent asks to run. The ones for the personal notebook are not of a project: they
+ * would be in all of them.
  */
 proposals: number, mockups: number, 
 /**
@@ -12,4 +13,8 @@ work: number, issues: number,
 /**
  * Some of those issues is an error.
  */
-errors: boolean, };
+errors: boolean, 
+/**
+ * It is a network.
+ */
+network: boolean, };

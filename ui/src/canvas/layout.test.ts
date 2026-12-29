@@ -9,7 +9,7 @@ function project(paths: string[], extra: Partial<ProjectView> = {}): Project {
   const folders = new Set([""]);
   for (const p of paths) for (let i = p.indexOf("/"); i > 0; i = p.indexOf("/", i + 1)) folders.add(p.slice(0, i));
   return new Project({
-    name: "x", root: "/x", folders: [...folders], connections: [], issues: [], groups: [], class_cards: {}, kinds: {}, languages: {}, hidden_files: 0,
+    name: "x", root: "/x", folders: [...folders], connections: [], issues: [], groups: [], class_cards: {}, kinds: {}, languages: {}, hidden_files: 0, network: false,
     files: paths.map((path) => ({
       path, kind: path.endsWith("CLAUDE.md") ? "contexto" : "codigo", reason: { level: "general", rule: "" },
       language: null, size: 1, modified: 1, points_to: null, ignored_by_git: false,

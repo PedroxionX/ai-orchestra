@@ -177,6 +177,7 @@ fn taller() -> ScriptNote {
         group: "Cada día".into(),
         about: "Levanta la página para probarla.".into(),
         marks: vec![ScriptMark::StaysOpen],
+        places: vec![],
     }
 }
 
