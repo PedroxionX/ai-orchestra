@@ -62,7 +62,7 @@ function evidence(id) {
   if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : S.moved[id] ? ["warning", "map-pin", `Contestó en .${octet(S.moved[id])}`] : isFull(id) ? ["warning", "hard-drive", `Disco al ${share(known(id).disk)} %`] : c.at.startsWith("hoy") ? ["ok", "circle-check", `Responde, ${brief(c.at)}`] : ["", "history", `Respondió ${brief(c.at)}`]; }
   return levelOf(id) ? ["", "circle-dashed", "Sin comprobar"] : ["", "pencil-line", "Solo anotado"];
 }
-const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && /^(Comprobando|Corriendo)/.test(text) ? "spin" : "")}<span>${text}</span></span>`;
+const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && /^(Comprobando|Corre)/.test(text) ? "spin" : "")}<span>${text}</span></span>`;
 const troubles = () => Object.keys(S.checks).filter((id) => evidence(id)[0] === "error");
 function check(ids) {
   ids = ids.filter((id) => id !== HERE && levelOf(id)); if (!ids.length) return;

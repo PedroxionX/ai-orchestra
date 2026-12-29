@@ -2,11 +2,11 @@ formato = 1
 archivo = ".ai-orchestra/mockups/red/index.html"
 carpeta = ".ai-orchestra/mockups/red"
 titulo = "Una red como proyecto"
-trata = "Dos formas de administrar una red: dibujada en un plano, o en carriles con un renglón por equipo y el tiempo a la derecha. Arriba se cambia de propuesta y de situación."
+trata = "La red dibujada en un plano, o en una tabla con un renglón por equipo. Cada uno dice su IP, MAC, puertos, sistema y disco, y se le corren scripts o se le abre una terminal por SSH. Arriba se cambia de propuesta y de situación."
 opciones = ["A. Plano", "B. Carriles"]
 autor = "Claude Code"
-creada = 1798342510662
-estado = "en_correccion"
+creada = 1798541914693
+estado = "por_revisar"
 
 [[versiones]]
 creada = 1798342510662
@@ -16,3 +16,10 @@ copia = true
 
 [[versiones.comentarios]]
 texto = "Honestamente  se queda BASTANTE corta a lo que yo queria, no muestra informacion BASICA como la IP, y mas compleja ni te digo, en general esto es lo que yo hubiera usado como un prototipo muy temprano pero creo que apenas y llega a eso, tampoco buscaba un simulador packet tracer por obvias limitaciones pero esto no permite de ninguna manera siquiera algo como una ejecucion remota, siendo que ai orchestra ya acepta el uso de scripts"
+hizo = "La IP sale siempre en cada equipo, y al abrirlo están sus datos: MAC, interfaz y velocidad, VPN, huella SSH, puertos y quién los alcanza, sistema, disco, memoria y actualizaciones, separando lo anotado de lo leído. Nuevo: las 256 direcciones de la red, buscar aparatos sin anotar, IP que cambió y lo que se alcanza desde internet. Ejecución remota: la sección Scripts escoge en qué equipos corre cada uno o una orden suelta, por SSH, con la orden exacta antes y el resultado de cada equipo; y una terminal en cada equipo. Son las situaciones 3 a 6."
+
+[[versiones]]
+creada = 1798541914693
+archivo = ".ai-orchestra/mockups/red/index.html"
+carpeta = ".ai-orchestra/mockups/red"
+copia = true

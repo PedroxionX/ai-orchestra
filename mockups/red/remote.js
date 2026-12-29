@@ -143,7 +143,7 @@ const runName = (r) => (r.s === "orden" ? r.order : fileName(r.s));
 function runWords(r) { const all = Object.values(r.on), n = (k) => all.filter((o) => o.state === k).length; if (all.length === 1) return RUN[all[0].state][2]; return [n("live") && `${n("live")} corriendo`, n("ok") && plural(n("ok"), "listo", "listos"), n("bad") + n("gone") && plural(n("bad") + n("gone"), "falló", "fallaron"), n("stop") && plural(n("stop"), "detenido", "detenidos")].filter(Boolean).join(", "); }
 const runTone = (r) => (liveOn(r) ? "live" : Object.values(r.on).some((o) => ["bad", "gone"].includes(o.state)) ? "bad" : Object.values(r.on).some((o) => o.state === "stop") ? "stop" : "ok");
 /** On the drawing and in the table: what is running there now, or how it ended while its tab is open. */
-function runSign(id) { const r = S.runs.find((y) => y.on[id] && S.term.tabs.some((t) => t.id === y.id)); if (!r) return null; const [tone, icon, word] = RUN[r.on[id].state]; return [tone, icon, r.s === "orden" ? `${word}: una orden` : `${word}: ${fileName(r.s)}`]; }
+function runSign(id) { const r = S.runs.find((y) => y.on[id] && S.term.tabs.some((t) => t.id === y.id)); if (!r) return null; const [tone, icon, w] = RUN[r.on[id].state], word = w === "Corriendo" ? "Corre" : w; return [tone, icon, r.s === "orden" ? `${word}: una orden` : `${word}: ${fileName(r.s)}`]; }
 const signOf = (id) => runSign(id) ?? evidence(id);
 
 function start(s, ids) {
