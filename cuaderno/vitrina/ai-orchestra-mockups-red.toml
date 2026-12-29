@@ -37,3 +37,6 @@ x = 65.5
 y = 66.3
 en = "Datos"
 ruta = '[id="stage"] > div:nth-of-type(2) > div > button:nth-of-type(1)'
+
+[[versiones.comentarios]]
+texto = "Quiero tanto la opcion A como B, las dos son muy ricas en informacion, asegurate de que muestren lo mismo y una no omita datos que otra si"
