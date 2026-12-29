@@ -42,7 +42,7 @@ function address(id) {
 
 /* ===== The addresses of the network ===== */
 const octet = (ip) => (ip?.startsWith(net().lan.base) ? +ip.split(".")[3] : null);
-const strangers = () => (S.scan === "done" ? STRANGERS.filter((x) => !net().machines.some((y) => octet(y.addr) === x.ip)) : []);
+const strangers = () => (S.scan === "done" && S.at === null ? STRANGERS.filter((x) => !net().machines.some((y) => octet(y.addr) === x.ip)) : []);
 const movedNote = (id) => `<div class="note warning">${I("map-pin")}<span><b>Contestó en <code>${S.moved[id]}</code></b>, no en la que anotaste. Es el mismo equipo: su MAC no cambió.<button class="link" data-do="readdress" data-a="${id}">Anotar la nueva</button></span></div>`;
 function freeAddress() { const { lends, base } = net().lan, [a, b] = lends ?? [999, 999], used = new Set([1, ...net().machines.map((x) => octet(x.addr)), ...strangers().map((x) => x.ip)]); for (let i = 10; i < 255; i++) if (!used.has(i) && (i < a || i > b)) return base + i; return null; }
 function addressMap() {
@@ -54,15 +54,32 @@ const scanButton = () => `<button class="btn small" data-do="scan" ${S.scan === 
 const scanAsk = () => (S.scan !== "ask" ? "" : `<div class="note scan">${I("scan-search")}<span class="grow"><b>¿Buscar en ${net().lan.cidr}?</b> ${HERE} le pregunta a cada una de las 254 direcciones si hay alguien. No entra a ningún equipo ni cambia nada.</span><button class="btn small plain" data-do="noScan">Cancelar</button><button class="btn small primary" data-do="scanNow">Buscar</button></div>`);
 const strangerWho = (x) => `<b>${esc(x.host ?? "Sin nombre")}</b><small>${x.maker ? `${x.maker}. ` : ""}${x.guess}</small>`;
 const adoptButton = (x) => `<button class="btn small" data-do="adopt" data-a="${x.ip}">${I("plus")}Anotarlo</button>`;
+/** Every cell of a machine, written once: the table of Carriles and «Datos» in the Plano are made of these. In another date, only what was written down. */
+function cellsOf(x, n = net(), d = TODAY) {
+  const past = S.at !== null, r = past ? null : known(x.id), full = r && !r.bare, cloud = x.kind === "cloud", none = past || cloud ? "" : `<small class="unknown">No se sabe</small>`, D = S.draft, gone = D?.m === x.id ? D.stops : [];
+  const fresh = (y) => D && (!doing(x.id).some((z) => z.s === y.s) || D.stops.some((s) => s === y.s && D.heirs[s] === x.id)), wire = x.kind === "router" ? ["network", "Une a todos"] : x.place === "out" ? ["globe", "Por internet"] : x.link ? LINKS[x.link] : ["circle-help", "No se sabe cómo"];
+  return {
+    does: [...gone.map((s) => `<s>${SERVICES[s].short}</s>`), ...doing(x.id, d, n).map((y) => `<span class="does ${fresh(y) ? "new" : ""}" style="--tone:var(--${SERVICES[y.s].tone})"><b>${I(SERVICES[y.s].icon)}${SERVICES[y.s].name}</b><small>${y.users === "home" || y.users?.length ? "Lo usa " : ""}${usersText(y).replace(/^Toda/, "toda")}</small></span>`)].join("") || `<small>${x.id === HERE ? "Aquí trabajas" : "Sin servicio anotado"}</small>`,
+    type: x.addr ? `<b>${x.how ? HOW_SHORT[x.how] : "No se sabe"}</b>${full ? (r.vpn ? cp(r.vpn) : "<small>Sin VPN</small>") : ""}` : cloud ? "<small>No aplica</small>" : none,
+    wire: `<b>${I(wire[0])}${wire[1]}</b>${full ? `<small><code>${r.iface}</code>, ${r.speed}</small>${cp(r.mac)}` : x.mac ? cp(x.mac) : ""}`,
+    ports: full ? r.ports.map(([p, what, , who]) => `<code class="port ${who === "world" ? "world" : ""}" title="${what}. ${who === "world" ? "Se alcanza desde internet" : who === "vpn" ? "Solo por la VPN" : "Solo desde la casa"}">${who === "world" ? I("globe") : ""}${p}</code>`).join("") || "<small>Ninguno</small>" : none,
+    system: full && r.os ? `<b>${r.os}</b><small>${r.up} encendido</small>${r.at.startsWith("ayer") ? `<small>Leído ${r.at}</small>` : ""}` : full ? "<small>No lo dice</small>" : none,
+    use: full && r.disk ? bar2("Disco", r.disk) + bar2("Mem.", r.ram) : full ? "<small>No lo dice</small>" : none,
+  };
+}
+const bar2 = (name, use) => `<span class="mini ${share(use) >= 90 ? "full" : ""}"><small>${name}</small><span class="track"><i style="width:${share(use)}%"></i></span><small>${share(use)} %</small></span>`;
+/** The columns that fit. What doesn't is inside of the machine. */
+const COLUMNS = [["does", "network", "Qué hace"], ["type", "map-pin", "Tipo y VPN"], ["wire", "plug", "Conexión y MAC"], ["ports", "globe", "Puertos"], ["system", "server", "Sistema"], ["use", "hard-drive", "Disco y memoria"]];
+const columns = () => COLUMNS.filter(([k]) => k !== "system" || !isNarrow());
 function addressTable() {
-  const n = net(), all = [...n.machines].sort((a, b) => (octet(a.addr) ?? (a.addr ? 900 : 999)) - (octet(b.addr) ?? (b.addr ? 900 : 999))), none = "<small>No se sabe</small>";
-  const row = (x) => { const r = known(x.id), full = r && !r.bare; return `<tr class="${S.moved[x.id] ? "odd" : ""}"><td>${x.addr ? cp(x.addr) : "<small>Sin fija</small>"}${S.moved[x.id] ? `<small class="now">Contestó en <code>${S.moved[x.id]}</code></small>` : ""}</td><td><button class="who" data-do="sel" data-a="${esc(x.id)}" data-b="stay">${I(KINDS[x.kind].icon)}<b>${esc(x.id)}</b></button></td><td>${full ? cp(r.mac) : x.mac ? cp(x.mac) : x.kind === "cloud" ? "" : none}</td><td>${x.addr ? (x.how ? HOW_SHORT[x.how] : none) : ""}</td><td>${full ? `<code>${r.iface}</code> ${r.speed}` : x.link ? LINKS[x.link][1] : x.kind === "cloud" ? "" : none}</td><td>${full && r.vpn ? cp(r.vpn) : ""}</td><td>${S.moved[x.id] ? `<button class="btn small" data-do="readdress" data-a="${x.id}">Anotar la nueva</button>` : full && r.ports.length ? r.ports.map(([p]) => `<code class="port">${p}</code>`).join("") : ""}</td></tr>`; };
-  const odd = (x) => `<tr class="odd"><td>${cp(n.lan.base + x.ip)}</td><td>${strangerWho(x)}</td><td>${cp(x.mac)}</td><td>Prestada</td><td colspan="2"><small>Contestó hoy. No está anotado.</small></td><td>${adoptButton(x)}</td></tr>`;
-  return `<table class="ips"><thead><tr>${["Dirección", "Equipo", "MAC", "Asignada", "Interfaz", "VPN", "Puertos"].map((t) => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${strangers().map(odd).join("")}${all.map(row).join("")}</tbody></table>`;
+  const d = atDate(), n = net(), cols = columns(), all = [...n.machines].sort((a, b) => (octet(a.addr) ?? (a.addr ? 900 : 999)) - (octet(b.addr) ?? (b.addr ? 900 : 999)));
+  const row = (x) => { const c = cellsOf(x, n, d), here = existsAt(x, d); return `<tr class="${S.moved[x.id] ? "odd" : ""}"><td>${x.addr ? cp(x.addr) : `<small>${x.kind === "cloud" ? "Sin IP fija" : "IP: no se sabe"}</small>`}${S.moved[x.id] ? `<small class="now">Contestó en <code>${S.moved[x.id]}</code></small><button class="btn small" data-do="readdress" data-a="${x.id}">Anotar la nueva</button>` : ""}</td><td><button class="who" data-do="sel" data-a="${esc(x.id)}" data-b="stay">${I(KINDS[x.kind].icon)}<span><b>${esc(x.id)}</b><small>${esc(x.model)}</small></span></button></td>${here ? cols.map(([k]) => `<td><div class="cell-in ${k}">${c[k]}</div></td>`).join("") : `<td colspan="${cols.length}"><small>Todavía no estaba</small></td>`}</tr>`; };
+  const odd = (x) => `<tr class="odd"><td>${cp(n.lan.base + x.ip)}</td><td>${strangerWho(x)}</td><td><small>Sin anotar</small></td><td><b>Prestada</b></td><td>${cp(x.mac)}</td><td colspan="${cols.length - 3}">${adoptButton(x)}</td></tr>`;
+  return `<table class="ips"><thead><tr>${["Dirección", "Equipo", ...cols.map((c) => c[2])].map((t) => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${strangers().map(odd).join("")}${all.map(row).join("")}</tbody></table>`;
 }
 /** Everything that somebody from outside can reach. */
 function openToWorld() {
-  const { wan, forwards = [] } = net().lan; if (!wan) return "";
+  const { wan, forwards = [] } = net().lan; if (!wan || S.at !== null) return "";
   const rows = [...forwards.map((f) => [`${wan.ip}:${f.from}`, `${f.m}:${f.to}`, f.why, "pencil-line", "Anotado"]), ...net().machines.filter((x) => x.place === "out").flatMap((x) => (known(x.id)?.ports ?? []).filter((p) => p[3] === "world").map((p) => [`${x.addr}:${p[0]}`, `${x.id}, ${p[2]}`, p[1], "circle-check", `Leído ${known(x.id).at}`]))];
   return `<section class="world"><h3>Lo que se alcanza desde internet</h3><ul class="ports">${rows.map(([from, to, why, icon, how]) => `<li>${I("globe")}<code>${from}</code>${I("arrow-right")}<span class="grow"><b>${to}</b><small>${why}</small></span><small class="how">${I(icon)}${how}</small></li>`).join("")}</ul></section>`;
 }
