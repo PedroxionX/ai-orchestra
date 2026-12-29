@@ -312,7 +312,7 @@ function Card({ script, project, tab, confirm, onRun, onSee, onEdit, onForget, o
   );
 }
 
-function Edit({ script, draft, groups, travels, onDraft, onSave }: { script: Script; draft: ScriptNote; groups: string[]; travels: boolean; onDraft: (note: ScriptNote | null) => void; onSave: (note: ScriptNote) => Promise<void> }) {
+export function Edit({ script, draft, groups, travels, onDraft, onSave }: { script: Script; draft: ScriptNote; groups: string[]; travels: boolean; onDraft: (note: ScriptNote | null) => void; onSave: (note: ScriptNote) => Promise<void> }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

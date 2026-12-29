@@ -38,6 +38,19 @@
 .phone-note > span { min-width: 0; }
 .phone-over { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); background: var(--surface); outline: none; }
 
+/* ===== A network ===== */
+.phone-machine > summary { cursor: pointer; list-style: none; }
+.phone-machine[open] > summary { border-bottom-color: transparent; }
+.phone-machine > .phone-facts { padding: 0 0 14px 32px; border-bottom: 1px solid var(--line); }
+.phone-machine .phone-row small:last-child { display: flex; align-items: center; gap: 6px; }
+.phone-machine [data-tone="ok"] { color: var(--ok); }
+.phone-machine [data-tone="error"] { color: var(--error); }
+.phone-machine [data-tone="warning"] { color: var(--warning); }
+.phone-facts { display: grid; gap: 7px; }
+.phone-facts > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 10px; }
+.phone-facts dt { color: var(--soft); }
+.phone-facts dd { overflow-wrap: anywhere; }
+
 /* ===== The panel that goes up over the screen ===== */
 .phone-sheet { position: absolute; inset: auto 0 0; z-index: 5; display: flex; flex-direction: column; height: 52%; border-radius: 20px 20px 0 0; border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -10px 34px rgb(0 0 0 / 0.16); }
 .phone-sheet[data-at="0"] { height: 138px; }

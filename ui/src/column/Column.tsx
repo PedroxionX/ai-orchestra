@@ -1,5 +1,5 @@
 // The projects that are open, when there is more than one. The same one is never here twice.
-import { ArrowDown, CircleCheckBig, CircleDashed, CircleX, GitBranch, GitMerge, Inbox, Keyboard, Lock, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Play, Plus, Settings2, SquareKanban, TriangleAlert, Unlink } from "lucide-react";
+import { ArrowDown, CircleCheckBig, CircleDashed, CircleX, GitBranch, GitMerge, Inbox, Keyboard, Lock, Network, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Play, Plus, Settings2, SquareKanban, TriangleAlert, Unlink } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -90,7 +90,7 @@ export function Column(props: Props) {
               const words = wordsOf({ ...one, run: signals.get(root) ?? null }, off);
               /** What waits to be seen, of both kinds: with only the initials there is room for one number. */
               const waiting = words.reduce((n, w) => n + (w.kind === "proposals" || w.kind === "mockups" || w.kind === "work" ? (w.count ?? 0) : 0), 0);
-              const spoken = [full, ...(lost ? ["sin guardar"] : []), ...words.map((w) => w.text.toLowerCase())].join(", ");
+              const spoken = [full, ...(one.pending?.network ? ["red"] : []), ...(lost ? ["sin guardar"] : []), ...words.map((w) => w.text.toLowerCase())].join(", ");
               return (
                 <Popover key={root} open={asking?.root === root && !hidden} onOpenChange={(open) => !open && props.onKeep()}>
                   <PopoverAnchor asChild>
@@ -101,13 +101,15 @@ export function Column(props: Props) {
                             onFocus={(e) => { e.preventDefault(); tell(e.currentTarget.matches(":focus-visible") ? root : null); }} onBlur={() => tell(null)}>
                             {wide ? (
                               <><b>{name}</b><small>
+                                {one.pending?.network && <span className="word"><Network aria-hidden />Red</span>}
                                 {place && <span>De {place}</span>}
                                 {lost && <span className="lost"><i />Sin guardar</span>}
                                 {words.map((w) => <span key={w.kind} className="word" data-kind={w.kind}><Sign kind={w.kind} />{w.text}</span>)}
-                                {!place && !words.length && <span className="calm">Al día</span>}
+                                {!place && !words.length && !one.pending?.network && <span className="calm">Al día</span>}
                               </small></>
                             ) : (
                               <><b>{one.trouble !== null || !one.project ? <Sign kind={one.trouble !== null ? "gone" : "reading"} /> : initials.get(root)}</b>
+                                {one.pending?.network && <span className="mark is-network"><Network aria-hidden /></span>}
                                 {lost && <i className="lost" />}
                                 {waiting > 0 && <span className="mark" data-kind="proposals">{waiting}</span>}
                                 {words.map((w) => (w.kind === "issues" || w.kind === "errors" || w.kind.startsWith("sync") || RUNS.includes(w.kind)) && <span key={w.kind} className="mark" data-kind={w.kind}><Sign kind={w.kind} /></span>)}</>

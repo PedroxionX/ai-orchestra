@@ -347,6 +347,13 @@ fn apply(n: &mut Network, change: &Value, catalog: &Catalog) -> Result<(), Strin
         let users = words(&format!("usan_{s}"))?;
         let everyone = users.iter().any(|u| u == "casa") && n.machine("casa").is_none();
         let users = if everyone { vec![] } else { users };
+        // It was already doing it, maybe because another one left it there: only who uses it may be new.
+        if let Some(old) = n.spans.iter_mut().find(|x| x.machine == id && x.service == *s && x.to.is_none()) {
+            if everyone || !users.is_empty() {
+                (old.users, old.everyone) = (users, everyone);
+            }
+            continue;
+        }
         fresh.push(Span { machine: id.into(), service: s.clone(), from: at.clone(), to: None, users, everyone, unsure });
     }
     n.spans.extend(fresh);

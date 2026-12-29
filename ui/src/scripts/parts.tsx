@@ -24,14 +24,14 @@ export const OrderOf = ({ command, folder, adds }: { command: string; folder: st
   </section>
 );
 
-export function SourceOf({ file, source, fresh = [], onOpenFile }: { file: string; source: ScriptSource[]; fresh?: number[]; onOpenFile: (path: string, line?: number) => void }) {
+export function SourceOf({ file, source, fresh = [], onOpenFile }: { file: string; source: ScriptSource[]; fresh?: number[]; /** Nothing, where files aren't read. */ onOpenFile?: (path: string, line?: number) => void }) {
   const [first] = source;
   return (
     <section>
       <h3>Su contenido</h3>
       {first && (
         <div className="scr-source">
-          <button type="button" onClick={() => onOpenFile(file, first.line)}><code>{file}</code><small>Verlo en el archivo</small></button>
+          {onOpenFile ? <button type="button" onClick={() => onOpenFile(file, first.line)}><code>{file}</code><small>Verlo en el archivo</small></button> : <header><code>{file}</code></header>}
           <ol className="selectable">{linesOf(source).map(([n, text]) => <li key={n} data-line={fresh.includes(n) ? `+ ${n}` : n} className={fresh.includes(n) ? "fresh" : undefined}>{fresh.includes(n) && <span className="sr-only">Nuevo: </span>}{inPlainSight(text) || " "}</li>)}</ol>
         </div>
       )}

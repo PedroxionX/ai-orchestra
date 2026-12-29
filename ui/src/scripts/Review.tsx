@@ -9,7 +9,8 @@ import type { ScriptReview } from "@/types/ScriptReview";
 import { Head, OrderOf, SourceOf } from "./parts";
 import { MARKS, titleOf, turned } from "./scripts";
 
-const why = (r: ScriptReview) => (r.state === "never" ? "Es la primera vez en esta computadora. Léelo antes de correrlo: AI Orchestra no sabe qué hace."
+/** Why it has to be read before running it. */
+export const whyRead = (r: ScriptReview) => (r.state === "never" ? "Es la primera vez en esta computadora. Léelo antes de correrlo: AI Orchestra no sabe qué hace."
   : [
     "Cambió desde que lo leíste.",
     r.fresh.length > 0 && (r.fresh.length === 1 ? `El renglón ${r.fresh[0]} es nuevo: está marcado.` : `Hay ${r.fresh.length} renglones nuevos, desde el ${r.fresh[0]}: están marcados.`),
@@ -50,7 +51,7 @@ export function ReadIt({ script, review, refused, onOpenFile, onMarks, onRun, on
     <>
       <Head script={script} />
       <div ref={body} className="scr-body" tabIndex={-1}>
-        <p className="scr-why" role={refused ? "alert" : undefined}>{refused && "No corrí nada. "}{why(review)}</p>
+        <p className="scr-why" role={refused ? "alert" : undefined}>{refused && "No corrí nada. "}{whyRead(review)}</p>
         <OrderOf {...review} />
         <SourceOf file={script.file} source={review.source} fresh={review.fresh} onOpenFile={onOpenFile} />
         <fieldset className="scr-marks">

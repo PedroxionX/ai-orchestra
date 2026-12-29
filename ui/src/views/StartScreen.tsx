@@ -2,6 +2,7 @@ import { Check, CircleArrowUp, FolderOpen, Lock, Search, TriangleAlert, Unlink }
 import { plural, withTilde } from "@/lib/look";
 import { useChooser } from "@/lib/recents";
 import { when } from "@/lib/when";
+import { StartNetwork, startsNetworks } from "@/network/StartNetwork";
 import brandDark from "../../../docs/imagenes/marca-oscuro.svg";
 import brandLight from "../../../docs/imagenes/marca-claro.svg";
 import type { RecentProject } from "@/types/RecentProject";
@@ -32,6 +33,7 @@ export function StartScreen({ startup, busy, onOpen, onChoose, onUpdate }: { sta
             : within === null ? <button type="button" className="btn primary h-10!" disabled={busy} onClick={onChoose}><FolderOpen className="size-4" />{busy ? "Abriendo…" : "Abrir carpeta"}</button>
             : busy && <span className="pr-2 text-soft">Abriendo…</span>}
         </form>
+        {startsNetworks && !query && <><h2 className="heading mt-9 mb-2">Empezar algo nuevo</h2><StartNetwork busy={busy} onOpen={onOpen} /></>}
         {startup.recent.length > 0 && !isPath && <h2 className="heading mt-9 mb-1">Recientes</h2>}
         {query && !isPath && !shown.length && <p className="mt-6 text-soft">Ningún proyecto reciente se llama así. {within === null && "Abre su carpeta o "}{within === null ? "escribe" : "Escribe"} su ruta completa.</p>}
         <ul>

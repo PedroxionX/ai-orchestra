@@ -9,6 +9,7 @@ import "./column/column.css";
 import "./sync/sync.css";
 import "./scripts/scripts.css";
 import "./work/work.css";
+import "./network/network.css";
 
 const root = document.getElementById("root");
 if (root) createRoot(root).render(<StrictMode><Entrance><App /></Entrance></StrictMode>);

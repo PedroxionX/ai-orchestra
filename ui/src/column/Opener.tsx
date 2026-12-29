@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { PopoverContent } from "@/components/ui/popover";
 import { withTilde } from "@/lib/look";
 import { useChooser } from "@/lib/recents";
+import { StartNetwork, startsNetworks } from "@/network/StartNetwork";
 import type { Startup } from "@/types/Startup";
 import { ProjectStatus } from "@/views/StartScreen";
 
@@ -51,6 +52,7 @@ function Choices({ startup, open, onOpen, onChoose }: OpenerProps) {
           ))}
         </ul>
       )}
+      {startsNetworks && !query && <><h3 className="text-[13px] font-semibold text-soft">O empieza algo nuevo</h3><StartNetwork busy={false} onOpen={onOpen} /></>}
       {startup.within !== null && <p className="selectable text-[13px] text-soft">Aquí solo se abren proyectos que estén en <code>{withTilde(startup.within, startup.home)}</code>.</p>}
     </>
   );

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { messageOf, useCore } from "@/lib/core";
 import { copy, useLoaded } from "@/lib/hooks";
 import { Frame } from "@/notebook/dialogs";
+import { howOf } from "./batch";
 import { inPlainSight, outcomeOf } from "./run";
 import type { Tab } from "./tabs";
 
@@ -11,13 +12,14 @@ const lines = (n: number, one: string, many: string) => (n === 1 ? `1 renglón $
 
 export function ForAgent({ tab, onNotice, onClose }: { tab: Tab; onNotice: (text: string) => void; onClose: () => void }) {
   const core = useCore();
-  const { id, title } = tab.script!;
+  const { id } = tab.script!;
+  const title = tab.batch ? `${tab.batch.title}, en ${tab.machine}` : tab.script!.title;
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** What it has now: one that goes on running doesn't change what is being read. */
   const { data: value, error } = useLoaded(async () => {
     const written = await tab.written();
-    return { written, ...(await core.scriptForAgent(id, outcomeOf(tab.run!), written)) };
+    return { written, ...(await (tab.batch ? core.networkForAgent({ machine: tab.machine!, command: tab.batch.commands[tab.machine!]!, how: howOf(tab.run!, tab.far), written }) : core.scriptForAgent(id, outcomeOf(tab.run!), written))) };
   }, id, [core, tab]);
   const take = async () => {
     if (!value) return;

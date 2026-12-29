@@ -19,7 +19,7 @@ pub struct Here {
 pub fn here() -> Here {
     let read = |f: &str| fs::read_to_string(f).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
     let name = read("/proc/sys/kernel/hostname").or_else(|| std::env::var("HOSTNAME").ok()).unwrap_or_else(|| "esta-computadora".into());
-    let name = super::name_from(name.split('.').next().unwrap_or_default());
+    let name = own_name(&name);
     // Choosing where it would leave from sends nothing: the address is one that nobody has, reserved for examples.
     let address = UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and_then(|()| s.local_addr())).ok();
     let address = address.and_then(|a| match a.ip() {
@@ -31,7 +31,7 @@ pub fn here() -> Here {
     let laptop =
         fs::read_dir("/sys/class/power_supply").is_ok_and(|all| all.flatten().any(|e| e.file_name().to_string_lossy().starts_with("BAT")));
     Here {
-        name: if name.is_empty() { "esta-computadora".into() } else { name },
+        name,
         kind: if cfg!(target_os = "macos") {
             "mac"
         } else if laptop {
@@ -68,6 +68,14 @@ fn routes_of(table: &str, address: Option<Ipv4Addr>) -> (Option<String>, Option<
     (gateway, range, Some(own[0].into()))
 }
 
+/// Some routers call a computer by its address, and that isn't how anybody calls it.
+fn own_name(host: &str) -> String {
+    let name = super::name_from(host.split('.').next().unwrap_or_default());
+    let parts: Vec<&str> = name.split('-').collect();
+    let address = parts.len() >= 4 && parts.iter().all(|p| p.len() <= 4 && p.chars().all(|c| c.is_ascii_hexdigit()));
+    if name.is_empty() || name == "localhost" || address { "esta-computadora".into() } else { name }
+}
+
 /// Which of the machines is this one. The file travels, so it can't say it: it is known by its MAC or by its name.
 pub(super) fn which(n: &Network, computer: &Here, known: &Known) -> Option<String> {
     let by_mac = |m: &&super::Machine| m.mac.as_deref().zip(computer.mac.as_deref()).is_some_and(|(a, b)| same_mac(a, b));
@@ -94,5 +102,18 @@ mod tests {
         );
         assert_eq!(routes_of(table, None), (None, None, None));
         assert_eq!(dns("# x\nnameserver 127.0.0.53\nnameserver 192.168.40.1\n").as_deref(), Some("192.168.40.1"));
+    }
+
+    #[test]
+    fn an_address_is_not_the_name_of_a_computer() {
+        for (host, name) in [
+            ("colibri.casa.lan", "colibri"),
+            ("2001-0db8-c80b-700a-dc4a-6136-9694-7af1", "esta-computadora"),
+            ("192-168-40-21.casa.lan", "esta-computadora"),
+            ("localhost", "esta-computadora"),
+            ("la-pc-de-ana", "la-pc-de-ana"),
+        ] {
+            assert_eq!(super::own_name(host), name);
+        }
     }
 }

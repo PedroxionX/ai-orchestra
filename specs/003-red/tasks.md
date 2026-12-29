@@ -24,17 +24,17 @@
 ## Phase 4: Las dos vistas (US1, US3, US6)
 
 - [ ] T009 Empezar una red, y la pantalla de una red con sus secciones
-- [ ] T010 Plano: lienzo, capas, tiempo, panel, «Datos» y armar la red
-- [ ] T011 Carriles: la tabla, el renglón de la red, el mapa y escribir los equipos
-- [ ] T012 Anotar un cambio en las dos vistas
-- [ ] T013 La prueba que compara los datos de las dos (SC-001)
+- [x] T010 Plano: lienzo, capas, tiempo, panel, «Datos» y armar la red
+- [x] T011 Carriles: la tabla, el renglón de la red, el mapa y escribir los equipos
+- [x] T012 Anotar un cambio en las dos vistas
+- [x] T013 La prueba que compara los datos de las dos (SC-001)
 
 ## Phase 5: Conectarse (US2, US3, US7)
 
-- [ ] T014 Permisos por equipo y por acción, en esa computadora
-- [ ] T015 Comprobar: las lecturas, lo que contesta cada sistema y el que no responde
-- [ ] T016 Buscar en la red: sin anotar y los que cambiaron de dirección
-- [ ] T017 Lo mismo en la pantalla, en las dos vistas
+- [x] T014 Permisos por equipo y por acción, en esa computadora
+- [x] T015 Comprobar: las lecturas, lo que contesta cada sistema y el que no responde
+- [x] T016 Buscar en la red: sin anotar y los que cambiaron de dirección
+- [x] T017 Lo mismo en la pantalla, en las dos vistas
 
 ## Phase 6: Correr en un equipo (US4, US5)
 
@@ -45,7 +45,7 @@
 
 ## Phase 7: Reiniciar un servicio (US8)
 
-- [ ] T022 Reiniciar, comprobar que volvió y lo que pasa si falla o se corta
+- [x] T022 Reiniciar, comprobar que volvió y lo que pasa si falla o se corta
 
 ## Phase 8: Cierre
 

@@ -5,6 +5,7 @@ import { Project } from "@/lib/project";
 import { type Room, RoomContext, roomProps } from "@/lib/room";
 import { Phone } from "@/phone/Phone";
 import type { OpenedProject } from "@/types/OpenedProject";
+import { NetworkStage } from "@/network/NetworkStage";
 import { Explorer, type Props as ExplorerProps } from "./Explorer";
 
 interface Props extends Omit<ExplorerProps, "project" | "saved" | "onNotice" | "onCover"> {
@@ -32,7 +33,7 @@ function OneProject({ opened, shown, phone, width, onNotify, onCover, onFocus, .
     <RoomContext value={room}>
       <InProjectProvider value={coreOf(root)}>
         {phone ? <div style={{ display: shown ? "contents" : "none" }}><Phone {...common} /></div>
-          : <div className="stage" id={shown ? "project" : undefined} inert={!shown} {...roomProps(room.width)} onFocus={(e) => { if (e.currentTarget.contains(e.target)) onFocus(e.target); }}><Explorer {...common} saved={opened.canvas} onCover={cover} /></div>}
+          : <div className="stage" id={shown ? "project" : undefined} inert={!shown} {...roomProps(room.width)} onFocus={(e) => { if (e.currentTarget.contains(e.target)) onFocus(e.target); }}>{opened.view.network ? <NetworkStage {...common} saved={opened.canvas} onCover={cover} /> : <Explorer {...common} saved={opened.canvas} onCover={cover} />}</div>}
       </InProjectProvider>
     </RoomContext>
   );

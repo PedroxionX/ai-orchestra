@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleArrowUp, FolderOpen, Inbox, Lock, Search, Settings2, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleArrowUp, FolderOpen, Inbox, Lock, type LucideIcon, Search, Settings2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -20,11 +20,19 @@ export const PALETTES: Record<Palette, [string, string]> = { lagoon: ["Laguna", 
 /** What the column doesn't have: all of it without a column, and nothing if it shows the names. */
 export type Menu = "all" | "own" | "none";
 
-export function TopBar({ project, home, recent, menu, appearance, roomy, narrow, section, sections, proposals, waiting: waits, run, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
+/** What a network says in its own words. */
+export interface OwnBar {
+  icon: LucideIcon;
+  names: Partial<Record<SectionId, { name: string; icon: LucideIcon }>>;
+  issues: { severity: "error" | "warning"; text: string; why: string; onOpen: () => void }[];
+}
+
+export function TopBar({ project, home, recent, menu, own, appearance, roomy, narrow, section, sections, proposals, waiting: waits, run, onSection, onAppearance, onSettings, onOpen, onChoose, onSearch, onIssue, onUpdate }: {
   project: Project;
   home: string;
   recent: RecentProject[];
   menu: Menu;
+  own?: OwnBar;
   appearance: Appearance;
   /** There is room for everything. Otherwise, the first to lose their words are the sides. */
   roomy: boolean;
@@ -49,18 +57,22 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
   onUpdate?: () => void;
 }) {
   const [showIssues, setShowIssues] = useState(false);
-  const { name, issues } = project.view;
-  const errors = issues.some((i) => i.severity === "error");
+  const { name } = project.view;
+  // What the file of a network has wrong is already among its own.
+  const issues = own ? project.view.issues.filter((i) => i.kind !== "invalid_network") : project.view.issues;
+  const found = issues.length + (own?.issues.length ?? 0);
+  const errors = [...issues, ...(own?.issues ?? [])].some((i) => i.severity === "error");
+  const Place = own?.icon ?? FolderOpen;
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-[7] grid grid-cols-[1fr_auto_1fr] items-center gap-3 [&>*]:pointer-events-auto">
       {menu === "none" ? <span /> : <ProjectMenu className="glass bar max-w-full justify-self-start gap-2! pl-3!" project={project} home={home} recent={recent} alone={menu === "all"} appearance={appearance} onAppearance={onAppearance} onSettings={onSettings} onOpen={onOpen} onChoose={onChoose} onUpdate={onUpdate}>
-        <FolderOpen className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
+        <Place className="size-4 shrink-0" /><b className="ellipsis">{name}</b><ChevronDown className="size-4 shrink-0" />
         {roomy && <span className="tag"><Lock />Solo lectura</span>}
       </ProjectMenu>}
 
       <nav className="glass bar" aria-label="Secciones">
         {sections.map((id) => {
-          const { name, icon: Icon } = SECTIONS[id];
+          const { name, icon: Icon } = own?.names[id] ?? SECTIONS[id];
           const waiting = waits[id] ?? 0;
           const signal = id === "scripts" ? run : null;
           return (
@@ -75,11 +87,12 @@ export function TopBar({ project, home, recent, menu, appearance, roomy, narrow,
       <div className="glass bar justify-self-end">
         <button type="button" className="nav" onClick={onSearch} title="Buscar" aria-label="Buscar"><Search className="size-4" /> <kbd>Ctrl K</kbd></button>
         <Popover open={showIssues} onOpenChange={setShowIssues}>
-          <PopoverTrigger className="nav px-2!" title="Problemas" aria-label={`Problemas: ${issues.length}`}>
-            {issues.length ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{issues.length}</span>
+          <PopoverTrigger className="nav px-2!" title="Problemas" aria-label={`Problemas: ${found}`}>
+            {found ? <TriangleAlert className="size-4" /> : <Check className="size-4" />}<span className={`count ${errors ? "error" : ""}`}>{found}</span>
           </PopoverTrigger>
           <PopoverContent align="end" className="max-h-[70vh] w-[400px] overflow-y-auto px-4 py-2">
-            {issues.length ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => { setShowIssues(false); onIssue(i); }} />) : <p className="py-2">Sin problemas en las guías.</p>}
+            {own?.issues.map((i, n) => <button type="button" key={n} className={`issue ${i.severity}`} onClick={() => { setShowIssues(false); i.onOpen(); }}><TriangleAlert /><span className="min-w-0 flex-1"><p>{i.text}</p><small>{i.why}</small></span></button>)}
+            {found ? issues.slice(0, 200).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => { setShowIssues(false); onIssue(i); }} />) : <p className="py-2">{own ? "Sin problemas en lo anotado." : "Sin problemas en las guías."}</p>}
           </PopoverContent>
         </Popover>
         <button type="button" className={roomy ? "nav" : "nav px-2!"} title="Propuestas de texto de tus agentes" aria-label={`Propuestas: ${proposals}`} aria-current={section === "proposals" ? "page" : undefined} onClick={() => onSection("proposals")}>

@@ -1,0 +1,934 @@
+{
+ "computer": "colibri",
+ "depends": [
+  {
+   "how": "You wrote it down",
+   "machine": "albatros",
+   "name": "central-reservas-mirador",
+   "project": "",
+   "service": "web",
+   "written": true
+  }
+ ],
+ "here": "colibri",
+ "issues": [
+  {
+   "machine": "frambuesa",
+   "severity": "warning",
+   "text": "frambuesa: disk at 94%",
+   "why": "It was read today, 10:27.",
+   "written": false
+  }
+ ],
+ "kinds": [
+  {
+   "english": "Router",
+   "enters": false,
+   "icon": "router",
+   "id": "router",
+   "name": "Router",
+   "place": "home",
+   "words": [
+    "router",
+    "modem"
+   ]
+  },
+  {
+   "english": "Laptop",
+   "enters": true,
+   "icon": "laptop",
+   "id": "laptop",
+   "name": "Laptop",
+   "place": "home",
+   "words": [
+    "laptop",
+    "portatil"
+   ]
+  },
+  {
+   "english": "Mac",
+   "enters": true,
+   "icon": "monitor",
+   "id": "mac",
+   "name": "Mac",
+   "place": "home",
+   "words": [
+    "mac",
+    "imac",
+    "macbook"
+   ]
+  },
+  {
+   "english": "Raspberry",
+   "enters": true,
+   "icon": "circuit-board",
+   "id": "raspberry",
+   "name": "Raspberry",
+   "place": "home",
+   "words": [
+    "raspberry",
+    "raspi"
+   ]
+  },
+  {
+   "english": "VPS",
+   "enters": true,
+   "icon": "server",
+   "id": "vps",
+   "name": "VPS",
+   "place": "out",
+   "words": [
+    "vps",
+    "servidor rentado",
+    "nube propia"
+   ]
+  },
+  {
+   "english": "Someone else's service",
+   "enters": false,
+   "icon": "cloud",
+   "id": "servicio",
+   "name": "Servicio de otros",
+   "place": "out",
+   "words": [
+    "servicio de otros",
+    "vercel",
+    "github",
+    "netlify",
+    "servicio"
+   ]
+  },
+  {
+   "english": "PC",
+   "enters": true,
+   "icon": "pc-case",
+   "id": "pc",
+   "name": "PC",
+   "place": "home",
+   "words": [
+    "pc",
+    "computadora",
+    "escritorio",
+    "torre"
+   ]
+  },
+  {
+   "english": "Another device",
+   "enters": false,
+   "icon": "plug",
+   "id": "otro",
+   "name": "Otro aparato",
+   "place": "home",
+   "words": [
+    "otro aparato",
+    "tele",
+    "foco",
+    "sensor",
+    "enchufe",
+    "camara"
+   ]
+  }
+ ],
+ "known": {
+  "done": [
+   {
+    "machine": "frambuesa",
+    "at": 1798300800,
+    "end": "ok",
+    "text": "scripts/estado.sh",
+    "restarted": null,
+    "seconds": 2,
+    "by": null
+   }
+  ],
+  "found": [
+   {
+    "host": "ESP_D1075A",
+    "ip": "192.168.40.104",
+    "mac": "24:6f:28:d1:07:5a",
+    "maker": "Espressif"
+   },
+   {
+    "host": "tele-sala",
+    "ip": "192.168.40.117",
+    "mac": "f8:0f:f9:44:be:90",
+    "maker": "Google"
+   },
+   {
+    "host": null,
+    "ip": "192.168.40.131",
+    "mac": "9e:41:d7:20:6c:3b",
+    "maker": null
+   }
+  ],
+  "here": "colibri",
+  "permits": [
+   {
+    "address": "192.168.40.24",
+    "allows": [],
+    "level": 1,
+    "machine": "gorrion",
+    "port": 22,
+    "user": "ana"
+   },
+   {
+    "address": "192.168.40.23",
+    "allows": [
+     "scripts",
+     "term",
+     "archivos"
+    ],
+    "level": 2,
+    "machine": "tecolote",
+    "port": 22,
+    "user": "casa"
+   },
+   {
+    "address": "192.168.40.10",
+    "allows": [
+     "scripts",
+     "term",
+     "git"
+    ],
+    "level": 2,
+    "machine": "frambuesa",
+    "port": 22,
+    "user": "casa"
+   },
+   {
+    "address": "192.168.40.1",
+    "allows": [],
+    "level": 1,
+    "machine": "router",
+    "port": 22,
+    "user": ""
+   },
+   {
+    "address": "203.0.113.18",
+    "allows": [],
+    "level": 1,
+    "machine": "albatros",
+    "port": 22,
+    "user": "casa"
+   }
+  ],
+  "readings": [
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": "x86_64",
+     "card": "wlp2s0",
+     "certificate": null,
+     "cores": 12,
+     "cpu": "Ryzen 5",
+     "disks": [
+      {
+       "mount": "/",
+       "total": 476000000000.0,
+       "used": 212000000000.0
+      }
+     ],
+     "heat": 51,
+     "host": "colibri",
+     "kernel": "7.3.10",
+     "key": null,
+     "load": 14,
+     "mac": "3c:a9:f4:1b:72:21",
+     "memory": {
+      "total": 16000000000.0,
+      "used": 6100000000.0
+     },
+     "ms": 0.0,
+     "os": "Fedora 43",
+     "ports": [],
+     "radio": "5 GHz, −52 dBm",
+     "speed": 433,
+     "up": 11520,
+     "updates": 0,
+     "vpn": "100.96.14.21"
+    },
+    "last": 1798300800,
+    "machine": "colibri",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   },
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": "arm64",
+     "card": "en1",
+     "certificate": null,
+     "cores": 10,
+     "cpu": "M4",
+     "disks": [
+      {
+       "mount": "/",
+       "total": 494000000000.0,
+       "used": 188000000000.0
+      }
+     ],
+     "heat": null,
+     "host": "gorrion",
+     "kernel": "Darwin 25.2",
+     "key": "SHA256:mB7d…x0Lq",
+     "load": 6,
+     "mac": "a4:83:e7:30:c9:24",
+     "memory": {
+      "total": 16000000000.0,
+      "used": 9400000000.0
+     },
+     "ms": 4.8,
+     "os": "macOS 26.2",
+     "ports": [
+      {
+       "name": "SSH",
+       "port": 22,
+       "process": "sshd",
+       "reach": "home"
+      },
+      {
+       "name": "Pantalla compartida",
+       "port": 5900,
+       "process": "screensharingd",
+       "reach": "home"
+      }
+     ],
+     "radio": "5 GHz, −58 dBm",
+     "speed": 1200,
+     "up": 518400,
+     "updates": 1,
+     "vpn": null
+    },
+    "last": 1798300800,
+    "machine": "gorrion",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   },
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": "x86_64",
+     "card": "enp3s0",
+     "certificate": null,
+     "cores": 6,
+     "cpu": "Core i5",
+     "disks": [
+      {
+       "mount": "/",
+       "total": 3640000000000.0,
+       "used": 1910000000000.0
+      }
+     ],
+     "heat": 44,
+     "host": "tecolote",
+     "kernel": "6.12.57",
+     "key": "SHA256:u4Qx…9cTe",
+     "load": 4,
+     "mac": "70:85:c2:5e:0d:23",
+     "memory": {
+      "total": 16000000000.0,
+      "used": 3200000000.0
+     },
+     "ms": 0.4,
+     "os": "Debian 13",
+     "ports": [
+      {
+       "name": "SSH",
+       "port": 22,
+       "process": "sshd",
+       "reach": "home"
+      },
+      {
+       "name": "Archivos, el viejo",
+       "port": 139,
+       "process": "smbd",
+       "reach": "home"
+      },
+      {
+       "name": "Archivos",
+       "port": 445,
+       "process": "smbd",
+       "reach": "home"
+      }
+     ],
+     "radio": null,
+     "speed": 1000,
+     "up": 8294400,
+     "updates": 3,
+     "vpn": "100.96.14.23"
+    },
+    "last": 1798300800,
+    "machine": "tecolote",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   },
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": "arm64",
+     "card": "eth0",
+     "certificate": null,
+     "cores": 4,
+     "cpu": "Cortex-A72",
+     "disks": [
+      {
+       "mount": "/",
+       "total": 29000000000.0,
+       "used": 27300000000.0
+      }
+     ],
+     "heat": 58,
+     "host": "frambuesa",
+     "kernel": "6.12.47",
+     "key": "SHA256:Zk1r…pV3A",
+     "load": 9,
+     "mac": "dc:a6:32:8f:41:10",
+     "memory": {
+      "total": 4000000000.0,
+      "used": 1300000000.0
+     },
+     "ms": 0.6,
+     "os": "Raspberry Pi OS 13",
+     "ports": [
+      {
+       "name": "SSH",
+       "port": 22,
+       "process": "sshd",
+       "reach": "world"
+      },
+      {
+       "name": "Git",
+       "port": 3000,
+       "process": "gitea",
+       "reach": "home"
+      }
+     ],
+     "radio": null,
+     "speed": 1000,
+     "up": 3542400,
+     "updates": 12,
+     "vpn": "100.96.14.10"
+    },
+    "last": 1798300800,
+    "machine": "frambuesa",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   },
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": null,
+     "card": "LAN",
+     "certificate": null,
+     "cores": null,
+     "cpu": null,
+     "disks": [],
+     "heat": null,
+     "host": "router",
+     "kernel": null,
+     "key": null,
+     "load": null,
+     "mac": "e0:19:54:c2:aa:01",
+     "memory": null,
+     "ms": 0.9,
+     "os": null,
+     "ports": [
+      {
+       "name": "DNS",
+       "port": 53,
+       "process": null,
+       "reach": "home"
+      },
+      {
+       "name": "Su página",
+       "port": 80,
+       "process": null,
+       "reach": "home"
+      },
+      {
+       "name": "Su página",
+       "port": 443,
+       "process": null,
+       "reach": "home"
+      }
+     ],
+     "radio": null,
+     "speed": null,
+     "up": null,
+     "updates": null,
+     "vpn": null
+    },
+    "last": 1798300800,
+    "machine": "router",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   },
+   {
+    "at": 1798300800,
+    "back": null,
+    "closed": null,
+    "facts": {
+     "arch": "x86_64",
+     "card": "eth0",
+     "certificate": {
+      "name": "mirador.example",
+      "until": "2027-01-17"
+     },
+     "cores": null,
+     "cpu": "2 núcleos virtuales",
+     "disks": [
+      {
+       "mount": "/",
+       "total": 40000000000.0,
+       "used": 11200000000.0
+      }
+     ],
+     "heat": null,
+     "host": "albatros",
+     "kernel": "6.8.0",
+     "key": "SHA256:T0fj…8sMd",
+     "load": 11,
+     "mac": "52:54:00:6b:3f:18",
+     "memory": {
+      "total": 2000000000.0,
+      "used": 700000000.0
+     },
+     "ms": 38.0,
+     "os": "Ubuntu 24.04",
+     "ports": [
+      {
+       "name": "SSH",
+       "port": 22,
+       "process": "sshd",
+       "reach": "vpn"
+      },
+      {
+       "name": "Web, sin cifrar",
+       "port": 80,
+       "process": "caddy",
+       "reach": "world"
+      },
+      {
+       "name": "Web",
+       "port": 443,
+       "process": "caddy",
+       "reach": "world"
+      }
+     ],
+     "radio": null,
+     "speed": 1000,
+     "up": 11059200,
+     "updates": 34,
+     "vpn": "100.96.14.18"
+    },
+    "last": 1798300800,
+    "machine": "albatros",
+    "ok": true,
+    "read": 1798300800,
+    "services": {},
+    "tries": 0
+   }
+  ],
+  "searched": 1798300800
+ },
+ "moved": {},
+ "network": {
+  "lan": {
+   "dns": "192.168.40.1",
+   "domain": "casa.lan",
+   "gateway": "192.168.40.1",
+   "internet": {
+    "down": 300,
+    "ip": "198.51.100.24",
+    "up": 50
+   },
+   "lends": [
+    100,
+    199
+   ],
+   "opens": [
+    {
+     "from": "2222/tcp",
+     "machine": "frambuesa",
+     "port": 22,
+     "why": "Git por SSH desde fuera de la casa"
+    }
+   ],
+   "range": "192.168.40.0/24",
+   "vpn": {
+    "name": "Tailscale",
+    "range": "100.64.0.0/10"
+   }
+  },
+  "machines": [
+   {
+    "address": "192.168.40.21",
+    "assigned": "kept",
+    "id": "colibri",
+    "kind": "laptop",
+    "mac": "3c:a9:f4:1b:72:21",
+    "model": "Laptop",
+    "place": "home",
+    "ports": {},
+    "since": "2023-06",
+    "ssh_port": null,
+    "units": {},
+    "user": null,
+    "wire": "wifi"
+   },
+   {
+    "address": "192.168.40.22",
+    "assigned": "kept",
+    "id": "cenzontle",
+    "kind": "pc",
+    "mac": "b4:2e:99:a7:16:22",
+    "model": "PC de escritorio",
+    "place": "home",
+    "ports": {},
+    "since": "2023-06",
+    "ssh_port": null,
+    "units": {},
+    "user": "ana",
+    "wire": null
+   },
+   {
+    "address": "192.168.40.24",
+    "assigned": "lent",
+    "id": "gorrion",
+    "kind": "mac",
+    "mac": "a4:83:e7:30:c9:24",
+    "model": "Mac mini",
+    "place": "home",
+    "ports": {},
+    "since": null,
+    "ssh_port": null,
+    "units": {},
+    "user": "ana",
+    "wire": "wifi"
+   },
+   {
+    "address": "192.168.40.23",
+    "assigned": "kept",
+    "id": "tecolote",
+    "kind": "pc",
+    "mac": "70:85:c2:5e:0d:23",
+    "model": "PC sin pantalla",
+    "place": "home",
+    "ports": {},
+    "since": "2025-03-08",
+    "ssh_port": null,
+    "units": {},
+    "user": "casa",
+    "wire": "cable"
+   },
+   {
+    "address": "192.168.40.10",
+    "assigned": "fixed",
+    "id": "frambuesa",
+    "kind": "raspberry",
+    "mac": "dc:a6:32:8f:41:10",
+    "model": "Raspberry Pi 4",
+    "place": "home",
+    "ports": {},
+    "since": "2023-06",
+    "ssh_port": null,
+    "units": {},
+    "user": "casa",
+    "wire": "cable"
+   },
+   {
+    "address": "192.168.40.1",
+    "assigned": "fixed",
+    "id": "router",
+    "kind": "router",
+    "mac": "e0:19:54:c2:aa:01",
+    "model": "Del proveedor",
+    "place": "home",
+    "ports": {},
+    "since": "2023-06",
+    "ssh_port": null,
+    "units": {},
+    "user": null,
+    "wire": "cable"
+   },
+   {
+    "address": "203.0.113.18",
+    "assigned": "fixed",
+    "id": "albatros",
+    "kind": "vps",
+    "mac": "52:54:00:6b:3f:18",
+    "model": "VPS rentado",
+    "place": "out",
+    "ports": {},
+    "since": "2026-02-20",
+    "ssh_port": null,
+    "units": {},
+    "user": "casa",
+    "wire": null
+   },
+   {
+    "address": null,
+    "assigned": null,
+    "id": "vercel",
+    "kind": "servicio",
+    "mac": null,
+    "model": "Servicio de otros",
+    "place": "out",
+    "ports": {},
+    "since": "2026-02-20",
+    "ssh_port": null,
+    "units": {},
+    "user": null,
+    "wire": null
+   }
+  ],
+  "spans": [
+   {
+    "everyone": false,
+    "from": "2023-06",
+    "machine": "frambuesa",
+    "service": "archivos",
+    "to": "2025-03-08",
+    "unsure": false,
+    "users": [
+     "colibri",
+     "cenzontle"
+    ]
+   },
+   {
+    "everyone": true,
+    "from": "2023-06",
+    "machine": "router",
+    "service": "dns",
+    "to": "2025-03-08",
+    "unsure": false,
+    "users": []
+   },
+   {
+    "everyone": false,
+    "from": "2025-03-08",
+    "machine": "tecolote",
+    "service": "archivos",
+    "to": null,
+    "unsure": false,
+    "users": [
+     "colibri",
+     "cenzontle"
+    ]
+   },
+   {
+    "everyone": true,
+    "from": "2025-03-08",
+    "machine": "frambuesa",
+    "service": "dns",
+    "to": "2026-11-14",
+    "unsure": false,
+    "users": []
+   },
+   {
+    "everyone": false,
+    "from": null,
+    "machine": "gorrion",
+    "service": "compilar",
+    "to": null,
+    "unsure": true,
+    "users": [
+     "colibri"
+    ]
+   },
+   {
+    "everyone": false,
+    "from": "2026-02-20",
+    "machine": "albatros",
+    "service": "web",
+    "to": null,
+    "unsure": false,
+    "users": [
+     "colibri"
+    ]
+   },
+   {
+    "everyone": false,
+    "from": "2026-02-20",
+    "machine": "vercel",
+    "service": "publicar",
+    "to": null,
+    "unsure": false,
+    "users": [
+     "colibri"
+    ]
+   },
+   {
+    "everyone": false,
+    "from": "2026-11-14",
+    "machine": "frambuesa",
+    "service": "git",
+    "to": null,
+    "unsure": false,
+    "users": [
+     "colibri"
+    ]
+   },
+   {
+    "everyone": true,
+    "from": "2026-11-14",
+    "machine": "router",
+    "service": "dns",
+    "to": null,
+    "unsure": false,
+    "users": []
+   }
+  ],
+  "why": {
+   "2023-06": "Es lo más viejo que anotaste. El día no se sabe.",
+   "2025-03-08": "El disco de frambuesa se llenó y tecolote tenía espacio.",
+   "2026-02-20": "Para que los sitios no dependan de la luz de la casa.",
+   "2026-11-14": "Los repositorios estaban solo en colibri, y el router ya resolvía los nombres."
+  }
+ },
+ "reads_with": "uptime",
+ "services": [
+  {
+   "english": "Git server",
+   "everyone": false,
+   "icon": "git-branch",
+   "id": "git",
+   "name": "Servidor de Git",
+   "port": 3000,
+   "short": "Git",
+   "tone": "plum",
+   "unit": "gitea",
+   "words": [
+    "git",
+    "repositorio",
+    "repositorios"
+   ]
+  },
+  {
+   "english": "Files and backups",
+   "everyone": false,
+   "icon": "hard-drive",
+   "id": "archivos",
+   "name": "Archivos y respaldos",
+   "port": 445,
+   "short": "Archivos",
+   "tone": "blue",
+   "unit": "smbd",
+   "words": [
+    "nas",
+    "archivo",
+    "archivos",
+    "respaldo",
+    "respaldos"
+   ]
+  },
+  {
+   "english": "DNS",
+   "everyone": true,
+   "icon": "signpost",
+   "id": "dns",
+   "name": "DNS",
+   "port": 53,
+   "short": "DNS",
+   "tone": "ochre",
+   "unit": "unbound",
+   "words": [
+    "dns"
+   ]
+  },
+  {
+   "english": "Mac builds",
+   "everyone": false,
+   "icon": "hammer",
+   "id": "compilar",
+   "name": "Compilar para Mac",
+   "port": null,
+   "short": "Compilar",
+   "tone": "green",
+   "unit": null,
+   "words": [
+    "compila",
+    "compilar"
+   ]
+  },
+  {
+   "english": "Site publishing",
+   "everyone": false,
+   "icon": "cloud-upload",
+   "id": "publicar",
+   "name": "Publicar sitios",
+   "port": null,
+   "short": "Publicar",
+   "tone": "gray",
+   "unit": null,
+   "words": [
+    "publica",
+    "publicar",
+    "despliega",
+    "desplegar"
+   ]
+  },
+  {
+   "english": "Website",
+   "everyone": false,
+   "icon": "globe",
+   "id": "web",
+   "name": "Sitio web",
+   "port": 443,
+   "short": "Web",
+   "tone": "orange",
+   "unit": "caddy",
+   "words": [
+    "web",
+    "sitio",
+    "sitios",
+    "pagina"
+   ]
+  }
+ ],
+ "strangers": [
+  {
+   "guess": "Suele ser un foco, un enchufe o un sensor",
+   "host": "ESP_D1075A",
+   "ip": "192.168.40.104",
+   "mac": "24:6f:28:d1:07:5a",
+   "maker": "Espressif"
+  },
+  {
+   "guess": null,
+   "host": "tele-sala",
+   "ip": "192.168.40.117",
+   "mac": "f8:0f:f9:44:be:90",
+   "maker": "Google"
+  },
+  {
+   "guess": "Its MAC changes by itself, like the one of a phone",
+   "host": null,
+   "ip": "192.168.40.131",
+   "mac": "9e:41:d7:20:6c:3b",
+   "maker": null
+  }
+ ],
+ "today": "2026-12-26",
+ "wanted": []
+}

@@ -17,6 +17,7 @@ import type { Issue } from "@/types/Issue";
 import type { Props as ExplorerProps } from "@/views/Explorer";
 import { FileReading, useEdits } from "@/views/FileReading";
 import { Body, Head, Row, Screen, Seg } from "./parts";
+import { Network } from "./Network";
 import { Scripts } from "./Scripts";
 import { type Screen as At, type Tab, useScreens } from "./screens";
 
@@ -69,9 +70,10 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
         {screen.at === "project" && (
           <Screen label={node.path || project.view.name}>
             {node.path && <Head title={node.name} sub={plural(node.total, "archivo")} />}
-            <Seg label="Qué ver" at={screen.tab} names={{ receives: "Qué recibe", files: "Archivos", issues: `Problemas ${issues.length}` } satisfies Record<Tab, string>} onPick={(tab) => show({ ...screen, tab }, true)} />
+            <Seg label="Qué ver" at={screen.tab} names={{ receives: project.view.network && !node.path ? "Red" : "Qué recibe", files: "Archivos", issues: `Problemas ${issues.length}` } satisfies Record<Tab, string>} onPick={(tab) => show({ ...screen, tab }, true)} />
             <Body id={`${node.path}/${screen.tab}`}>
-              {screen.tab === "receives" ? <Receives project={project} home={home} node={node} instructions={instructions} onOpen={go} onAllow={allow} />
+              {screen.tab === "receives" && project.view.network && !node.path ? <Network project={project} />
+                : screen.tab === "receives" ? <Receives project={project} home={home} node={node} instructions={instructions} onOpen={go} onAllow={allow} />
                 : screen.tab === "files" ? <>
                   {!node.path && <Row icon={FileTerminal} name="Scripts" about="Los que ya tiene el proyecto, y qué hace cada uno" onClick={() => show({ at: "scripts" })} />}
                   <Files project={project} node={node} onOpen={go} />

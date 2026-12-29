@@ -16,7 +16,7 @@ const SIGNS: Record<Sign, typeof Check> = { branch: GitBranch, power: Power, bus
 type Panel = "changes" | "settings" | "first" | "off";
 const TITLES: Record<Panel, string> = { changes: "La carpeta y el repositorio en línea", settings: "Cómo se mantiene al día", first: "Mantener .ai-orchestra/ al día con Git", off: "Git está apagado" };
 
-export function SyncBar({ project, hidden, onNotice, onWord, onStatus }: { project: Project; hidden: boolean; onNotice: (text: string) => void; onWord: (root: string, word: Word | null) => void; onStatus: (status: SyncStatus | null) => void }) {
+export function SyncBar({ project, hidden, children, onNotice, onWord, onStatus }: { project: Project; hidden: boolean; /** What the project puts first. Then Git takes only what it needs. */ children?: ReactNode; onNotice: (text: string) => void; onWord: (root: string, word: Word | null) => void; onStatus: (status: SyncStatus | null) => void }) {
   const { root } = useCore();
   const { width, shown } = useRoom();
   const narrow = width < 1180;
@@ -58,6 +58,12 @@ export function SyncBar({ project, hidden, onNotice, onWord, onStatus }: { proje
   const { incoming, outgoing } = status ?? { incoming: [], outgoing: [] };
   const blocked = !!busy || !!status?.conflicts.length || !!status?.paused;
   const unknown = problem?.kind === "offline" || problem?.kind === "no_access";
+  const button = (
+    <button ref={state} type="button" className={`sync-state ${say.tone}`} aria-expanded={panel !== null} aria-label={children ? `Git: ${say.text}` : undefined} disabled={!view} onClick={() => (panel ? close() : setPanel(main))}>
+      <Icon className={say.sign === "busy" ? "spin" : ""} aria-hidden /><span role="status">{say.text}</span>
+    </button>
+  );
+  const config = view?.known && <button type="button" className="icon-btn" aria-label="Configurar Git" title="Configurar Git" aria-expanded={panel === "settings"} onClick={() => (panel === "settings" ? close() : setPanel("settings"))}><Settings2 className="size-4" /></button>;
   return (
     <>
       {panel && view && (
@@ -70,10 +76,8 @@ export function SyncBar({ project, hidden, onNotice, onWord, onStatus }: { proje
             : <ChangesPanel sync={sync} view={view} onNotice={onNotice} />}
         </section>
       )}
-      <footer className="sync-bar" aria-label="Git" data-no-files="Aquí no se sueltan archivos.">
-        <button ref={state} type="button" className={`sync-state ${say.tone}`} aria-expanded={panel !== null} disabled={!view} onClick={() => (panel ? close() : setPanel(main))}>
-          <Icon className={say.sign === "busy" ? "spin" : ""} aria-hidden /><span role="status">{say.text}</span>
-        </button>
+      {children ? <footer className="sync-bar" aria-label="La red y Git" data-no-files="Aquí no se sueltan archivos.">{children}{button}{config}</footer> : <footer className="sync-bar" aria-label="Git" data-no-files="Aquí no se sueltan archivos.">
+        {button}
         {status && settings ? (
           <>
             {settings.pull === "never" ? <Side icon={ArrowDown}>No trae</Side> : (
@@ -94,9 +98,9 @@ export function SyncBar({ project, hidden, onNotice, onWord, onStatus }: { proje
           </>
         )}
         {on && settings?.pull !== "never" && <button type="button" className="icon-btn" aria-label="Revisar ahora" title="Revisar ahora" disabled={!!busy} onClick={() => void connect("check")}><RefreshCw className="size-4" /></button>}
-        {view?.known && <button type="button" className="icon-btn" aria-label="Configurar Git" title="Configurar Git" aria-expanded={panel === "settings"} onClick={() => (panel === "settings" ? close() : setPanel("settings"))}><Settings2 className="size-4" /></button>}
+        {config}
         <Switch className="ml-1.5" aria-label="Mantener al día con Git" title={on ? "Apagar Git" : "Prender Git"} checked={on} disabled={!view || busy === "on"} onCheckedChange={() => void turn()} />
-      </footer>
+      </footer>}
     </>
   );
 }
