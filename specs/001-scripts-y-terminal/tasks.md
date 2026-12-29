@@ -93,3 +93,10 @@
 | SC-006 | 4.7 MB más que antes de empezar (311.6 contra 306.9, mediana de 5). Incluye la sección Trabajo, que se agregó en medio |
 
 **PARADA 7**: entregar y decir lo que no se probó.
+
+## Phase 10: Varias terminales (US9)
+
+Se construye junto con la red: son las tareas T003 y T004 de [003-red](../003-red/tasks.md).
+
+- [x] T037 [US9] El motor: varias por proyecto, cerrar una y saber en qué carpeta está y qué corre
+- [x] T038 [US9] La pantalla: «+», nombres, cerrar y la pregunta

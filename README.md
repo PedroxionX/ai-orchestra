@@ -58,7 +58,7 @@ La aplicación **no ejecuta agentes ni llama a modelos de IA**. Tú copias el pr
 **Correr lo que ya tienes**
 
 - **Tus scripts, a la vista.** Los `.sh`, `package.json`, `composer.json` y `Makefile` del proyecto en una lista, con lo que escribas de cada uno. Antes de la primera vez ves qué va a correr, y se confirma siempre.
-- **Una terminal abajo.** Con una pestaña por script: cómo va, cuánto lleva y si te espera. «Abrir en…» lleva esa carpeta a kitty o a la terminal que uses.
+- **Terminales abajo.** Abre las que quieras, y cada script corre en su pestaña: cómo va, cuánto lleva y si te espera. «Abrir en…» lleva esa carpeta a kitty o a la terminal que uses.
 - **Tu agente también, si quieres.** Apagado de inicio y por proyecto. Solo corre los que ya leíste y no son delicados, frente a ti.
 
 Se pueden tener varios proyectos abiertos a la vez. En Ajustes escoges qué secciones se ven, el modo claro u oscuro y la paleta.
@@ -135,7 +135,7 @@ Cómo usar, diseñar y proponer piezas: [guía del cuaderno](config/CUADERNO.md)
 
 ## Privacidad y seguridad
 
-**Internet.** Todo ocurre en tu computadora. Solo se conecta a GitHub en dos casos: cuando le pides actualizarse, y si prendes la sincronización de un proyecto. Esa viene apagada y usa tu sesión de Git.
+**Internet.** Todo ocurre en tu computadora. Solo se conecta a GitHub en dos casos: cuando le pides actualizarse, y si prendes la sincronización de un proyecto. Esa viene apagada y usa tu sesión de Git. En un proyecto de red se conecta a tus equipos por SSH, solo a los que permitiste y cuando lo pides. Usa la sesión que ya tienes: no pide ni guarda contraseñas.
 
 > [!WARNING]
 > La sincronización sube toda la carpeta `.ai-orchestra/` del proyecto: prompts, propuestas, mockups con sus comentarios y pruebas. Si el repositorio es público, cualquiera los puede ver. Lo que parece una contraseña no se sube.

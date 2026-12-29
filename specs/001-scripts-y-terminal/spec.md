@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Aprobada el 2026-12-28. Se construye con [tasks.md](tasks.md). La historia 9 se agregó el 2026-12-29 y es un borrador: falta aprobar cómo se ve y construirla.
+**Status**: Aprobada el 2026-12-28. Se construye con [tasks.md](tasks.md). La historia 9 se agregó y se aprobó el 2026-12-29.
 
 **Input**: «Quiero correr desde AI Orchestra los scripts que ya tiene cada proyecto. Hoy tengo que recordar cuáles hay y abrir una terminal para cada uno.»
 
@@ -145,7 +145,7 @@ Con un botón abro esa carpeta en mi terminal de siempre, en su propia ventana.
 
 ### User Story 9 - Varias terminales en un proyecto (Priority: P2)
 
-Borrador del 2026-12-29. La persona vio varias terminales en el mockup de una red y las pidió también aquí. Se ve en la versión 3 de ese mockup, en `.ai-orchestra/mockups/red/`.
+La persona vio varias terminales en el mockup de una red y las pidió también aquí. Se ve en la versión 3 de ese mockup, en `.ai-orchestra/mockups/red/`.
 
 Abro otra terminal en su pestaña, sin cerrar la que ya tengo: en una sigue el servidor y en la otra trabajo.
 
@@ -200,7 +200,7 @@ Abro otra terminal en su pestaña, sin cerrar la que ya tengo: en una sigue el s
 **Terminal**
 
 - **FR-011**: Cada proyecto DEBE tener su terminal, con el shell de la persona, y una pestaña por cada script que corre.
-- **FR-018** (borrador): DEBE poder haber varias terminales de la persona a la vez en un proyecto, cada una con su shell y su pestaña, junto a las de los scripts. Cambia lo que decía FR-011, que era una sola.
+- **FR-018**: DEBE poder haber varias terminales de la persona a la vez en un proyecto, cada una con su shell y su pestaña, junto a las de los scripts. Cambia lo que decía FR-011, que era una sola.
 - **FR-012**: La terminal NO DEBE llevar el texto «Lo que escribes aquí corre sin preguntar…» ni otro parecido.
 - **FR-013**: Un agente NO DEBE poder escribir en ella ni leerla, tampoco con su permiso prendido. Lo único que recibe es lo que escribió el script que pidió.
 - **FR-014**: Al cerrar la ventana o el proyecto NO DEBE quedar corriendo nada de lo que se abrió ahí, salvo lo que se soltó por su cuenta.

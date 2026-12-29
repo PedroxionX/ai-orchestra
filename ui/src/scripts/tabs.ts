@@ -1,10 +1,11 @@
-// The terminals of one project: its shell, and one for each script. They live apart from the screen: they go on while
+// The terminals of one project: as many shells as the person opens, and one for each script. They live apart from the screen: they go on while
 // another section or project is in front.
 import type { FitAddon } from "@xterm/addon-fit";
 import type { ITheme, Terminal } from "@xterm/xterm";
 import type { ProjectCore } from "@/lib/core";
 import { type FromTerminal, messageOf } from "@/lib/core";
 import { newsOf, type Run, signalOf, wasStopped } from "./run";
+import { type Named, shellName } from "./shells";
 
 const LINES = 5000;
 
@@ -23,10 +24,16 @@ type Size = { cols: number; rows: number };
 type Begin = (size: Size, tell: (said: FromTerminal) => void) => Promise<number>;
 /** Of the end of what it writes, to know whether it asks something. */
 const TAIL = 400;
+/** One that ends sooner than this didn't get to open: why, it wrote it. */
+const AT_ONCE = 1000;
 
 const fresh = (stays: boolean): Run => ({ state: "starting", startedAt: Date.now(), endedAt: null, wroteAt: Date.now(), tail: "", asks: false, stopAt: null, stays, code: 0, signal: null, kept: null });
 
+let made = 0;
+
 export class Tab {
+  /** To tell them apart on screen. */
+  readonly mark = ++made;
   /** `null` until somebody opens it, so nothing of it is loaded. */
   run: Run | null = null;
   /** What the person has in their shell couldn't be read, so it runs without it. */
@@ -35,6 +42,10 @@ export class Tab {
   unseen = false;
   /** The last thing that was told of it. */
   told: string | null = null;
+  /** Which one it is for the window, since it exists. */
+  id: number | null = null;
+  /** Of a shell: the folder where it is, if it isn't the one of the project, and what runs in it. */
+  now: { folder: string | null; order: string | null } = { folder: null, order: null };
   /** The script that it runs. The one of the person has none. */
   readonly script: { id: string; title: string; stays: boolean; tests: boolean; /** An agent asked for it, not the person. */ byAgent?: boolean } | null;
   private readonly begin: Begin;
@@ -42,9 +53,11 @@ export class Tab {
   private readonly changed: () => void;
   private readonly onLeave: () => void;
   private readonly onRefused: (why: string) => void;
+  /** The person left their shell. */
+  private readonly onExit: () => void;
   /** Each time that one starts. What an earlier one still says is not of this one. */
   private turn = 0;
-  private id: Promise<number> | null = null;
+  private opened: Promise<number> | null = null;
   private typed = "";
   private sending = false;
   private reads = new TextDecoder();
@@ -53,13 +66,14 @@ export class Tab {
   private readonly look = new MutationObserver(() => void this.drawing?.then(({ term }) => { term.options.theme = colors(); }));
   private readonly room = new ResizeObserver(() => this.fit());
 
-  constructor(of: { core: ProjectCore; script: Tab["script"]; begin: Begin; changed: () => void; onLeave: () => void; onRefused: (why: string) => void }) {
+  constructor(of: { core: ProjectCore; script: Tab["script"]; begin: Begin; changed: () => void; onLeave: () => void; onRefused?: (why: string) => void; onExit?: () => void }) {
     this.core = of.core;
     this.script = of.script;
     this.begin = of.begin;
     this.changed = of.changed;
     this.onLeave = of.onLeave;
-    this.onRefused = of.onRefused;
+    this.onRefused = of.onRefused ?? (() => {});
+    this.onExit = of.onExit ?? (() => {});
     this.box.className = "scr-shell";
   }
 
@@ -76,6 +90,10 @@ export class Tab {
     this.fit();
     if (!this.run || (!this.script && this.run.state === "ended")) this.start(term);
     term.focus();
+  }
+
+  async focus() {
+    (await this.drawing)?.term.focus();
   }
 
   /** Starts it where nobody is looking: whoever asked for it isn't the person, and their screen stays as it was. */
@@ -113,30 +131,30 @@ export class Tab {
     this.box.remove();
   }
 
-  /** It isn't on the list anymore. What it was running, the window ends. */
+  /** It isn't on the list anymore. What it was running ends too. */
   end() {
     this.turn++;
     this.hide();
     this.look.disconnect();
     void this.drawing?.then(({ term }) => term.dispose());
     this.drawing = null;
-    this.id = null;
+    void this.opened?.then((id) => this.core.closeTerminal(id)).catch(() => {});
+    this.opened = this.id = null;
     this.run = null;
   }
 
   /** Its folder in the terminal that the person already uses. */
   async openOutside() {
-    const id = await this.id?.catch(() => null);
-    await this.core.openOutside(id ?? null, this.script?.id ?? null);
+    await this.core.openOutside(this.id, this.script?.id ?? null);
   }
 
   stop() {
     this.asked();
-    void this.id?.then((id) => this.core.stopTerminal(id)).catch(() => {});
+    void this.opened?.then((id) => this.core.stopTerminal(id)).catch(() => {});
   }
 
   force() {
-    void this.id?.then((id) => this.core.forceTerminal(id)).catch(() => {});
+    void this.opened?.then((id) => this.core.forceTerminal(id)).catch(() => {});
   }
 
   private asked() {
@@ -172,7 +190,7 @@ export class Tab {
       if (this.script && text === "\x03") this.asked();
       void this.write(text);
     });
-    term.onResize((size) => void this.id?.then((id) => this.core.resizeTerminal(id, size)).catch(() => {}));
+    term.onResize((size) => void this.opened?.then((id) => this.core.resizeTerminal(id, size)).catch(() => {}));
     this.look.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return { term, fit };
   }
@@ -211,18 +229,19 @@ export class Tab {
       if (turn !== this.turn) return;
       Object.assign(run, { state: "ended", endedAt: Date.now(), asks: false, code, signal });
       if (this.script?.tests && !wasStopped(run)) run.kept = "reading";
-      this.id = null;
+      this.opened = this.id = null;
+      if (!this.script && !why && run.endedAt! - run.startedAt > AT_ONCE) return this.onExit();
       // Whatever it left on, as the mouse or the other screen, goes off; what it wrote stays. Leaving the other screen
       // moves the cursor, so it is only for who is in it, once all that it wrote is drawn.
       term.write("", () => {
         const other = term.buffer.active.type === "alternate" ? "\x1b[?1049l" : "";
-        term.write(`${other}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[0m\x1b[?25${this.script ? "l" : "h"}${why && `\r\n${why} Presiona Enter para abrir otra.\r\n`}`);
+        term.write(`${other}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[0m\x1b[?25${this.script ? "l" : "h"}${this.script ? "" : `\r\n${why || "La terminal se cerró."} Presiona Enter para abrir otra.\r\n`}`);
       });
       this.changed();
     };
     const id = this.begin({ cols: term.cols, rows: term.rows }, (said) => {
       if (turn !== this.turn) return;
-      if ("ended" in said) return ended(said.ended.code, said.ended.signal, this.script ? "" : "La terminal se cerró.");
+      if ("ended" in said) return ended(said.ended.code, said.ended.signal, "");
       if ("kept" in said) {
         if (run.kept !== null) run.kept = said.kept;
         return this.changed();
@@ -237,9 +256,11 @@ export class Tab {
       run.tail = (run.tail + this.reads.decode(said, { stream: true })).slice(-TAIL);
       term.write(said, () => void id.then((one) => this.core.drawnTerminal(one, said.length)).catch(() => {}));
     });
-    this.id = id;
-    id.then(() => {
-      if (turn !== this.turn || run.state !== "starting") return;
+    this.opened = id;
+    id.then((one) => {
+      if (turn !== this.turn) return;
+      this.id = one;
+      if (run.state !== "starting") return;
       // Asking the shell of the person what they have set up isn't of the script.
       Object.assign(run, { state: "on", startedAt: Date.now() });
       this.changed();
@@ -256,8 +277,8 @@ export class Tab {
     if (this.sending) return;
     this.sending = true;
     try {
-      while (this.typed && this.id) {
-        const id = await this.id;
+      while (this.typed && this.opened) {
+        const id = await this.opened;
         const now = this.typed;
         this.typed = "";
         await this.core.writeTerminal(id, now);
@@ -276,7 +297,7 @@ export class Tab {
 }
 
 export class Terminals {
-  /** The one of the person goes first. */
+  /** There is always one, although nothing of it was opened yet. */
   tabs: Tab[];
   current: Tab;
   /** On screen, or kept in its bar. */
@@ -343,7 +364,40 @@ export class Terminals {
   }
 
   private shell() {
-    return new Tab({ core: this.core, script: null, begin: this.core.openTerminal, changed: () => this.changed(), onLeave: this.onLeave, onRefused: () => {} });
+    const tab: Tab = new Tab({ core: this.core, script: null, begin: this.core.openTerminal, changed: () => this.changed(), onLeave: this.onLeave, onExit: () => this.remove(tab) });
+    return tab;
+  }
+
+  /** Another one for the person, ready to write in it. */
+  another() {
+    const tab = this.shell();
+    // One that was never opened isn't worth a tab.
+    this.tabs = [...this.tabs.filter((t) => t.script || t.run), tab];
+    this.pick(tab);
+  }
+
+  /** The ones to show: one that nobody opened isn't there while there are others. */
+  get listed() {
+    return this.tabs.filter((t) => t.script || t.run || t === this.current);
+  }
+
+  nameOf(tab: Tab) {
+    const named = new Map(this.tabs.filter((t) => !t.script).map((t): [Tab, Named] => [t, { order: t.now.order, place: t.now.folder ?? (this.project.split("/").at(-1) || "/") }]));
+    return tab.script?.title ?? shellName(named.get(tab)!, [...named.values()]);
+  }
+
+  /** Where each shell is and what it runs: only the system knows it. */
+  async ask() {
+    if (!this.tabs.some((t) => !t.script && t.alive)) return;
+    const all = await this.core.shells().catch(() => []);
+    let other = false;
+    for (const { id, folder, order } of all) {
+      const tab = this.tabs.find((t) => t.id === id);
+      if (!tab || (tab.now.folder === folder && tab.now.order === order)) continue;
+      tab.now = { folder, order };
+      other = true;
+    }
+    if (other) this.changed();
   }
 
   of(script: string) {
@@ -404,12 +458,24 @@ export class Terminals {
     this.changed();
   }
 
-  /** What it wrote is forgotten. */
+  /** What would stop by closing it, by its name. */
+  async stops(tab: Tab) {
+    if (!tab.alive) return null;
+    if (tab.script) return tab.script.title;
+    await this.ask();
+    return tab.now.order;
+  }
+
+  /** What it runs ends, and what it wrote is forgotten. The one beside it comes to the front. */
   remove(tab: Tab) {
-    if (!tab.script) return;
     const at = this.tabs.indexOf(tab);
+    if (at < 0) return;
     tab.end();
     this.tabs = this.tabs.filter((t) => t !== tab);
+    if (!this.tabs.length) {
+      this.tabs = [this.shell()];
+      this.open = false;
+    }
     if (this.current === tab) this.current = this.tabs[Math.min(at, this.tabs.length - 1)]!;
     this.changed();
   }
@@ -427,8 +493,8 @@ export class Terminals {
   /** The project closed. */
   end() {
     for (const t of this.tabs) t.end();
-    this.tabs = [this.tabs[0]!];
-    this.current = this.tabs[0]!;
+    this.current = this.shell();
+    this.tabs = [this.current];
     this.open = false;
     this.changed();
   }

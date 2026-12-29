@@ -187,17 +187,6 @@ fn a_program_waits_for_the_screen_and_can_still_be_stopped() {
 }
 
 #[test]
-fn each_project_has_one() {
-    let (all, place) = (Terminals::default(), Place::new());
-    let first = place.open(&all);
-    let second = place.open(&all);
-    wait_until("the first one ends", || running(first.leader) == 0);
-    assert_eq!(running(second.leader), 1);
-    assert_eq!(lock(&all.open).all.len(), 1);
-    all.close_all();
-}
-
-#[test]
 fn a_folder_that_is_gone_says_so() {
     let all = Terminals::default();
     let said = all.open(Path::new("/this/is/not/here"), SIZE, |_| {}).unwrap_err();
@@ -244,12 +233,9 @@ fn the_same_one_does_not_run_twice_and_the_shell_goes_apart() {
     one.says(&all, "ready");
     let again = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone(), adds: vec![] };
     assert!(all.run_with(&place.0, again, None, SIZE, |_| {}).unwrap_err().contains("ya está corriendo"));
-    // Another shell takes the place of the first one, and the script goes on.
-    let other = place.open(&all);
-    wait_until("the first shell ends", || running(shell.leader) == 0);
-    assert!(running(one.leader) >= 1);
+    assert!(running(shell.leader) >= 1 && running(one.leader) >= 1);
     all.close_project(&place.0);
-    assert_eq!((running(one.leader), running(other.leader)), (0, 0));
+    assert_eq!((running(one.leader), running(shell.leader)), (0, 0));
 }
 
 #[test]
@@ -324,11 +310,11 @@ fn it_says_what_closing_would_stop() {
     shell_is_ready(&all, shell.id);
     assert_eq!(all.running(None), [], "a shell that waits isn't doing anything");
     all.write(shell.id, "sleep 314\r");
-    let order = Running { project: place.0.clone(), what: What::Order("sleep".into()) };
+    let order = Running { id: shell.id, project: place.0.clone(), what: What::Order("sleep".into()) };
     wait_until("the shell is busy", || all.running(None) == [order.clone()]);
     let mut one = other.run(&all, "echo read''y; sleep 315");
     one.says(&all, "ready");
-    let script = Running { project: other.0.clone(), what: What::Script("a.sh".into()) };
+    let script = Running { id: one.id, project: other.0.clone(), what: What::Script("a.sh".into()) };
     assert_eq!(all.running(None), [order, script.clone()]);
     assert_eq!(all.running(Some(&other.0)), [script]);
     all.stop(one.id);
@@ -405,4 +391,28 @@ fn it_opens_the_one_of_the_person_and_forgets_it() {
     outside::open(&own, std::slice::from_ref(&there), &bin).unwrap();
     assert_eq!(std::fs::read_to_string(there).unwrap().trim(), bin.canonicalize().unwrap().display().to_string());
     assert!(outside::open(&write("bin/bad", "#!/bin/sh\nexit 3\n", 0o755), &[], &bin).is_err());
+}
+
+#[test]
+fn several_shells_live_at_once_and_each_one_closes_alone() {
+    let (all, place, other) = (Terminals::default(), Place::new(), Place::new());
+    let (mut one, mut two) = (place.open(&all), place.open(&all));
+    std::fs::create_dir(place.0.join("inside")).unwrap();
+    shell_is_ready(&all, one.id);
+    shell_is_ready(&all, two.id);
+    all.write(one.id, "cd inside && sleep 60\r");
+    all.write(two.id, "echo still-$((40 + 2))\r");
+    two.says(&all, "still-42");
+    let busy = Shell { id: one.id, folder: Some(place.0.join("inside")), order: Some("sleep".into()) };
+    let free = Shell { id: two.id, folder: Some(place.0.clone()), order: None };
+    wait_until("each one says where it is", || all.shells(&place.0) == [busy.clone(), free.clone()]);
+    assert_eq!(all.shells(&other.0), []);
+
+    all.close_one(one.id);
+    one.until(&all, "it ends", |s| s.ended.is_some());
+    assert_eq!(running(one.leader), 0, "nothing of it is left");
+    assert_eq!(all.shells(&place.0), [free]);
+    all.write(two.id, "echo and-$((40 + 3))\r");
+    two.says(&all, "and-43");
+    all.close_all();
 }

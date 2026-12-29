@@ -1,4 +1,4 @@
-//! The terminals of the window: a shell for each project, and one more for each script that runs. This is the only part that runs something of a project,
+//! The terminals of the window: as many shells for each project as the person opens, and one more for each script that runs. This is the only part that runs something of a project,
 //! and only the window has it inside: the browser and the command can't run anything, not even by mistake.
 //! What is written here stays in memory.
 #![cfg(unix)]
@@ -44,6 +44,8 @@ pub enum Said {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Running {
+    /// Which terminal.
+    pub id: u32,
     pub project: PathBuf,
     pub what: What,
 }
@@ -53,6 +55,14 @@ pub enum What {
     Script(String),
     /// What the person ran in their shell, by its name. Nothing if it just ended.
     Order(String),
+}
+
+/// Where a shell of the person is and what they have in front. Neither is known if the system doesn't say it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shell {
+    pub id: u32,
+    pub folder: Option<PathBuf>,
+    pub order: Option<String>,
 }
 
 /// What a script needs to run.
@@ -98,6 +108,17 @@ struct Terminal {
     stopped: bool,
 }
 
+impl Terminal {
+    /// What the person has running in their shell, if it isn't waiting for an order.
+    fn in_front(&self) -> Option<Pid> {
+        self.master.process_group_leader().map(Pid::from_raw).filter(|front| *front != self.leader)
+    }
+}
+
+fn folder_of(leader: Pid) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{leader}/cwd")).ok().filter(|f| f.is_dir())
+}
+
 #[derive(Default)]
 struct Open {
     last: u32,
@@ -132,7 +153,7 @@ fn failed(e: &dyn std::fmt::Display) -> String {
 }
 
 impl Terminals {
-    /// Opens the shell of a project in its folder. There is one for each: if it had another, that one ends.
+    /// Opens another shell of a project, in its folder.
     pub fn open(&self, project: &Path, size: Size, tell: impl Fn(Said) + Send + Sync + 'static) -> Result<u32, String> {
         let mut c = shell();
         // On a Mac each terminal starts its session again; on Linux the desktop already did.
@@ -143,7 +164,6 @@ impl Terminals {
     }
 
     fn open_with(&self, project: &Path, c: CommandBuilder, size: Size, tell: impl Fn(Said) + Send + Sync + 'static) -> Result<u32, String> {
-        self.close(|t| t.project == project && t.script.is_none());
         self.start(project, None, c, size, tell)
     }
 
@@ -288,41 +308,56 @@ impl Terminals {
     /// Where the one of the person is now, if the system says it.
     pub fn folder(&self, id: u32) -> Option<PathBuf> {
         let leader = lock(&self.open).all.get(&id)?.leader;
-        std::fs::read_link(format!("/proc/{leader}/cwd")).ok().filter(|f| f.is_dir())
+        folder_of(leader)
+    }
+
+    /// The ones of the person in a project, in the order they opened.
+    pub fn shells(&self, project: &Path) -> Vec<Shell> {
+        let open = lock(&self.open);
+        let own = open.all.iter().filter(|(_, t)| t.project == project && t.script.is_none());
+        let mut all: Vec<Shell> =
+            own.map(|(id, t)| Shell { id: *id, folder: folder_of(t.leader), order: t.in_front().map(session::name) }).collect();
+        all.sort_by_key(|s| s.id);
+        all
     }
 
     /// What closing would stop: the scripts, and what the person has in front in their shell. A shell that waits for an
     /// order isn't doing anything, and what it left behind goes with it, as in any other terminal.
     pub fn running(&self, project: Option<&Path>) -> Vec<Running> {
         let open = lock(&self.open);
-        let mut found: Vec<(u32, Running)> = vec![];
+        let mut found: Vec<Running> = vec![];
         for (id, t) in open.all.iter().filter(|(_, t)| project.is_none_or(|p| p == t.project)) {
             let what = match &t.script {
                 Some(script) => What::Script(script.clone()),
-                None => match t.master.process_group_leader().map(Pid::from_raw).filter(|front| *front != t.leader) {
+                None => match t.in_front() {
                     Some(front) => What::Order(session::name(front)),
                     None => continue,
                 },
             };
-            found.push((*id, Running { project: t.project.clone(), what }));
+            found.push(Running { id: *id, project: t.project.clone(), what });
         }
-        found.sort_by_key(|(id, _)| *id);
-        found.into_iter().map(|(_, r)| r).collect()
+        found.sort_by_key(|r| r.id);
+        found
     }
 
     /// Ends all that it has running. Returns when nothing is left.
     pub fn close_project(&self, project: &Path) {
-        self.close(|t| t.project == project);
+        self.close(|_, t| t.project == project);
+    }
+
+    /// Ends one, with all that it has running.
+    pub fn close_one(&self, id: u32) {
+        self.close(|one, _| one == id);
     }
 
     pub fn close_all(&self) {
-        self.close(|_| true);
+        self.close(|_, _| true);
     }
 
-    fn close(&self, which: impl Fn(&Terminal) -> bool) {
+    fn close(&self, which: impl Fn(u32, &Terminal) -> bool) {
         let closed: Vec<Terminal> = {
             let mut open = lock(&self.open);
-            let ids: Vec<u32> = open.all.iter().filter(|(_, t)| which(t)).map(|(id, _)| *id).collect();
+            let ids: Vec<u32> = open.all.iter().filter(|(id, t)| which(**id, t)).map(|(id, _)| *id).collect();
             ids.iter().filter_map(|id| open.all.remove(id)).collect()
         };
         for t in &closed {

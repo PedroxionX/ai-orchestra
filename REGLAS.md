@@ -4,10 +4,11 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 
 ## Producto
 - La aplicación nunca ejecuta agentes ni llama a modelos de IA. Todo se comunica por archivos.
-- Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación. Escoger «Traer: automático» es la aprobación para lo que llegue de Git, y vale solo para `.ai-orchestra/` de ese proyecto, en esa computadora.
+- Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación. Escoger «Traer: automático» es la aprobación para lo que llegue de Git, y vale solo para `.ai-orchestra/` de ese proyecto, en esa computadora. En un equipo de una red tampoco cambia nada sin que la persona vea la orden y la acepte; en su terminal escribe ella.
 - De un proyecto se pueden corregir sus `.md`, y nada más. Antes de guardar se ve qué archivo es y qué cambia; si cambió por fuera, no se pisa. Las piezas y los prompts se editan en el Cuaderno.
-- No muestra archivos con secretos. Solo se conecta a internet para dos cosas:
+- No muestra archivos con secretos. Solo se conecta para tres cosas:
   - Actualizarse, únicamente a GitHub y cuando una persona lo pide: con `ai-orchestra update` o con el botón «Actualizar AI Orchestra» de la ventana. Nunca busca por su cuenta, y desde el navegador no se puede.
+  - Entrar por SSH a los equipos de un proyecto de red, solo los que la persona permitió en esa computadora y cuando ella lo pide. Usa la sesión SSH que ya tiene: nunca pide, enseña ni guarda contraseñas o llaves. Buscar qué hay en la red también espera a que lo acepte.
   - Mantener al día `.ai-orchestra/` con Git, solo en los proyectos donde una persona lo prendió. Sube únicamente esa carpeta, al repositorio que el proyecto ya tiene y con la sesión de Git de la computadora. Nunca fuerza, y apagado no ejecuta Git. Se maneja desde la computadora donde está el proyecto, no desde otro dispositivo.
 - En el navegador responde solo a esta computadora, con llave y dentro de la carpeta indicada. Con `ai-orchestra web --devices` también a los dispositivos de la misma persona, por Tailscale: lo que ven viaja cifrado entre ellos, y cada uno se acepta antes en la terminal. Nunca se abre a internet.
 - Tipos de archivo, piezas y opciones son configuración, no código.
@@ -32,10 +33,12 @@ Cada regla vive solo aquí. Si algo cambia, se edita la regla; el historial qued
 - Lo que una persona escribe sobre un proyecto vive en su `.ai-orchestra/`: comentarios de specs, cambios de TDD, mockups y corridas. En la carpeta personal queda solo lo de esa computadora, como la apariencia, los permisos, los dispositivos y la vista del lienzo, y lo de proyectos que no tienen `.ai-orchestra/`. Al abrir uno que ya la tiene, lo suyo se muda y no se borra nada. Las guías del proyecto, como `AGENTS.md`, `CLAUDE.md` y `BITACORA.md`, siguen en su lugar.
 - Un comentario cuya línea cambió no va en el prompt hasta que la persona lo confirme.
 - El trabajo de un proyecto, sus HU, épicas, tareas y fallas, vive en `.ai-orchestra/trabajo/`, un archivo por tarjeta. Un agente propone tarjetas y mueve las aceptadas hasta el estado que la persona escogió; pasar a terminado le toca solo a ella. Specs, prompts, mockups y cambios de TDD se enlazan, no se copian, y la bitácora sigue siendo el registro.
+- Una red es un proyecto con `.ai-orchestra/red.toml`. Lo anotado viaja con él; los permisos, lo leído de cada equipo y lo último que corrió se quedan en esa computadora. Lo anotado y lo leído nunca se mezclan, y lo que no se sabe se dice.
+- Plano y Carriles enseñan los mismos datos de una red. Uno nuevo se agrega a las dos en el mismo cambio, y una prueba las compara.
 - Una HU terminada no termina su spec, ni al revés: cada una dice cómo va la otra.
 - La sección Pruebas sale solo en los proyectos con código, y se apaga en Ajustes. Si no se sabe qué prueba cuida un archivo, dice «Ninguna prueba lo nombra», no que le falte.
 - La aplicación corre las pruebas solo si una persona corre su script, o un agente con permiso. Cómo salieron lo sigue leyendo del reporte que deja la herramienta o de lo que escribió en la terminal, nunca de lo que un agente cuente. Lo que no se entiende se guarda tal cual y se dice.
-- Un script del proyecto corre solo desde la ventana y cuando una persona lo pide, o un agente si ella lo permitió en esa computadora. Antes de la primera vez, y si cambió, se enseña completo. Lo que escribe no se guarda sin pedirlo.
+- Un script del proyecto corre solo desde la ventana y cuando una persona lo pide, o un agente si ella lo permitió en esa computadora. Antes de la primera vez, y si cambió, se enseña completo. Lo que escribe no se guarda sin pedirlo. En otro equipo, solo la persona: un agente puede proponerlo y ella lo acepta cada vez.
 - La terminal es de la persona: lo que escribe ahí corre sin preguntar, también un script delicado, y la pantalla no lo avisa. Los agentes no la usan.
 - En TDD, el paso de un cambio sale de las corridas, no de lo que diga un agente. Si no se sabe cuál es su prueba, se le pide a la persona. Terminarlo también le toca a ella.
 - `.ai-orchestra/` viaja completa entre computadoras: si una persona prendió la sincronización, se sube todo lo que tiene, menos lo que parece un secreto y lo que la aplicación escribe para sí misma, como `pruebas/huella-*.json`.
@@ -65,6 +68,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 | `.ai-orchestra/` al día con Git | Renglón |
 | Scripts y terminal | Tablero |
 | Trabajo | Columnas, Mesa y Lista |
+| Una red | Plano y Carriles |
 
 - Insertar una pieza es parte de armar un prompt, no otra pantalla. El panel de piezas cambia y el texto no se mueve.
 - Cada pieza muestra qué es con ícono, nombre y color, siempre los tres. Una pieza se puede escribir en el prompt sin catálogo ni campos.

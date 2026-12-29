@@ -192,6 +192,8 @@ fn main() {
             terminal::review_script,
             terminal::run_script,
             terminal::running_terminals,
+            terminal::project_shells,
+            terminal::close_terminal,
             terminal::script_for_agent,
             terminal::save_written,
             terminal::outside_terminals,

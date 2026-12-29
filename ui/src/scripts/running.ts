@@ -46,22 +46,22 @@ export function onNews(listener: (news: News) => void) {
   return () => void listeners.delete(listener);
 }
 
-const tabOf = (project: string, script: string | null) => {
+const tabOf = ({ project, script, id }: Pick<Busy, "project" | "script"> & { id?: number }) => {
   const terminals = [...all].find((t) => t.project === project);
-  return { terminals, tab: script === null ? terminals?.tabs[0] : terminals?.of(script) };
+  return { terminals, tab: script === null ? terminals?.tabs.find((t) => !t.script && t.id === id) : terminals?.of(script) };
 };
 
 /** How the person would call it. */
-export const nameOf = ({ project, script, name }: Busy) => (script === null ? `${name || "Una orden"}, en la terminal` : (tabOf(project, script).tab?.script?.title ?? script));
+export const nameOf = (one: Busy) => (one.script === null ? `${one.name || "Una orden"}, en la terminal` : (tabOf(one).tab?.script?.title ?? one.script));
 
-/** Leaves it in front, for when its section is on screen. Without a script, the shell. */
-export function bring(project: string, script: string | null) {
-  const { terminals, tab } = tabOf(project, script);
+/** Leaves it in front, for when its section is on screen. Without a script, the shell with that `id`. */
+export function bring(one: Parameters<typeof tabOf>[0]) {
+  const { terminals, tab } = tabOf(one);
   if (terminals && tab) terminals.pick(tab);
 }
 
 /** Opens the tab of what an agent asked for, without taking the person there. `false` if nobody has that project here. */
 export async function takeAsked({ ask, project, ...script }: AgentAsks) {
-  const { terminals } = tabOf(project, null);
+  const { terminals } = tabOf({ project, script: null });
   return terminals ? terminals.runAsked(ask, script) : false;
 }

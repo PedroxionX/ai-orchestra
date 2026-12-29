@@ -356,12 +356,12 @@ export function App() {
     go(project);
     setWanted({ project, place });
   }, [go]);
-  /** Goes to where it runs. Without a script, to the shell. */
-  const seeRunning = useCallback(({ project, script }: Pick<Busy, "project" | "script">) => {
+  /** Goes to where it runs. Without a script, to its shell. */
+  const seeRunning = useCallback((one: Pick<Busy, "project" | "script"> & { id?: number }) => {
     setLeaving(null);
-    bring(project, script);
-    go(project);
-    setWanted({ project, place: { at: "scripts" } });
+    bring(one);
+    go(one.project);
+    setWanted({ project: one.project, place: { at: "scripts" } });
   }, [go]);
   useEffect(() => onNews(({ project, script, text }) => {
     const { current, names } = latest.current;

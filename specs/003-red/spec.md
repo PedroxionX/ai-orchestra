@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Borrador. Falta que la persona apruebe esta spec y la versión 3 del mockup. Después siguen `plan.md` y `tasks.md`; todavía no hay código.
+**Status**: Aprobada el 2026-12-29, con la versión 3 del mockup. Se construye con [tasks.md](tasks.md).
 
 **Input**: «Quiero que también pueda administrar una infraestructura de red, como la de mi casa: sus equipos, qué hace cada uno, cómo se conectan y qué ha cambiado.» Y después: «Que muestre información básica como la IP, y más compleja», «algo como una ejecución remota» y «quiero tanto la opción A como la B; asegúrate de que muestren lo mismo».
 
@@ -248,11 +248,11 @@ Reinicio lo que marqué y sé si volvió.
 - **SC-005**: Después de correr un script y de escribir una contraseña inventada en una terminal, no aparece en ningún archivo.
 - **SC-006**: Se lee completo a 1440 × 900 y a 900 × 600, en claro y en oscuro.
 
-## Reglas que tendrían que cambiar
+## Reglas que cambian
 
-Solo con permiso de la persona, y al construirlo:
+La persona las aprobó con esta spec:
 
-| Regla de `REGLAS.md` | Cómo quedaría |
+| Regla de `REGLAS.md` | Cómo queda |
 |---|---|
 | «Solo se conecta a internet para dos cosas» | Se suma una tercera: los equipos de un proyecto de red, por SSH, solo los que la persona permitió y cuando lo pide. |
 | «Un proyecto se abre en solo lectura. Nada se escribe en él sin aprobación» | Se suma: en un equipo de la red tampoco cambia nada sin que la persona vea la orden y la acepte. En su terminal escribe ella. |
@@ -260,7 +260,6 @@ Solo con permiso de la persona, y al construirlo:
 
 ## Assumptions
 
-- Las propuse yo; se corrigen si no son lo que la persona quiere.
 - Se abre en la última vista que se usó en ese proyecto; la primera vez, en Plano.
 - Red es la primera categoría nueva. Se deja lugar para otras, sin diseñarlas.
 - Primero desde Linux. Los equipos pueden ser Linux o Mac; de Windows, solo si responde.

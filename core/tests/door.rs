@@ -3,7 +3,7 @@
 
 use app_core::scripts::door::{Door, ask};
 use app_core::scripts::{AgentText, Ask, Outcome, Refusal, Told};
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -68,6 +68,8 @@ fn it_looks_for_the_window_that_has_the_project() {
     let other = UnixListener::bind(me.path().join("agents/z.sock")).unwrap();
     let answer = std::thread::spawn(move || {
         let (mut one, _) = other.accept().unwrap();
+        // As the window does: first it reads what they want.
+        BufReader::new(&one).read_line(&mut String::new()).unwrap();
         one.write_all(b"\"started\"\n").unwrap();
         // And it closes.
     });

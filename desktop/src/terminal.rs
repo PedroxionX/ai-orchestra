@@ -31,6 +31,8 @@ use ::terminal::{Said, Script, Size, What};
 /// Something that closing would stop. `script` is the one it is; the rest is what the person ran in their shell.
 #[derive(Serialize)]
 pub struct Busy {
+    /// Which terminal.
+    id: u32,
     project: PathBuf,
     script: Option<String>,
     name: String,
@@ -39,8 +41,8 @@ pub struct Busy {
 #[cfg(unix)]
 pub fn busy(all: &Terminals, project: Option<&Path>) -> Vec<Busy> {
     let one = |r: ::terminal::Running| match r.what {
-        What::Script(id) => Busy { project: r.project, script: Some(id), name: String::new() },
-        What::Order(name) => Busy { project: r.project, script: None, name },
+        What::Script(script) => Busy { id: r.id, project: r.project, script: Some(script), name: String::new() },
+        What::Order(name) => Busy { id: r.id, project: r.project, script: None, name },
     };
     all.running(project).into_iter().map(one).collect()
 }
@@ -165,6 +167,29 @@ pub fn running_terminals(project: Option<PathBuf>, state: State<AppState>) -> Ve
     busy(&state.terminals, project.as_deref())
 }
 
+/// Where one of the person is and what they have in front, to tell it from the others.
+#[derive(Serialize)]
+pub struct ShellNow {
+    id: u32,
+    /// Only the name of the folder. `None` in the one of the project.
+    folder: Option<String>,
+    order: Option<String>,
+}
+
+#[cfg(unix)]
+#[tauri::command(async)]
+pub fn project_shells(project: PathBuf, state: State<AppState>) -> Vec<ShellNow> {
+    let name = |f: PathBuf| (f != project).then(|| f.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned()));
+    let one = |s: ::terminal::Shell| ShellNow { id: s.id, folder: s.folder.and_then(name), order: s.order.filter(|o| !o.is_empty()) };
+    state.terminals.shells(&project).into_iter().map(one).collect()
+}
+
+/// Ends one and all that it has running.
+#[tauri::command(async)]
+pub fn close_terminal(id: u32, state: State<AppState>) {
+    state.terminals.close_one(id);
+}
+
 /// What it wrote, for an agent. It isn't kept anywhere.
 #[tauri::command(async)]
 pub fn script_for_agent(project: PathBuf, id: String, how: Outcome, written: String, state: State<AppState>) -> Reply<AgentText> {
@@ -271,6 +296,12 @@ pub fn busy(_: &Terminals, _: Option<&Path>) -> Vec<Busy> {
 }
 
 #[cfg(windows)]
+#[tauri::command(async)]
+pub fn project_shells(_project: PathBuf) -> Vec<ShellNow> {
+    vec![]
+}
+
+#[cfg(windows)]
 fn sized(_: u16, _: u16) {}
 
 #[cfg(windows)]
@@ -310,6 +341,7 @@ impl Terminals {
     pub fn write(&self, _: u32, _: &str) {}
     pub fn resize(&self, _: u32, _: ()) {}
     pub fn drawn(&self, _: u32, _: usize) {}
+    pub fn close_one(&self, _: u32) {}
     pub fn close_project(&self, _: &Path) {}
     pub fn close_all(&self) {}
 }

@@ -88,9 +88,18 @@ const ask = <T>(name: string, args: Record<string, unknown> = {}, project: strin
 
 /** Something that runs. `script` is the one it is; without it, `name` is what the person ran in their shell. */
 export interface Busy {
+  /** Which terminal, to go to it. */
+  id: number;
   project: string;
   script: string | null;
   name: string;
+}
+
+/** One shell of the person: the name of the folder where it is, if it isn't the one of the project, and what runs in it. */
+export interface ShellNow {
+  id: number;
+  folder: string | null;
+  order: string | null;
 }
 
 /** The terminals of the person that this computer has, and the one that opens. */
@@ -186,8 +195,11 @@ const requestsOf = (root: string) => {
     receiveFile: (name: string, content: string) => ask<ReceivedFile>("receive_file", { name, content }),
     /** In the window: the files that were just dropped. Only it knows where they are. */
     takeDropped: () => invoke<DroppedFiles>("take_dropped", { project: root }),
-    /** The shell of the project. Only the window has it, as all that runs something. */
+    /** Another shell of the project. Only the window has it, as all that runs something. */
     openTerminal: (size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) => invoke<number>("open_terminal", { project: root, ...size, out: heard(tell) }),
+    shells: () => invoke<ShellNow[]>("project_shells", { project: root }),
+    /** Ends it, with all that it has running. */
+    closeTerminal: (id: number) => invoke<void>("close_terminal", { id }),
     reviewScript: (id: string) => invoke<ScriptReview>("review_script", { project: root, id }),
     /** Runs it if it is still what `seal` says. `read`: the person says now that they read it. Also says whether it goes with what they have in their shell. */
     runScript: (id: string, seal: string, read: boolean, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) =>
