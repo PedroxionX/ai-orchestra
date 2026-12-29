@@ -143,6 +143,8 @@
   .canvas-host:focus-visible { outline-offset: -3px; }
   .canvas-host.panning, .canvas-host.panning * { cursor: grabbing !important; }
   .canvas-host.hand { cursor: grab; }
+  /* The panel of the right leaves by its side, and what is next to it takes its place. */
+  .side-details[inert] { transform: translateX(calc(100% + 32px)); visibility: hidden; }
   .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
   .world > * { position: absolute; }
   .world .tile { height: 100%; overflow: visible; }
@@ -468,6 +470,9 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .btn, .nav, .icon-btn { transition: background 0.16s, color 0.16s; }
+  .side-details { transition: transform 0.2s ease-out, visibility 0s; }
+  .side-details[inert] { transition: transform 0.2s ease-out, visibility 0s 0.2s; }
+  .beside-details { transition: right 0.2s ease-out; }
 }
 
 /* ===== Text with format: outside the layers, because CodeMirror's own rules have none ===== */

@@ -1,5 +1,5 @@
-import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, Plus, RotateCcw, ScrollText, Shapes, Signpost } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, PanelRight, Plus, RotateCcw, ScrollText, Shapes, Signpost } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
 import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
 import { ArchitectureSection } from "@/architecture/ArchitectureSection";
@@ -148,6 +148,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const [moved, setMoved] = useState<CanvasLayout["moved"]>(saved.moved);
   const [uml, setUml] = useState(true);
   const [wires, setWires] = useState(true);
+  const [details, setDetails] = useState(true);
+  const detailsId = useId();
   const [hand, setHand] = useState(false);
   const [legend, setLegend] = useState(false);
   const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
@@ -341,7 +343,11 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   const keep = (p: PreparedStep) => { setNotebookOpened(true); setMade({ ...p }); };
   const common = { project, onOpen: go, onNotice };
   const note = specs.view && item.type !== "group" ? <SpecNote view={specs.view} path={item.id} onGo={goToSpec} /> : null;
-  const showPanel = shownView === "canvas" || shownView === "tiles";
+  const hasPanel = shownView === "canvas" || shownView === "tiles";
+  /** It is hidden only in the canvas, which has the button to bring it back. */
+  const showPanel = hasPanel && (details || shownView !== "canvas");
+  /** What the panel takes from the canvas. */
+  const taken = showPanel ? panel + 16 : 0;
   const kindList = Object.entries(project.view.kinds).filter(([id]) => project.kindCounts.has(id));
 
   return (
@@ -350,7 +356,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {/* Kept as it is while in the notebook: coming back finds everything in its place. */}
       <div data-no-files={shownView === "index" ? "Abre una tarea y suéltalo en «Lee antes»." : item.type === "file" ? "Aquí no se agregan archivos. Se puede soltar uno en un .md mientras lo editas." : "Aquí no se agregan archivos al proyecto: solo se corrigen sus .md."} style={section === "project" ? undefined : { visibility: "hidden" }} inert={section !== "project"}>
       {shownView === "canvas" && (
-        <Canvas ref={canvas} project={project} options={options} edgesOf={report} selected={selectedTile(item.id, selected)} order={order} isDimmed={isDimmed} hand={hand} panel={panel + 16} bottom={() => (bars.current?.offsetHeight ?? 48) + 40} theme={theme}
+        <Canvas ref={canvas} project={project} options={options} edgesOf={report} selected={selectedTile(item.id, selected)} order={order} isDimmed={isDimmed} hand={hand} panel={taken} bottom={() => (bars.current?.offsetHeight ?? 48) + 40} theme={theme}
           onSelect={pick} onActivate={activate} onClose={close} onMove={(id, offset) => setMoved((m) => ({ ...m, [id]: offset }))} />
       )}
       {shownView === "tiles" && item.type === "folder" && <FolderTiles {...common} node={item.node} uml={uml} onUml={setUml} panel={panel} />}
@@ -358,8 +364,8 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {shownView === "reading" && item.type === "file" && <FileReading key={item.id} {...common} file={item.file} line={outline.at?.path === item.id ? outline.at.line : null} edits={edits} onUnsaved={markUnsaved} onEditing={setEditing} />}
       {indexOpened && <ProjectIndex project={project} hidden={shownView !== "index"} onNotice={onNotice} />}
 
-      {showPanel && (
-        <div className="absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }}>
+      {hasPanel && (
+        <div id={detailsId} className="side-details absolute top-20 right-4 bottom-4 z-[4]" style={{ width: panel }} inert={!showPanel}>
           {item.type === "file" ? <FileInspector {...common} extra={note} file={item.file} outline={outline} onOutline={(next) => setOutline((o) => ({ ...o, ...next }))}
               onRead={(line) => { setOutline((o) => ({ ...o, at: line === null ? null : { path: item.id, line } })); setView("reading"); }} />
             : item.type === "group" ? <GroupInspector {...common} group={item.group} />
@@ -376,6 +382,7 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
             <Tool icon={ListFilter} label="Nombres de los tipos" on={legend} onClick={() => setLegend(!legend)} />
             <Tool icon={Shapes} label="Datos UML" on={uml} onClick={() => setUml(!uml)} />
             <Tool icon={Network} label="Conexiones" on={wires} onClick={() => setWires(!wires)} />
+            <Tool icon={PanelRight} label="Panel de detalles" on={details} controls={detailsId} onClick={() => setDetails(!details)} />
             <Line />
             <Tool icon={Bot} label="Ver como agente" on={agentText} onClick={() => setAgentText(!agentText)} />
             <Tool icon={Maximize} label="Ver todo" onClick={() => canvas.current?.fit()} />
@@ -385,14 +392,14 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
         </>
       )}
 
-      {agentText && showPanel && (
-        <div className="absolute bottom-20 z-[6] flex max-h-[60%] w-[min(520px,45%)] flex-col" style={{ right: panel + 32 }}>
+      {agentText && hasPanel && (
+        <div className="beside-details absolute bottom-20 z-[6] flex max-h-[60%] w-[min(520px,45%)] flex-col" style={{ right: taken + 16 }}>
           <AgentText project={project} folder={folder} onNotice={onNotice} onClose={() => setAgentText(false)} refresh={permissions} />
         </div>
       )}
 
       {/* One row that wraps upwards when the window is narrow or there are many kinds. */}
-      <div ref={bars} className={`pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: showPanel ? panel + 32 : shownView === "index" ? "calc(clamp(320px, 33 * var(--vw), 470px) + 32px)" : 16 }}>
+      <div ref={bars} className={`beside-details pointer-events-none absolute bottom-4 z-[6] flex flex-wrap-reverse items-end gap-3 [&>*]:pointer-events-auto ${shownView === "canvas" ? "left-[84px] justify-between" : "left-4 justify-center"}`} style={{ right: shownView === "index" ? "calc(clamp(320px, 33 * var(--vw), 470px) + 32px)" : taken + 16 }}>
         {shownView === "canvas" && (
           <div className={`glass flex min-w-0 flex-wrap gap-0 p-1.5 ${legend ? "max-w-[560px]" : ""}`} role="group" aria-label="Filtrar por tipo">
             {kindList.map(([id, kind]) => {
@@ -466,7 +473,7 @@ const selectedTile = (id: string, chosen: string) => (id === "" ? null : id || c
 
 const Line = () => <span className="mx-1.5 my-1 h-px w-[22px] bg-line-2 opacity-60" />;
 
-function Tool({ icon: Icon, label, on, onClick }: { icon: typeof Network; label: string; on?: boolean; onClick: () => void }): ReactNode {
-  return <button type="button" className="icon-btn" title={label} aria-label={label} aria-pressed={on} onClick={onClick}><Icon className="size-4" /></button>;
+function Tool({ icon: Icon, label, on, controls, onClick }: { icon: typeof Network; label: string; on?: boolean; controls?: string; onClick: () => void }): ReactNode {
+  return <button type="button" className="icon-btn" title={label} aria-label={label} aria-pressed={on} aria-controls={controls} onClick={onClick}><Icon className="size-4" /></button>;
 }
 

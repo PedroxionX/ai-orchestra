@@ -74,6 +74,7 @@ Mockups aprobados, en las etiquetas `mockup-aprobado`, `mockup-piezas-aprobado` 
 - Un archivo se suelta solo donde se está escribiendo: un prompt, una pieza, un `.md` del proyecto que se edita y «Lee antes» del índice. En los demás lugares la pantalla dice por qué no. Entran archivos de texto de hasta 256 KB, nunca los que pueden tener secretos, y el original no se toca.
 - Cada tipo de archivo se distingue por silueta, ícono y color. Las clases llevan además la marca de su lenguaje.
 - Los datos UML se prenden y se apagan.
+- El panel derecho del lienzo se oculta y vuelve con su botón, en la barra izquierda. En Cuadros siempre se ve.
 - Al elegir un archivo de código en el lienzo, el panel abre en Estructura: un árbol en el orden del archivo. Elegir algo lleva a su línea. Detalles queda en la otra pestaña.
 - El lienzo es propio. Si hay muchas conexiones, se ven solo las del cuadro elegido y la pantalla lo dice.
 - El diagrama de arquitectura lo hace un agente, por fuera; la aplicación lo muestra y avisa si una de sus fuentes cambió. Cada parte propia y cada versión se comprueban contra un archivo del proyecto.
