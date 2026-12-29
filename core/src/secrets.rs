@@ -128,6 +128,9 @@ mod tests {
             "contraseña: Taller2026".into(),
             "**Password**: `hunter22`".into(),
             "API_KEY=ab12cd34".into(),
+            key("curl -H 'Authorization: Bearer ", 24),
+            "Authorization: Basic YW5hOmNhc2NhYmVs".into(),
+            key("Set-Cookie: tema=claro; sesion=", 24),
         ] {
             assert_eq!(find(&format!("hola\n{line}\n")).iter().map(|f| f.0).collect::<Vec<_>>(), [2], "{line}");
         }
@@ -143,6 +146,14 @@ mod tests {
         let text = "DB_PASSWORD=Taller2026$x\nentrando con Taller2026$x\nel taller abre en 2026\nmysql://ana:cascabel@base/uno\nerror: cascabel no entra";
         let hidden = "[oculto: parece un secreto]";
         assert_eq!(covered(text), ([hidden, hidden, "el taller abre en 2026", hidden, hidden].join("\n"), 4));
+    }
+
+    #[test]
+    fn covers_the_key_of_a_request_wherever_it_is() {
+        let key = "a1B2c3D4".repeat(3);
+        let text = format!("> Authorization: Bearer {key}==\n< 200\nguardé {key}\n> Cookie: a=b; sid={key}%3D; tema=claro");
+        let hidden = "[oculto: parece un secreto]";
+        assert_eq!(covered(&text), ([hidden, "< 200", hidden, hidden].join("\n"), 3));
     }
 
     #[test]
@@ -168,6 +179,13 @@ mod tests {
             "git@github.com:ana/taller.git",
             "sk-corta",
             "| Token | 3 |",
+            "Authorization: Bearer <tu-token>",
+            "Authorization: Bearer $TOKEN_2",
+            "The bearer authentication-scheme is in RFC 6750",
+            "Authorization: Basic authentication",
+            "Es un curso basic YW5hOmNhc2NhYmVs",
+            "Set-Cookie: tema=claro; Max-Age=3600",
+            "cookie: la de la sesión",
         ] {
             assert!(find(line).is_empty(), "{line}");
         }
