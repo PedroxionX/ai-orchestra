@@ -104,6 +104,6 @@ Para que una pieza pida entregar así su resultado, pon `se_ve_en = "vitrina"` e
 
 ## Al terminar: bitácora y archivo
 
-- `ai-orchestra work` dice qué hay por hacer, y `ai-orchestra work 21 --next` da el texto para trabajar en una tarjeta. Al terminarla, déjala por revisar con la orden que trae ese texto: pasarla a terminado le toca a la persona. No escribas en `.ai-orchestra/trabajo/`. Si encuentras algo que falta, propón una tarjeta: `ai-orchestra work --title "…" --reason "por qué" --author "tu nombre"`.
+- `ai-orchestra work` dice qué hay por hacer, y `ai-orchestra work 21 --next` da el texto para trabajar en una tarjeta. Al terminarla, déjala por revisar con la orden que trae ese texto: pasarla a terminado le toca a la persona. Si no la terminas, el mismo texto trae la orden para decir, con `--note`, qué está hecho, qué falta y el paso siguiente: lo recibe quien siga. No escribas en `.ai-orchestra/trabajo/`. Si encuentras algo que falta, propón una tarjeta: `ai-orchestra work --title "…" --reason "por qué" --author "tu nombre"`.
 - Si el proyecto tiene `BITACORA.md`, busca al terminar la fila de tu encargo: la que enlaza a tu prompt y no dice qué se hizo. Complétala en lugar de agregar otra. Si no hay, sigue lo que pida la guía del proyecto.
 - Al terminar el encargo de un prompt del cuaderno, archívalo: `ai-orchestra archive su-nombre`; si es personal, con `--personal`. Sale de la lista sin moverse ni borrarse. Si va a servir varias veces, lleva `estado = "conservado"` en el encabezado y no se archiva.
