@@ -43,7 +43,7 @@ function draw() {
   const had = document.activeElement?.closest("#app") ? same(document.activeElement) : null; for (const el of $$("[data-keep]", app)) scrolls[el.dataset.keep] = el.scrollTop; const opened = $$("details", app).map((d) => d.open);
   document.documentElement.className = S.mode; $("#frame").classList.toggle("box900", S.box900); meta();
   S.appWidth = app.clientWidth; S.stageWidth = S.appWidth - (isRail() ? 64 : 240); S.stageHeight = app.clientHeight; app.dataset.prop = S.prop; const typing = document.activeElement?.id === "term-in" || document.activeElement?.id === "order" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null; const up = new Set($$("[data-end]", app).filter((el) => el.scrollHeight - el.scrollTop - el.clientHeight > 40).map((el) => el.dataset.keep));
-  const id = S.now, body = id === "new" ? home() : `${topbar(id)}${isNet(id) ? (S.section === "scripts" ? scriptsPage() : VIEW[S.prop].page()) : software(id)}`;
+  const id = S.now, body = id === "new" ? home() : `${topbar(id)}${isNet(id) ? (S.section === "scripts" ? scriptsPage() : VIEW[S.prop].page()) : S.section === "scripts" ? scriptsPage() : software(id)}`;
   app.innerHTML = `${column()}<main class="stage ${isNarrow() ? "narrow" : ""} ${isRail() ? "railed" : ""}" id="stage" aria-label="${esc(id === "new" ? "Abrir otro proyecto" : nameOf(id))}">${body}</main>${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ""}`;
   $$("details", app).forEach((d, i) => { d.open = !!opened[i]; }); for (const el of $$("[data-keep]", app)) el.scrollTop = "end" in el.dataset && !up.has(el.dataset.keep) ? 1e6 : (scrolls[el.dataset.keep] ?? 0);
   // In the table, what was just opened is brought into sight.
