@@ -10,7 +10,9 @@ const S = { prop: "a", sit: "red", variant: null, mode: "light", box900: false }
 const VIEW = {}, DO = {}, SET = {};
 const isNet = (id) => !!S.nets[id];
 const net = () => S.nets[S.now];
-const machine = (id, n = net()) => n.machines.find((x) => x.id === id);
+/** A software project has no machines: only this computer. */
+const machine = (id, n = net()) => n?.machines.find((x) => x.id === id) ?? (id === HERE && !n ? { id: HERE, kind: "laptop" } : undefined);
+Object.defineProperty(S, "term", { get: () => (S.terms[S.now] ??= { open: false, tab: null, tabs: [] }) });
 
 /* ===== Dates ===== */
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -93,7 +95,7 @@ Object.assign(DO, {
   level(id, to) {
     to = +to; if (to === levelOf(id)) { S.perm = null; return; }
     if (to < levelOf(id)) { S.level[id] = to; delete S.allowed[id]; cutOff(id); S.perm = null; say(to ? `Ya no actúa en ${id}. Todavía puede comprobarlo.` : `Ya no se conecta a ${id}.`); } else S.perm = { m: id, to, allow: new Set(restartable(id)) };
-    if (S.perm && S.prop === "b") S.sel = id; // in the table, the question opens in its own row
+    if (S.perm && !S.permOpen) S.sel = id; // in the table, the question opens in its own row
   },
   allow(s) { const a = S.perm.allow; a.has(s) ? a.delete(s) : a.add(s); },
   permit() { const { m, to, allow, then } = S.perm; S.level[m] = to; if (to === 2) S.allowed[m] = [...allow]; S.perm = null; say(to === 2 ? `Ya puede actuar en ${m}, si tú lo aceptas cada vez.` : `Ya puede comprobar ${m}. Todavía no se conecta: eso lo pides tú.`); if (then === "term" && allow.has("term")) DO.shell(m); if (then === "scripts" && allow.has("scripts")) { if (S.after) DO.ask(S.after, m); else if (!where(S.script).includes(m)) DO.place(m); } S.after = null; },

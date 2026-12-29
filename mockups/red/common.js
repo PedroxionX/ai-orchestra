@@ -8,19 +8,21 @@ const nameOf = (id) => (S.nets[id] ?? PROJECTS[id]).name;
 const initials = (n) => { const w = n.split("-").filter((x) => x && !["de", "la"].includes(x)); return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w.at(-1)[0] : (w[0]?.[1] ?? ""))).toUpperCase(); };
 
 /* ===== The column ===== */
+const liveIn = (id) => S.runs.filter((r) => r.p === id && liveOn(r)).length + (S.terms[id]?.tabs ?? []).filter((t) => t.busy).length;
+const markOf = (id) => (isNet(id) ? (isRail() ? `<span class="corner">${I("network")}</span>` : `<span class="sign kind">${I("network")}<span>Red</span></span>`) : "");
 function pendingOf(id) {
-  if (isNet(id)) { if (id !== S.now && id !== "casa") return ""; const bad = troubles(), odd = (id === "casa" && S.now === "casa" ? Object.keys(S.moved).length + net().machines.filter((x) => isFull(x.id)).length : 0) + (id === "casa" ? new Set(DEPENDS.filter((x) => !S.nets.casa.spans.some((y) => y.m === x.m && y.s === x.s && !y.to)).map((x) => x.m)).size : 0), runs = id === S.now ? S.runs.filter(liveOn).length : 0; return [runs && `<span class="sign ok"><i class="live"></i><span>${plural(runs, "corriendo", "corriendo")}</span></span>`, bad.length && `<span class="sign error">${I("unplug")}<span>${plural(bad.length, "con falla", "con falla")}</span></span>`, S.draft && hasDraft() && `<span class="sign"><i class="unsaved"></i><span>Sin guardar</span></span>`, odd && `<span class="sign">${I("triangle-alert")}<span>${plural(odd, "problema", "problemas")}</span></span>`].filter(Boolean).join(""); }
-  const p = PROJECTS[id];
-  return [p.proposals && `<span class="sign brand">${I("inbox")}<span>${plural(p.proposals, "propuesta", "propuestas")}</span></span>`, p.issues && `<span class="sign ${p.error ? "error" : ""}">${I("triangle-alert")}<span>${plural(p.issues, "problema", "problemas")}</span></span>`].filter(Boolean).join("");
+  if (isNet(id)) { if (id !== S.now && id !== "casa") return ""; const bad = troubles(), odd = (id === "casa" && S.now === "casa" ? Object.keys(S.moved).length + net().machines.filter((x) => isFull(x.id)).length : 0) + (id === "casa" ? new Set(DEPENDS.filter((x) => !S.nets.casa.spans.some((y) => y.m === x.m && y.s === x.s && !y.to)).map((x) => x.m)).size : 0), runs = liveIn(id); return [runs && `<span class="sign ok"><i class="live"></i><span>${plural(runs, "corriendo", "corriendo")}</span></span>`, bad.length && `<span class="sign error">${I("unplug")}<span>${plural(bad.length, "con falla", "con falla")}</span></span>`, S.draft && hasDraft() && `<span class="sign"><i class="unsaved"></i><span>Sin guardar</span></span>`, odd && `<span class="sign">${I("triangle-alert")}<span>${plural(odd, "problema", "problemas")}</span></span>`].filter(Boolean).join(""); }
+  const p = PROJECTS[id], runs = liveIn(id);
+  return [runs && `<span class="sign ok"><i class="live"></i><span>${plural(runs, "corriendo", "corriendo")}</span></span>`, p.proposals && `<span class="sign brand">${I("inbox")}<span>${plural(p.proposals, "propuesta", "propuestas")}</span></span>`, p.issues && `<span class="sign ${p.error ? "error" : ""}">${I("triangle-alert")}<span>${plural(p.issues, "problema", "problemas")}</span></span>`].filter(Boolean).join("");
 }
 function entry(id) {
-  const rail = isRail(), kind = isNet(id), words = pendingOf(id), mark = VIEW[S.prop].mark(id);
+  const rail = isRail(), kind = isNet(id), words = pendingOf(id), mark = markOf(id);
   const inner = rail ? `<span class="letters">${initials(nameOf(id))}</span>${mark}${/error/.test(words) ? `<span class="warn error">${I(kind ? "unplug" : "triangle-alert")}</span>` : ""}` : `<b>${esc(nameOf(id))}</b><small>${mark}${words || (mark ? "" : kind ? "Sin pendientes" : "Al día")}</small>`;
   return `<div class="entry ${S.now === id ? "on" : ""}" role="presentation"><button role="tab" aria-selected="${S.now === id}" data-do="go" data-a="${id}" aria-label="${esc(nameOf(id))}${kind ? ", red" : ""}" ${rail ? `title="${esc(nameOf(id))}"` : ""}>${inner}</button></div>`;
 }
 function column() {
   const rail = isRail(), home = S.now === "new";
-  return `<div id="nav" class="column ${rail ? "rail" : "wide"}"><div class="inner"><div class="tabs scroll" role="tablist" aria-orientation="vertical" aria-label="Proyectos abiertos">${VIEW[S.prop].entries()}${home ? `<div class="entry on" role="presentation"><button role="tab" aria-selected="true" data-do="same" aria-label="Abrir otro proyecto">${rail ? I("plus") : "<b>Abrir otro</b><small>Todavía nada</small>"}</button></div>` : ""}</div>${home ? "" : `<button class="add" data-do="home" aria-label="Abrir otro proyecto">${I("plus")}${rail ? "" : "Abrir otro"}</button>`}<span class="grow"></span><div class="foot">${rail ? "" : `<button class="add" data-do="same">${I("settings-2")}Ajustes</button>`}</div></div></div>`;
+  return `<div id="nav" class="column ${rail ? "rail" : "wide"}"><div class="inner"><div class="tabs scroll" role="tablist" aria-orientation="vertical" aria-label="Proyectos abiertos">${S.open.map(entry).join("")}${home ? `<div class="entry on" role="presentation"><button role="tab" aria-selected="true" data-do="same" aria-label="Abrir otro proyecto">${rail ? I("plus") : "<b>Abrir otro</b><small>Todavía nada</small>"}</button></div>` : ""}</div>${home ? "" : `<button class="add" data-do="home" aria-label="Abrir otro proyecto">${I("plus")}${rail ? "" : "Abrir otro"}</button>`}<span class="grow"></span><div class="foot">${rail ? "" : `<button class="add" data-do="same">${I("settings-2")}Ajustes</button>`}</div></div></div>`;
 }
 
 /* ===== The bar on top. A network has no sections that would be of no use to it. ===== */
@@ -35,9 +37,9 @@ function issues() {
 const issueRow = ([sev, text, why, id]) => `<button class="issue ${sev}" data-do="sel" data-a="${id}" data-b="stay">${I("triangle-alert")}<span><b>${esc(text)}</b><small>${esc(why)}</small></span></button>`;
 function topbar(id) {
   const kind = isNet(id), narrow = isNarrow(), p = PROJECTS[id], found = kind ? issues() : [], n = kind ? found.length : p.issues, error = kind ? found.some(([s]) => s === "error") : p.error;
-  const sections = kind ? [["net", "Red", "network"], ["scripts", "Scripts", "file-terminal"], ["notebook", "Cuaderno", "book-open"]] : [["project", "Proyecto", "boxes"], ["notebook", "Cuaderno", "book-open"], ["architecture", "Arquitectura", "workflow"], ["mockups", "Mockups", "images"], ["tests", "Pruebas", "flask-conical"]];
+  const sections = kind ? [["net", "Red", "network"], ["scripts", "Scripts", "file-terminal"], ["notebook", "Cuaderno", "book-open"]] : [["project", "Proyecto", "boxes"], ["notebook", "Cuaderno", "book-open"], ["architecture", "Arquitectura", "workflow"], ["scripts", "Scripts", "file-terminal"], ["mockups", "Mockups", "images"], ["tests", "Pruebas", "flask-conical"]];
   return `<header class="topbar"><div class="left">${isRail() ? `<button class="glass bar project" data-do="same" aria-label="Menú de ${esc(nameOf(id))}">${I(kind ? "network" : "folder-open")}<b class="cut">${esc(nameOf(id))}</b>${I("chevron-down")}</button>` : ""}</div>
-<nav class="glass bar" aria-label="Secciones">${sections.map(([s, name, icon], i) => { const on = kind ? s === S.section : !i, live = s === "scripts" && S.runs.some(liveOn); return `<button class="nav" data-do="${on || ["net", "scripts"].includes(s) ? "section" : "same"}" data-a="${s}" aria-label="${name}" title="${name}" ${on ? 'aria-current="page"' : ""}>${I(icon)}${!narrow || on ? name : ""}${live ? '<i class="live"></i>' : ""}</button>`; }).join("")}</nav>
+<nav class="glass bar" aria-label="Secciones">${sections.map(([s, name, icon], i) => { const on = s === S.section || (!kind && !i && S.section === "net"), live = s === "scripts" && liveIn(id); return `<button class="nav" data-do="${on || ["net", "project", "scripts"].includes(s) ? "section" : "same"}" data-a="${s}" aria-label="${name}" title="${name}" ${on ? 'aria-current="page"' : ""}>${I(icon)}${!narrow || on ? name : ""}${live ? '<i class="live"></i>' : ""}</button>`; }).join("")}</nav>
 <div class="glass bar"><button class="nav ${narrow ? "tight" : ""}" data-do="same" aria-label="Buscar">${I("search")}${narrow ? "" : "Buscar <kbd>Ctrl K</kbd>"}</button><button class="nav tight" data-do="menu" data-a="issues" aria-expanded="${S.menu === "issues"}" aria-label="Problemas: ${n}">${I(n ? "triangle-alert" : "check")}<span class="count ${error ? "error" : ""}">${n}</span></button><button class="nav tight" data-do="same" aria-label="Propuestas: ${kind ? 0 : p.proposals}">${I("inbox")}${!kind && p.proposals ? `<span class="count brand">${p.proposals}</span>` : ""}</button>
 ${S.menu === "issues" && kind ? `<div class="menu issues">${found.map(issueRow).join("") || "<p>Sin problemas en lo anotado.</p>"}</div>` : ""}</div></header>`;
 }
@@ -118,22 +120,53 @@ function outcome() {
 }
 const stepsList = () => `<ol class="does">${actSteps(S.act).map((t, i) => { const st = stepState(i), [icon, word] = STEP_ICON[st]; return `<li class="${st}">${I(icon, st === "now" ? "spin" : "")}<span>${t}<small>${S.act.phase === "running" && st === "next" ? "Sigue" : word}</small></span></li>`; }).join("")}</ol>`;
 
+/* ===== What both views of a network say, written only once ===== */
+const netCount = () => { const n = net(), home = n.machines.filter((x) => x.place === "home").length, cloud = n.machines.filter((x) => x.kind === "cloud").length, vps = n.machines.length - home - cloud; return [`${plural(home, "equipo", "equipos")} en casa`, vps && `${vps} afuera`, cloud && `${plural(cloud, "servicio", "servicios")} de otros`].filter(Boolean).join(", "); };
+/** Every change with its reason, the newest first. Any of them can be looked at. */
+function netChanges() {
+  const n = net(), all = stretches(), at = S.at ?? all.length - 1;
+  return `<section><h3>Cambios</h3><ol class="changes">${all.map((t, i) => `<li ${i === at ? 'aria-current="true"' : ""}><b>${day(t.from)}</b>${i ? `<ul class="said">${changeAt(t.from).map((y) => `<li>${y}</li>`).join("")}</ul>` : ""}<p class="quiet">${esc(n.why[t.from] ?? "")}</p>${i === at ? (S.at === null ? "" : "<small>Es la que estás viendo</small>") : `<button class="link" data-do="at" data-a="${i}">${i === all.length - 1 ? "Volver a hoy" : "Ver la red así"}</button>`}</li>`).reverse().join("")}</ol></section>`;
+}
+const netUnknown = () => { const un = unknowns(); return `<section><h3>Lo que no se sabe</h3>${un.length ? `<ul class="said unknown">${un.map((t) => `<li>${t}</li>`).join("")}</ul>` : `<p class="quiet">Nada pendiente.</p>`}</section>`; };
+const pastText = () => { const all = stretches(); return `Del ${day(atDate())} al ${day(all[S.at].to)}. Es lo que anotaste: nadie lo comprobó entonces.`; };
+/** What a machine says of itself in one line, today or in another date. */
+const changedThen = (x, n, d) => S.at > 0 && (x.since === d || n.spans.some((y) => y.m === x.id && (y.from === d || y.to === d)));
+const signAt = (x, n, d) => (S.at === null ? signOf(x.id) : changedThen(x, n, d) ? ["brand", "history", "Cambió entonces"] : ["", "pencil-line", "Anotado"]);
+const hoyBlock = (id) => `<section><h3>Hoy</h3>${todayBlock(id)}${lastDone(id)}</section>`;
+const dependBlock = (id) => (id === HERE ? "" : `<section><h3>Proyectos que dependen de ${esc(id)}</h3>${dependRows(id)}</section>`);
+const beforeBlock = (id) => `<section><h3>Antes</h3>${beforeRows(id, (y) => `<button class="link" data-do="at" data-a="${stretches().findIndex((z) => z.to === y.to)}">Ver la red así</button>`)}</section>`;
+function permBlock(id, change = "") {
+  if (id === HERE) return ""; const l = levelOf(id), can = allowedWords(id);
+  return `<section><h3>Lo que puede hacer la aplicación aquí</h3><div class="row"><span class="tag ${l === 2 ? "warning" : l ? "brand" : ""}">${I(LEVELS[l][0])}${LEVELS[l][1]}</span>${change}</div><p class="quiet">${l === 2 ? `${can.replace(/^./, (c) => c.toUpperCase())}.` : l ? "Ver si responde y leer sus datos, cuando lo pidas." : "Solo enseñar lo que anotaste."}</p></section>`;
+}
+const backNote = (c) => (c?.back ? `<div class="note ok">${I("circle-check")}<span>Volvió a responder. Estuvo sin respuesta en algún momento entre ${c.back} y ${c.at}.</span></div>` : "");
+const viewSeg = () => `<span class="seg views2" role="group" aria-label="Cómo ver la red">${[["a", "shapes", "Plano"], ["b", "scroll-text", "Carriles"]].map(([k, icon, t]) => `<button data-do="view" data-a="${k}" aria-pressed="${S.prop === k}">${I(icon)}${t}</button>`).join("")}</span>`;
+const termCell = () => `<button class="cell" data-do="term" aria-expanded="${S.term.open}">${I("terminal")}Terminal${S.term.tabs.length ? ` <span class="count">${S.term.tabs.length}</span>` : ""}</button>`;
+const termSpace = () => (S.term.open && !termFull() ? termHeight() + 10 : 0);
+/** The other view, on the same thing: what was chosen, the date, the terminals and what runs stay. */
+DO.view = (v) => {
+  if (v === S.prop) return; const n = net();
+  if (S.building) { S.lines = n.machines.filter((x) => x.id !== HERE).map((x) => [x.id, x.model, x.addr, x.mac, ...doing(x.id).map((y) => SERVICES[y.s].name)].filter(Boolean).join(", ")).join("\n"); S.building = false; S.writing = true; S.adding = S.scan = null; }
+  else if (S.writing) { Object.assign(n, emptyNet(n.name)); for (const x of readLines(S.lines)) if (x.id !== HERE) addMachine(n, { ...x, kind: x.kind ?? "pc" }); S.writing = false; S.building = true; S.scan = null; }
+  S.prop = v; S.permOpen = S.addrOpen = S.netOpen = false; S.pan = null;
+};
+
 /* ===== Permission, in words ===== */
 function permitForm() {
   const { m, to, allow } = S.perm, x = machine(m), can = restartable(m);
   return `<div class="permit"><h3>Permitir ${LEVELS[to][1].toLowerCase()} en ${m}</h3>${to === 2 && !levelOf(m) ? `<p>${levelText(m, 1)}</p>` : ""}<p>${levelText(m, to)}</p>${to === 2 ? `<div class="allow">${canSsh(x) ? Object.entries(WHAT).map(([k, [, name, why]]) => `<label><input type="checkbox" data-do="allow" data-a="${k}" ${allow.has(k) ? "checked" : ""}><span>${name}<small>${why}</small></span></label>`).join("") : ""}${can.map((s) => `<label><input type="checkbox" data-do="allow" data-a="${s}" ${allow.has(s) ? "checked" : ""}><span>Reiniciar ${SERVICES[s].short} <code>${SERVICES[s].unit}</code><small>Cada vez lo ves antes y lo aceptas.</small></span></label>`).join("")}</div>` : ""}<small>${x.kind === "cloud" ? "No pide ni guarda la contraseña de tu cuenta." : SESSION}</small><div class="acts"><button class="btn small" data-do="noPermit">Cancelar</button><button class="btn small primary" data-do="permit" ${to === 2 && !allow.size ? "disabled" : ""}>Permitir</button></div></div>`;
 }
-const footer = (left) => `<footer class="line">${left}<span class="grow"></span>${isNarrow() ? "" : `<span class="cell">${I("lock")}Solo en esta computadora</span>`}</footer>`;
-const checkButton = () => { const can = reachable().some((x) => levelOf(x.id)); return can ? `<button class="cell" data-do="check" ${S.checking.size ? "disabled" : ""}>${I("radar", S.checking.size ? "beat" : "")}${S.checking.size ? "Comprobando" : "Comprobar ahora"}</button>` : ""; };
+const footer = (left, views = false) => `<footer class="line">${left}<span class="grow"></span>${views ? `${viewSeg()}${isNarrow() ? "" : '<span class="grow"></span>'}` : ""}${isNarrow() ? "" : `<span class="cell">${I("lock")}Solo en esta computadora</span>`}</footer>`;
+const checkButton = () => { const can = reachable().some((x) => levelOf(x.id)); return can ? `<button class="cell" data-do="check" ${S.checking.size ? "disabled" : ""}>${I("radar", S.checking.size ? "beat" : "")}${S.checking.size ? "Comprobando" : isNarrow() ? "Comprobar" : "Comprobar ahora"}</button>` : ""; };
 
 Object.assign(DO, {
   go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = S.ask = null; S.section = "net"; S.addrOpen = false; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
   begin() { VIEW[S.prop].begin(); },
   home() { DO.go("new"); S.start = { open: false, name: "casa-jacaranda" }; },
   kind() { S.start.open = !S.start.open; if (S.start.open) S.focus = "#netname"; },
-  section(s) { S.menu = S.ask = S.perm = null; if (S.building || S.writing) { say("Primero termina de armar la red."); return; } if (S.section === s || !isNet(S.now)) S.sel = null; S.section = s; S.permOpen = S.addrOpen = false; if (s === "scripts") S.draft = S.act = null; },
+  section(s) { S.menu = S.ask = S.perm = null; if (S.building || S.writing) { say("Primero termina de armar la red."); return; } if (s === "project") s = "net"; if (S.section === s) S.sel = null; S.section = s; S.permOpen = S.addrOpen = false; if (s === "scripts") S.draft = S.act = null; },
   menu(m) { S.menu = S.menu === m ? null : m; },
-  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = S.ask = null; S.addrOpen = false; if (S.sel !== id) S.tab = null; S.section = "net"; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.prop === "a" && S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
+  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = S.ask = null; S.addrOpen = false; if (S.sel !== id) S.tab = null; S.section = "net"; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
   copy() { say("Copiado: qué se corrió, qué contestó y qué depende de eso. (En el mockup no copia.)"); },
   same() { S.menu = null; say("Igual que hoy. En este mockup no hace nada."); },
 });
