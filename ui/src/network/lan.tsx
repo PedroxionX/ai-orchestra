@@ -104,7 +104,7 @@ export function Adopt({ s }: { s: Stranger }) {
   const { desk } = useNet();
   return <button type="button" className="btn small" disabled={desk.busy} onClick={() => void desk.addAll([{ name: strangerName(s), kind: "otro", address: s.ip, assigned: "prestada", mac: s.mac }], "{} quedó anotado con su dirección. Falta decir qué hace.")}><I name="plus" />Anotarlo</button>;
 }
-export const whoIs = (s: Stranger) => [s.maker && `${s.maker}.`, s.guess].filter(Boolean).join(" ") || "No se sabe qué es";
+export const whoIs = (s: Stranger) => [s.maker && `${s.maker.replace(/\.+$/, "")}.`, s.guess].filter(Boolean).join(" ") || "No se sabe qué es";
 const Maybe = ({ mac }: { mac: string | null }) => (mac ? <Cp text={mac} /> : <small>No se sabe</small>);
 
 export function AddressTable() {

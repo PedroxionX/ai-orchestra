@@ -96,8 +96,8 @@ i.lost { position: absolute; left: 2px; top: 21px; }
 
 .opener[data-slot] > .net-start { flex: none; }
 .opener[data-slot] { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; width: 420px; max-width: calc(100vw - 24px); max-height: var(--radix-popover-content-available-height); padding: 16px; border-radius: 14px; box-shadow: var(--shadow-2);
-  & form { flex: none; height: 46px; padding: 0 9px 0 14px; }
-  & input { flex: 1; min-width: 0; height: 100%; background: transparent; outline: none; }
+  & > form { flex: none; height: 46px; padding: 0 9px 0 14px; }
+  & > form input { flex: 1; min-width: 0; height: 100%; background: transparent; outline: none; }
   & ul { min-height: 0; overflow-y: auto; }
   & li + li { border-top: 1px solid var(--line-2); }
   & li > button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 6px; border-radius: 8px; text-align: left; }

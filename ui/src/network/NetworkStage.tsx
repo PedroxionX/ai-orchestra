@@ -154,6 +154,14 @@ export function NetworkStage({ project, saved, home, recent, menu, appearance, o
   const sides = menu === "none" ? -144 : 0;
   const whole = height + LINE;
   const low = whole < LOW;
+  // With little height the terminal takes the whole place: going to another part puts it away, and what runs goes on.
+  const place = `${section} ${desk.look}`;
+  const [was, setWas] = useState(place);
+  useEffect(() => {
+    if (place === was) return;
+    setWas(place);
+    if (low && terminals.open) terminals.toggle(false);
+  }, [place, was, low, terminals]);
   const tall = terminals.open && !low ? Math.max(140, Math.min(terminals.height, whole - 420)) + 12 : 0;
   const around: Around | null = net && { desk, net, terminals: fixed ? null : terminals, scripts, narrow, onNotice, onProject: onOpen, onPrompt: () => void onPrompt(), running };
   const machines: Machines | undefined = net ? {
@@ -210,8 +218,8 @@ function Line({ net, desk, narrow, fixed, views, count, open, onTerminal }: { ne
   const drawer = views && desk.look === "plan" && !desk.starting && !fixed;
   return (
     <>
-      {drawer ? <button type="button" className="nt-cell strong" aria-expanded={desk.permitsOpen} onClick={() => desk.openPermits()}><I name={icon} />{net.allowed}<I name={desk.permitsOpen ? "chevron-down" : "chevron-right"} /></button>
-        : <span className="nt-cell strong"><I name={icon} />{fixed ? "Desde aquí solo se ve" : net.allowed}</span>}
+      {drawer ? <button type="button" className="nt-cell strong" aria-expanded={desk.permitsOpen} onClick={() => desk.openPermits()}><I name={icon} /><span className="ellipsis">{net.allowed}</span><I name={desk.permitsOpen ? "chevron-down" : "chevron-right"} /></button>
+        : <span className="nt-cell strong"><I name={icon} /><span className="ellipsis">{fixed ? "Desde aquí solo se ve" : net.allowed}</span></span>}
       {views && desk.look === "lanes" && net.highest > 0 && !fixed && <button type="button" className="nt-cell" aria-label="Quitar todos los permisos" disabled={desk.busy} onClick={() => void desk.revoke()}><I name="shield-off" />{narrow ? "Quitar" : "Quitar todo"}</button>}
       {views && net.highest > 0 && !fixed && net.at === null && <button type="button" className="nt-cell" disabled={busy} onClick={() => void desk.check()}><I name="radar" className={busy ? "beat" : ""} />{busy ? "Comprobando" : narrow ? "Comprobar" : "Comprobar ahora"}</button>}
       {views && !fixed && !desk.starting && <button type="button" className="nt-cell" aria-expanded={open} onClick={onTerminal}><I name="terminal" />Terminal{count > 0 && <span className="count">{count}</span>}</button>}

@@ -44,7 +44,7 @@ export function PermitForm() {
 }
 
 /** Which agent asked for it, and why. By itself it doesn't run. */
-const Who = ({ wanted: w }: { wanted: NetworkWanted }) => <Note icon="bot"><span><b>La propuso {w.by}</b>, {moment(w.at)}. Por sí sola no corre: falta que tú la aceptes.{w.why && <small>{w.why}</small>}</span></Note>;
+const Who = ({ wanted: w }: { wanted: NetworkWanted }) => <Note icon="bot"><span><b>La propuso {w.by}</b>, {moment(w.at)}. Por sí sola no corre: falta que tú la aceptes.{w.why && <> Dice: «{w.why}».</>}</span></Note>;
 
 export interface Box { title: string; about: string; body: ReactNode; foot: ReactNode; }
 
@@ -136,7 +136,7 @@ export function Wanted({ className = "" }: { className?: string }) {
   return (
     <section className={`wanted ${className}`} aria-label="Lo que piden tus agentes">{all.map((w) => (
       <div key={w.id} className="note brand"><I name="bot" /><span className="fill"><b>{w.by} pide {w.restart ? `reiniciar ${net.service(w.restart).short}` : `correr ${nameOfScript(scripts.view?.scripts ?? [], w.script ?? "")}`} en {listed(w.machines)}</b><small>{w.why && `${w.why.replace(/[.\s]+$/, "")}. `}{upper(moment(w.at, new Date()))}. No corre si no lo aceptas.</small></span>
-        <button type="button" className="btn small plain" disabled={desk.busy} onClick={() => void desk.refuse(w)}>No</button><button type="button" className="btn small" onClick={() => void desk.see(w)}>Revisar</button></div>
+        <span className="flex gap-1.5"><button type="button" className="btn small plain" disabled={desk.busy} onClick={() => void desk.refuse(w)}>No</button><button type="button" className="btn small" onClick={() => void desk.see(w)}>Revisar</button></span></div>
     ))}</section>
   );
 }

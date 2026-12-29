@@ -1,11 +1,12 @@
 // The project on a phone: three sections below, and one screen on top of the other.
-import { BookOpen, Boxes, ChevronDown, FileTerminal, Folder, Inbox, Search } from "lucide-react";
+import { BookOpen, Boxes, ChevronDown, FileTerminal, Folder, Inbox, Search, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IssueRow } from "@/components/IssueList";
 import { Permission } from "@/components/Inspector";
 import { SearchDialog } from "@/components/SearchDialog";
 import { ProjectMenu } from "@/components/TopBar";
-import type { Loaded } from "@/lib/hooks";
+import { useCore } from "@/lib/core";
+import { type Loaded, useLoaded } from "@/lib/hooks";
 import { isLater, reason, relevant, useInstructions } from "@/lib/instructions";
 import { lookOf, plural, toneStyle, withTilde } from "@/lib/look";
 import { type FolderNode, nameOf, type Project } from "@/lib/project";
@@ -52,6 +53,10 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
   const goToIssue = (i: Issue) => (i.kind === "stale_index" || i.kind === "unlisted_folder" ? onNotice("El índice se arregla desde la computadora.") : go(i.path));
 
   const issues = node.path ? project.issuesUnder(node.path) : project.view.issues;
+  const core = useCore();
+  const isNetwork = project.view.network;
+  const net = useLoaded(() => (isNetwork ? core.network() : Promise.resolve(null)), "network", [core, project]);
+  const own = node.path ? [] : (net.data?.issues ?? []);
   const waiting = (tray?.proposals.length ?? 0) + mockups.waiting;
   const file = screen.at === "file" ? project.files.get(screen.path) : undefined;
   const tabs = [["project", "Proyecto", Boxes, { at: "project", folder: "", tab: "receives" }], ["notebook", "Cuaderno", BookOpen, { at: "notebook" }], ["tray", "Propuestas", Inbox, { at: "tray" }]] as const;
@@ -70,16 +75,19 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
         {screen.at === "project" && (
           <Screen label={node.path || project.view.name}>
             {node.path && <Head title={node.name} sub={plural(node.total, "archivo")} />}
-            <Seg label="Qué ver" at={screen.tab} names={{ receives: project.view.network && !node.path ? "Red" : "Qué recibe", files: "Archivos", issues: `Problemas ${issues.length}` } satisfies Record<Tab, string>} onPick={(tab) => show({ ...screen, tab }, true)} />
+            <Seg label="Qué ver" at={screen.tab} names={{ receives: project.view.network && !node.path ? "Red" : "Qué recibe", files: "Archivos", issues: `Problemas ${issues.length + own.length}` } satisfies Record<Tab, string>} onPick={(tab) => show({ ...screen, tab }, true)} />
             <Body id={`${node.path}/${screen.tab}`}>
-              {screen.tab === "receives" && project.view.network && !node.path ? <Network project={project} />
+              {screen.tab === "receives" && project.view.network && !node.path ? <Network view={net.data} error={net.error} />
                 : screen.tab === "receives" ? <Receives project={project} home={home} node={node} instructions={instructions} onOpen={go} onAllow={allow} />
                 : screen.tab === "files" ? <>
                   {!node.path && <Row icon={FileTerminal} name="Scripts" about="Los que ya tiene el proyecto, y qué hace cada uno" onClick={() => show({ at: "scripts" })} />}
                   <Files project={project} node={node} onOpen={go} />
                 </>
-                : issues.length ? issues.slice(0, LIMIT).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => goToIssue(i)} />)
-                : <p className="text-soft">Sin problemas en las guías.</p>}
+                : issues.length + own.length ? <>
+                  {own.map((i, n) => <div key={`own ${n}`} className={`issue ${i.severity}`}><TriangleAlert /><span className="min-w-0 flex-1"><p>{i.text}</p><small>{i.why}</small></span></div>)}
+                  {issues.slice(0, LIMIT).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => goToIssue(i)} />)}
+                </>
+                : <p className="text-soft">{isNetwork ? "Sin problemas en lo anotado." : "Sin problemas en las guías."}</p>}
             </Body>
           </Screen>
         )}

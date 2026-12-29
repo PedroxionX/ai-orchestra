@@ -66,8 +66,8 @@ impl SshFailure {
                 let now = said.split_whitespace().find(|w| w.starts_with("SHA256:")).map(|w| w.trim_end_matches('.'));
                 let unknown = say!("no se sabe", "not known");
                 say!(
-                    "Su huella SSH cambió, así que no se conectó. Antes: {}. Ahora: {}. Si reinstalaste el equipo, quita la anterior tú: `ssh-keygen -R`. Si no, puede ser otro equipo.",
-                    "Its SSH fingerprint changed, so it didn't connect. Before: {}. Now: {}. If you reinstalled the machine, remove the earlier one yourself: `ssh-keygen -R`. If not, it may be another machine.",
+                    "Su huella SSH cambió, así que no se conectó. Antes: {}. Ahora: {}. Si reinstalaste el equipo, quita la anterior tú con ssh-keygen -R y su dirección. Si no, puede ser otro equipo.",
+                    "Its SSH fingerprint changed, so it didn't connect. Before: {}. Now: {}. If you reinstalled the machine, remove the earlier one yourself with ssh-keygen -R and its address. If not, it may be another machine.",
                     known.unwrap_or(&unknown),
                     now.unwrap_or(&unknown)
                 )

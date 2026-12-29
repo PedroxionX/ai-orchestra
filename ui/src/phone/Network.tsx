@@ -1,15 +1,11 @@
 // A network on a phone: its machines and all that is known of each one. It is only seen; it doesn't connect or run anything.
 import { Monitor } from "lucide-react";
-import { useCore } from "@/lib/core";
-import { useLoaded } from "@/lib/hooks";
 import { iconNamed } from "@/lib/look";
-import type { Project } from "@/lib/project";
 import { ASSIGNED, brief, lasting, listed, Net, share, since, size, WIRES } from "@/network/facts";
 import type { NetworkMachine } from "@/types/NetworkMachine";
+import type { NetworkView } from "@/types/NetworkView";
 
-export function Network({ project }: { project: Project }) {
-  const core = useCore();
-  const { data: view, error } = useLoaded(() => core.network(), "network", [core, project]);
+export function Network({ view, error }: { view: NetworkView | null; error: string | null }) {
   if (error) return <p className="text-error" role="alert">{error}</p>;
   if (!view) return null;
   const net = new Net(view);

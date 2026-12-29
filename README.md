@@ -55,6 +55,11 @@ La aplicación **no ejecuta agentes ni llama a modelos de IA**. Tú copias el pr
 - **Ver y corregir sus mockups.** Se abren dentro de la aplicación, aislados y sin internet. Escribes qué cambiarías, copias el prompt y la versión siguiente llega junto a las anteriores.
 - **Seguir las pruebas.** Qué falla, desde cuándo, qué cambió justo antes y qué archivos no tienen ninguna. También los cambios que se hacen con pruebas primero. Las corre tu agente, o tú con un script del proyecto; la aplicación lee el reporte.
 
+**Cuidar tus equipos**
+
+- **Una red como proyecto.** Anotas tus equipos y qué hace cada uno, y ves su IP, sus servicios, quién los usa y cómo era antes. En un plano o en una tabla, con los mismos datos.
+- **Comprobar y correr por SSH.** Solo en los equipos que permitas y cuando lo pidas: si responden, su disco y memoria, un script en varios a la vez, una terminal o reiniciar un servicio. Antes ves la orden completa.
+
 **Correr lo que ya tienes**
 
 - **Tus scripts, a la vista.** Los `.sh`, `package.json`, `composer.json` y `Makefile` del proyecto en una lista, con lo que escribas de cada uno. Antes de la primera vez ves qué va a correr, y se confirma siempre.
@@ -112,6 +117,7 @@ Para Windows y Mac no hay instalador: se compila, y nadie lo ha probado todavía
 | | `ai-orchestra tests` | Cómo salieron las pruebas y cómo guardar otra corrida |
 | Correr | `ai-orchestra scripts` | Los scripts del proyecto y qué hace cada uno |
 | | `ai-orchestra run script` | Pide a la ventana que corra uno, si diste permiso |
+| | `ai-orchestra network` | En una red, sus equipos y lo que se sabe de cada uno. No se conecta |
 | Abrir en otro lado | `ai-orchestra web` | Lo mismo que la ventana, en el navegador de esta computadora |
 | | `ai-orchestra web --devices` | También desde tu teléfono u otra computadora, con [Tailscale](https://tailscale.com/download) |
 | | `ai-orchestra sync` | Cómo va `.ai-orchestra/` con Git. Con `on`, la mantiene igual en tus ramas y computadoras |

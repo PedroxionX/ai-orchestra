@@ -28,6 +28,7 @@ config/
   lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura, y cómo dice lo que importa
   tecnologias.toml   cómo se reconoce una tecnología, con qué se prueba y dónde se buscan scripts
   terminales.toml    qué terminales de la persona se saben abrir, y cómo
+  red.toml           qué equipos y servicios puede haber en una red, y cómo se reconocen
   vitrina.toml       qué mockups se pueden mostrar, y cómo
 installer/     el instalador para Linux
 pieces/        las diez piezas iniciales
@@ -898,6 +899,24 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 **Falta:** Windows, donde solo se ven. Probarlo en Mac. Lo que se suelta de la terminal, como un servicio, no se puede seguir ni detener.
 
+### Una red
+
+**Hecho.** Los equipos de una persona como un proyecto: qué hace cada uno, cómo se conectan, cómo están y correr algo en ellos. La spec está en [specs/003-red/](../specs/003-red/spec.md). El mockup aprobado es la versión 3 de `red`, en `.ai-orchestra/mockups/`.
+
+- **Una red es una carpeta** con `.ai-orchestra/red.toml`. La crea la ventana en `~/redes/`, desde el inicio o con «Abrir otro». Qué equipos y servicios se conocen está en `config/red.toml`.
+- **Lo anotado** son los equipos y una lista de cambios con fecha. De ahí sale qué hacía cada uno en cualquier día. Escribir en ese archivo respeta lo que ya decía, también los comentarios.
+- **Lo leído** de cada equipo, con su hora, se queda en la carpeta personal, junto con los permisos y lo último que corrió. En la pantalla nunca se mezcla con lo anotado; lo que no se sabe, se dice.
+- **Plano y Carriles** son dos formas de ver lo mismo. `ui/src/network/both.test.ts` compara sus datos.
+- **Permisos por equipo:** solo ver, comprobar o actuar, y dentro de actuar, qué. Empiezan en solo ver. Se guardan en esa computadora: ni un archivo del proyecto ni un agente los pueden cambiar. Al quitarlos se cierran las terminales de ese equipo.
+- **Se conecta con el `ssh` instalado** y la sesión que ya existe. Si pide contraseña, se detiene. Una huella nueva se acepta en la terminal; una que cambió detiene todo y enseña las dos.
+- **Las órdenes las arma el núcleo,** en `core/src/network/orders.rs`, y se ven completas antes de aceptar. La pantalla manda qué script y en qué equipos, con la huella de lo que se vio, no la orden. Las corre `desktop/src/network.rs`; las terminales, `terminal/src/remote.rs`.
+- **Reiniciar un servicio** comprueba después si volvió. Si la conexión se corta a la mitad, dice que no se sabe y no lo repite.
+- **Buscar en la red** pregunta a cada dirección si hay alguien, sin entrar. Encuentra lo que no está anotado y reconoce por su MAC al equipo que cambió de dirección.
+- **Un agente** la lee con `ai-orchestra network` y propone cambios a `red.toml`. También pide correr un script o reiniciar algo: queda a la espera, y la persona lo ve entero y lo acepta cada vez.
+- **En el navegador y en el teléfono** solo se ve.
+
+**Falta:** el rango, el internet y los puertos abiertos se escriben en `red.toml`, no en la pantalla. En Windows solo se ve. No se ha probado en Mac ni con equipos de verdad: las pruebas usaron una red aislada en una sola computadora.
+
 ### Al día con Git
 
 **Aprobado, y se construye por partes.** Están hechas las dos primeras: el núcleo y la terminal, y el renglón con su cajón. Falta decidir los choques en la pantalla y «Todo el proyecto». El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
@@ -1006,6 +1025,8 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 | `ai-orchestra work [número]` | Las tarjetas y su estado; con un número, lo que dice una. Con `--next`, el texto para trabajar en ella. Con `--to` y `--author`, un agente la mueve, hasta donde llega; `--note` agrega en qué quedó. Con `--title`, propone una; recibe `--reason`, `--about`, `--criterion`, `--epic` y `--kind`. |
 | `ai-orchestra scripts` | Los scripts del proyecto, lo que la persona dice de cada uno y cuáles puede correr un agente. |
 | `ai-orchestra run script` | Le pide a la ventana que corra uno, y da lo que escribió. Solo con permiso de la persona. Ver arriba. |
+| `ai-orchestra run script --on equipo` | En una red, lo deja a la espera de que la persona lo acepte. Recibe `--author` y `--reason`. |
+| `ai-orchestra network` | Los equipos de una red, qué hace cada uno, qué cambió y lo que se leyó de ellos. No se conecta. Con `--restart servicio --on equipo`, pide reiniciarlo. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |

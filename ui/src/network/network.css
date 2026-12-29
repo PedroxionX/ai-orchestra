@@ -50,6 +50,7 @@
   .was { display: grid; gap: 10px; }
   .was li { display: grid; justify-items: start; gap: 3px; }
   .was .service { min-height: 24px; background: none; border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--line)); }
+  .body section > .quiet + .btn { margin-top: 8px; }
   .was .link, .said + .quiet + .link { font-size: 13px; }
   .deps { display: grid; margin: 0 -8px 4px; }
   .deps button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 9px; }
@@ -199,7 +200,7 @@
   &[data-narrow] .level li { gap: 6px; padding-left: 8px; }
   .kept { display: flex; gap: 8px; padding-top: 10px; font-size: 13px; color: var(--soft); }
   .kept .i { width: 15px; height: 15px; margin-top: 2px; }
-  .lanes { position: absolute; inset: 74px 16px 12px; --name: 206px; --lv: 62px; padding-bottom: 6px; }
+  .lanes { overflow-x: hidden; position: absolute; inset: 74px 16px 12px; --name: 206px; --lv: 62px; padding-bottom: 6px; }
   &[data-narrow] .lanes { --name: 180px; --lv: 28px; inset: 72px 10px 8px; }
   .sheet.lanes.past { top: 126px; }
   .lane-row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) calc(var(--lv) * 3); align-items: stretch; min-height: 50px; }
@@ -510,6 +511,7 @@
   /* ===== What the agents ask for ===== */
   .then.asked { display: block; padding: 0; background: none; color: inherit; box-shadow: none; }
   .then.asked .note { box-shadow: var(--shadow-2); }
+  .then.asked .btn:not(.plain) { background: var(--surface); border-color: var(--line-2); }
   .note.brand { align-items: center; background: var(--brand-soft); }
   .note.brand > .i { color: var(--brand); margin: 0; }
   .note.brand small { display: block; }
@@ -523,10 +525,12 @@
 
 /* A notice doesn't hide what is below. */
 :root:has(.nt:not([inert], [inert] *)) .app-notice { bottom: 112px; }
+:root:has(.nt:not([inert], [inert] *) :is(.nt-dock[data-open], .scr-term.open)) .app-notice { top: 84px; bottom: auto; }
 
 /* ===== The line at the bottom ===== */
 .sync-bar .i { width: 15px; height: 15px; flex: none; }
 .nt-cell { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--soft); }
+[data-under~="1240"] .sync-bar .nt-cell.strong { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .nt-cell.strong { color: var(--ink); font-weight: 600; }
 button.nt-cell:hover { background: var(--surface-3); color: var(--ink); }
 button.nt-cell:disabled { pointer-events: none; }

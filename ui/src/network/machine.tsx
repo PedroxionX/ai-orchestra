@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { orderName } from "@/scripts/batch";
 import { MARKS, titleOf } from "@/scripts/scripts";
 import type { NetworkMachine } from "@/types/NetworkMachine";
-import { ASSIGNED, brief, day, lasting, LEVELS, listed, lower, moment, since, some, speed, upper, WIRES } from "./facts";
+import { ASSIGNED, brief, day, lasting, LEVELS, listed, lower, moment, type Net, since, some, speed, upper, WIRES } from "./facts";
 import { type Around, Cp, Facts, I, Meter, Mini, Note, PortRows, PortTag, type Row, Service, tone, Unknown, useNet } from "./parts";
 
 export const sshTo = (m: NetworkMachine) => `ssh ${m.ssh_port && m.ssh_port !== 22 ? `-p ${m.ssh_port} ` : ""}${m.user ? `${m.user}@` : ""}${m.address}`;
@@ -151,19 +151,20 @@ export function Today({ m }: { m: NetworkMachine }) {
           </div>
         );
       })}
-      {last && net.at === null && <div className="logged"><I name="rotate-ccw-clock" /><span>{doneText(last)}, {moment(last.at)}. {last.by ? `La propuso ${last.by} y tú la aceptaste.` : "La pediste tú."}</span></div>}
+      {last && net.at === null && <div className="logged"><I name="rotate-ccw-clock" /><span>{doneText(net, last)}, {moment(last.at)}. {last.by ? `La propuso ${last.by} y tú la aceptaste.` : "La pediste tú."}</span></div>}
     </section>
   );
 }
 
 const ENDS = { ok: ["circle-check", "good", "Corrió bien"], fail: ["circle-x", "bad", "Falló"], cut: ["circle-question-mark", "", "Se cortó"], stopped: ["square", "", "Se detuvo"] } as const;
-export const doneText = (d: { end: keyof typeof ENDS; text: string; restarted: string | null }) => `${ENDS[d.end][2]} «${d.text}»`;
+const RESTARTED = { ok: "Se reinició", fail: "No se pudo reiniciar", cut: "Se cortó al reiniciar", stopped: "Se detuvo al reiniciar" } as const;
+export const doneText = (net: Net, d: { end: keyof typeof ENDS; text: string; restarted: string | null }) => d.restarted ? `${RESTARTED[d.end]} ${net.service(d.restarted).short}` : `${ENDS[d.end][2]} «${d.text}»`;
 export function History({ m }: { m: NetworkMachine }) {
   const { net } = useNet();
   const all = net.done(m.id);
   return (
     <section><h3>Lo último que corrió aquí</h3>
-      {all.length ? <ul className="logs">{all.slice(0, 5).map((d, i) => <li key={`${d.at} ${i}`}><I name={ENDS[d.end][0]} className={ENDS[d.end][1]} /><span>{doneText(d)}<small>{moment(d.at)}{d.seconds !== null && d.seconds > 0 && `, ${some(d.seconds, "segundo")}`}{d.by && `. La propuso ${d.by}`}</small></span></li>)}</ul> : <p className="quiet">Nada desde {net.mine} todavía.</p>}
+      {all.length ? <ul className="logs">{all.slice(0, 5).map((d, i) => <li key={`${d.at} ${i}`}><I name={ENDS[d.end][0]} className={ENDS[d.end][1]} /><span>{doneText(net, d)}<small>{moment(d.at)}{d.seconds !== null && d.seconds > 0 && `, ${some(d.seconds, "segundo")}`}{d.by && `. La propuso ${d.by}`}</small></span></li>)}</ul> : <p className="quiet">Nada desde {net.mine} todavía.</p>}
     </section>
   );
 }

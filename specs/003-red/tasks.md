@@ -23,7 +23,7 @@
 
 ## Phase 4: Las dos vistas (US1, US3, US6)
 
-- [ ] T009 Empezar una red, y la pantalla de una red con sus secciones
+- [x] T009 Empezar una red, y la pantalla de una red con sus secciones
 - [x] T010 Plano: lienzo, capas, tiempo, panel, «Datos» y armar la red
 - [x] T011 Carriles: la tabla, el renglón de la red, el mapa y escribir los equipos
 - [x] T012 Anotar un cambio en las dos vistas
@@ -38,10 +38,10 @@
 
 ## Phase 6: Correr en un equipo (US4, US5)
 
-- [ ] T018 La orden exacta, su huella y correr en varios
-- [ ] T019 Terminales en un equipo, y quitar el permiso las cierra
-- [ ] T020 La sección Scripts con «¿Dónde?», la orden sin script y la pestaña con varios equipos
-- [ ] T021 Un agente propone correr uno, y la persona lo acepta
+- [x] T018 La orden exacta, su huella y correr en varios
+- [x] T019 Terminales en un equipo, y quitar el permiso las cierra
+- [x] T020 La sección Scripts con «¿Dónde?», la orden sin script y la pestaña con varios equipos
+- [x] T021 Un agente propone correr uno, y la persona lo acepta
 
 ## Phase 7: Reiniciar un servicio (US8)
 
@@ -49,7 +49,7 @@
 
 ## Phase 8: Cierre
 
-- [ ] T023 SC-001 a SC-006 con uso real, en Chrome y en la ventana, a 1440 × 900 y 900 × 600, en claro y en oscuro
-- [ ] T024 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`. Comparar con T002
-- [ ] T025 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md`, la guía del cuaderno y `BITACORA.md`
+- [x] T023 SC-001 a SC-006 con uso real, en Chrome y en la ventana, a 1440 × 900 y 900 × 600, en claro y en oscuro
+- [x] T024 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`. Comparar con T002
+- [x] T025 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md`, la guía del cuaderno y `BITACORA.md`
 - [ ] T026 Proponer la versión
