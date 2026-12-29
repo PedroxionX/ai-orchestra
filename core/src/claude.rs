@@ -15,6 +15,9 @@ const MAX_HOPS: usize = 4;
 pub(crate) const CLAUDE_FILES: [&str; 3] = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 const AGENTS_FILES: [&str; 2] = ["AGENTS.md", ".claude/AGENTS.md"];
 const RULES_DIR: &str = ".claude/rules";
+const SKILLS_DIR: &str = ".claude/skills";
+/// What makes a folder a skill, or a plugin with its own.
+const SKILL_FILES: [&str; 2] = ["SKILL.md", ".claude-plugin/plugin.json"];
 
 /// Places outside the project that may be read. None by default.
 #[derive(Debug, Clone, Default)]
@@ -150,6 +153,31 @@ pub(crate) fn unread(p: &Project) -> Vec<(String, String)> {
             Some((r.clone(), cause))
         })
         .collect()
+}
+
+/// Skills that Claude Code doesn't load, with the file that each one should be. From https://code.claude.com/docs/en/skills (read
+/// on December 29, 2026): a skill is a folder with its `SKILL.md`.
+pub(crate) fn loose_skills(p: &Project) -> Vec<(String, String)> {
+    let loose: BTreeMap<&str, String> = p.files.keys().filter_map(|r| Some((r.as_str(), skill_file(p, r)?))).collect();
+    // One that a guide leads to is read from there, if Claude Code reads that guide.
+    let mut guides = importers(p);
+    for (r, _) in unread(p) {
+        guides.remove(&r);
+    }
+    let mentioned: BTreeSet<&str> = p.connections.iter().filter(|c| guides.contains(&c.from)).map(|c| c.to.as_str()).collect();
+    loose.into_iter().filter(|(r, _)| !mentioned.contains(r)).map(|(r, file)| (r.into(), file)).collect()
+}
+
+/// Where a loose one should be. `None` if it isn't one: what is next to a `SKILL.md`, at any depth, is part of that skill.
+fn skill_file(p: &Project, path: &str) -> Option<String> {
+    let folder = paths::folder(path);
+    let ancestry = paths::ancestry(folder);
+    let base = ancestry.iter().position(|f| f == SKILLS_DIR || f.ends_with(&format!("/{SKILLS_DIR}")))?;
+    let has_home = ancestry[base + 1..].iter().any(|f| SKILL_FILES.iter().any(|n| p.files.contains_key(&at(f, n))));
+    let name = paths::name(path);
+    let stem = name.strip_suffix(".md").filter(|s| !has_home && !s.eq_ignore_ascii_case("readme"))?;
+    let skill = if stem.eq_ignore_ascii_case("skill") { paths::name(folder) } else { stem };
+    Some(format!("{}/{skill}/{}", ancestry[base], SKILL_FILES[0]))
 }
 
 fn own_file(p: &Project, folder: &str) -> Option<String> {

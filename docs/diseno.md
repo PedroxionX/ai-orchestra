@@ -88,7 +88,7 @@ docs/
 | Clase | Gravedad | Cuándo aparece |
 |---|---|---|
 | Enlace roto | error | Una conexión apunta a algo que no existe. |
-| Guía que no se lee | aviso | Es contexto, pero la herramienta la ignora. |
+| Guía que no se lee | aviso | Es contexto, pero la herramienta la ignora: un `AGENTS.md` junto a un `CLAUDE.md`, o una skill que no es el `SKILL.md` de su carpeta. |
 | Guía sin menciones | aviso | Nadie lleva a ella. |
 | Carpeta sin guía | aviso | Está marcada como importante, o tiene más de 25 archivos de código, y no tiene contexto propio. |
 | Importación en círculo | error | Un archivo termina importándose a sí mismo. |

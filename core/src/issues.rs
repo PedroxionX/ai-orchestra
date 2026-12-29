@@ -104,6 +104,22 @@ fn unread_guides(p: &Project, v: &mut Vec<Issue>) {
             line: None,
         });
     }
+    for (path, file) in claude::loose_skills(p) {
+        v.push(Issue {
+            kind: IssueKind::UnreadGuide,
+            severity: Severity::Warning,
+            message: say!(
+                "Claude Code no la carga como skill: solo busca el `SKILL.md` de cada carpeta.",
+                "Claude Code doesn't load it as a skill: it only looks for the `SKILL.md` of each folder."
+            ),
+            fix: say!(
+                "Pásala a `{file}` y di en su `description` cuándo usarla.",
+                "Move it to `{file}` and say in its `description` when to use it."
+            ),
+            path,
+            line: None,
+        });
+    }
 }
 
 fn unmentioned_guides(p: &Project, v: &mut Vec<Issue>) {

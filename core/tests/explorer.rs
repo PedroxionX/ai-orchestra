@@ -154,6 +154,29 @@ fn finds_the_issues_in_the_web_app() {
 }
 
 #[test]
+fn flags_the_skills_that_are_not_loaded() {
+    let d = temp_project(&[
+        ("CLAUDE.md", "Lee [estilo](.claude/skills/estilo.md)."),
+        ("docs/partes.md", "Hay una: `.claude/skills/datos/sql.md`"),
+        (".claude/skills/README.md", "Las que hay"),
+        (".claude/skills/estilo.md", "Lleva a [sql](datos/sql.md)"),
+        (".claude/skills/datos/sql.md", "x"),
+        (".claude/skills/subir/skill.md", "x"),
+        (".claude/skills/probar/SKILL.md", "x"),
+        (".claude/skills/probar/referencias/casos.md", "x"),
+        (".claude/skills/juego/.claude-plugin/plugin.json", "{}"),
+        (".claude/skills/juego/agents/revisor.md", "x"),
+        ("web/.claude/skills/menu.md", "x"),
+        ("skills/otra.md", "x"),
+    ]);
+    let p = open(&d);
+    let found = [".claude/skills/datos/sql.md", ".claude/skills/subir/skill.md", "web/.claude/skills/menu.md"];
+    assert_eq!(issues(&p), found.map(|f| (IssueKind::UnreadGuide, f, None)));
+    let moved = [".claude/skills/sql/SKILL.md", ".claude/skills/subir/SKILL.md", "web/.claude/skills/menu/SKILL.md"];
+    assert!(p.issues.iter().zip(moved).all(|(i, to)| i.fix.contains(&format!("`{to}`"))), "{:?}", p.issues);
+}
+
+#[test]
 fn flags_large_folders_without_a_guide() {
     let d = temp_project(&[("CLAUDE.md", "Hola"), ("servicios/reservas/CLAUDE.md", "Hola"), ("servicios/reservas/A.java", "")]);
     for i in 0..38 {
