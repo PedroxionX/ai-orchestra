@@ -18,6 +18,7 @@ pub use history::{RunMark, RunSummary, Signal, SuiteView, TestState, TestsView, 
 pub use listen::Listening;
 pub(crate) use listen::added;
 pub use prepare::{TestsRequest, TestsTask, prepare, usual_pieces};
+pub(crate) use report::without_colors;
 pub use save::{SavedRun, Source, save};
 pub use tdd::{
     ChangeKind, NewTddChange, TddChange, TddReason, TddStep, TddUpdate, TestName, add_tdd_change, tdd_changes, tie, update_tdd_change,

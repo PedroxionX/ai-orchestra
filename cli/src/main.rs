@@ -62,8 +62,9 @@ Nothing is changed unless a person accepts it.
   ai-orchestra tdd [number]         What is built with tests first: each change, how far it is and what comes next. A person adds
                                     them in the window
   ai-orchestra tdd number --next    The text that asks an agent for what comes next in one of them, the same that the window copies
-  ai-orchestra scripts              The scripts that the project has, what a person says of each one and what it runs. They run from
-                                    the window
+  ai-orchestra scripts              The scripts that the project has, what a person says of each one and what it runs
+  ai-orchestra run script           Asks the window to run one of them, and gives you what it wrote. Only if a person let agents do it,
+                                    and only the ones that they read and aren't delicate
   ai-orchestra work [number]        What there is to do: the cards and the state of each one. With a number, what it says
   ai-orchestra work number --next   The text to work on it, the same that the window copies
   ai-orchestra work number --to \"state\" --author \"name\"
@@ -449,6 +450,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
         ["devices", ..] => Err(Failure::Usage("To take one out: `ai-orchestra devices remove \"name\"`.".into())),
         ["check"] => check::show(args),
         ["scripts"] => run::list(args),
+        ["run"] => Err(Failure::Usage("Say which one: `ai-orchestra run script`. To see them: `ai-orchestra scripts`.".into())),
+        ["run", id] => run::ask(args, id),
         ["work"] => work::run(args, None),
         ["work", which] => work::run(args, Some(which)),
         ["init"] => prepare_project(args),
@@ -460,7 +463,8 @@ fn run(args: &Args) -> Result<Answer, Failure> {
             Err(Failure::Usage(format!("`{}` takes no arguments.", order[0])))
         }
         [
-            "pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "work" | "web",
+            "pieces" | "validate" | "build" | "propose" | "archive" | "mockup" | "map" | "structure" | "specs" | "tdd" | "work" | "web"
+            | "run",
             ..,
         ] => Err(Failure::Usage(format!("`{}` takes a single argument.", order[0]))),
         [other, ..] => Err(Failure::Usage(unknown("command", other))),

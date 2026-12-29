@@ -16,7 +16,7 @@ import { placesOf } from "@/lib/names";
 import { under } from "@/lib/room";
 import { isUnsaved, type Place, type Unsaved, unsavedOf } from "@/lib/unsaved";
 import { OnPhone, useSmallScreen } from "@/phone/screens";
-import { bring, onNews } from "@/scripts/running";
+import { bring, onNews, takeAsked } from "@/scripts/running";
 import type { Appearance } from "@/types/Appearance";
 import type { Move } from "@/types/Move";
 import type { ProjectChange } from "@/types/ProjectChange";
@@ -367,6 +367,10 @@ export function App() {
     const { current, names } = latest.current;
     setNotice({ text: project === current ? text : `${names.get(project) ?? project}: ${text}`, see: () => { setNotice(null); seeRunning({ project, script }); } });
   }), [seeRunning]);
+  useEffect(() => {
+    const listening = core.onAgentAsks((asked) => void takeAsked(asked).then((taken) => { if (!taken) return core.refuseAsked(asked.ask); }).catch(() => {}));
+    return () => void listening.then((stop) => stop());
+  }, []);
   /** It is not closed after all. */
   const keep = useCallback(() => {
     setClosing(null);

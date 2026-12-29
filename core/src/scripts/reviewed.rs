@@ -1,5 +1,6 @@
 //! Which scripts a person already read in this computer, and whether they are still the same. It never travels: with Git,
-//! somebody else could approve one for them. What a script has isn't kept, only its fingerprints.
+//! somebody else could approve one for them. What a script has isn't kept, only its fingerprints. Whether the agents may run them
+//! is here for the same reason.
 
 use super::{Found, ScriptMark, ScriptSource, named, view};
 use crate::detect::Rules;
@@ -63,6 +64,9 @@ pub struct Order {
 struct Saved {
     /// For whoever opens the file: its name doesn't say it.
     project: String,
+    /// The person lets the agents run the ones that they read.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    agents: bool,
     scripts: Vec<Read>,
 }
 
@@ -110,7 +114,7 @@ pub(super) struct Reviews(HashMap<String, Read>);
 impl Reviews {
     /// If it can't be read, everything has to be read again.
     pub fn of(p: &Project, personal: &Path) -> Self {
-        Self(load(p, personal).unwrap_or_default().scripts.into_iter().map(|r| (r.id.clone(), r)).collect())
+        Self(load(p.root(), personal).unwrap_or_default().scripts.into_iter().map(|r| (r.id.clone(), r)).collect())
     }
 
     pub fn state(&self, f: &Found, careful: bool) -> ReviewState {
@@ -140,7 +144,7 @@ pub fn review(p: &Project, personal: &Path, id: &str) -> Result<ScriptReview, Er
     let found = named(p, id)?;
     let now = read_now(&found, is(ScriptMark::Careful, p, personal, id)?);
     let adds = if is(ScriptMark::Tests, p, personal, id)? { found.adds(p, &Rules::load()?) } else { vec![] };
-    let before = load(p, personal)?.scripts.into_iter().find(|r| r.id == id);
+    let before = load(p.root(), personal)?.scripts.into_iter().find(|r| r.id == id);
     let state = state(before.as_ref(), &now);
     let (mut fresh, mut removed, mut elsewhere, mut no_longer_careful) = (vec![], 0, false, false);
     if let (ReviewState::Changed, Some(b)) = (state, &before) {
@@ -178,7 +182,7 @@ pub fn review(p: &Project, personal: &Path, id: &str) -> Result<ScriptReview, Er
 pub fn to_run(p: &Project, personal: &Path, id: &str, seal: &str, read: bool) -> Result<Order, Error> {
     let found = named(p, id)?;
     let now = read_now(&found, is(ScriptMark::Careful, p, personal, id)?);
-    let mut saved = load(p, personal)?;
+    let mut saved = load(p.root(), personal)?;
     let known = state(saved.scripts.iter().find(|r| r.id == id), &now) == ReviewState::Reviewed;
     if now.seal != seal || !(read || known) {
         return Err(Error::Script(say!(
@@ -190,31 +194,48 @@ pub fn to_run(p: &Project, personal: &Path, id: &str, seal: &str, read: bool) ->
     if !known {
         saved.scripts.retain(|r| r.id != id);
         saved.scripts.push(now);
-        save(p, personal, saved)?;
+        save(p.root(), personal, saved)?;
     }
     Ok(Order { words: found.words, folder: p.root().join(&found.script.folder) })
 }
 
+/// If it can't be known, they may not.
+pub fn agents_may(root: &Path, personal: &Path) -> bool {
+    load(root, personal).is_ok_and(|s| s.agents)
+}
+
+/// Whether they may in any project of this computer.
+pub fn some_allowed(personal: &Path) -> bool {
+    let Ok(all) = fs::read_dir(personal.join(FOLDER)) else { return false };
+    all.flatten().filter_map(|f| fs::read_to_string(f.path()).ok()).any(|text| toml::from_str::<Saved>(&text).is_ok_and(|s| s.agents))
+}
+
+pub fn allow_agents(p: &Project, personal: &Path, allowed: bool) -> Result<(), Error> {
+    let mut saved = load(p.root(), personal)?;
+    saved.agents = allowed;
+    save(p.root(), personal, saved)
+}
+
 /// The person says so in this computer. If somebody takes it away later, it has to be read again.
 pub(super) fn is_delicate(p: &Project, personal: &Path, id: &str) -> Result<(), Error> {
-    let mut saved = load(p, personal)?;
+    let mut saved = load(p.root(), personal)?;
     match saved.scripts.iter_mut().find(|r| r.id == id && !r.careful) {
         Some(r) => r.careful = true,
         None => return Ok(()),
     }
-    save(p, personal, saved)
+    save(p.root(), personal, saved)
 }
 
-fn file(p: &Project, personal: &Path) -> PathBuf {
-    personal.join(FOLDER).join(format!("{}.toml", print_of(p.root())))
+fn file(root: &Path, personal: &Path) -> PathBuf {
+    personal.join(FOLDER).join(format!("{}.toml", print_of(root)))
 }
 
 fn print_of(root: &Path) -> String {
     files::fingerprint(root.as_os_str().as_encoded_bytes())[..16].into()
 }
 
-fn load(p: &Project, personal: &Path) -> Result<Saved, Error> {
-    let file = file(p, personal);
+fn load(root: &Path, personal: &Path) -> Result<Saved, Error> {
+    let file = file(root, personal);
     let fail = |e: &dyn std::fmt::Display| {
         Error::Script(say!(
             "No pude leer qué scripts ya revisaste, en {}: {e}",
@@ -229,10 +250,11 @@ fn load(p: &Project, personal: &Path) -> Result<Saved, Error> {
     }
 }
 
-fn save(p: &Project, personal: &Path, mut saved: Saved) -> Result<(), Error> {
-    let fail =
-        |e: &dyn std::fmt::Display| Error::Script(say!("No pude guardar que ya lo leíste: {e}", "Couldn't save that you read it: {e}"));
-    saved.project = p.root().display().to_string();
+fn save(root: &Path, personal: &Path, mut saved: Saved) -> Result<(), Error> {
+    let fail = |e: &dyn std::fmt::Display| {
+        Error::Script(say!("No pude guardar lo que decidiste de los scripts: {e}", "Couldn't save what you decided about the scripts: {e}"))
+    };
+    saved.project = root.display().to_string();
     let text = toml::to_string(&saved).map_err(|e| fail(&e))?;
-    files::replace(&file(p, personal), &text).map_err(|e| fail(&e))
+    files::replace(&file(root, personal), &text).map_err(|e| fail(&e))
 }

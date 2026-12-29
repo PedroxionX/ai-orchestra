@@ -15,6 +15,10 @@ unread: Array<string>,
  */
 travels: boolean, 
 /**
+ * In this computer, the person lets the agents run the ones that they read.
+ */
+agents: boolean, 
+/**
  * Why what a person said couldn't be read. The rest is still worth seeing.
  */
 notes_error: string | null, };

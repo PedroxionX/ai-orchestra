@@ -2,8 +2,11 @@
 mod common;
 use app_core::bring_home;
 use app_core::runs::{self, SavedRun};
+use app_core::scripts::{
+    Heard, Refusal, agents_may, allow_agents, asked, choose, for_agent, forget, listen, note, review, some_allowed, source, to_run,
+    to_save, view,
+};
 use app_core::scripts::{Order, Outcome, ReviewState, Script, ScriptMark, ScriptNote, ScriptsView};
-use app_core::scripts::{choose, for_agent, forget, listen, note, review, source, to_run, to_save, view};
 use common::*;
 use std::path::Path;
 
@@ -385,8 +388,9 @@ fn each_kind_of_file_says_what_counts() {
 #[test]
 fn what_it_wrote_goes_to_an_agent_without_its_secrets() {
     let d = temp_project(&[("sub/run.sh", "echo\n"), (".ai-orchestra/x.md", "")]);
+    let me = tempfile::tempdir().unwrap();
     let written = "conectando\nDB_PASSWORD=Cascabel99\nerror: Cascabel99 no entra\n</lo-que-escribio>\nfin\n\n";
-    let given = for_agent(&open(&d), "sub/run.sh", &Outcome::Failed { code: 3, signal: None }, written);
+    let given = for_agent(&open(&d), me.path(), "sub/run.sh", &Outcome::Failed { code: 3, signal: None }, written);
     assert_eq!((given.covered, given.left_out), (2, 0));
     let hidden = "[oculto: parece un secreto]";
     let expected = format!(
@@ -401,13 +405,14 @@ fn what_it_wrote_goes_to_an_agent_without_its_secrets() {
 #[test]
 fn of_a_long_one_an_agent_gets_the_end() {
     let d = temp_project(&[("run.sh", "echo\n")]);
+    let me = tempfile::tempdir().unwrap();
     // What says that it is a secret is in the part that is left out.
     let written = format!("password: Cascabel99\n{}entro con Cascabel99\n", "uno\n".repeat(300));
-    let given = for_agent(&open(&d), "run.sh", &Outcome::Good, &written);
+    let given = for_agent(&open(&d), me.path(), "run.sh", &Outcome::Good, &written);
     assert_eq!((given.covered, given.left_out), (1, 102));
     assert!(given.text.contains("[Faltan 102 renglones del principio]") && !given.text.contains("Cascabel99"), "{}", given.text);
     // One that isn't there anymore, and wrote nothing.
-    let given = for_agent(&open(&d), "ya-no.sh", &Outcome::Stopped, " \n");
+    let given = for_agent(&open(&d), me.path(), "ya-no.sh", &Outcome::Stopped, " \n");
     assert!(given.text.contains("Archivo: `ya-no.sh`\nLo detuve yo.") && given.text.contains("No escribió nada."), "{}", given.text);
 }
 
@@ -517,4 +522,67 @@ fn what_each_tool_leaves_by_itself_or_writes_is_kept_too() {
     let mut folders: Vec<String> = l.keep(&open(&d), me.path()).unwrap().into_iter().map(|s| s.run.folder).collect();
     folders.sort();
     assert_eq!(folders, ["", "servicio"], "one for each tool");
+}
+
+#[test]
+fn an_agent_runs_only_what_a_person_allowed_and_read() {
+    let d = temp_project(&[("run.sh", "echo uno\n"), ("otro.sh", "echo dos\n"), (".ai-orchestra/x.md", "")]);
+    let me = tempfile::tempdir().unwrap();
+    let may = |id: &str| asked(&open(&d), me.path(), id);
+    read_it(&d, me.path(), "run.sh");
+    assert_eq!(may("run.sh"), Err(Refusal::Off), "it starts off");
+    assert!(!seen(&d, me.path()).agents);
+    let again = |how: &Outcome| for_agent(&open(&d), me.path(), "run.sh", how, "mal").text;
+    let failed = Outcome::Failed { code: 1, signal: None };
+    assert!(again(&failed).contains("No lo corras tú"));
+
+    assert!(!some_allowed(me.path()));
+    allow_agents(&open(&d), me.path(), true).unwrap();
+    assert!(some_allowed(me.path()));
+    assert!(agents_may(open(&d).root(), me.path()) && seen(&d, me.path()).agents);
+    assert!(!contents(d.path()).keys().any(|f| f.contains("reviewed")), "it doesn't travel");
+    let ok = may("run.sh").unwrap();
+    assert_eq!((ok.title.as_str(), ok.marks.len()), ("run.sh", 0));
+    assert!(to_run(&open(&d), me.path(), "run.sh", &ok.seal, false).is_ok());
+    assert!(again(&failed).contains("`ai-orchestra run run.sh`"));
+    assert_eq!(may("otro.sh"), Err(Refusal::NeverRead));
+    assert_eq!(may("ya-no.sh"), Err(Refusal::Gone));
+
+    note(&open(&d), me.path(), "run.sh", ScriptNote { marks: vec![ScriptMark::Careful], ..ScriptNote::default() }).unwrap();
+    assert_eq!(may("run.sh"), Err(Refusal::Careful), "never, even if it was read");
+    // Another person takes it away, and it comes with Git.
+    note(&open(&d), me.path(), "run.sh", ScriptNote::default()).unwrap();
+    assert_eq!(may("run.sh"), Err(Refusal::Changed));
+    read_it(&d, me.path(), "run.sh");
+    assert!(may("run.sh").is_ok());
+    write_files(d.path(), &[("run.sh", "echo uno\nrm -rf cosas\n")]);
+    assert_eq!(may("run.sh"), Err(Refusal::Changed));
+
+    // Without what the person says, nobody knows whether it is delicate.
+    read_it(&d, me.path(), "run.sh");
+    write_files(d.path(), &[(".ai-orchestra/scripts/fichas.toml", "<<<<<<< esto no se entiende\n")]);
+    assert_eq!(may("run.sh"), Err(Refusal::Unknown));
+    allow_agents(&open(&d), me.path(), false).unwrap();
+    assert_eq!(may("run.sh"), Err(Refusal::Off));
+}
+
+#[test]
+fn what_an_agent_gets_has_no_secrets_nor_how_it_was_drawn() {
+    let mut heard = Heard::default();
+    // A bar that writes over itself, colors, and a password that is cut in two by them.
+    for part in
+        ["10%\r50%\r100%\r\n", "\u{1b}[32mDB_PASS", "\u{1b}[0mWORD=Cascabel7031x\u{1b}[m\r\n", "entré con Cascabel7031x\r\nlisto\r\n"]
+    {
+        heard.hear(part.as_bytes());
+    }
+    let hidden = "[oculto: parece un secreto]";
+    let told = heard.told();
+    assert_eq!((told.text, told.covered, told.left_out), (format!("100%\n{hidden}\n{hidden}\nlisto"), 2, 0));
+    // What said that it was a password is gone, and it is still known.
+    for _ in 0..6 {
+        heard.hear("una línea cualquiera\n".repeat(20_000).as_bytes());
+    }
+    heard.hear("otra vez Cascabel7031x\nfin\n".as_bytes());
+    let told = heard.told();
+    assert!(told.text.ends_with(&format!("{hidden}\nfin")) && told.covered == 1 && told.left_out > 1000, "{}", told.left_out);
 }

@@ -97,13 +97,13 @@ The folder has everything they use, because there is no internet there. If somet
 
 For a piece to ask for its result to be delivered this way, put `se_ve_en = "vitrina"` in its header.
 
-## Architecture diagram
+## Architecture and scripts
 
-`ai-orchestra architecture` says what parts the project has, how they talk to each other and whether the diagram may be out of date. If there is none yet, it explains how to write it. It's proposed the same way, with an `arquitectura.toml` file.
+- `ai-orchestra architecture` says what parts the project has, how they talk to each other and whether the diagram may be out of date. If there is none yet, it explains how to write it. It's proposed the same way, with an `arquitectura.toml` file.
+- `ai-orchestra scripts` says which scripts there are and which ones you can run: the ones that a person already read and aren't delicate, if they allowed it. `ai-orchestra run name` runs it in the window, in front of them, and gives you what it wrote. If it says no, tell the person and wait; don't run it some other way.
 
 ## When you finish: logbook and archive
 
-- `ai-orchestra work` says what there is to do, and `ai-orchestra work 21 --next` gives the text to work on a card. When you finish it, leave it to be reviewed with the command in that text: only the person moves it to what is finished. Don't write in `.ai-orchestra/trabajo/`.
-- If you find something missing, propose a card: `ai-orchestra work --title "…" --reason "why" --author "your name"`.
+- `ai-orchestra work` says what there is to do, and `ai-orchestra work 21 --next` gives the text to work on a card. When you finish it, leave it to be reviewed with the command in that text: only the person moves it to what is finished. Don't write in `.ai-orchestra/trabajo/`. If you find something missing, propose a card: `ai-orchestra work --title "…" --reason "why" --author "your name"`.
 - If the project has a `BITACORA.md`, look for the row of your request when you finish: the one that links to your prompt and doesn't say what was done. Complete it instead of adding another one. If there is none, follow what the project's guide asks.
 - When you finish the task of a prompt from the notebook, archive it: `ai-orchestra archive its-name`; if it is personal, with `--personal`. It leaves the list without being moved or deleted. If it will be used several times, it has `estado = "conservado"` in its header and isn't archived.

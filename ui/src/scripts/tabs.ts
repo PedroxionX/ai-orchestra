@@ -36,7 +36,7 @@ export class Tab {
   /** The last thing that was told of it. */
   told: string | null = null;
   /** The script that it runs. The one of the person has none. */
-  readonly script: { id: string; title: string; stays: boolean; tests: boolean } | null;
+  readonly script: { id: string; title: string; stays: boolean; tests: boolean; /** An agent asked for it, not the person. */ byAgent?: boolean } | null;
   private readonly begin: Begin;
   private readonly core: ProjectCore;
   private readonly changed: () => void;
@@ -76,6 +76,12 @@ export class Tab {
     this.fit();
     if (!this.run || (!this.script && this.run.state === "ended")) this.start(term);
     term.focus();
+  }
+
+  /** Starts it where nobody is looking: whoever asked for it isn't the person, and their screen stays as it was. */
+  async startAway() {
+    const { term } = await (this.drawing ??= this.draw());
+    if (!this.run) this.start(term);
   }
 
   /** Somebody has it in front. The projects that aren't on screen stay as they were, but nobody sees them. */
@@ -342,11 +348,30 @@ export class Terminals {
   run(script: NonNullable<Tab["script"]>, seal: string, read: boolean, then: { started: () => void; refused: (why: string) => void }) {
     const before = this.of(script.id);
     if (before?.alive) return this.pick(before);
+    this.pick(this.add(script, (size, tell) => this.core.runScript(script.id, seal, read, size, tell), then));
+  }
+
+  /** The one that an agent asked for. What the person has in front stays there. `false`: it didn't get to ask for it. */
+  async runAsked(ask: number, script: NonNullable<Tab["script"]>) {
+    if (this.of(script.id)?.alive) return false;
+    let asked = false;
+    const tab = this.add({ ...script, byAgent: true }, (size, tell) => {
+      asked = true;
+      return this.core.runAsked(ask, size, tell);
+    }, { started: () => this.onNews(script.id, `Un agente pidió correr «${script.title}».`), refused: () => {} });
+    this.changed();
+    await tab.startAway().catch(() => this.remove(tab));
+    return asked;
+  }
+
+  /** In the place of the one that it had, which comes back if this one doesn't run. */
+  private add(script: NonNullable<Tab["script"]>, begin: (size: Size, tell: (said: FromTerminal) => void) => Promise<[number, boolean]>, then: { started: () => void; refused: (why: string) => void }) {
+    const before = this.of(script.id);
     const [open, current] = [this.open, this.current];
     const tab: Tab = new Tab({
       core: this.core, script, changed: this.changed, onLeave: this.onLeave,
       begin: async (size, tell) => {
-        const [id, whole] = await this.core.runScript(script.id, seal, read, size, tell);
+        const [id, whole] = await begin(size, tell);
         tab.bare = !whole;
         // Until now, what it wrote the last time could be needed.
         before?.end();
@@ -363,7 +388,8 @@ export class Terminals {
       },
     });
     this.tabs = before ? this.tabs.map((t) => (t === before ? tab : t)) : [...this.tabs, tab];
-    this.pick(tab);
+    if (current === before) this.current = tab;
+    return tab;
   }
 
   pick(tab: Tab) {

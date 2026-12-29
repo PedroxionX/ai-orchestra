@@ -5,7 +5,7 @@ import type { ScriptNote } from "../types/ScriptNote.ts";
 import type { ScriptSource } from "../types/ScriptSource.ts";
 
 export const MARKS: Record<ScriptMark, { name: string; about: string }> = {
-  careful: { name: "Es delicado", about: "Puede borrar o cambiar algo que no se recupera." },
+  careful: { name: "Es delicado", about: "Puede borrar o cambiar algo que no se recupera. Desde aquí, un agente nunca lo corre." },
   stays_open: { name: "Se queda abierto", about: "No termina solo, como un servidor." },
   tests: { name: "Es de pruebas", about: "Corre las pruebas del proyecto." },
 };

@@ -1,7 +1,7 @@
 // What runs in every open project, for whoever isn't looking at it: the bar, the column, the notices and the question
 // before closing.
 import { useSyncExternalStore } from "react";
-import type { Busy } from "@/lib/core";
+import type { AgentAsks, Busy } from "@/lib/core";
 import type { Signal } from "./run";
 import type { Terminals } from "./tabs";
 
@@ -58,4 +58,10 @@ export const nameOf = ({ project, script, name }: Busy) => (script === null ? `$
 export function bring(project: string, script: string | null) {
   const { terminals, tab } = tabOf(project, script);
   if (terminals && tab) terminals.pick(tab);
+}
+
+/** Opens the tab of what an agent asked for, without taking the person there. `false` if nobody has that project here. */
+export async function takeAsked({ ask, project, ...script }: AgentAsks) {
+  const { terminals } = tabOf(project, null);
+  return terminals ? terminals.runAsked(ask, script) : false;
 }

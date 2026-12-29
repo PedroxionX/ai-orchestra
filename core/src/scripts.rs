@@ -2,6 +2,9 @@
 //! here, and nobody is told what a script does unless its file or a person says it. What is looked for is in `config/tecnologias.toml`.
 
 mod agent;
+mod asked;
+#[cfg(unix)]
+pub mod door;
 mod notes;
 mod reviewed;
 
@@ -19,10 +22,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use ts_rs::TS;
 
-pub use agent::{AgentText, Outcome, for_agent, to_save};
+pub use agent::{AgentText, Outcome, for_agent, order_for, to_save};
+pub use asked::{Allowed, Ask, Heard, Refusal, Told, asked};
 pub use notes::{ScriptMark, ScriptNote, choose, forget, note};
 use reviewed::Reviews;
-pub use reviewed::{Order, ReviewState, ScriptReview, listen, review, to_run};
+pub use reviewed::{Order, ReviewState, ScriptReview, agents_may, allow_agents, listen, review, some_allowed, to_run};
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -34,6 +38,8 @@ pub struct ScriptsView {
     pub unread: Vec<String>,
     /// What a person says of them reaches their other computers. Otherwise, the project has no `.ai-orchestra/` to keep it.
     pub travels: bool,
+    /// In this computer, the person lets the agents run the ones that they read.
+    pub agents: bool,
     /// Why what a person said couldn't be read. The rest is still worth seeing.
     pub notes_error: Option<String>,
 }
@@ -133,7 +139,7 @@ pub fn view(p: &Project, personal: &Path) -> Result<ScriptsView, Error> {
     // The ones of the same file are together already, and stay in their order.
     scripts.sort_by(|a, b| in_order(&a.file).cmp(&in_order(&b.file)));
     let looked_for = rules.scripts.iter().filter(|r| !r.chosen).flat_map(|r| r.files.clone()).collect();
-    Ok(ScriptsView { scripts, looked_for, unread, travels: notes::travels(p), notes_error })
+    Ok(ScriptsView { scripts, looked_for, unread, travels: notes::travels(p), agents: agents_may(p.root(), personal), notes_error })
 }
 
 /// All that would run, to read it before: only of its own file, not of the ones that it calls.

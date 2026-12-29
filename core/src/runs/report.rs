@@ -81,7 +81,7 @@ pub(super) fn read(text: &str) -> Report {
 }
 
 /// Colors and other orders for the terminal.
-pub(super) fn without_colors(text: &str) -> String {
+pub(crate) fn without_colors(text: &str) -> String {
     let mut clean = String::with_capacity(text.len());
     let mut rest = text.chars().peekable();
     while let Some(c) = rest.next() {

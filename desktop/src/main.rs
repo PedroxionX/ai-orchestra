@@ -1,6 +1,11 @@
 //! Desktop window. Forwards the UI's requests to the core and has no rules of its own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(unix)]
+mod agents;
+#[cfg(windows)]
+#[path = "agents_windows.rs"]
+mod agents;
 mod terminal;
 
 use app_core::personal::data_folder;
@@ -23,14 +28,19 @@ struct AppState {
     /// The UI has something that isn't saved, so it is asked before closing.
     unsaved: AtomicBool,
     terminals: terminal::Terminals,
+    agents: agents::Agents,
 }
 
 /// Everything that the browser can ask for too. `project` is the folder of the one it is about.
 #[tauri::command(async)]
-fn request(project: Option<PathBuf>, name: String, args: Value, state: State<AppState>) -> Reply<Response> {
+fn request(project: Option<PathBuf>, name: String, args: Value, app: AppHandle, state: State<AppState>) -> Reply<Response> {
     let reply = state.app.call(project.as_deref(), &name, args)?;
     if let ("close", Some(project)) = (name.as_str(), &project) {
         state.terminals.close_project(project);
+    }
+    if name == "open" {
+        // Another window may have allowed the agents in it. If this one can't listen, `ai-orchestra run` says that nobody does.
+        let _ = agents::refresh(&app);
     }
     Ok(Response::new(InvokeResponseBody::Json(reply)))
 }
@@ -142,9 +152,16 @@ fn main() {
             let app = cx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || responder.respond(mockup(&app, request.uri().path())));
         })
-        .manage(AppState { app, dropped: Mutex::default(), unsaved: AtomicBool::new(false), terminals: Default::default() })
+        .manage(AppState {
+            app,
+            dropped: Mutex::default(),
+            unsaved: AtomicBool::new(false),
+            terminals: Default::default(),
+            agents: Default::default(),
+        })
         .setup(move |app| {
             let _ = window.set(app.handle().clone());
+            let _ = agents::refresh(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -168,6 +185,9 @@ fn main() {
             look_for_update,
             install_update,
             reopen,
+            agents::let_agents,
+            agents::run_asked,
+            agents::refuse_asked,
             terminal::open_terminal,
             terminal::review_script,
             terminal::run_script,
@@ -185,6 +205,7 @@ fn main() {
         .run(|app, event| {
             // Nothing that was opened here goes on without the window.
             if let RunEvent::Exit = event {
+                agents::close(app);
                 app.state::<AppState>().terminals.close_all();
             }
         });

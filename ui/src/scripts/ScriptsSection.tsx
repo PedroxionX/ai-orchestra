@@ -154,7 +154,10 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
     <div className="spec-section">
       <div className="scr-desk">
         <section className="sheet scr-list" aria-label="Scripts del proyecto">
-          <h1 className="title">Scripts</h1>
+          <div className="scr-head">
+            <h1 className="title">Scripts</h1>
+            {every.cannotRun === null && <LetAgents on={view.agents} onChange={async (on) => { await core.letAgents(on); await reload(); }} onNotice={onNotice} />}
+          </div>
           <div className="scr-scroll">
             {every.cannotRun && <p className="scr-note"><Monitor aria-hidden /><span><b>Desde aquí no se corren</b>{every.cannotRun === "browser" ? "Solo desde la ventana de AI Orchestra, en la computadora donde está el proyecto." : "En Windows todavía no se puede."} Aquí ves cuáles hay y qué hacen.</span></p>}
             <Warnings view={view} />
@@ -184,6 +187,27 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
       {search}
       {chosen && asking?.review.id === chosen.id && asking.step === "careful" && <CarefulDialog script={chosen} review={asking.review} onRun={() => run(chosen, asking.review, asking.read)} onClose={() => setAsking(null)} />}
     </div>
+  );
+}
+
+/** It limits this app, not the agent: one that already uses the terminal of the person can run them there. */
+function LetAgents({ on, onChange, onNotice }: { on: boolean; onChange: (on: boolean) => Promise<void>; onNotice: (text: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const says = useId();
+  const change = async () => {
+    setBusy(true);
+    try {
+      await onChange(!on);
+    } catch (e) {
+      onNotice(messageOf(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <button type="button" className="scr-switch" role="switch" aria-checked={on} aria-describedby={says} disabled={busy} title="Vale para este proyecto y solo en esta computadora" onClick={() => void change()}>
+      <span className="scr-rail" aria-hidden><i /></span>
+      <span><b>Los agentes pueden correr scripts</b><small id={says}>{on ? "Solo los que ya leíste. Los delicados, nunca." : "Apagado: desde aquí, solo tú."}</small></span>
+    </button>
   );
 }
 

@@ -93,6 +93,16 @@ export interface Busy {
   name: string;
 }
 
+/** A script that an agent asked for. `ask` is which request, to answer it. */
+export interface AgentAsks {
+  ask: number;
+  project: string;
+  id: string;
+  title: string;
+  stays: boolean;
+  tests: boolean;
+}
+
 /** What it writes, whether it asks for a password, and how it ended. */
 export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } } | { kept: { runs: number; error: string | null } };
 const heard = (tell: (said: FromTerminal) => void) => new Channel<ArrayBuffer | Exclude<FromTerminal, Uint8Array>>((said) => tell(said instanceof ArrayBuffer ? new Uint8Array(said) : said));
@@ -110,6 +120,10 @@ export const core = {
   setUnsaved: (unsaved: boolean) => (web ? web.setUnsaved(unsaved) : invoke<void>("set_unsaved", { unsaved })),
   /** What closing would stop, in one project or in all. */
   running: (project?: string): Promise<Busy[]> => (web ? Promise.resolve([]) : invoke("running_terminals", { project: project ?? null })),
+  /** An agent asked for a script with `ai-orchestra run`, and it may. */
+  onAgentAsks: async (listener: (asked: AgentAsks) => void) => (web ? () => {} : listen<AgentAsks>("agent-asks", (e) => listener(e.payload))),
+  /** Nobody has that project in front here. */
+  refuseAsked: (ask: number) => invoke<void>("refuse_asked", { ask }),
   closeWindow: () => invoke<void>("close_window"),
   /** Only the window can show the system's dialog. */
   picksFolders: !web,
@@ -170,6 +184,10 @@ const requestsOf = (root: string) => {
     /** Runs it if it is still what `seal` says. `read`: the person says now that they read it. Also says whether it goes with what they have in their shell. */
     runScript: (id: string, seal: string, read: boolean, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) =>
       invoke<[number, boolean]>("run_script", { project: root, id, seal, read, ...size, out: heard(tell) }),
+    /** The one that an agent asked for. The window sees again whether it may. */
+    runAsked: (ask: number, size: { cols: number; rows: number }, tell: (said: FromTerminal) => void) => invoke<[number, boolean]>("run_asked", { ask, ...size, out: heard(tell) }),
+    /** Whether the agents may run the scripts that the person read, only in this computer. */
+    letAgents: (allowed: boolean) => invoke<void>("let_agents", { project: root, allowed }),
     /** What it wrote, ready for an agent: with what looks like a secret covered. */
     scriptForAgent: (id: string, how: Outcome, written: string) => invoke<AgentText>("script_for_agent", { project: root, id, how, written }),
     /** `false` if they cancel. */

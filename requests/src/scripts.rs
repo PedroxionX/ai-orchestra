@@ -4,8 +4,8 @@
 use super::{App, Context, Reply, text};
 use app_core::Project;
 use app_core::runs::Listening;
-use app_core::scripts::{self, AgentText, Order, Outcome, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
-use std::path::Path;
+use app_core::scripts::{self, AgentText, Allowed, Order, Outcome, Refusal, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
+use std::path::{Path, PathBuf};
 
 pub(super) fn scripts(app: &Context) -> Reply<ScriptsView> {
     let personal = app.personal();
@@ -57,6 +57,23 @@ impl App {
     }
 
     pub fn script_for_agent(&self, project: &Path, id: &str, how: &Outcome, written: &str) -> Reply<AgentText> {
-        Ok(scripts::for_agent(&Project::open(project).map_err(text)?, id, how, written))
+        let project = Project::open(project).map_err(text)?;
+        Ok(scripts::for_agent(&project, self.personal().folder(), id, how, written))
+    }
+
+    pub fn personal_folder(&self) -> PathBuf {
+        self.personal().folder().to_path_buf()
+    }
+
+    /// Only the window lets them: another device must not.
+    pub fn allow_agents(&self, project: &Path, allowed: bool) -> Reply<()> {
+        let project = Project::open(project).map_err(text)?;
+        scripts::allow_agents(&project, self.personal().folder(), allowed).map_err(text)
+    }
+
+    /// Whether an agent may run it now. Also says the folder of the project, as the window calls it.
+    pub fn asked_to_run(&self, project: &Path, id: &str) -> Reply<(PathBuf, Result<Allowed, Refusal>)> {
+        let project = Project::open(project).map_err(text)?;
+        Ok((project.root().to_path_buf(), scripts::asked(&project, self.personal().folder(), id)))
     }
 }

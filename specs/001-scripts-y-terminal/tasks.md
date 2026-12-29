@@ -69,9 +69,9 @@
 
 ## Phase 8: Agentes (US7)
 
-- [ ] T029 [US7] La conexión local, abierta solo con el permiso prendido, y sus negativas, con pruebas
-- [ ] T030 [US7] `ai-orchestra run`, el interruptor y quién pidió cada pestaña
-- [ ] T031 [US7] Decirlo en `config/CUADERNO.md` y `config/CUADERNO.en.md`, con la huella anterior en `config/guias-anteriores.txt`
+- [x] T029 [US7] La conexión local, abierta solo con el permiso prendido, y sus negativas, con pruebas
+- [x] T030 [US7] `ai-orchestra run`, el interruptor y quién pidió cada pestaña
+- [x] T031 [US7] Decirlo en `config/CUADERNO.md` y `config/CUADERNO.en.md`, con la huella anterior en `config/guias-anteriores.txt`
 
 **PARADA 6**
 

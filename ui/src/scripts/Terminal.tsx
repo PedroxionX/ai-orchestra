@@ -96,7 +96,7 @@ export function Terminal({ all, name, onNotice, onTests }: { all: Terminals; nam
           {tabs.map((t) => (
             <button key={t.script?.id ?? ""} type="button" role="tab" aria-selected={open && t === current} tabIndex={t === current ? 0 : -1}
               title={t.script ? undefined : "Desde la terminal se llega aquí con Ctrl Shift ↑"} onClick={() => (tabs.length === 1 ? all.toggle() : all.pick(t))}>
-              {t.script ? <>{t.run && <Going run={t.run} short timed={!open || t !== current} />}<span>{t.script.title}</span></> : <><SquareTerminal aria-hidden /><span>Terminal</span><small>{name}</small>{!open && t.alive && <span className="tag ok">Abierta</span>}</>}
+              {t.script ? <>{t.run && <Going run={t.run} short timed={!open || t !== current} />}<span>{t.script.title}</span>{t.script.byAgent && <Bot role="img" aria-label="Lo pidió un agente" />}</> : <><SquareTerminal aria-hidden /><span>Terminal</span><small>{name}</small>{!open && t.alive && <span className="tag ok">Abierta</span>}</>}
             </button>
           ))}
         </div>
@@ -114,6 +114,7 @@ export function Terminal({ all, name, onNotice, onTests }: { all: Terminals; nam
         </button>
       </header>
       {open && current.bare && <p className="scr-bare">Tu shell no contestó, así que corre sin lo que configuraste en él. Puede no encontrar programas como Node.</p>}
+      {open && script?.byAgent && <p className="scr-kept"><Bot aria-hidden /><span>Lo pidió un agente. {current.alive ? "Recibe lo que este script escribe" : "Recibió lo que este script escribió"}, con lo que parece un secreto tapado.</span></p>}
       {open && kept && <p className="scr-kept" role="status"><FlaskConical aria-hidden /><span>{kept.text}</span>{kept.there && onTests && <button type="button" className="scr-link" onClick={onTests}>Ver cómo salieron</button>}</p>}
       {open && (failed ? <p className="text-error px-4 pb-4" role="alert">No pude cargar la terminal. Cierra y abre AI Orchestra.</p> : <div ref={host} className="scr-screen" role="tabpanel" aria-label={script?.title ?? "Terminal"} />)}
       {giving && <ForAgent tab={giving} onNotice={onNotice} onClose={() => setGiving(null)} />}
