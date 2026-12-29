@@ -1,0 +1,17 @@
+/* Lo del mockup. Lo demás es el estilo de la aplicación, en app.css. */
+body { display: flex; flex-direction: column; }
+#root { position: relative; flex: 1; min-height: 0; height: auto; }
+.marco { display: flex; flex: none; align-items: center; gap: 4px; height: 40px; padding: 0 12px; background: var(--surface-3); border-bottom: 1px solid var(--line-2); font-size: 13px; }
+.marco p { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--soft); }
+.marco button { padding: 4px 10px; border-radius: 7px; }
+.marco button[aria-pressed="true"] { background: var(--surface); font-weight: 600; }
+
+/* La propuesta: el panel sale por la derecha y las barras de abajo ocupan su lugar. */
+#detalles { transition: transform .2s ease-out, visibility 0s; }
+#detalles[inert] { transform: translateX(calc(100% + 32px)); visibility: hidden; transition: transform .2s ease-out, visibility 0s .2s; }
+#barras { transition: right .2s ease-out; }
+#agente { transition: right .2s ease-out; }
+#agente[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #detalles, #detalles[inert], #barras, #agente { transition: none; } }
+
+#lineas { overflow: visible; pointer-events: none; width: 1px; height: 1px; }

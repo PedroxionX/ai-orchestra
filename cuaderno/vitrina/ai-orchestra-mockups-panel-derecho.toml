@@ -1,0 +1,14 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/panel-derecho/index.html"
+carpeta = ".ai-orchestra/mockups/panel-derecho"
+titulo = "Ocultar el panel derecho"
+trata = "Un botón en la barra izquierda del lienzo oculta y muestra el panel de detalles; el lienzo y las barras de abajo ocupan su lugar."
+autor = "Claude Code"
+creada = 1798515330441
+estado = "por_revisar"
+
+[[versiones]]
+creada = 1798515330441
+archivo = ".ai-orchestra/mockups/panel-derecho/index.html"
+carpeta = ".ai-orchestra/mockups/panel-derecho"
+copia = true
