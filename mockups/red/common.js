@@ -95,7 +95,7 @@ function silent(id) {
   const c = S.checks[id], x = machine(id), others = Object.entries(S.checks).filter(([k, y]) => k !== id && y.ok && y.at.startsWith("hoy")).map(([k]) => k);
   return { head: `<b>${id} no responde</b><p>Se buscó en <code>${esc(x.addr)}</code>, ${c.at}${c.tries > 1 ? `. Van ${c.tries} intentos` : ""}. ${c.last ? `Respondió por última vez ${c.last}.` : "Nunca se ha visto responder."}</p>`, unknown: `<b>No se sabe por qué</b><p>Puede estar apagado, sin red o con otra dirección.${others.length ? ` ${list(others)} sí ${others.length === 1 ? "respondió" : "respondieron"}.` : ""}</p>`, look: `<b>Qué revisar</b><ol><li>Que tenga luz y cable.</li><li>Que el router todavía le dé <code>${esc(x.addr)}</code>.</li></ol>` };
 }
-const lastDone = (id) => { const l = S.log.find((x) => x.m === id); return l ? `<div class="logged">${I("history")}<span>${l.text}, ${l.at}. ${l.by ? `La propuso ${l.by} y tú la aceptaste.` : "La pediste tú."}</span></div>` : ""; };
+const lastDone = (id) => { const l = S.log.find((x) => x.m === id && x.p === S.now); return l ? `<div class="logged">${I("history")}<span>${l.text}, ${l.at}. ${l.by ? `La propuso ${l.by} y tú la aceptaste.` : "La pediste tú."}</span></div>` : ""; };
 
 /* ===== The words of an action: the same facts in both proposals, laid out by each one ===== */
 function review() {
@@ -143,12 +143,13 @@ const backNote = (c) => (c?.back ? `<div class="note ok">${I("circle-check")}<sp
 const viewSeg = () => `<span class="seg views2" role="group" aria-label="Cómo ver la red">${[["a", "shapes", "Plano"], ["b", "scroll-text", "Carriles"]].map(([k, icon, t]) => `<button data-do="view" data-a="${k}" aria-pressed="${S.prop === k}">${I(icon)}${t}</button>`).join("")}</span>`;
 const termCell = () => `<button class="cell" data-do="term" aria-expanded="${S.term.open}">${I("terminal")}Terminal${S.term.tabs.length ? ` <span class="count">${S.term.tabs.length}</span>` : ""}</button>`;
 const termSpace = () => (S.term.open && !termFull() ? termHeight() + 10 : 0);
+DO.netInfo = () => { S.netOpen = !S.netOpen; if (S.netOpen) { S.sel = S.act = S.perm = S.ask = null; } };
 /** The other view, on the same thing: what was chosen, the date, the terminals and what runs stay. */
 DO.view = (v) => {
   if (v === S.prop) return; const n = net();
   if (S.building) { S.lines = n.machines.filter((x) => x.id !== HERE).map((x) => [x.id, x.model, x.addr, x.mac, ...doing(x.id).map((y) => SERVICES[y.s].name)].filter(Boolean).join(", ")).join("\n"); S.building = false; S.writing = true; S.adding = S.scan = null; }
   else if (S.writing) { Object.assign(n, emptyNet(n.name)); for (const x of readLines(S.lines)) if (x.id !== HERE) addMachine(n, { ...x, kind: x.kind ?? "pc" }); S.writing = false; S.building = true; S.scan = null; }
-  S.prop = v; S.permOpen = S.addrOpen = S.netOpen = false; S.pan = null;
+  if (S.perm) S.sel = S.perm.m; S.prop = v; S.permOpen = S.addrOpen = S.netOpen = false; S.pan = null;
 };
 
 /* ===== Permission, in words ===== */
@@ -160,13 +161,13 @@ const footer = (left, views = false) => `<footer class="line">${left}<span class
 const checkButton = () => { const can = reachable().some((x) => levelOf(x.id)); return can ? `<button class="cell" data-do="check" ${S.checking.size ? "disabled" : ""}>${I("radar", S.checking.size ? "beat" : "")}${S.checking.size ? "Comprobando" : isNarrow() ? "Comprobar" : "Comprobar ahora"}</button>` : ""; };
 
 Object.assign(DO, {
-  go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = S.ask = null; S.section = "net"; S.addrOpen = false; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
+  go(id) { S.places[S.now] = S.section; S.now = id; S.closing = null; S.netOpen = false; S.menu = S.sel = S.draft = S.act = S.perm = S.change = S.ask = null; S.section = S.places[id] ?? "net"; S.script = scriptsHere()[0] ?? (isNet(id) ? "orden" : null); S.addrOpen = false; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
   begin() { VIEW[S.prop].begin(); },
   home() { DO.go("new"); S.start = { open: false, name: "casa-jacaranda" }; },
   kind() { S.start.open = !S.start.open; if (S.start.open) S.focus = "#netname"; },
-  section(s) { S.menu = S.ask = S.perm = null; if (S.building || S.writing) { say("Primero termina de armar la red."); return; } if (s === "project") s = "net"; if (S.section === s) S.sel = null; S.section = s; S.permOpen = S.addrOpen = false; if (s === "scripts") S.draft = S.act = null; },
+  section(s) { S.menu = S.ask = S.perm = null; if (S.building || S.writing) { say("Primero termina de armar la red."); return; } if (s === "project") s = "net"; if (S.section === s) S.sel = null; S.section = s; S.netOpen = false; if (s === "scripts" && SCRIPTS[S.script]?.p !== S.now && !(isNet(S.now) && S.script === "orden")) S.script = scriptsHere()[0] ?? (isNet(S.now) ? "orden" : null); S.permOpen = S.addrOpen = false; if (s === "scripts") S.draft = S.act = null; },
   menu(m) { S.menu = S.menu === m ? null : m; },
-  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = S.ask = null; S.addrOpen = false; if (S.sel !== id) S.tab = null; S.section = "net"; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
+  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = S.ask = null; S.addrOpen = S.netOpen = false; if (S.sel !== id) S.tab = null; S.section = "net"; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
   copy() { say("Copiado: qué se corrió, qué contestó y qué depende de eso. (En el mockup no copia.)"); },
   same() { S.menu = null; say("Igual que hoy. En este mockup no hace nada."); },
 });

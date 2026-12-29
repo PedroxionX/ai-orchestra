@@ -130,7 +130,7 @@ function draftLines(d = S.draft) {
   return ["[[cambio]]", at ? `fecha = ${q(at)}` : "# fecha: no se sabe", `equipo = ${q(d.m)}`, d.stops.length && `deja = [${d.stops.map(q).join(", ")}]`, d.starts.length && `empieza = [${d.starts.map((x) => q(x.s)).join(", ")}]`, ...d.starts.map((x) => (x.users.length ? `usan_${x.s} = [${x.users.map(q).join(", ")}]` : `# quién usa ${x.s}: no se sabe`)), ...d.stops.map((s) => (machine(d.heirs[s]) ? `${s}_queda_en = ${q(d.heirs[s])}` : d.heirs[s] === "nobody" ? `# ${s}: ya nadie lo da` : `# ${s}: no se sabe quién lo da`)), d.why && `por_que = ${q(d.why)}`].filter(Boolean);
 }
 Object.assign(DO, {
-  draft(m) { S.draft = newDraft(m || S.sel || "frambuesa"); S.sel = S.draft.m; S.at = null; S.act = S.perm = S.change = S.ask = null; S.permOpen = S.addrOpen = false; },
+  draft(m) { S.netOpen = false; S.draft = newDraft(m || S.sel || (machine("frambuesa") ? "frambuesa" : HERE)); S.sel = S.draft.m; S.at = null; S.act = S.perm = S.change = S.ask = null; S.permOpen = S.addrOpen = false; },
   noDraft() { S.draft = null; },
   keeps(s) { const d = S.draft; d.stops = d.stops.filter((x) => x !== s); delete d.heirs[s]; },
   stops(s) { const d = S.draft; if (!d.stops.includes(s)) d.stops.push(s); },
@@ -161,7 +161,7 @@ function finish(end) {
   const services = { ...(S.checks[a.m]?.services ?? {}), [a.s]: end === "ok" };
   if (end !== "cut") S.checks[a.m] = { ok: true, at: a.at, last: a.at, services }; else delete S.checks[a.m];
   if (end === "fail") S.broken.add(`${a.m}:${a.s}`); else S.broken.delete(`${a.m}:${a.s}`);
-  S.log.unshift({ m: a.m, at: a.at, end, text: `${{ ok: "Se reinició", fail: "No volvió después de reiniciar", cut: "No se sabe si reinició" }[end]}: ${SERVICES[a.s].name}`, by: a.by });
+  S.log.unshift({ p: S.now, m: a.m, at: a.at, end, text: `${{ ok: "Se reinició", fail: "No volvió después de reiniciar", cut: "No se sabe si reinició" }[end]}: ${SERVICES[a.s].name}`, by: a.by });
 }
 function runAct() {
   const turn = S.turn, a = S.act, next = () => { if (turn !== S.turn || S.act !== a) return; a.step++; S.clock += a.step === 1 ? 1 : 0; if (a.step >= 3 || (S.ending === "cut" && a.step === 2)) { finish(S.ending); S.ending = "ok"; } else setTimeout(next, 1100); draw(); };

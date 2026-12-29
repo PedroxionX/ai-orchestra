@@ -1,0 +1,5 @@
+formato = 1
+archivo = "piezas/spec-desde-mockup.md"
+autor = "Claude Code"
+motivo = "Cubre el paso del mockup aprobado a la spec; sdd empieza cuando la spec ya existe."
+creada = 1798544690030
