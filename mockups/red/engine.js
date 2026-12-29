@@ -50,7 +50,7 @@ const unknowns = () => net().machines.flatMap((x) => [!x.since && S.now === "cas
 /* ===== Written down or checked ===== */
 const levelOf = (id) => S.level[id] ?? 0;
 const LEVELS = [["eye", "Mostrar"], ["radar", "Comprobar"], ["hand", "Actuar"]];
-const topLevel = (x) => (x.kind === "cloud" ? 1 : 2);
+const topLevel = (x) => (canSsh(x) ? 2 : 1);
 const reachable = () => net().machines.filter((x) => x.id !== HERE);
 /** A time in little room: only the hour if it was today, only the day if it wasn't. The whole date is in the detail. */
 const brief = (at) => (at.startsWith("hoy, ") ? at.slice(5) : at.split(",")[0]);
@@ -59,10 +59,10 @@ function evidence(id) {
   if (id === HERE) return ["", "laptop", "Esta computadora"];
   const c = S.checks[id];
   if (S.checking.has(id)) return ["", "circle-dashed", "Comprobando"];
-  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : c.at.startsWith("hoy") ? ["ok", "circle-check", `Responde, ${brief(c.at)}`] : ["", "history", `Respondió ${brief(c.at)}`]; }
+  if (c) { if (!c.ok) return ["error", "unplug", `No responde, ${brief(c.at)}`]; const bad = Object.entries(c.services ?? {}).find(([, ok]) => !ok); return bad ? ["error", "triangle-alert", `${SERVICES[bad[0]].short} no responde`] : S.moved[id] ? ["warning", "map-pin", `Contestó en .${octet(S.moved[id])}`] : isFull(id) ? ["warning", "hard-drive", `Disco al ${share(known(id).disk)} %`] : c.at.startsWith("hoy") ? ["ok", "circle-check", `Responde, ${brief(c.at)}`] : ["", "history", `Respondió ${brief(c.at)}`]; }
   return levelOf(id) ? ["", "circle-dashed", "Sin comprobar"] : ["", "pencil-line", "Solo anotado"];
 }
-const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && text === "Comprobando" ? "spin" : "")}<span>${text}</span></span>`;
+const sign = ([tone, icon, text]) => `<span class="sign ${tone}">${I(icon, icon === "circle-dashed" && /^(Comprobando|Corriendo)/.test(text) ? "spin" : "")}<span>${text}</span></span>`;
 const troubles = () => Object.keys(S.checks).filter((id) => evidence(id)[0] === "error");
 function check(ids) {
   ids = ids.filter((id) => id !== HERE && levelOf(id)); if (!ids.length) return;
@@ -81,8 +81,8 @@ function check(ids) {
 /* ===== What the application may do ===== */
 function levelText(id, to) {
   const x = machine(id), gives = doing(id).filter((y) => SERVICES[y.s].port).map((y) => SERVICES[y.s].name);
-  if (to === 1) return x.kind === "cloud" ? `Cuando tú lo pidas, mira si tus sitios en ${id} contestan. No entra a tu cuenta.` : `Cuando tú lo pidas, ${HERE} se conecta a ${id} y mira si responde${gives.length ? ` y si sigue dando ${list(gives)}` : ""}. No cambia nada.`;
-  return `Además, puede reiniciar lo que marques. Cada vez ves qué va a hacer y lo aceptas.`;
+  if (to === 1) return x.kind === "cloud" ? `Cuando tú lo pidas, mira si tus sitios en ${id} contestan. No entra a tu cuenta.` : `Cuando tú lo pidas, ${HERE} se conecta a ${id} y mira si responde${gives.length ? ` y si sigue dando ${list(gives)}` : ""}. ${canSsh(x) ? "También lee su sistema, disco, memoria, MAC y puertos" : "También lee su MAC y sus puertos"}. No cambia nada.`;
+  return "Además, puede hacer lo que marques, y nada más.";
 }
 const SESSION = `Usa la sesión SSH que ${HERE} ya tiene. Aquí no se escribe, se ve ni se guarda ninguna contraseña o llave.`;
 const KEPT = `Lo que permites se guarda en ${HERE}, no en el proyecto: un archivo o un agente no lo pueden cambiar.`;
@@ -92,13 +92,13 @@ Object.assign(DO, {
   /** Going up asks first. Going down happens at once, and a check that was already made keeps its date. */
   level(id, to) {
     to = +to; if (to === levelOf(id)) { S.perm = null; return; }
-    if (to < levelOf(id)) { S.level[id] = to; delete S.allowed[id]; S.perm = null; say(to ? `Ya no actúa en ${id}. Todavía puede comprobarlo.` : `Ya no se conecta a ${id}.`); } else S.perm = { m: id, to, allow: new Set(restartable(id)) };
+    if (to < levelOf(id)) { S.level[id] = to; delete S.allowed[id]; cutOff(id); S.perm = null; say(to ? `Ya no actúa en ${id}. Todavía puede comprobarlo.` : `Ya no se conecta a ${id}.`); } else S.perm = { m: id, to, allow: new Set(restartable(id)) };
     if (S.perm && S.prop === "b") S.sel = id; // in the table, the question opens in its own row
   },
   allow(s) { const a = S.perm.allow; a.has(s) ? a.delete(s) : a.add(s); },
-  permit() { const { m, to, allow } = S.perm; S.level[m] = to; if (to === 2) S.allowed[m] = [...allow]; S.perm = null; say(to === 2 ? `Ya puede actuar en ${m}, si tú lo aceptas cada vez.` : `Ya puede comprobar ${m}. Todavía no se conecta: eso lo pides tú.`); },
-  noPermit() { S.perm = null; },
-  revoke() { S.level = {}; S.allowed = {}; S.perm = null; say("Solo muestra lo anotado. Ya no se conecta a ningún equipo."); },
+  permit() { const { m, to, allow, then } = S.perm; S.level[m] = to; if (to === 2) S.allowed[m] = [...allow]; S.perm = null; say(to === 2 ? `Ya puede actuar en ${m}, si tú lo aceptas cada vez.` : `Ya puede comprobar ${m}. Todavía no se conecta: eso lo pides tú.`); if (then === "term" && allow.has("term")) DO.shell(m); if (then === "scripts" && allow.has("scripts")) { if (S.after) DO.ask(S.after, m); else if (!where(S.script).includes(m)) DO.place(m); } S.after = null; },
+  noPermit() { S.perm = S.after = null; },
+  revoke() { net().machines.forEach((x) => cutOff(x.id)); S.level = {}; S.allowed = {}; S.perm = null; say("Solo muestra lo anotado. Ya no se conecta a ningún equipo."); },
   check(id) { check(id ? [id] : reachable().map((x) => x.id)); },
 });
 
@@ -128,7 +128,7 @@ function draftLines(d = S.draft) {
   return ["[[cambio]]", at ? `fecha = ${q(at)}` : "# fecha: no se sabe", `equipo = ${q(d.m)}`, d.stops.length && `deja = [${d.stops.map(q).join(", ")}]`, d.starts.length && `empieza = [${d.starts.map((x) => q(x.s)).join(", ")}]`, ...d.starts.map((x) => (x.users.length ? `usan_${x.s} = [${x.users.map(q).join(", ")}]` : `# quién usa ${x.s}: no se sabe`)), ...d.stops.map((s) => (machine(d.heirs[s]) ? `${s}_queda_en = ${q(d.heirs[s])}` : d.heirs[s] === "nobody" ? `# ${s}: ya nadie lo da` : `# ${s}: no se sabe quién lo da`)), d.why && `por_que = ${q(d.why)}`].filter(Boolean);
 }
 Object.assign(DO, {
-  draft(m) { S.draft = newDraft(m || S.sel || "frambuesa"); S.sel = S.draft.m; S.at = null; S.act = S.perm = S.change = null; S.permOpen = false; },
+  draft(m) { S.draft = newDraft(m || S.sel || "frambuesa"); S.sel = S.draft.m; S.at = null; S.act = S.perm = S.change = S.ask = null; S.permOpen = S.addrOpen = false; },
   noDraft() { S.draft = null; },
   keeps(s) { const d = S.draft; d.stops = d.stops.filter((x) => x !== s); delete d.heirs[s]; },
   stops(s) { const d = S.draft; if (!d.stops.includes(s)) d.stops.push(s); },
@@ -166,7 +166,7 @@ function runAct() {
   setTimeout(next, 1100);
 }
 Object.assign(DO, {
-  act(m, s) { if (whyNot(m, s)) return; S.act = { m, s, by: null, phase: "review", step: 0 }; S.sel = m; S.at = null; S.perm = null; S.permOpen = false; },
+  act(m, s) { if (whyNot(m, s)) return; S.act = { m, s, by: null, phase: "review", step: 0 }; S.sel = m; S.at = S.perm = S.ask = null; S.permOpen = S.addrOpen = false; S.tab = null; },
   run() { S.act.phase = "running"; runAct(); },
   noAct() { if (S.act?.phase === "running") return; S.act = null; },
 });

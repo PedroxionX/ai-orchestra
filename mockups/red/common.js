@@ -9,7 +9,7 @@ const initials = (n) => { const w = n.split("-").filter((x) => x && !["de", "la"
 
 /* ===== The column ===== */
 function pendingOf(id) {
-  if (isNet(id)) { if (id !== S.now && id !== "casa") return ""; const bad = troubles(), odd = id === "casa" ? new Set(DEPENDS.filter((x) => !S.nets.casa.spans.some((y) => y.m === x.m && y.s === x.s && !y.to)).map((x) => x.m)).size : 0; return [bad.length && `<span class="sign error">${I("unplug")}<span>${plural(bad.length, "con falla", "con falla")}</span></span>`, S.draft && hasDraft() && `<span class="sign"><i class="unsaved"></i><span>Sin guardar</span></span>`, odd && `<span class="sign">${I("triangle-alert")}<span>${plural(odd, "problema", "problemas")}</span></span>`].filter(Boolean).join(""); }
+  if (isNet(id)) { if (id !== S.now && id !== "casa") return ""; const bad = troubles(), odd = (id === "casa" && S.now === "casa" ? Object.keys(S.moved).length + net().machines.filter((x) => isFull(x.id)).length : 0) + (id === "casa" ? new Set(DEPENDS.filter((x) => !S.nets.casa.spans.some((y) => y.m === x.m && y.s === x.s && !y.to)).map((x) => x.m)).size : 0), runs = id === S.now ? S.runs.filter(liveOn).length : 0; return [runs && `<span class="sign ok"><i class="live"></i><span>${plural(runs, "corriendo", "corriendo")}</span></span>`, bad.length && `<span class="sign error">${I("unplug")}<span>${plural(bad.length, "con falla", "con falla")}</span></span>`, S.draft && hasDraft() && `<span class="sign"><i class="unsaved"></i><span>Sin guardar</span></span>`, odd && `<span class="sign">${I("triangle-alert")}<span>${plural(odd, "problema", "problemas")}</span></span>`].filter(Boolean).join(""); }
   const p = PROJECTS[id];
   return [p.proposals && `<span class="sign brand">${I("inbox")}<span>${plural(p.proposals, "propuesta", "propuestas")}</span></span>`, p.issues && `<span class="sign ${p.error ? "error" : ""}">${I("triangle-alert")}<span>${plural(p.issues, "problema", "problemas")}</span></span>`].filter(Boolean).join("");
 }
@@ -26,6 +26,8 @@ function column() {
 /* ===== The bar on top. A network has no sections that would be of no use to it. ===== */
 function issues() {
   const out = [], n = net();
+  for (const id of Object.keys(S.moved)) out.push(["warning", `${id} cambió de dirección`, `Anotada ${machine(id).addr}, contestó en ${S.moved[id]}.`, id]);
+  for (const x of n.machines) if (isFull(x.id)) out.push(["warning", `${x.id}: disco al ${share(known(x.id).disk)} %`, `Se leyó ${known(x.id).at}.`, x.id]);
   for (const id of troubles()) { const [, , text] = evidence(id); out.push(["error", `${id}: ${text.toLowerCase().split(",")[0]}`, `Se comprobó ${S.checks[id].at}.`, id]); }
   const odd = mismatch(); if (odd.length) out.push(["warning", `${plural(odd.length, "proyecto guarda", "proyectos guardan")} su repositorio en ${odd[0].m}`, `Ahí no está anotado ningún servidor de Git. Lo dice la configuración de Git de ${list(odd.map((x) => nameOf(x.p)))}.`, odd[0].m]);
   return n ? out : [];
@@ -33,9 +35,9 @@ function issues() {
 const issueRow = ([sev, text, why, id]) => `<button class="issue ${sev}" data-do="sel" data-a="${id}" data-b="stay">${I("triangle-alert")}<span><b>${esc(text)}</b><small>${esc(why)}</small></span></button>`;
 function topbar(id) {
   const kind = isNet(id), narrow = isNarrow(), p = PROJECTS[id], found = kind ? issues() : [], n = kind ? found.length : p.issues, error = kind ? found.some(([s]) => s === "error") : p.error;
-  const sections = kind ? [["net", "Red", "network"], ["notebook", "Cuaderno", "book-open"]] : [["project", "Proyecto", "boxes"], ["notebook", "Cuaderno", "book-open"], ["architecture", "Arquitectura", "workflow"], ["mockups", "Mockups", "images"], ["tests", "Pruebas", "flask-conical"]];
+  const sections = kind ? [["net", "Red", "network"], ["scripts", "Scripts", "file-terminal"], ["notebook", "Cuaderno", "book-open"]] : [["project", "Proyecto", "boxes"], ["notebook", "Cuaderno", "book-open"], ["architecture", "Arquitectura", "workflow"], ["mockups", "Mockups", "images"], ["tests", "Pruebas", "flask-conical"]];
   return `<header class="topbar"><div class="left">${isRail() ? `<button class="glass bar project" data-do="same" aria-label="Menú de ${esc(nameOf(id))}">${I(kind ? "network" : "folder-open")}<b class="cut">${esc(nameOf(id))}</b>${I("chevron-down")}</button>` : ""}</div>
-<nav class="glass bar" aria-label="Secciones">${sections.map(([s, name, icon], i) => `<button class="nav" data-do="${i ? "same" : "section"}" data-a="${s}" aria-label="${name}" title="${name}" ${i ? "" : 'aria-current="page"'}>${I(icon)}${!narrow || !i ? name : ""}</button>`).join("")}</nav>
+<nav class="glass bar" aria-label="Secciones">${sections.map(([s, name, icon], i) => { const on = kind ? s === S.section : !i, live = s === "scripts" && S.runs.some(liveOn); return `<button class="nav" data-do="${on || ["net", "scripts"].includes(s) ? "section" : "same"}" data-a="${s}" aria-label="${name}" title="${name}" ${on ? 'aria-current="page"' : ""}>${I(icon)}${!narrow || on ? name : ""}${live ? '<i class="live"></i>' : ""}</button>`; }).join("")}</nav>
 <div class="glass bar"><button class="nav ${narrow ? "tight" : ""}" data-do="same" aria-label="Buscar">${I("search")}${narrow ? "" : "Buscar <kbd>Ctrl K</kbd>"}</button><button class="nav tight" data-do="menu" data-a="issues" aria-expanded="${S.menu === "issues"}" aria-label="Problemas: ${n}">${I(n ? "triangle-alert" : "check")}<span class="count ${error ? "error" : ""}">${n}</span></button><button class="nav tight" data-do="same" aria-label="Propuestas: ${kind ? 0 : p.proposals}">${I("inbox")}${!kind && p.proposals ? `<span class="count brand">${p.proposals}</span>` : ""}</button>
 ${S.menu === "issues" && kind ? `<div class="menu issues">${found.map(issueRow).join("") || "<p>Sin problemas en lo anotado.</p>"}</div>` : ""}</div></header>`;
 }
@@ -60,12 +62,12 @@ ${s.open ? `<div class="sheet named"><label for="netname">¿Cómo se llama?</lab
 }
 const slug = (s) => s.trim().toLowerCase().replace(/\s+/g, "-") || "mi-red";
 const netPath = (s) => `~/redes/${esc(slug(s))}/`;
-const emptyNet = (name) => ({ name: slug(name), path: `~/redes/${slug(name)}`, machines: [{ id: HERE, kind: "laptop", model: "Laptop", addr: "192.168.40.21", place: "home", slot: 1, link: null, since: TODAY }], spans: [], why: { [TODAY]: "Es lo primero que anotaste." } });
+const emptyNet = (name) => ({ name: slug(name), path: `~/redes/${slug(name)}`, lan: { ...LAN, lends: null, wan: null, vpn: null, forwards: [] }, machines: [{ id: HERE, kind: "laptop", model: "Laptop", addr: "192.168.40.21", how: null, place: "home", slot: 1, link: null, since: TODAY }], spans: [], why: { [TODAY]: "Es lo primero que anotaste." } });
 /** Puts one more machine in the first free place. */
-function addMachine(n, { id, kind, model, addr = null, s = null }) {
+function addMachine(n, { id, kind, model, addr = null, s = null, how = null, mac = null }) {
   const place = ["vps", "cloud"].includes(kind) ? "out" : "home", taken = n.machines.filter((x) => x.place === place).map((x) => x.slot), order = place === "home" ? [4, 5, 3, 2, 0, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3];
   let name = id, k = 2; while (n.machines.some((x) => x.id === name)) name = `${id}-${k++}`;
-  n.machines.push({ id: name, kind, model: model || KINDS[kind].name, addr, place, slot: order.find((x) => !taken.includes(x)) ?? taken.length, link: place === "home" ? null : undefined, since: TODAY });
+  n.machines.push({ id: name, kind, model: model || KINDS[kind].name, addr, how, mac, place, slot: order.find((x) => !taken.includes(x)) ?? taken.length, link: place === "home" ? null : undefined, since: TODAY });
   if (s) n.spans.push({ m: name, s, from: TODAY, to: null, users: s === "dns" ? "home" : null });
   return name;
 }
@@ -119,19 +121,19 @@ const stepsList = () => `<ol class="does">${actSteps(S.act).map((t, i) => { cons
 /* ===== Permission, in words ===== */
 function permitForm() {
   const { m, to, allow } = S.perm, x = machine(m), can = restartable(m);
-  return `<div class="permit"><h3>Permitir ${LEVELS[to][1].toLowerCase()} en ${m}</h3>${to === 2 && !levelOf(m) ? `<p>${levelText(m, 1)}</p>` : ""}<p>${levelText(m, to)}</p>${to === 2 ? `<div class="allow">${can.map((s) => `<label><input type="checkbox" data-do="allow" data-a="${s}" ${allow.has(s) ? "checked" : ""}>Reiniciar ${SERVICES[s].short} <code>${SERVICES[s].unit}</code></label>`).join("") || "<p>No hay nada anotado que se pueda reiniciar aquí.</p>"}</div>` : ""}<small>${x.kind === "cloud" ? "No pide ni guarda la contraseña de tu cuenta." : SESSION}</small><div class="acts"><button class="btn small" data-do="noPermit">Cancelar</button><button class="btn small primary" data-do="permit" ${to === 2 && !allow.size ? "disabled" : ""}>Permitir</button></div></div>`;
+  return `<div class="permit"><h3>Permitir ${LEVELS[to][1].toLowerCase()} en ${m}</h3>${to === 2 && !levelOf(m) ? `<p>${levelText(m, 1)}</p>` : ""}<p>${levelText(m, to)}</p>${to === 2 ? `<div class="allow">${canSsh(x) ? Object.entries(WHAT).map(([k, [, name, why]]) => `<label><input type="checkbox" data-do="allow" data-a="${k}" ${allow.has(k) ? "checked" : ""}><span>${name}<small>${why}</small></span></label>`).join("") : ""}${can.map((s) => `<label><input type="checkbox" data-do="allow" data-a="${s}" ${allow.has(s) ? "checked" : ""}><span>Reiniciar ${SERVICES[s].short} <code>${SERVICES[s].unit}</code><small>Cada vez lo ves antes y lo aceptas.</small></span></label>`).join("")}</div>` : ""}<small>${x.kind === "cloud" ? "No pide ni guarda la contraseña de tu cuenta." : SESSION}</small><div class="acts"><button class="btn small" data-do="noPermit">Cancelar</button><button class="btn small primary" data-do="permit" ${to === 2 && !allow.size ? "disabled" : ""}>Permitir</button></div></div>`;
 }
 const footer = (left) => `<footer class="line">${left}<span class="grow"></span>${isNarrow() ? "" : `<span class="cell">${I("lock")}Solo en esta computadora</span>`}</footer>`;
 const checkButton = () => { const can = reachable().some((x) => levelOf(x.id)); return can ? `<button class="cell" data-do="check" ${S.checking.size ? "disabled" : ""}>${I("radar", S.checking.size ? "beat" : "")}${S.checking.size ? "Comprobando" : "Comprobar ahora"}</button>` : ""; };
 
 Object.assign(DO, {
-  go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = null; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
+  go(id) { S.now = id; S.menu = S.sel = S.draft = S.act = S.perm = S.change = S.ask = null; S.section = "net"; S.addrOpen = false; S.at = null; S.permOpen = false; S.building = S.writing = false; S.pan = null; S.toast = ""; },
   begin() { VIEW[S.prop].begin(); },
   home() { DO.go("new"); S.start = { open: false, name: "casa-jacaranda" }; },
   kind() { S.start.open = !S.start.open; if (S.start.open) S.focus = "#netname"; },
-  section() { S.menu = null; S.sel = null; },
+  section(s) { S.menu = S.ask = S.perm = null; if (S.building || S.writing) { say("Primero termina de armar la red."); return; } if (S.section === s || !isNet(S.now)) S.sel = null; S.section = s; S.permOpen = S.addrOpen = false; if (s === "scripts") S.draft = S.act = null; },
   menu(m) { S.menu = S.menu === m ? null : m; },
-  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = null; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.prop === "a" && S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
+  sel(id, stay) { S.menu = null; if (S.act?.phase === "running" || S.draft) { if (S.draft) say("Primero guarda o cancela el cambio."); return; } S.act = S.perm = S.ask = null; S.addrOpen = false; if (S.sel !== id) S.tab = null; S.section = "net"; S.sel = S.sel === id && !stay ? null : id; S.pan = null; if (S.prop === "a" && S.at !== null && !existsAt(machine(id), stretches()[S.at].from)) S.at = null; },
   copy() { say("Copiado: qué se corrió, qué contestó y qué depende de eso. (En el mockup no copia.)"); },
   same() { S.menu = null; say("Igual que hoy. En este mockup no hace nada."); },
 });

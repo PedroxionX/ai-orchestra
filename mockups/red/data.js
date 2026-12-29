@@ -9,6 +9,7 @@ const KINDS = {
   vps: { name: "VPS", icon: "server", words: /\bvps\b|servidor rentado|nube propia/ },
   cloud: { name: "Servicio de otros", icon: "cloud", words: /vercel|servicio|github|netlify/ },
   pc: { name: "PC", icon: "pc-case", words: /\bpc\b|computadora|escritorio|torre/ },
+  other: { name: "Otro aparato", icon: "plug", words: /otro aparato|tele|foco|sensor|enchufe|c[aá]mara/ },
 };
 const SERVICES = {
   git: { name: "Servidor de Git", short: "Git", icon: "git-branch", tone: "plum", unit: "gitea", port: 3000, words: /\bgit\b|repositorio/ },
