@@ -52,4 +52,4 @@
 - [x] T023 SC-001 a SC-006 con uso real, en Chrome y en la ventana, a 1440 × 900 y 900 × 600, en claro y en oscuro
 - [x] T024 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`. Comparar con T002
 - [x] T025 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md`, la guía del cuaderno y `BITACORA.md`
-- [ ] T026 Proponer la versión
+- [x] T026 Proponer la versión

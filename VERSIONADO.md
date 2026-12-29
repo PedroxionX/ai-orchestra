@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.12.1**, del 2026-12-29.
+**Versión actual: 0.13.0**, del 2026-12-29.
 
 ## Cómo se numera
 
@@ -20,6 +20,19 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.13.0 (2026-12-29)
+
+**Ahora la aplicación puede conectarse a tus equipos por SSH**, pero solo en un proyecto de red, a los que permitas en esa computadora y cuando lo pidas. Usa la sesión que ya tienes: no pide ni guarda contraseñas.
+
+- **Una red como proyecto:** anotas tus equipos, qué hace cada uno y qué cambió con el tiempo. Se ve en Plano o en Carriles, con los mismos datos. Se empieza desde el inicio o con «Abrir otro».
+- **Comprobar y buscar:** si cada equipo responde, su disco, memoria y puertos, y qué aparatos hay en la red sin anotar.
+- **Correr en tus equipos:** un script o una orden en varios a la vez, una terminal en cada uno y reiniciar un servicio. Antes ves la orden completa. Si la conexión se corta, lo dice y no la repite.
+- **Tu agente** lee la red con `ai-orchestra network` y puede pedir correr algo con `ai-orchestra run script --on equipo`. Lo aceptas cada vez.
+- **Varias terminales por proyecto,** también en los que no son una red.
+- **`red.toml` lleva las direcciones de tus equipos,** y viaja con `.ai-orchestra/`: no lo subas a un repositorio público.
+- El rango, el internet, la VPN y los puertos abiertos se escriben en `red.toml`; no hay pantalla para eso.
+- Probado solo en Linux y con equipos simulados. En Windows, en el navegador y en el teléfono, una red solo se ve.
 
 ### 0.12.1 (2026-12-29)
 
