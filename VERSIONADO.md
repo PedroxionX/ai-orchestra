@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.12.0**, del 2026-12-29.
+**Versión actual: 0.12.1**, del 2026-12-29.
 
 ## Cómo se numera
 
@@ -20,6 +20,10 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.12.1 (2026-12-29)
+
+- **El encargo del diagrama de arquitectura ya no confunde:** su ejemplo hablaba de Pedidos y Spring Boot, como si fuera el proyecto. Ahora avisa que solo enseña el formato y sus valores son de relleno.
 
 ### 0.12.0 (2026-12-29)
 

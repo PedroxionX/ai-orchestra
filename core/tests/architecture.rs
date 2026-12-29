@@ -85,6 +85,19 @@ fn it_is_drawn_and_warns_when_a_source_changes() {
     assert_eq!(view(&open(&d)).unwrap().drawing.unwrap().outdated, ["web/package.json"], "it can still be seen");
 }
 
+/// An agent took the example for the project that it had to draw.
+#[test]
+fn the_example_says_that_it_is_not_the_project_and_cannot_be_handed_in() {
+    for (language, warning) in [("es", "no describe este proyecto"), ("en", "it doesn't describe this project")] {
+        let d = temp_project(&[("web/package.json", PACKAGE), (".ai-orchestra/ajustes.toml", &format!("formato = 1\nidioma = \"{language}\"\n"))]);
+        let text = view(&open(&d)).unwrap().assignment;
+        let (before, rest) = text.split_once("```toml\n").unwrap();
+        assert!(before.contains(warning), "the warning goes before the example: {text}");
+        let example = rest.split_once("```").unwrap().0;
+        assert!(propose(&d, example).is_err(), "{example}");
+    }
+}
+
 #[test]
 fn it_does_not_let_an_agent_make_things_up() {
     let d = project();

@@ -447,63 +447,61 @@ const EXAMPLE_SPANISH: &str = r#"formato = 1
 
 # Opcional: el orden de las capas, de arriba abajo, y qué hay que saber de cada una.
 [[capas]]
-nombre = "Servicios"
-descripcion = "Cada uno se despliega solo."
+nombre = "Nombre de una capa"
+descripcion = "Qué hay que saber de esta capa"
 
 [[partes]]
-id = "pedidos"
-nombre = "Pedidos"
-capa = "Servicios"
-tecnologia = "Java, Spring Boot"
-fuente = "pedidos/build.gradle.kts"
+id = "parte-uno"
+nombre = "Nombre de la parte"
+capa = "Nombre de una capa"
+tecnologia = "Tecnología principal, otra"
+fuente = "ruta/al/archivo-que-lo-comprueba"
 
 [[partes]]
-id = "base-pedidos"
-nombre = "Datos de pedidos"
-capa = "Datos"
-tecnologia = "PostgreSQL"
+id = "parte-dos"
+nombre = "Nombre de otra parte"
+capa = "Nombre de otra capa"
 tipo = "datos"
 
 [[conexiones]]
-de = "pedidos"
-a = "base-pedidos"
-texto = "guarda cada pedido"
+de = "parte-uno"
+a = "parte-dos"
+texto = "qué le pide o le manda"
 
 [[tecnologias]]
-nombre = "Spring Boot"
-version = "4"
-fuente = "pedidos/build.gradle.kts"
+nombre = "Nombre de la tecnología"
+version = "como está escrita en su archivo"
+fuente = "ruta/al/archivo-que-la-declara"
 "#;
 const EXAMPLE_ENGLISH: &str = r#"formato = 1
 
 # Optional: the order of the layers, from top to bottom, and what to know about each one.
 [[capas]]
-nombre = "Services"
-descripcion = "Each one is deployed on its own."
+nombre = "Name of a layer"
+descripcion = "What to know about this layer"
 
 [[partes]]
-id = "orders"
-nombre = "Orders"
-capa = "Services"
-tecnologia = "Java, Spring Boot"
-fuente = "orders/build.gradle.kts"
+id = "part-one"
+nombre = "Name of the part"
+capa = "Name of a layer"
+tecnologia = "Main technology, another one"
+fuente = "path/to/the-file-that-proves-it"
 
 [[partes]]
-id = "orders-db"
-nombre = "Order data"
-capa = "Data"
-tecnologia = "PostgreSQL"
+id = "part-two"
+nombre = "Name of another part"
+capa = "Name of another layer"
 tipo = "datos"
 
 [[conexiones]]
-de = "orders"
-a = "orders-db"
-texto = "saves each order"
+de = "part-one"
+a = "part-two"
+texto = "what it asks for or sends"
 
 [[tecnologias]]
-nombre = "Spring Boot"
-version = "4"
-fuente = "orders/build.gradle.kts"
+nombre = "Name of the technology"
+version = "as it is written in its file"
+fuente = "path/to/the-file-that-declares-it"
 "#;
 
 fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Error> {
@@ -540,7 +538,7 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 ## Cómo hacerlo
 
 1. Lee `AGENTS.md`, lo que enlaza y los archivos que declaran tecnologías y servicios.
-2. Escríbelo en `{DRAFTS}/arquitectura.toml`, con este formato:
+2. Escríbelo en `{DRAFTS}/arquitectura.toml`. Este ejemplo solo enseña el formato: no describe este proyecto. Cambia todos sus valores por lo que compruebes aquí, y no copies sus partes, capas ni tecnologías.
 
 ```toml
 {example}```
@@ -563,7 +561,7 @@ fn assignment(p: &Project, drawing: Option<&Architecture>) -> Result<String, Err
 ## How to do it
 
 1. Read `AGENTS.md`, what it links to and the files that declare technologies and services.
-2. Write it in `{DRAFTS}/arquitectura.toml`, in this format. Its keys are always in Spanish:
+2. Write it in `{DRAFTS}/arquitectura.toml`. This example only shows the format: it doesn't describe this project. Change all of its values for what you check here, and don't copy its parts, layers or technologies. The keys are always in Spanish.
 
 ```toml
 {example}```
