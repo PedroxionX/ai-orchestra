@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.10.1**, del 2026-12-27.
+**Versión actual: 0.11.0**, del 2026-12-29.
 
 ## Cómo se numera
 
@@ -20,6 +20,20 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.11.0 (2026-12-29)
+
+**Ahora la aplicación puede correr código de un proyecto**, pero solo si tú corres un script, escribes en la terminal o le das permiso a un agente.
+
+- **Trabajo, una sección nueva:** HU, épicas, tareas y fallas en columnas, sobre una mesa o en una lista. Con un título basta; sprints, puntos y límites son opcionales. Cada tarjeta se copia como prompt. Tu agente propone tarjetas y deja las suyas «Por revisar» con `ai-orchestra work`; a «Hecho» las pasas tú.
+- **Scripts, otra sección nueva:** los `.sh`, `package.json`, `composer.json` y `Makefile` del proyecto en una lista, con lo que escribas de cada uno. La primera vez, y si cambió, ves qué va a correr; se confirma siempre. En la terminal, `ai-orchestra scripts`.
+- **Una terminal por proyecto**, con una pestaña por script: cómo va, cuánto lleva y si te espera. Cerrar pregunta antes de detener un script. «Abrir en…» lleva esa carpeta a kitty o a la terminal que uses.
+- **Tu agente también, si quieres:** con `ai-orchestra run` pide correr un script. Apagado de inicio y por proyecto; solo los que ya leíste, no cambiaron y no son delicados. El permiso limita a AI Orchestra, no a un agente que ya usa tu terminal.
+- **Correr las pruebas desde Pruebas:** con un script que marques «Es de pruebas». Si deja un reporte que se entienda, la corrida se guarda sola.
+- **Aviso de specs que no están en línea**, si tienes la sincronización prendida.
+- **Lo que parece un secreto va tapado** en lo que copias o recibe un agente. Solo se reconocen las formas conocidas.
+- **Si sincronizas `.ai-orchestra/`, también se suben** las tarjetas y lo que escribes de cada script: en un repositorio público, cualquiera los puede ver.
+- Probado solo en Linux. En Windows los scripts solo se ven. En teléfono se ven sin correrlos, y Trabajo no sale.
 
 ### 0.10.1 (2026-12-27)
 
