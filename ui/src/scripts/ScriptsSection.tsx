@@ -29,15 +29,19 @@ export interface Scripts {
   drafts: Drafts;
   onDraft: (id: string, note: ScriptNote | null) => void;
   reload: () => Promise<void>;
+  /** The one that somebody asked to run from another section. It is asked here, as always. */
+  wanted: string | null;
+  onWant: (id: string | null) => void;
 }
 
-/** They are looked for only while the section is on screen. */
+/** They are looked for only while something on screen needs them. */
 export function useScripts(version: unknown, on: boolean, onNotice: (text: string) => void): Scripts {
   const core = useCore();
   const last = useRef<ScriptsView | null>(null);
   const read = useCallback(async () => (on ? (last.current = await core.scripts()) : last.current), [core, on]);
   const { value: view, reload } = useLatest(read, version, onNotice);
   const [pick, onPick] = useState<string | null>(null);
+  const [wanted, onWant] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Drafts>(new Map());
   const onDraft = useCallback((id: string, note: ScriptNote | null) => setDrafts((all) => {
     const next = new Map(all);
@@ -47,7 +51,7 @@ export function useScripts(version: unknown, on: boolean, onNotice: (text: strin
   }), []);
   const changed = view?.scripts.filter((s) => { const d = drafts.get(s.id); return d && !same(d, s.note); }) ?? [];
   useUnsaved(changed.length === 0 ? null : changed.length === 1 ? `La ficha de «${titleOf(changed[0]!)}»` : `${changed.length} fichas de scripts`, "scripts");
-  return { view, pick, onPick, drafts, onDraft, reload };
+  return { view, pick, onPick, drafts, onDraft, reload, wanted, onWant };
 }
 
 interface Props {
@@ -56,9 +60,10 @@ interface Props {
   project: Project;
   onOpenFile: (path: string, line?: number) => void;
   onNotice: (text: string) => void;
+  onTests?: (() => void) | undefined;
 }
 
-export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNotice }: Props) {
+export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNotice, onTests }: Props) {
   const core = useCore();
   const { view, pick, onPick, drafts, onDraft, reload } = scripts;
   const [choosing, setChoosing] = useState(false);
@@ -66,6 +71,14 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
   const [asking, setAsking] = useState<{ review: ScriptReview; step: "read" | "confirm" | "careful"; read: boolean; refused?: boolean } | null>(null);
   useChanges(terminals);
   const list = useMemo(() => (view ? shelves(view.scripts) : []), [view]);
+  const { wanted, onWant } = scripts;
+  const answer = useRef<(script: Script) => void>(() => {});
+  useEffect(() => {
+    if (wanted === null || !view) return;
+    onWant(null);
+    const script = view.scripts.find((s) => s.id === wanted);
+    if (script) answer.current(script);
+  }, [wanted, view, onWant]);
   if (!view) return <div className="spec-section"><p className="test-wait" role="status">Buscando los scripts…</p></div>;
   const chosen = view.scripts.find((s) => s.id === pick) ?? null;
   const choose = async (path: string) => {
@@ -105,9 +118,10 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
       onNotice(messageOf(e));
     }
   };
+  answer.current = (script) => void ask(script);
   const run = (script: Script, review: ScriptReview, read: boolean, marks = script.note.marks) => {
     setAsking(null);
-    terminals.run({ id: script.id, title: titleOf(script), stays: marks.includes("stays_open") }, review.seal, read, {
+    terminals.run({ id: script.id, title: titleOf(script), stays: marks.includes("stays_open"), tests: marks.includes("tests") }, review.seal, read, {
       // The list says that it was read.
       started: () => void reload(),
       refused: async (why) => {
@@ -120,7 +134,7 @@ export function ScriptsSection({ scripts, terminals, project, onOpenFile, onNoti
     });
   };
   const search = <SearchDialog project={project} open={choosing} onOpenChange={setChoosing} onPick={(path) => void choose(path)} only="files" title="Escoger un script" />;
-  const terminal = every.cannotRun === null && <Terminal all={terminals} name={project.view.name} onNotice={onNotice} />;
+  const terminal = every.cannotRun === null && <Terminal all={terminals} name={project.view.name} onNotice={onNotice} onTests={onTests} />;
   if (!view.scripts.length) return (
     <div className="spec-section">
       <div className="scr-desk">

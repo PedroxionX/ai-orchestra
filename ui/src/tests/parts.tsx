@@ -23,10 +23,14 @@ export interface ViewProps {
   /** The files and the cards that were opened. */
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
+  /** The button that runs them, if a person said with which script. */
+  run: ReactNode;
 }
 
 /** What the panel needs besides that. */
-export interface PanelProps extends Omit<ViewProps, "open" | "onToggle"> {
+export interface PanelProps extends Omit<ViewProps, "open" | "onToggle" | "run"> {
+  /** There is a script to run them. */
+  runs: boolean;
   /** The ones of the notebook that can be used. `null` while they are not known. */
   pieces: PieceView[] | null;
   chosen: readonly string[] | null;

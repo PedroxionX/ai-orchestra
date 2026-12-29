@@ -1,6 +1,6 @@
-// How the tests came out, in two views of the same, and what is built with them. The app never runs them: it reads the reports that were saved.
+// How the tests came out, in two views of the same, and what is built with them. Nothing runs here: it reads the reports that were saved.
 import { FileCode, FlaskConical, History, Route } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/IssueList";
 import { useCore } from "@/lib/core";
 import { useLatest } from "@/lib/latest";
@@ -56,7 +56,7 @@ export function useTests(version: unknown, on: boolean, onNotice: (text: string)
 }
 
 /** `version` changes when the notebook may have. */
-export function TestsSection({ tests, version, ...rest }: { tests: Tests; version: unknown } & { [K in "project" | "onOpenFile" | "onNotice" | "onNotebook"]: PanelProps[K] }) {
+export function TestsSection({ tests, version, run, ...rest }: { tests: Tests; version: unknown; run: ReactNode } & { [K in "project" | "onOpenFile" | "onNotice" | "onNotebook"]: PanelProps[K] }) {
   const core = useCore();
   const { width } = useRoom();
   const { state, look, onLook, onPick, open, onToggle, chosen, onChosen, bench, onBench, draft, onDraft, reload } = tests;
@@ -75,15 +75,15 @@ export function TestsSection({ tests, version, ...rest }: { tests: Tests; versio
   if (!state) return <div className="spec-section"><p className="test-wait" role="status">Leyendo las corridas…</p></div>;
   const pick = settle(state.view, tests.pick, (p) => rest.project.files.has(p));
   const side = width > 1900 ? 540 : width > 1240 ? 430 : 360;
-  const shared = { project: rest.project, state, pick, onPick, open, onToggle };
+  const shared = { project: rest.project, state, pick, onPick, open, onToggle, run };
   const goToBench = (to: Bench) => { onBench(to); onLook("tdd"); };
-  const asking = { ...rest, state, pieces, chosen, onChosen, onBench: goToBench };
+  const asking = { ...rest, runs: run !== null, state, pieces, chosen, onChosen, onBench: goToBench };
   const none = stageOf(state.view) === "none";
   const [title, note] = headline(state.view);
   return (
     <div className="spec-section">
       {tdd ? <Tdd {...asking} {...{ bench, draft, onDraft, reload }} onPick={(p) => { onPick(p); onLook("runs"); }} width={width - 32} /> : <div className="test-desk" style={{ gridTemplateColumns: `minmax(0, 1fr) ${side}px` }}>
-        {none ? <section className="sheet test-blank"><FlaskConical aria-hidden /><h1 className="title">{title}</h1><p><Code text={`${note} Si las tuyas se llaman de otra forma, dilo en \`.ai-orchestra/ajustes.toml\`.`} /></p></section>
+        {none ? <section className="sheet test-blank"><FlaskConical aria-hidden /><h1 className="title">{title}</h1><p><Code text={`${note} Si las tuyas se llaman de otra forma, dilo en \`.ai-orchestra/ajustes.toml\`.`} /></p>{run}</section>
           : look === "runs" ? <Runs {...shared} width={width - 32 - 20 - side} /> : <CodeMap {...shared} />}
         <Panel {...asking} {...{ pick, onPick }} onClose={close ? () => onPick(null) : null} />
       </div>}

@@ -94,7 +94,7 @@ export interface Busy {
 }
 
 /** What it writes, whether it asks for a password, and how it ended. */
-export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } };
+export type FromTerminal = Uint8Array | { asks: boolean } | { ended: { code: number; signal: string | null } } | { kept: { runs: number; error: string | null } };
 const heard = (tell: (said: FromTerminal) => void) => new Channel<ArrayBuffer | Exclude<FromTerminal, Uint8Array>>((said) => tell(said instanceof ArrayBuffer ? new Uint8Array(said) : said));
 
 /** What is common to every project. */

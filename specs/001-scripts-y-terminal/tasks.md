@@ -62,8 +62,8 @@
 
 ## Phase 7: Pruebas (US6)
 
-- [ ] T027 [US6] Guardar la corrida al terminar un script de pruebas, con el mismo código de `tests --save`: Gradle, Maven, `cargo test` y pytest, y lo que resulte de Node
-- [ ] T028 [US6] El botón en Pruebas y «Ya está en Pruebas» en la pestaña
+- [x] T027 [US6] Guardar la corrida al terminar un script de pruebas, con el mismo código de `tests --save`: Gradle, Maven, `cargo test` y pytest, y lo que resulte de Node
+- [x] T028 [US6] El botón en Pruebas y «Ya está en Pruebas» en la pestaña
 
 **PARADA 5**
 

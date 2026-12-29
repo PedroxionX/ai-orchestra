@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, inPlainSight, isHalfWritten, mayForce, newsOf, outcomeOf, type Run, sayOf, signalOf } from "./run.ts";
+import { clock, inPlainSight, isHalfWritten, keptOf, mayForce, newsOf, outcomeOf, type Run, sayOf, signalOf } from "./run.ts";
 
-const run = (more: Partial<Run> = {}): Run => ({ state: "on", startedAt: 0, endedAt: null, wroteAt: 0, tail: "", asks: false, stopAt: null, stays: false, code: 0, signal: null, ...more });
+const run = (more: Partial<Run> = {}): Run => ({ state: "on", startedAt: 0, endedAt: null, wroteAt: 0, tail: "", asks: false, stopAt: null, stays: false, code: 0, signal: null, kept: null, ...more });
 const text = (more: Partial<Run>, now = 1000) => sayOf(run(more), now).text;
 
 test("one that stays open isn't one that is running", () => {
@@ -85,4 +85,14 @@ test("an agent is told how it went", () => {
   assert.deepEqual(outcomeOf(run({ state: "ended" })), { state: "good" });
   assert.deepEqual(outcomeOf(run({ state: "ended", stopAt: 1, signal: "Interrupt", code: 1 })), { state: "stopped" });
   assert.deepEqual(outcomeOf(run({ state: "ended", code: 2 })), { state: "failed", code: 2, signal: null });
+});
+
+test("how the script ended isn't how its tests came out", () => {
+  const says = (kept: Run["kept"]) => keptOf(run({ state: "ended", kept }));
+  assert.equal(says(null), null);
+  assert.deepEqual(says("reading"), { text: "Leyendo cómo salieron las pruebas…", there: false });
+  assert.deepEqual(says({ runs: 1, error: null }), { text: "Ya está en Pruebas.", there: true });
+  assert.equal(says({ runs: 2, error: null })?.text, "Ya están en Pruebas: 2 corridas.");
+  assert.match(says({ runs: 0, error: null })!.text, /^No dejó un reporte/);
+  assert.deepEqual(says({ runs: 0, error: "Sin espacio." }), { text: "No pude guardar cómo salieron. Sin espacio.", there: false });
 });

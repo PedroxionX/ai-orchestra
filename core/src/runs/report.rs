@@ -81,7 +81,7 @@ pub(super) fn read(text: &str) -> Report {
 }
 
 /// Colors and other orders for the terminal.
-fn without_colors(text: &str) -> String {
+pub(super) fn without_colors(text: &str) -> String {
     let mut clean = String::with_capacity(text.len());
     let mut rest = text.chars().peekable();
     while let Some(c) = rest.next() {
@@ -90,6 +90,18 @@ fn without_colors(text: &str) -> String {
                 rest.next();
                 // It ends with a letter or a sign.
                 while rest.next().is_some_and(|c| !('@'..='~').contains(&c)) {}
+            }
+            // A title or a link. It ends with a bell, or with its own closing.
+            '\u{1b}' if matches!(rest.peek(), Some(']' | 'P' | '_' | '^')) => {
+                while let Some(c) = rest.next() {
+                    if c == '\u{7}' || (c == '\u{1b}' && rest.next_if_eq(&'\\').is_some()) {
+                        break;
+                    }
+                }
+            }
+            // Which letters it draws with.
+            '\u{1b}' if matches!(rest.peek(), Some('(' | ')')) => {
+                rest.nth(1);
             }
             // Whoever draws a progress bar writes over the same line.
             '\r' if rest.peek() != Some(&'\n') => clean.push('\n'),
@@ -106,6 +118,9 @@ mod tests {
 
     #[test]
     fn colors_are_not_part_of_the_text() {
+        let link = "`\u{1b}]8;;https://x.org\u{1b}\\test\u{1b}]8;;\u{1b}\\` ok\u{1b}]0;title\u{7}!";
+        assert_eq!(without_colors(link), "`test` ok!");
+        assert_eq!(without_colors("a ... \u{1b}[31mFAILED\u{1b}(B\u{1b}[m\r\n"), "a ... FAILED\n");
         assert_eq!(without_colors("\u{1b}[1m\u{1b}[31mrojo\u{1b}[0m\r\nfin [x]"), "rojo\nfin [x]");
     }
 

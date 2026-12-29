@@ -1,8 +1,9 @@
 //! The scripts that a project has, and what a person says about each one. None of them runs here.
 mod common;
 use app_core::bring_home;
+use app_core::runs::{self, SavedRun};
 use app_core::scripts::{Order, Outcome, ReviewState, Script, ScriptMark, ScriptNote, ScriptsView};
-use app_core::scripts::{choose, for_agent, forget, note, review, source, to_run, to_save, view};
+use app_core::scripts::{choose, for_agent, forget, listen, note, review, source, to_run, to_save, view};
 use common::*;
 use std::path::Path;
 
@@ -408,4 +409,112 @@ fn of_a_long_one_an_agent_gets_the_end() {
     // One that isn't there anymore, and wrote nothing.
     let given = for_agent(&open(&d), "ya-no.sh", &Outcome::Stopped, " \n");
     assert!(given.text.contains("Archivo: `ya-no.sh`\nLo detuve yo.") && given.text.contains("No escribió nada."), "{}", given.text);
+}
+
+fn of_tests() -> ScriptNote {
+    ScriptNote { marks: vec![ScriptMark::Tests], ..ScriptNote::default() }
+}
+
+/// Runs it as if its tools had left `reports`, one for each variable, and had written `wrote`.
+fn ran(d: &tempfile::TempDir, me: &Path, id: &str, reports: &[(&str, &str)], wrote: &str) -> Vec<SavedRun> {
+    let p = open(d);
+    let mut l = listen(&p, me, id).unwrap().unwrap();
+    for (name, text) in reports {
+        let value = &l.adds().iter().find(|a| a.0 == *name).unwrap_or_else(|| panic!("no {name}")).1;
+        std::fs::write(value.rsplit_once('=').unwrap().1, text).unwrap();
+    }
+    l.hear(wrote.as_bytes());
+    l.keep(&open(d), me).unwrap()
+}
+
+const PYTEST: [(&str, &str); 4] = [
+    ("probar.sh", "pytest -q\n"),
+    ("pytest.ini", "[pytest]\n"),
+    ("tests/test_calc.py", "def test_suma():\n    pass\ndef test_entra():\n    pass\n"),
+    (".ai-orchestra/x.md", ""),
+];
+const XML: &str = r#"<testsuites><testsuite name="pytest"><testcase classname="tests.test_calc" name="test_suma"/><testcase classname="tests.test_calc" name="test_entra"><failure message="assert 'Cascabel7031' == ''">DB_PASSWORD=Cascabel7031</failure></testcase></testsuite></testsuites>"#;
+
+#[test]
+fn one_of_tests_says_what_is_added_to_it() {
+    let d = temp_project(&PYTEST);
+    let me = tempfile::tempdir().unwrap();
+    assert!(listen(&open(&d), me.path(), "probar.sh").unwrap().is_none(), "nobody said that it is of tests");
+    assert!(find(&seen(&d, me.path()), "probar.sh").adds.is_empty());
+    note(&open(&d), me.path(), "probar.sh", of_tests()).unwrap();
+    let adds = ["PYTEST_ADDOPTS=--junitxml=<archivo temporal>"];
+    assert_eq!(find(&seen(&d, me.path()), "probar.sh").adds, adds);
+    assert_eq!(review(&open(&d), me.path(), "probar.sh").unwrap().adds, adds, "it is seen before it runs");
+    // One that calls what the tests of the project use, and one that already says where its report goes.
+    write_files(d.path(), &[("probar.sh", "make todo\n"), ("suyo.sh", "pytest --junitxml=mio.xml\n")]);
+    assert_eq!(find(&seen(&d, me.path()), "probar.sh").adds, adds);
+    note(&open(&d), me.path(), "suyo.sh", of_tests()).unwrap();
+    assert!(find(&seen(&d, me.path()), "suyo.sh").adds.is_empty());
+}
+
+#[test]
+fn the_run_of_one_of_tests_is_kept() {
+    let d = temp_project(&PYTEST);
+    let me = tempfile::tempdir().unwrap();
+    note(&open(&d), me.path(), "probar.sh", of_tests()).unwrap();
+    let place = listen(&open(&d), me.path(), "probar.sh").unwrap().unwrap().adds()[0].1.clone();
+    assert!(!Path::new(place.rsplit_once('=').unwrap().1).parent().unwrap().exists(), "what was temporary goes away");
+    let saved = ran(&d, me.path(), "probar.sh", &[("PYTEST_ADDOPTS", XML)], "1 failed, 1 passed\n");
+    assert_eq!((saved.len(), saved[0].run.passed(), saved[0].run.failed()), (1, 1, 1));
+    let v = runs::view(&open(&d), me.path()).unwrap();
+    assert_eq!(v.suites[0].runs.len(), 1, "it is in Pruebas");
+    // What a test repeats isn't kept, not even where nobody says that it is a password.
+    let kept = contents(d.path()).into_iter().chain(contents(me.path()));
+    let with: Vec<String> = kept.filter(|(_, t)| String::from_utf8_lossy(&t.0).contains("Cascabel")).map(|(f, _)| f).collect();
+    assert!(with.is_empty(), "{with:?}");
+}
+
+#[test]
+fn a_script_of_tests_that_leaves_no_report_keeps_nothing() {
+    let d = temp_project(&PYTEST);
+    let me = tempfile::tempdir().unwrap();
+    note(&open(&d), me.path(), "probar.sh", of_tests()).unwrap();
+    let before = contents(d.path());
+    assert!(ran(&d, me.path(), "probar.sh", &[], "PASS 12 specs\nPASSWORD=Cascabel7031\n").is_empty());
+    assert!(ran(&d, me.path(), "probar.sh", &[("PYTEST_ADDOPTS", "<testsuites></testsuites>")], "").is_empty(), "no test ran");
+    assert_eq!(contents(d.path()), before);
+}
+
+#[test]
+fn what_each_tool_leaves_by_itself_or_writes_is_kept_too() {
+    let old = "servicio/build/test-results/test/VIEJO.xml";
+    let d = temp_project(&[
+        ("probar.sh", "cargo test\ncd servicio && ./gradlew test\n"),
+        ("Cargo.toml", "[package]\nname = \"caja\"\n"),
+        ("src/lib.rs", "mod tests { fn suma() {} }\n"),
+        ("servicio/gradlew", ""),
+        ("servicio/src/test/java/CajaTest.java", "class CajaTest {}\n"),
+        (old, r#"<testsuite name="CajaTest"><testcase name="vieja" classname="CajaTest"/></testsuite>"#),
+        (".ai-orchestra/x.md", ""),
+    ]);
+    let me = tempfile::tempdir().unwrap();
+    // It was there before the script ran.
+    let hour = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::File::options().write(true).open(d.path().join(old)).unwrap().set_modified(hour).unwrap();
+    note(&open(&d), me.path(), "probar.sh", of_tests()).unwrap();
+    // As a terminal gets it, with its colors and its links.
+    let wrote = "\u{1b}[1m\u{1b}[92m     Running\u{1b}[0m unittests src/lib.rs (target/debug/deps/caja-1f)\r\n\r\nrunning 1 test\r\ntest tests::suma ... \u{1b}[32mok\u{1b}(B\u{1b}[m\r\n\r\ntest result: \u{1b}[32mok\u{1b}(B\u{1b}[m. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\r\n";
+    let saved = ran(&d, me.path(), "probar.sh", &[], wrote);
+    assert_eq!(
+        saved.iter().map(|s| (s.run.folder.as_str(), s.run.passed())).collect::<Vec<_>>(),
+        [("", 1)],
+        "the old report isn't of this run"
+    );
+    let mut l = listen(&open(&d), me.path(), "probar.sh").unwrap().unwrap();
+    write_files(
+        d.path(),
+        &[(
+            "servicio/build/test-results/test/N.xml",
+            r#"<testsuite name="CajaTest"><testcase name="nueva" classname="CajaTest"/></testsuite>"#,
+        )],
+    );
+    l.hear(wrote.as_bytes());
+    let mut folders: Vec<String> = l.keep(&open(&d), me.path()).unwrap().into_iter().map(|s| s.run.folder).collect();
+    folders.sort();
+    assert_eq!(folders, ["", "servicio"], "one for each tool");
 }

@@ -16,6 +16,10 @@ name: string, file: string,
  */
 command: string, folder: string, 
 /**
+ * What is added to that order, if it is one of tests, so that its tools leave a report.
+ */
+adds: Array<string>, 
+/**
  * What its file says of it. `None` if it says nothing.
  */
 comment: string | null, 

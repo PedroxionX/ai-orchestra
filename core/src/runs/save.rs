@@ -12,6 +12,7 @@ use crate::model::{Error, ProjectFile};
 use crate::paths;
 use crate::personal;
 use crate::project::{Project, modified, with_slashes};
+use crate::secrets;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Of a report. What doesn't fit is left out, and the run says that it is cut.
-const MAX_REPORT: u64 = 32 << 20;
+pub(super) const MAX_REPORT: u64 = 32 << 20;
 /// Of each folder. The oldest goes when another comes.
 const MAX_KEPT: usize = 100;
 /// Of what is said about a test, in characters.
@@ -64,9 +65,7 @@ pub fn save(p: &Project, personal: &Path, here: &str, source: Source) -> Result<
                 "No test ran, so there's nothing to save. Check which tests were asked for."
             ))
         })?;
-        let suite = suite_of(p, &suites, &run, here);
-        let folder = suite.map_or(here, |s| &s.folder);
-        write(p, &shelf, Run { folder: folder.into(), command: suite.map(|s| s.line.clone()), ..run }, suite, &suites)
+        put_away(p, &shelf, &suites, here, run)
     };
     match source {
         Source::Input(input) => {
@@ -105,6 +104,47 @@ pub fn save(p: &Project, personal: &Path, here: &str, source: Source) -> Result<
             Ok(saved)
         }
     }
+}
+
+fn put_away(p: &Project, shelf: &Shelf, suites: &[Suite], here: &str, run: Run) -> Result<SavedRun, Error> {
+    let suite = suite_of(p, suites, &run, here);
+    let folder = suite.map_or(here, |s| &s.folder);
+    write(p, shelf, Run { folder: folder.into(), command: suite.map(|s| s.line.clone()), ..run }, suite, suites)
+}
+
+/// What a script that ran from `here` left: in the `files` that its tools were told, in the places where some leave it by
+/// themselves, and in what it wrote. None of it may be understood, and then nothing is kept: what a script writes isn't of the app.
+pub(super) fn after(p: &Project, personal: &Path, here: &str, since: u64, files: &[PathBuf], wrote: &[u8]) -> Result<Vec<SavedRun>, Error> {
+    let rules = Rules::load()?;
+    let suites = rules.suites(p);
+    let shelf = Shelf::of(p, personal);
+    let places = Places::new(p, here);
+    let mut runs: Vec<(&str, Run)> = vec![];
+    for file in files.iter().filter(|f| f.exists()) {
+        let (text, cut, at) = together(&[(file.clone(), 0)])?;
+        runs.extend(read_run(p, &places, &text, cut, at).map(|r| (here, r)));
+    }
+    let (kept, _) = shelf.runs();
+    for s in suites.iter().filter(|s| !s.leaves.is_empty()) {
+        let last = kept.iter().rev().find(|k| k.run.folder == s.folder).map_or(0, |k| k.run.at);
+        let found = left_after(p, &rules, s, last.max(since))?;
+        if !found.is_empty() {
+            let (text, cut, at) = together(&found)?;
+            runs.extend(read_run(p, &Places::new(p, &s.folder), &text, cut, at).map(|r| (s.folder.as_str(), r)));
+        }
+    }
+    let (text, cut) = read_some(&mut &wrote[..], MAX_REPORT).map_err(unreadable)?;
+    runs.extend(read_run(p, &places, &text, cut, now()).map(|r| (here, r)));
+    runs.retain(|(_, r)| r.unread.is_none());
+    // One may say what a password is, and another only repeat it.
+    let all = runs.iter().flat_map(|(_, r)| r.said()).cloned().collect::<Vec<_>>().join("\n");
+    let known = secrets::values(&format!("{}\n{all}", report::without_colors(&text)));
+    let mut saved = vec![];
+    for (here, mut run) in runs {
+        run.said_mut().for_each(|t| *t = secrets::covered_with(t, &known).0);
+        saved.push(put_away(p, &shelf, &suites, here, run)?);
+    }
+    Ok(saved)
 }
 
 /// `None` if no test ran.
@@ -165,7 +205,7 @@ fn how_to(suites: &[Suite]) -> String {
     say!("Para guardar una corrida:\n{list}", "To save a run:\n{list}")
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 

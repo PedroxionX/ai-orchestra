@@ -16,10 +16,11 @@ export const Head = ({ script, children }: { script: Script; children?: ReactNod
   </header>
 );
 
-export const OrderOf = ({ command, folder }: { command: string; folder: string }) => (
+export const OrderOf = ({ command, folder, adds }: { command: string; folder: string; adds: string[] }) => (
   <section>
     <h3>La orden</h3>
     <div className="scr-order"><code className="selectable">{inPlainSight(command)}</code><small><FolderOpen aria-hidden />{folder ? `En ${folder}/` : "En la carpeta del proyecto"}</small></div>
+    {adds.length > 0 && <div className="scr-adds"><small>Y le agrego esto, para saber cómo salen las pruebas:</small>{adds.map((a) => <code key={a} className="selectable">{a}</code>)}</div>}
   </section>
 );
 

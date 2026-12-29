@@ -9,7 +9,11 @@ export type ScriptReview = { id: string,
 /**
  * What was seen. It runs only if it is still this.
  */
-seal: string, state: ReviewState, command: string, folder: string, source: Array<ScriptSource>, 
+seal: string, state: ReviewState, command: string, folder: string, 
+/**
+ * What is added to the order.
+ */
+adds: Array<string>, source: Array<ScriptSource>, 
 /**
  * The lines that weren't there when it was read, by their number in the file.
  */

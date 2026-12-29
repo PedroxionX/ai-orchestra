@@ -1,10 +1,11 @@
 //! What the test tools say, kept run by run. Nothing is run here: it reads the report that each tool leaves, or what it
-//! wrote in the terminal, and compares it with the ones before.
+//! wrote in the terminal, and compares it with the ones before. What runs a script is in `terminal/`.
 
 mod care;
 mod cargo;
 mod history;
 mod junit;
+mod listen;
 mod place;
 mod prepare;
 mod report;
@@ -14,6 +15,8 @@ mod written;
 
 pub use care::{CareZone, CaredFile, care};
 pub use history::{RunMark, RunSummary, Signal, SuiteView, TestState, TestsView, report, view};
+pub use listen::Listening;
+pub(crate) use listen::added;
 pub use prepare::{TestsRequest, TestsTask, prepare, usual_pieces};
 pub use save::{SavedRun, Source, save};
 pub use tdd::{
@@ -130,6 +133,17 @@ impl Run {
 
     pub fn failed(&self) -> usize {
         self.files.iter().map(|f| f.failed.len()).sum()
+    }
+
+    /// What the tools say of each one, in their own words.
+    fn said(&self) -> impl Iterator<Item = &String> {
+        let failed = self.files.iter().flat_map(|f| &f.failed).flat_map(|t| [&t.message, &t.detail]);
+        failed.chain(self.broken.iter().map(|b| &b.message))
+    }
+
+    fn said_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        let failed = self.files.iter_mut().flat_map(|f| &mut f.failed).flat_map(|t| [&mut t.message, &mut t.detail]);
+        failed.chain(self.broken.iter_mut().map(|b| &mut b.message))
     }
 
     pub fn result(&self) -> RunResult {

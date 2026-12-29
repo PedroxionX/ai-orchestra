@@ -33,10 +33,11 @@ pub enum Said {
     Wrote(Vec<u8>),
     /// A script asks for something that must not be seen, or not anymore.
     Asks(bool),
-    /// It ended, and nothing that it opened is left. If something ended it, `signal` says what.
+    /// It ended, and nothing that it opened is left. If something ended it, `signal` says what. `stopped`: the person asked for it.
     Ended {
         code: u32,
         signal: Option<String>,
+        stopped: bool,
     },
 }
 
@@ -59,6 +60,8 @@ pub struct Script {
     /// The order, word by word.
     pub words: Vec<String>,
     pub folder: PathBuf,
+    /// What goes at the end of a variable, after what the person has there.
+    pub adds: Vec<(String, String)>,
 }
 
 #[derive(Clone, Copy)]
@@ -90,6 +93,8 @@ struct Terminal {
     master: Box<dyn MasterPty + Send>,
     keys: Sender<Vec<u8>>,
     pace: Arc<Pace>,
+    /// Somebody pressed Control C.
+    stopped: bool,
 }
 
 #[derive(Default)]
@@ -171,6 +176,14 @@ impl Terminals {
                 c.env(name, value);
             }
         }
+        for (name, value) in script.adds {
+            let mut all = c.get_env(&name).filter(|v| !v.is_empty()).map(|v| v.to_os_string()).unwrap_or_default();
+            if !all.is_empty() {
+                all.push(" ");
+            }
+            all.push(value);
+            c.env(name, all);
+        }
         self.start(project, Some(script.id), placed(c, &script.folder), size, tell)
     }
 
@@ -209,7 +222,10 @@ impl Terminals {
             let mut open = lock(&self.open);
             open.last += 1;
             let id = open.last;
-            open.all.insert(id, Terminal { project: project.to_path_buf(), script, leader, master: pair.master, keys, pace: pace.clone() });
+            open.all.insert(
+                id,
+                Terminal { project: project.to_path_buf(), script, leader, master: pair.master, keys, pace: pace.clone(), stopped: false },
+            );
             id
         };
         thread::spawn(move || write_keys(writer, &typed));
@@ -220,8 +236,9 @@ impl Terminals {
         thread::spawn(move || {
             send_packets(&read, &pace, &*told);
             let (code, signal) = how.recv().unwrap_or((1, None));
-            lock(&open).all.remove(&id);
-            told(Said::Ended { code, signal });
+            // One that isn't there was closed.
+            let stopped = lock(&open).all.remove(&id).is_none_or(|t| t.stopped);
+            told(Said::Ended { code, signal, stopped });
         });
         thread::spawn(move || {
             let how = child.wait().map_or((1, None), |s| (s.exit_code(), s.signal().map(String::from)));
@@ -238,7 +255,8 @@ impl Terminals {
 
     /// One that ended has nobody to hear it.
     pub fn write(&self, id: u32, text: &str) {
-        if let Some(t) = lock(&self.open).all.get(&id) {
+        if let Some(t) = lock(&self.open).all.get_mut(&id) {
+            t.stopped |= text == "\x03";
             let _ = t.keys.send(text.as_bytes().to_vec());
         }
     }

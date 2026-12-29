@@ -1,10 +1,10 @@
 // The terminals at the bottom of Scripts: a bar with a tab for each one, and what the chosen one writes.
-import { Bot, ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, Keyboard, Square, SquareTerminal, X } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, FlaskConical, Keyboard, Square, SquareTerminal, X } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCore } from "@/lib/core";
 import { useShown } from "@/lib/room";
 import { ForAgent } from "./ForAgent";
-import { clock, mayForce, type Run, sayOf } from "./run";
+import { clock, keptOf, mayForce, type Run, sayOf } from "./run";
 import { keep } from "./running";
 import { type Tab, Terminals } from "./tabs";
 
@@ -46,12 +46,13 @@ export function Going({ run, short = false, timed = true }: { run: Run; short?: 
   );
 }
 
-export function Terminal({ all, name, onNotice }: { all: Terminals; name: string; onNotice: (text: string) => void }) {
+export function Terminal({ all, name, onNotice, onTests }: { all: Terminals; name: string; onNotice: (text: string) => void; /** Goes to Pruebas, if the project has it. */ onTests?: (() => void) | undefined }) {
   useChanges(all);
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const { open, height, current, tabs } = all;
   const { run, script } = current;
+  const kept = run && keptOf(run);
   useEffect(() => {
     if (!open || !host.current) return;
     current.show(host.current).catch(() => setFailed(true));
@@ -113,6 +114,7 @@ export function Terminal({ all, name, onNotice }: { all: Terminals; name: string
         </button>
       </header>
       {open && current.bare && <p className="scr-bare">Tu shell no contestó, así que corre sin lo que configuraste en él. Puede no encontrar programas como Node.</p>}
+      {open && kept && <p className="scr-kept" role="status"><FlaskConical aria-hidden /><span>{kept.text}</span>{kept.there && onTests && <button type="button" className="scr-link" onClick={onTests}>Ver cómo salieron</button>}</p>}
       {open && (failed ? <p className="text-error px-4 pb-4" role="alert">No pude cargar la terminal. Cierra y abre AI Orchestra.</p> : <div ref={host} className="scr-screen" role="tabpanel" aria-label={script?.title ?? "Terminal"} />)}
       {giving && <ForAgent tab={giving} onNotice={onNotice} onClose={() => setGiving(null)} />}
     </section>

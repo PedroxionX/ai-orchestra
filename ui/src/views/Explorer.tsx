@@ -1,5 +1,5 @@
 import { Bot, Hand, ListFilter, Maximize, Minus, MousePointer2, Network, Plus, RotateCcw, ScrollText, Shapes, Signpost } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, type CanvasHandle } from "@/canvas/Canvas";
 import { type Edge, edges, initialOpen, type LayoutOptions, outsideId, type Tile } from "@/canvas/layout";
 import { ArchitectureSection } from "@/architecture/ArchitectureSection";
@@ -29,6 +29,7 @@ import { useSignals } from "@/scripts/running";
 import { useTerminals } from "@/scripts/Terminal";
 import { SyncBar } from "@/sync/SyncBar";
 import type { SyncStatus } from "@/types/SyncStatus";
+import { RunTests } from "@/tests/RunTests";
 import { TestsSection, useTests } from "@/tests/TestsSection";
 import { useWork } from "@/work/useWork";
 import { storiesOf } from "@/work/work";
@@ -105,9 +106,20 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
   // The two sides of the bar take 611 with their words and 413 without them. Without the project's name, less.
   const bar = barWidth(inBar);
   const sides = menu === "none" ? -144 : 0;
-  const tests = useTests(project, section === "tests", onNotice);
-  const scripts = useScripts(project, section === "scripts", onNotice);
   const terminals = useTerminals();
+  const kept = useSyncExternalStore(terminals.watch, terminals.kept);
+  // A run of its own script may end while they are on screen.
+  const tests = useTests(useMemo(() => ({ project, kept }), [project, kept]), section === "tests", onNotice);
+  const canRun = every.cannotRun === null;
+  const scripts = useScripts(project, section === "scripts" || (canRun && section === "tests"), onNotice);
+  const ofTests = useMemo(() => (canRun ? scripts.view?.scripts.filter((s) => !s.gone && s.note.marks.includes("tests")) ?? [] : []), [canRun, scripts.view]);
+  const { onWant } = scripts;
+  const runTests = useCallback((id: string) => { onWant(id); setSection("scripts"); }, [onWant]);
+  const seeTests = () => {
+    tests.onPick(null);
+    if (tests.look === "tdd") tests.onLook("runs");
+    setSection("tests");
+  };
   const run = useSignals().get(project.view.root) ?? null;
   const work = useWork(project, shows(sections, "work") || section === "work", onNotice);
   /** What a card is linked to, to see it in its section. */
@@ -424,10 +436,10 @@ export function Explorer({ project, saved, home, recent, menu, theme, appearance
       {section === "specs" && specs.view && <SpecsSection git={git} specs={specs} view={specs.view} project={project} version={version} {...(work.view && { stories: { of: (folder: string) => storiesOf(work.view!, folder), onGo: goToStories } })} onOpenFile={go} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Los reportes se guardan desde la terminal. Aquí no se sueltan archivos.">
-      {section === "tests" && <TestsSection tests={tests} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
+      {section === "tests" && <TestsSection tests={tests} run={ofTests.length ? <RunTests scripts={ofTests} terminals={terminals} onRun={runTests} /> : null} project={project} version={version} onOpenFile={goToLine} onNotebook={keep} onNotice={onNotice} />}
       </div>
       <div className="contents" data-no-files="Aquí no se sueltan archivos. Para agregar un script, usa «Escoger un archivo».">
-      {section === "scripts" && <ScriptsSection scripts={scripts} terminals={terminals} project={project} onOpenFile={goToLine} onNotice={onNotice} />}
+      {section === "scripts" && <ScriptsSection scripts={scripts} terminals={terminals} project={project} onOpenFile={goToLine} onNotice={onNotice} onTests={canTest ? seeTests : undefined} />}
       </div>
       <div className="contents" data-no-files="Aquí no se sueltan archivos. En una tarjeta se enlaza lo que ya está en el proyecto.">
       {section === "work" && <WorkSection work={work} version={version} onGo={(link) => void goToLink(link)} onNotebook={keep} onNotice={onNotice} />}

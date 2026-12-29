@@ -98,6 +98,13 @@ struct Reporter {
     after: String,
     #[serde(default, rename = "deja")]
     leaves: Vec<String>,
+    #[serde(default)]
+    variable: String,
+    #[serde(default, rename = "valor")]
+    value: String,
+    /// With this in what runs, it already says where its report goes.
+    #[serde(default, rename = "salvo")]
+    unless: String,
     #[serde(rename = "lenguajes")]
     languages: Vec<String>,
 }
@@ -331,6 +338,15 @@ impl Rules {
             Suite { folder: c.folder.clone(), line: c.line.clone(), languages: c.languages.clone(), save, leaves }
         })
         .collect()
+    }
+
+    /// What a script needs so that its tools leave their report in a file: a variable and its value, with `{archivo}` where that
+    /// file goes. The tools are the ones that it names, or that the tests of the project use: it may run them through another.
+    pub fn told(&self, p: &Project, script: &str) -> Vec<(&str, &str)> {
+        let tests = self.commands(p).into_iter().filter(|c| c.does == Does::Test).map(|c| what_it_runs(p, &c));
+        let all = tests.chain([script.into()]).collect::<Vec<_>>().join("\n");
+        let used = |r: &&Reporter| r.within.iter().any(|t| all.contains(t)) && (r.unless.is_empty() || !all.contains(&r.unless));
+        self.reports.iter().filter(|r| !r.variable.is_empty()).filter(used).map(|r| (r.variable.as_str(), r.value.as_str())).collect()
     }
 
     /// For tests that nothing says how they are run: how each tool of their language hands over its report.

@@ -992,7 +992,9 @@ div.spec-foot { display: block; }
 .test-blank { display: grid; gap: 10px; justify-items: center; align-content: center; padding: 40px 24px; text-align: center; text-wrap: pretty; }
 .test-blank > svg { width: 28px; height: 28px; color: var(--soft); }
 .test-blank p { max-width: 54ch; color: var(--soft); }
-.test-top { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
+.test-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 18px 10px; }
+/* In a small window what can be done goes under the title. */
+.test-top > div:first-child { flex: 1 1 180px; }
 .test-top small { display: block; }
 .test-tip { display: flex; align-items: center; gap: 9px; margin: 8px 18px 0; padding: 9px 9px 9px 12px; border-radius: 10px; background: var(--warning-soft); line-height: 1.45; }
 .test-tip > svg { width: 16px; height: 16px; flex: none; color: var(--warning); }

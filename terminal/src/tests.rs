@@ -40,12 +40,13 @@ struct Seen {
     text: String,
     asks: bool,
     ended: Option<(u32, Option<String>)>,
+    stopped: bool,
 }
 
 impl Seen {
     fn of(all: &Terminals, id: u32, said: Receiver<Said>) -> Self {
         let leader = lock(&all.open).all.get(&id).map_or(Pid::from_raw(0), |t| t.leader);
-        Seen { id, leader, said, text: String::new(), asks: false, ended: None }
+        Seen { id, leader, said, text: String::new(), asks: false, ended: None, stopped: false }
     }
 
     /// Draws what arrives until `done`.
@@ -59,7 +60,7 @@ impl Seen {
                     all.drawn(self.id, b.len());
                 }
                 Ok(Said::Asks(now)) => self.asks = now,
-                Ok(Said::Ended { code, signal }) => self.ended = Some((code, signal)),
+                Ok(Said::Ended { code, signal, stopped }) => (self.ended, self.stopped) = (Some((code, signal)), stopped),
                 Err(_) => {}
             }
         }
@@ -207,7 +208,7 @@ impl Place {
     fn run(&self, all: &Terminals, text: &str) -> Seen {
         std::fs::write(self.0.join("a.sh"), text).unwrap();
         let (tell, said) = channel();
-        let one = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: self.0.clone() };
+        let one = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: self.0.clone(), adds: vec![] };
         let id = all.run_with(&self.0, one, None, SIZE, move |s| drop(tell.send(s))).unwrap();
         Seen::of(all, id, said)
     }
@@ -230,7 +231,7 @@ fn a_script_runs_in_its_folder_and_says_how_it_ended() {
     );
     let mut bad = place.run(&all, "echo no; exit 7");
     assert_eq!(wait_for_end(&all, &mut bad), (7, None));
-    let gone = Script { id: "b".into(), words: vec!["./b.sh".into()], folder: place.0.clone() };
+    let gone = Script { id: "b".into(), words: vec!["./b.sh".into()], folder: place.0.clone(), adds: vec![] };
     assert!(all.run_with(&place.0, gone, None, SIZE, |_| {}).is_err(), "it isn't there");
     assert!(lock(&all.open).all.is_empty());
 }
@@ -241,7 +242,7 @@ fn the_same_one_does_not_run_twice_and_the_shell_goes_apart() {
     let shell = place.open(&all);
     let mut one = place.run(&all, "echo read''y; sleep 308");
     one.says(&all, "ready");
-    let again = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone() };
+    let again = Script { id: "a.sh".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone(), adds: vec![] };
     assert!(all.run_with(&place.0, again, None, SIZE, |_| {}).unwrap_err().contains("ya está corriendo"));
     // Another shell takes the place of the first one, and the script goes on.
     let other = place.open(&all);
@@ -304,7 +305,7 @@ fn a_script_gets_what_the_person_has_in_their_shell_but_not_its_aliases() {
     let all = Terminals::default();
     std::fs::write(place.0.join("a.sh"), "echo \"it is $LINES_TOO\"").unwrap();
     let (tell, said) = channel();
-    let one = Script { id: "a".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone() };
+    let one = Script { id: "a".into(), words: vec!["bash".into(), "a.sh".into()], folder: place.0.clone(), adds: vec![] };
     let id = all.run_with(&place.0, one, Some(&environment), SIZE, move |s| drop(tell.send(s))).unwrap();
     let mut seen = Seen::of(&all, id, said);
     wait_for_end(&all, &mut seen);
@@ -342,4 +343,26 @@ fn shell_is_ready(all: &Terminals, id: u32) {
         let t = &open.all[&id];
         t.master.process_group_leader() == Some(t.leader.as_raw())
     });
+}
+
+#[test]
+fn what_is_added_goes_after_what_the_person_has() {
+    let (all, place) = (Terminals::default(), Place::new());
+    let run = |id: &str, line: &str| {
+        let words = ["bash", "-c", line].map(String::from).to_vec();
+        let one = Script { id: id.into(), words, folder: place.0.clone(), adds: vec![("PYTEST_ADDOPTS".into(), "--junitxml=x".into())] };
+        let mine = vec![("PATH".into(), "/usr/bin:/bin".into()), ("PYTEST_ADDOPTS".into(), "-q".into())];
+        let (tell, said) = channel();
+        let id = all.run_with(&place.0, one, Some(&mine), SIZE, move |s| drop(tell.send(s))).unwrap();
+        Seen::of(&all, id, said)
+    };
+    let mut seen = run("a", "echo \"<$PYTEST_ADDOPTS>\"");
+    seen.until(&all, "the end", |s| s.ended.is_some());
+    assert!(seen.text.contains("<-q --junitxml=x>") && !seen.stopped, "{}", seen.text);
+    // One that listens to Control C and says that all went well still ran only a part.
+    let mut seen = run("b", "trap 'exit 0' INT; echo on; while :; do sleep 0.05; done");
+    seen.says(&all, "on");
+    all.stop(seen.id);
+    seen.until(&all, "the end", |s| s.ended.is_some());
+    assert!(seen.ended == Some((0, None)) && seen.stopped);
 }

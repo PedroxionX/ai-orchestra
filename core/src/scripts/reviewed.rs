@@ -2,10 +2,12 @@
 //! somebody else could approve one for them. What a script has isn't kept, only its fingerprints.
 
 use super::{Found, ScriptMark, ScriptSource, named, view};
+use crate::detect::Rules;
 use crate::files;
 use crate::language::say;
 use crate::model::Error;
 use crate::project::Project;
+use crate::runs::Listening;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -36,6 +38,8 @@ pub struct ScriptReview {
     pub state: ReviewState,
     pub command: String,
     pub folder: String,
+    /// What is added to the order.
+    pub adds: Vec<String>,
     pub source: Vec<ScriptSource>,
     /// The lines that weren't there when it was read, by their number in the file.
     pub fresh: Vec<usize>,
@@ -114,18 +118,28 @@ impl Reviews {
     }
 }
 
-fn is_careful(p: &Project, personal: &Path, id: &str) -> Result<bool, Error> {
+fn is(mark: ScriptMark, p: &Project, personal: &Path, id: &str) -> Result<bool, Error> {
     let seen = view(p, personal)?;
     if let Some(why) = seen.notes_error {
         // Without what the person says of it, nobody knows whether it is delicate.
         return Err(Error::Script(why));
     }
-    Ok(seen.scripts.iter().any(|s| s.id == id && s.note.marks.contains(&ScriptMark::Careful)))
+    Ok(seen.scripts.iter().any(|s| s.id == id && s.note.marks.contains(&mark)))
+}
+
+/// For one of tests: what makes its report get here, to hand over with the order. `None` in the others.
+pub fn listen(p: &Project, personal: &Path, id: &str) -> Result<Option<Listening>, Error> {
+    if !is(ScriptMark::Tests, p, personal, id)? {
+        return Ok(None);
+    }
+    let found = named(p, id)?;
+    Listening::new(p, &found.script.folder, &found.all).map(Some)
 }
 
 pub fn review(p: &Project, personal: &Path, id: &str) -> Result<ScriptReview, Error> {
     let found = named(p, id)?;
-    let now = read_now(&found, is_careful(p, personal, id)?);
+    let now = read_now(&found, is(ScriptMark::Careful, p, personal, id)?);
+    let adds = if is(ScriptMark::Tests, p, personal, id)? { found.adds(p, &Rules::load()?) } else { vec![] };
     let before = load(p, personal)?.scripts.into_iter().find(|r| r.id == id);
     let state = state(before.as_ref(), &now);
     let (mut fresh, mut removed, mut elsewhere, mut no_longer_careful) = (vec![], 0, false, false);
@@ -151,6 +165,7 @@ pub fn review(p: &Project, personal: &Path, id: &str) -> Result<ScriptReview, Er
         state,
         command,
         folder,
+        adds,
         source: found.source,
         fresh,
         removed,
@@ -162,7 +177,7 @@ pub fn review(p: &Project, personal: &Path, id: &str) -> Result<ScriptReview, Er
 /// What to run, if it is still what the person saw. `read` is that they say now that they read it.
 pub fn to_run(p: &Project, personal: &Path, id: &str, seal: &str, read: bool) -> Result<Order, Error> {
     let found = named(p, id)?;
-    let now = read_now(&found, is_careful(p, personal, id)?);
+    let now = read_now(&found, is(ScriptMark::Careful, p, personal, id)?);
     let mut saved = load(p, personal)?;
     let known = state(saved.scripts.iter().find(|r| r.id == id), &now) == ReviewState::Reviewed;
     if now.seal != seal || !(read || known) {

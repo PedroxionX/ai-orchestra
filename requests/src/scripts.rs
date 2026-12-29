@@ -3,6 +3,7 @@
 
 use super::{App, Context, Reply, text};
 use app_core::Project;
+use app_core::runs::Listening;
 use app_core::scripts::{self, AgentText, Order, Outcome, ScriptNote, ScriptReview, ScriptSource, ScriptsView};
 use std::path::Path;
 
@@ -40,9 +41,19 @@ impl App {
     }
 
     /// `read` is that the person says now that they read it.
-    pub fn script_to_run(&self, project: &Path, id: &str, seal: &str, read: bool) -> Reply<Order> {
+    /// With one of tests, what makes its report get here.
+    pub fn script_to_run(&self, project: &Path, id: &str, seal: &str, read: bool) -> Reply<(Order, Option<Listening>)> {
         let project = Project::open(project).map_err(text)?;
-        scripts::to_run(&project, self.personal().folder(), id, seal, read).map_err(text)
+        let personal = self.personal();
+        let order = scripts::to_run(&project, personal.folder(), id, seal, read).map_err(text)?;
+        Ok((order, scripts::listen(&project, personal.folder(), id).map_err(text)?))
+    }
+
+    /// How many runs it left. The project is read again: the tests may have changed it.
+    pub fn keep_run(&self, project: &Path, listening: Listening) -> Reply<usize> {
+        let project = Project::open(project).map_err(text)?;
+        let personal = self.personal().folder().to_path_buf();
+        listening.keep(&project, &personal).map(|runs| runs.len()).map_err(text)
     }
 
     pub fn script_for_agent(&self, project: &Path, id: &str, how: &Outcome, written: &str) -> Reply<AgentText> {

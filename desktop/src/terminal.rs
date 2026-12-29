@@ -1,14 +1,17 @@
 //! What the window asks of its terminals. None of this goes in `requests/`, which the browser uses too.
 
 use super::AppState;
+use app_core::runs::Listening;
 use app_core::scripts::{self, AgentText, Order, Outcome, ScriptReview};
 use app_requests::Reply;
 use serde::Serialize;
 #[cfg(unix)]
 use serde_json::json;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::sync::{Mutex, MutexGuard};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 #[cfg(unix)]
@@ -36,12 +39,46 @@ pub fn busy(all: &Terminals, project: Option<&Path>) -> Vec<Busy> {
 /// What the program writes goes as it is; the rest, as JSON.
 #[cfg(unix)]
 fn telling(out: Channel<InvokeResponseBody>) -> impl Fn(Said) + Send + Sync + 'static {
+    move |said| tell(&out, said)
+}
+
+#[cfg(unix)]
+fn tell(out: &Channel<InvokeResponseBody>, said: Said) {
+    let _ = out.send(match said {
+        Said::Wrote(bytes) => InvokeResponseBody::Raw(bytes),
+        Said::Asks(now) => InvokeResponseBody::Json(json!({ "asks": now }).to_string()),
+        Said::Ended { code, signal, .. } => InvokeResponseBody::Json(json!({ "ended": { "code": code, "signal": signal } }).to_string()),
+    });
+}
+
+#[cfg(unix)]
+fn listener(l: &Mutex<Option<Listening>>) -> MutexGuard<'_, Option<Listening>> {
+    l.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One of tests also has its run kept when it ends by itself. One that was stopped only ran some of them.
+#[cfg(unix)]
+fn telling_tests(
+    out: Channel<InvokeResponseBody>,
+    app: AppHandle,
+    project: PathBuf,
+    listening: Listening,
+) -> impl Fn(Said) + Send + Sync + 'static {
+    let listening = Mutex::new(Some(listening));
     move |said| {
-        let _ = out.send(match said {
-            Said::Wrote(bytes) => InvokeResponseBody::Raw(bytes),
-            Said::Asks(now) => InvokeResponseBody::Json(json!({ "asks": now }).to_string()),
-            Said::Ended { code, signal } => InvokeResponseBody::Json(json!({ "ended": { "code": code, "signal": signal } }).to_string()),
-        });
+        if let (Said::Wrote(bytes), Some(l)) = (&said, listener(&listening).as_mut()) {
+            l.hear(bytes);
+        }
+        let whole = match &said {
+            Said::Ended { stopped, .. } => Some(!stopped),
+            _ => None,
+        };
+        tell(&out, said);
+        let Some(whole) = whole else { return };
+        let Some(l) = listener(&listening).take().filter(|_| whole) else { return };
+        let kept = app.state::<AppState>().app.keep_run(&project, l);
+        let (runs, error) = kept.map_or_else(|e| (0, Some(e)), |n| (n, None));
+        let _ = out.send(InvokeResponseBody::Json(json!({ "kept": { "runs": runs, "error": error } }).to_string()));
     }
 }
 
@@ -51,8 +88,21 @@ fn opened(all: &Terminals, project: &Path, cols: u16, rows: u16, out: Channel<In
 }
 
 #[cfg(unix)]
-fn started(all: &Terminals, project: &Path, id: String, order: Order, size: Size, out: Channel<InvokeResponseBody>) -> Reply<(u32, bool)> {
-    all.run(project, Script { id, words: order.words, folder: order.folder }, size, telling(out))
+fn started(
+    app: AppHandle,
+    project: PathBuf,
+    id: String,
+    (order, listening): (Order, Option<Listening>),
+    size: Size,
+    out: Channel<InvokeResponseBody>,
+) -> Reply<(u32, bool)> {
+    let state = app.state::<AppState>();
+    let adds = listening.as_ref().map(|l| l.adds().to_vec()).unwrap_or_default();
+    let script = Script { id, words: order.words, folder: order.folder, adds };
+    match listening {
+        None => state.terminals.run(&project, script, size, telling(out)),
+        Some(l) => state.terminals.run(&project, script, size, telling_tests(out, app.clone(), project.clone(), l)),
+    }
 }
 
 #[tauri::command(async)]
@@ -77,10 +127,10 @@ pub fn run_script(
     cols: u16,
     rows: u16,
     out: Channel<InvokeResponseBody>,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Reply<(u32, bool)> {
-    let order = state.app.script_to_run(&project, &id, &seal, read)?;
-    started(&state.terminals, &project, id, order, sized(cols, rows), out)
+    let order = app.state::<AppState>().app.script_to_run(&project, &id, &seal, read)?;
+    started(app, project, id, order, sized(cols, rows), out)
 }
 
 /// Of one project, or of all.
@@ -155,7 +205,14 @@ fn opened(_: &Terminals, _: &Path, _: u16, _: u16, _: Channel<InvokeResponseBody
 }
 
 #[cfg(windows)]
-fn started(_: &Terminals, _: &Path, _: String, _: Order, _: (), _: Channel<InvokeResponseBody>) -> Reply<(u32, bool)> {
+fn started(
+    _: AppHandle,
+    _: PathBuf,
+    _: String,
+    _: (Order, Option<Listening>),
+    _: (),
+    _: Channel<InvokeResponseBody>,
+) -> Reply<(u32, bool)> {
     Err("En Windows todavía no se corren.".into())
 }
 

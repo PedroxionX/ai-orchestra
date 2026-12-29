@@ -68,8 +68,10 @@ Hoy el reporte pasa por una tubería, y en una terminal no se puede. Con un scri
 | Gradle y Maven | Dejan su archivo solos |
 | `cargo test` | Se lee lo que escribió en la pestaña |
 | pytest | `PYTEST_ADDOPTS=--junitxml=<archivo temporal>`. Sirve aunque el script llame a pytest por dentro |
-| Node | **Por comprobar** si acepta por variable dónde dejarlo |
-| Vitest y las demás | No se puede desde fuera sin cambiar el script. Se guarda su salida como texto, y se dice que no se entendió |
+| Node | `NODE_OPTIONS`, con dos salidas: la de siempre en la terminal y JUnit en el archivo temporal. Comprobado con Node 26. Si el proyecto ya escoge la suya, no se agrega nada: Node no acepta mezclarlas |
+| Vitest y las demás | No se puede desde fuera sin cambiar el script. No se guarda nada y la pestaña lo dice: guardar su salida como texto rompería FR-015 |
+
+Si un script llama dos veces a pytest o a Node, el archivo temporal se queda con la última. Lo que dice una prueba que falla se guarda con lo que parece un secreto tapado.
 
 Lo que se agrega a la orden se ve en la revisión, como parte de ella.
 

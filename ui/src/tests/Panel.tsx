@@ -67,7 +67,7 @@ function useAbout(props: PanelProps): About {
   if (pick.kind === "stuck" && suite) return [suite.last?.result === "not_compiled" ? "No se pudieron correr" : "Algunas no se corrieron", suite.folder && `\`${suite.folder}\``, null, <Stuck key="stuck" {...props} suite={suite} />];
   if (pick.kind === "start") return ["Empezar con las pruebas", "Tu agente propone y tú decides", null, null];
   const first = stageOf(view) !== "ready";
-  return [first ? "Falta la primera corrida" : "Correr las pruebas otra vez", first ? "AI Orchestra no corre las pruebas: lee cómo salieron" : "Para saber cómo están con el código de ahora", null, <HowToRun key="run" suites={view.suites} />];
+  return [first ? "Falta la primera corrida" : "Correr las pruebas otra vez", first ? (props.runs ? "Córrelas con tu script, o dale el texto a tu agente" : "AI Orchestra no corre las pruebas: lee cómo salieron") : "Para saber cómo están con el código de ahora", null, <HowToRun key="run" suites={view.suites} />];
 }
 
 const Go = ({ path, line, onOpenFile, children }: { path: string; line?: number; onOpenFile: PanelProps["onOpenFile"]; children: ReactNode }) => <button type="button" className="test-link" title={path} onClick={() => onOpenFile(path, line)}>{children}</button>;

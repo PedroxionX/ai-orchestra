@@ -5,7 +5,7 @@ import { EMPTY, groupsOf, linesOf, same, saysOf, shelves, titleOf, turned } from
 
 const script = (id: string, more: Partial<Script> = {}): Script => {
   const [file = "", name] = id.split("#");
-  return { id, file, name: name ?? file.split("/").at(-1) ?? "", command: "", folder: "", comment: null, runs: null, note: EMPTY, chosen: false, gone: false, review: "never", ...more };
+  return { id, file, name: name ?? file.split("/").at(-1) ?? "", command: "", folder: "", adds: [], comment: null, runs: null, note: EMPTY, chosen: false, gone: false, review: "never", ...more };
 };
 
 test("the groups of the person go first, and the rest say where they come from", () => {

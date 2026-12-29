@@ -273,6 +273,8 @@ escogido = true
 # de package.json o de Makefile que esa orden corre. Una herramienta que no esté aquí se guarda tal como lo escribió.
 # `antes` va al principio de la orden y `agrega`, al final. El reporte sale por la terminal, salvo con `deja`:
 # ahí la herramienta escribe sus archivos ella sola, en esos lugares, contados desde la carpeta donde se corre.
+# Un script que se corre desde la ventana no pasa por una tubería. Con `variable`, se le agrega `valor` a esa variable y el
+# reporte queda en `{archivo}`, que es temporal; con `salvo`, si algo de eso ya está escrito no se agrega nada.
 # Si hay pruebas en esos `lenguajes` y nada dice con qué se corren, la primera de `en` se da como ejemplo.
 [[reportes]]
 en = ["gradle test", "gradlew test"]
@@ -294,6 +296,9 @@ agrega = "--no-fail-fast 2>&1"
 en = ["pytest"]
 lenguajes = ["python"]
 antes = "PYTEST_ADDOPTS=--junitxml=/dev/stdout"
+variable = "PYTEST_ADDOPTS"
+valor = "--junitxml={archivo}"
+salvo = "--junit"
 
 [[reportes]]
 en = ["npx vitest run", "vitest"]
@@ -304,3 +309,6 @@ agrega = "--reporter=junit --outputFile=/dev/stdout"
 en = ["node --test"]
 lenguajes = ["typescript", "tsx", "javascript"]
 antes = "NODE_OPTIONS=--test-reporter=junit"
+variable = "NODE_OPTIONS"
+valor = "--test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination={archivo}"
+salvo = "--test-reporter"

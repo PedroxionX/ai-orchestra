@@ -82,6 +82,7 @@ export function Runs(props: ViewProps & { width: number }) {
             <button type="button" aria-pressed={only} onClick={() => setOnly(true)}>Solo las que fallan</button>
           </div>
         )}
+        {props.run}
       </Head>
       {stageOf(view) === "ready" && <Heads project={project} grid={grid} on={on} onPick={onPick} />}
       <Warnings view={view} pick={pick} onPick={onPick} />

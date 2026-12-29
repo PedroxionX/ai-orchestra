@@ -43,6 +43,8 @@ blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2);
 .scr-order > code { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .scr-order > small { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .scr-order svg { width: 13px; height: 13px; flex: none; }
+.scr-adds { display: grid; gap: 4px; margin-top: 8px; }
+.scr-adds code { font-size: 12px; overflow-wrap: anywhere; }
 .scr-source { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .scr-source > button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); text-align: left; }
 .scr-source > button:hover { background: var(--surface-3); }
@@ -88,6 +90,8 @@ blockquote.scr-words { padding-left: 11px; border-left: 2px solid var(--line-2);
 .scr-term > header > .icon-btn { height: 30px; }
 .scr-term > header > .icon-btn svg { width: 16px; height: 16px; }
 .scr-bare { padding: 7px 16px; background: var(--warning-soft); line-height: 1.45; }
+.scr-kept { display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.scr-kept > svg { width: 15px; height: 15px; flex: none; color: var(--soft); }
 
 /* How one is going: a shape, a word and its time */
 .scr-going { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--soft); white-space: nowrap; }

@@ -17,7 +17,7 @@ export function CodeMap(props: ViewProps) {
   const [title, note] = headline(view);
   return (
     <div className="test-wall" data-clip>
-      <Head title={title} note={note} />
+      <Head title={title} note={note}>{props.run}</Head>
       <Warnings view={view} pick={pick} onPick={onPick} />
       <div className="test-zones">
         {zones.map((z) => <ZoneBox key={z.folder} {...props} zone={z} alone={zones.length === 1} />)}

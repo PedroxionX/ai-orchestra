@@ -10,6 +10,7 @@ use crate::language::say;
 use crate::model::Error;
 use crate::paths;
 use crate::project::Project;
+use crate::runs;
 use crate::secrets;
 use regex::Regex;
 use serde::Serialize;
@@ -21,7 +22,7 @@ use ts_rs::TS;
 pub use agent::{AgentText, Outcome, for_agent, to_save};
 pub use notes::{ScriptMark, ScriptNote, choose, forget, note};
 use reviewed::Reviews;
-pub use reviewed::{Order, ReviewState, ScriptReview, review, to_run};
+pub use reviewed::{Order, ReviewState, ScriptReview, listen, review, to_run};
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -48,6 +49,8 @@ pub struct Script {
     /// What would run, as it is written in a terminal, and from which folder. The root is the empty string.
     pub command: String,
     pub folder: String,
+    /// What is added to that order, if it is one of tests, so that its tools leave a report.
+    pub adds: Vec<String>,
     /// What its file says of it. `None` if it says nothing.
     pub comment: Option<String>,
     /// What it runs, if its file only has that.
@@ -80,6 +83,12 @@ struct Found {
     words: Vec<String>,
     /// All that would change what it does, if it changed.
     all: String,
+}
+
+impl Found {
+    fn adds(&self, p: &Project, rules: &Rules) -> Vec<String> {
+        runs::added(p, rules, &self.all)
+    }
 }
 
 impl ScriptsView {
@@ -115,7 +124,11 @@ pub fn view(p: &Project, personal: &Path) -> Result<ScriptsView, Error> {
         }
     }
     let reviews = Reviews::of(p, personal);
-    let known = |f: Found| Script { review: reviews.state(&f, f.script.note.marks.contains(&ScriptMark::Careful)), ..f.script };
+    let known = |f: Found| {
+        let has = |m| f.script.note.marks.contains(&m);
+        let adds = if has(ScriptMark::Tests) { f.adds(p, &rules) } else { vec![] };
+        Script { review: reviews.state(&f, has(ScriptMark::Careful)), adds, ..f.script }
+    };
     let mut scripts: Vec<Script> = found.into_iter().map(known).chain(missing).collect();
     // The ones of the same file are together already, and stay in their order.
     scripts.sort_by(|a, b| in_order(&a.file).cmp(&in_order(&b.file)));
@@ -185,6 +198,7 @@ fn gone(id: &str, file: &str) -> Script {
         file: file.into(),
         command: String::new(),
         folder: String::new(),
+        adds: vec![],
         comment: None,
         runs: None,
         note: ScriptNote::default(),

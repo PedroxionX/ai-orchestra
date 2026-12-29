@@ -4,7 +4,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { ITheme, Terminal } from "@xterm/xterm";
 import type { ProjectCore } from "@/lib/core";
 import { type FromTerminal, messageOf } from "@/lib/core";
-import { newsOf, type Run, signalOf } from "./run";
+import { newsOf, type Run, signalOf, wasStopped } from "./run";
 
 const LINES = 5000;
 
@@ -24,7 +24,7 @@ type Begin = (size: Size, tell: (said: FromTerminal) => void) => Promise<number>
 /** Of the end of what it writes, to know whether it asks something. */
 const TAIL = 400;
 
-const fresh = (stays: boolean): Run => ({ state: "starting", startedAt: Date.now(), endedAt: null, wroteAt: Date.now(), tail: "", asks: false, stopAt: null, stays, code: 0, signal: null });
+const fresh = (stays: boolean): Run => ({ state: "starting", startedAt: Date.now(), endedAt: null, wroteAt: Date.now(), tail: "", asks: false, stopAt: null, stays, code: 0, signal: null, kept: null });
 
 export class Tab {
   /** `null` until somebody opens it, so nothing of it is loaded. */
@@ -36,7 +36,7 @@ export class Tab {
   /** The last thing that was told of it. */
   told: string | null = null;
   /** The script that it runs. The one of the person has none. */
-  readonly script: { id: string; title: string; stays: boolean } | null;
+  readonly script: { id: string; title: string; stays: boolean; tests: boolean } | null;
   private readonly begin: Begin;
   private readonly core: ProjectCore;
   private readonly changed: () => void;
@@ -198,6 +198,7 @@ export class Tab {
     const ended = (code: number, signal: string | null, why: string) => {
       if (turn !== this.turn) return;
       Object.assign(run, { state: "ended", endedAt: Date.now(), asks: false, code, signal });
+      if (this.script?.tests && !wasStopped(run)) run.kept = "reading";
       this.id = null;
       // Whatever it left on, as the mouse or the other screen, goes off; what it wrote stays. Leaving the other screen
       // moves the cursor, so it is only for who is in it, once all that it wrote is drawn.
@@ -210,6 +211,10 @@ export class Tab {
     const id = this.begin({ cols: term.cols, rows: term.rows }, (said) => {
       if (turn !== this.turn) return;
       if ("ended" in said) return ended(said.ended.code, said.ended.signal, this.script ? "" : "La terminal se cerró.");
+      if ("kept" in said) {
+        if (run.kept !== null) run.kept = said.kept;
+        return this.changed();
+      }
       if ("asks" in said) {
         run.asks = said.asks;
         // Unless the person is writing somewhere else: a password must not end there, nor what they write here.
@@ -287,6 +292,8 @@ export class Terminals {
     return () => void this.watchers.delete(watcher);
   };
   readonly now = () => this.version;
+  /** Another one each time that there is something new in Pruebas. */
+  readonly kept = () => this.tabs.map((t) => (typeof t.run?.kept === "object" && t.run.kept?.runs ? `${t.script?.id} ${t.run.endedAt}` : "")).join("\n");
 
   private readonly changed = () => {
     this.version++;

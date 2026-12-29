@@ -48,19 +48,41 @@ const LEAST: usize = 6;
 
 /// Also says how many lines are covered. What a line calls a password is covered wherever else it is written.
 pub(crate) fn covered(text: &str) -> (String, usize) {
+    covered_with(text, &[])
+}
+
+/// The passwords of a text, to cover them in another.
+pub(crate) fn values(text: &str) -> Vec<String> {
+    let mut all: Vec<String> = text.lines().flat_map(|l| shapes_in(l).1).map(String::from).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+
+/// Whether a line has a secret, and what the secret is if it can be told apart from the rest.
+fn shapes_in(line: &str) -> (bool, Vec<&str>) {
+    let (mut secret, mut values) = (false, vec![]);
+    for (_, r) in SHAPES.iter() {
+        for found in r.captures_iter(line) {
+            secret = true;
+            // The one of the password is the last part of its shape, up to where the word ends.
+            let Some(value) = found.iter().flatten().last() else { continue };
+            let whole = line[value.start()..].split(|c: char| c.is_whitespace() || "\"'`".contains(c)).next().unwrap_or_default();
+            values.extend([value.as_str(), whole].into_iter().filter(|v| v.chars().count() >= LEAST));
+        }
+    }
+    (secret, values)
+}
+
+/// `known` are the ones that another text already told.
+pub(crate) fn covered_with(text: &str, known: &[String]) -> (String, usize) {
     let lines: Vec<&str> = text.lines().collect();
     let mut secret = vec![false; lines.len()];
-    let mut values: Vec<&str> = vec![];
+    let mut values: Vec<&str> = known.iter().map(String::as_str).collect();
     for (n, line) in lines.iter().enumerate() {
-        for (_, r) in SHAPES.iter() {
-            for found in r.captures_iter(line) {
-                secret[n] = true;
-                // The one of the password is the last part of its shape, up to where the word ends.
-                let Some(value) = found.iter().flatten().last() else { continue };
-                let whole = line[value.start()..].split(|c: char| c.is_whitespace() || "\"'`".contains(c)).next().unwrap_or_default();
-                values.extend([value.as_str(), whole].into_iter().filter(|v| v.chars().count() >= LEAST));
-            }
-        }
+        let (has, found) = shapes_in(line);
+        secret[n] = has;
+        values.extend(found);
     }
     cover_keys(&lines, &mut secret);
     for (n, line) in lines.iter().enumerate() {

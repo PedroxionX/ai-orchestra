@@ -25,6 +25,8 @@ export interface Run {
   code: number;
   /** What ended it, if something did. */
   signal: string | null;
+  /** Of one of tests that ended by itself: how many runs of it are in Pruebas now. */
+  kept: "reading" | { runs: number; error: string | null } | null;
 }
 
 export type Tone = "busy" | "open" | "waits" | "good" | "bad" | "stopped";
@@ -48,7 +50,7 @@ export const seemsToWait = (r: Run, now: number) => r.state === "on" && !r.asks 
 export const mayForce = (r: Run, now: number) => r.state === "on" && r.stopAt !== null && now - r.stopAt >= PATIENCE;
 
 /** A shell says 130 for what Control C ended. */
-const wasStopped = (r: Run) => (r.stopAt !== null && r.state === "ended") || r.code === 130;
+export const wasStopped = (r: Run) => (r.stopAt !== null && r.state === "ended") || r.code === 130;
 
 export function sayOf(r: Run, now: number): Said {
   if (r.state === "starting") return { tone: "busy", text: "Preparándolo" };
@@ -61,6 +63,15 @@ export function sayOf(r: Run, now: number): Said {
   if (r.asks) return { tone: "waits", text: "Pide tu contraseña" };
   if (seemsToWait(r, now)) return { tone: "waits", text: "Parece que espera respuesta" };
   return r.stays ? { tone: "open", text: "Abierto" } : { tone: "busy", text: "Corriendo" };
+}
+
+/** What became of its report. When there is none, it says so: how it ended isn't how its tests came out. */
+export function keptOf({ kept }: Run): { text: string; there: boolean } | null {
+  if (kept === null) return null;
+  if (kept === "reading") return { text: "Leyendo cómo salieron las pruebas…", there: false };
+  if (kept.error !== null) return { text: `No pude guardar cómo salieron. ${kept.error}`, there: false };
+  if (kept.runs > 0) return { text: kept.runs === 1 ? "Ya está en Pruebas." : `Ya están en Pruebas: ${kept.runs} corridas.`, there: true };
+  return { text: "No dejó un reporte que sepa leer, así que en Pruebas no hay nada nuevo.", there: false };
 }
 
 /** What an agent is told of how it went. */
