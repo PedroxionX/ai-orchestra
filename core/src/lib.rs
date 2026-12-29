@@ -19,6 +19,7 @@ pub mod logbook;
 pub mod model;
 pub mod notebook;
 pub mod outline;
+pub mod outside;
 mod paths;
 mod pending;
 pub mod personal;

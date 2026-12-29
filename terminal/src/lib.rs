@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 mod environment;
+pub mod outside;
 mod session;
 
 use nix::sys::termios::LocalFlags;
@@ -282,6 +283,12 @@ impl Terminals {
     pub fn force(&self, id: u32) {
         let leader = lock(&self.open).all.get(&id).map(|t| t.leader);
         session::force(leader.as_slice());
+    }
+
+    /// Where the one of the person is now, if the system says it.
+    pub fn folder(&self, id: u32) -> Option<PathBuf> {
+        let leader = lock(&self.open).all.get(&id)?.leader;
+        std::fs::read_link(format!("/proc/{leader}/cwd")).ok().filter(|f| f.is_dir())
     }
 
     /// What closing would stop: the scripts, and what the person has in front in their shell. A shell that waits for an

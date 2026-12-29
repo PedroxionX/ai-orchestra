@@ -366,3 +366,43 @@ fn what_is_added_goes_after_what_the_person_has() {
     seen.until(&all, "the end", |s| s.ended.is_some());
     assert!(seen.ended == Some((0, None)) && seen.stopped);
 }
+
+#[test]
+fn it_knows_where_the_person_is() {
+    let (all, place) = (Terminals::default(), Place::new());
+    std::fs::create_dir(place.0.join("sub")).unwrap();
+    let shell = place.open(&all);
+    shell_is_ready(&all, shell.id);
+    all.write(shell.id, "cd sub\r");
+    if cfg!(target_os = "linux") {
+        wait_until("it moves", || all.folder(shell.id) == Some(place.0.canonicalize().unwrap().join("sub")));
+    }
+    assert_eq!(all.folder(9999), None);
+}
+
+#[test]
+fn it_opens_the_one_of_the_person_and_forgets_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new();
+    let write = |name: &str, text: &str, mode| {
+        let file = place.0.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, text).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+        file
+    };
+    let names = ["kitty".to_string()];
+    let bin = place.0.join("bin");
+    let find = |path: &Path| outside::find_in(&names, Some(path.as_os_str()), Some(&place.0));
+    write("bin/kitty", "", 0o644);
+    assert_eq!(find(&bin), None, "it can't run");
+    let own = write(".local/bin/kitty", "#!/bin/sh\npwd > \"$1\"\n", 0o755);
+    assert_eq!(find(&bin), Some(own.clone()), "where the menu doesn't look");
+    assert_eq!(outside::find_in(&names, Some("bin:.".as_ref()), None), None, "never one of where this was opened");
+    assert_eq!(outside::find_in(&["~/.local/bin/kitty".into()], None, Some(&place.0)), Some(own.clone()));
+
+    let there = place.0.join("where").display().to_string();
+    outside::open(&own, std::slice::from_ref(&there), &bin).unwrap();
+    assert_eq!(std::fs::read_to_string(there).unwrap().trim(), bin.canonicalize().unwrap().display().to_string());
+    assert!(outside::open(&write("bin/bad", "#!/bin/sh\nexit 3\n", 0o755), &[], &bin).is_err());
+}

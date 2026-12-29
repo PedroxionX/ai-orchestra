@@ -1,5 +1,5 @@
 // The project on a phone: three sections below, and one screen on top of the other.
-import { BookOpen, Boxes, ChevronDown, Folder, Inbox, Search } from "lucide-react";
+import { BookOpen, Boxes, ChevronDown, FileTerminal, Folder, Inbox, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IssueRow } from "@/components/IssueList";
 import { Permission } from "@/components/Inspector";
@@ -17,6 +17,7 @@ import type { Issue } from "@/types/Issue";
 import type { Props as ExplorerProps } from "@/views/Explorer";
 import { FileReading, useEdits } from "@/views/FileReading";
 import { Body, Head, Row, Screen, Seg } from "./parts";
+import { Scripts } from "./Scripts";
 import { type Screen as At, type Tab, useScreens } from "./screens";
 
 /** More files than this in one folder are found by their name. */
@@ -34,7 +35,7 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
   const page = useRef<HTMLDivElement>(null);
   useSpaceOverKeyboard(page);
 
-  const section = screen.at === "project" || screen.at === "file" ? "project" : screen.at === "tray" || screen.at === "proposal" || screen.at === "mockup" ? "tray" : "notebook";
+  const section = screen.at === "project" || screen.at === "file" || screen.at === "scripts" ? "project" : screen.at === "tray" || screen.at === "proposal" || screen.at === "mockup" ? "tray" : "notebook";
   /** The notebook and the proposals stay as they were once opened. */
   const opened = useRef(new Set<string>());
   opened.current.add(section);
@@ -71,12 +72,16 @@ export function Phone({ project, home, recent, appearance, onAppearance, onOpen,
             <Seg label="Qué ver" at={screen.tab} names={{ receives: "Qué recibe", files: "Archivos", issues: `Problemas ${issues.length}` } satisfies Record<Tab, string>} onPick={(tab) => show({ ...screen, tab }, true)} />
             <Body id={`${node.path}/${screen.tab}`}>
               {screen.tab === "receives" ? <Receives project={project} home={home} node={node} instructions={instructions} onOpen={go} onAllow={allow} />
-                : screen.tab === "files" ? <Files project={project} node={node} onOpen={go} />
+                : screen.tab === "files" ? <>
+                  {!node.path && <Row icon={FileTerminal} name="Scripts" about="Los que ya tiene el proyecto, y qué hace cada uno" onClick={() => show({ at: "scripts" })} />}
+                  <Files project={project} node={node} onOpen={go} />
+                </>
                 : issues.length ? issues.slice(0, LIMIT).map((i, n) => <IssueRow key={n} issue={i} fix onOpen={() => goToIssue(i)} />)
                 : <p className="text-soft">Sin problemas en las guías.</p>}
             </Body>
           </Screen>
         )}
+        {screen.at === "scripts" && <Scripts project={project} onOpen={go} />}
         {screen.at === "file" && (
           <Screen label={screen.path}>
             {file ? <FileReading key={file.path} project={project} file={file} line={null} edits={edits} onUnsaved={markUnsaved} onEditing={nothing} onOpen={go} onNotice={onNotice} />

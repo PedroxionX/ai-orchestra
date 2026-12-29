@@ -1,9 +1,12 @@
 import { ChevronDown, ChevronUp, CircleArrowUp } from "lucide-react";
+import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
+import { messageOf } from "@/lib/core";
 import { plural } from "@/lib/look";
 import { moved, turned } from "@/lib/order";
 import { SECTIONS } from "@/lib/sections";
 import { Frame } from "@/notebook/dialogs";
+import { chooseOutside, useOutside } from "@/scripts/outside";
 import type { Appearance } from "@/types/Appearance";
 import type { Palette } from "@/types/Palette";
 import type { SectionChoice } from "@/types/SectionChoice";
@@ -24,6 +27,8 @@ export function SettingsDialog({ appearance, onAppearance, sections, onSections,
   onUpdate?: () => void;
   onClose: () => void;
 }) {
+  const outside = useOutside();
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <Frame title="Ajustes" note="Valen para todos tus proyectos." wide onClose={onClose}>
       <section className="settings">
@@ -55,6 +60,16 @@ export function SettingsDialog({ appearance, onAppearance, sections, onSections,
             );
           })}
         </ul>
+        {outside.chosen !== null && <>
+          <h3 className="heading">Terminal</h3>
+          <div>
+            <label htmlFor="set-terminal">Abrir una carpeta en<small>La abre el botón de la terminal de Scripts, en su propia ventana. Aquí salen las que encontré en esta computadora.</small></label>
+            <select id="set-terminal" className="field w-auto!" value={outside.chosen} onChange={(e) => { setFailed(null); chooseOutside(e.target.value).catch((x) => setFailed(messageOf(x))); }}>
+              {outside.names.map((name) => <option key={name}>{name}</option>)}
+            </select>
+          </div>
+          {failed && <p className="text-error" role="alert">{failed}</p>}
+        </>}
         <h3 className="heading">Versión</h3>
         <div>
           <span className="tabular-nums">AI Orchestra {version}</span>

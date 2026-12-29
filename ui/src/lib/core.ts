@@ -93,6 +93,12 @@ export interface Busy {
   name: string;
 }
 
+/** The terminals of the person that this computer has, and the one that opens. */
+export interface OutsideTerminals {
+  names: string[];
+  chosen: string | null;
+}
+
 /** A script that an agent asked for. `ask` is which request, to answer it. */
 export interface AgentAsks {
   ask: number;
@@ -120,6 +126,8 @@ export const core = {
   setUnsaved: (unsaved: boolean) => (web ? web.setUnsaved(unsaved) : invoke<void>("set_unsaved", { unsaved })),
   /** What closing would stop, in one project or in all. */
   running: (project?: string): Promise<Busy[]> => (web ? Promise.resolve([]) : invoke("running_terminals", { project: project ?? null })),
+  outsideTerminals: () => invoke<OutsideTerminals>("outside_terminals"),
+  chooseOutsideTerminal: (name: string) => invoke<void>("choose_outside_terminal", { name }),
   /** An agent asked for a script with `ai-orchestra run`, and it may. */
   onAgentAsks: async (listener: (asked: AgentAsks) => void) => (web ? () => {} : listen<AgentAsks>("agent-asks", (e) => listener(e.payload))),
   /** Nobody has that project in front here. */
@@ -192,6 +200,8 @@ const requestsOf = (root: string) => {
     scriptForAgent: (id: string, how: Outcome, written: string) => invoke<AgentText>("script_for_agent", { project: root, id, how, written }),
     /** `false` if they cancel. */
     saveWritten: (name: string, written: string) => invoke<boolean>("save_written", { name, written }),
+    /** The terminal of the person, in the folder of that script or, in the shell, where they are. */
+    openOutside: (id: number | null, script: string | null) => invoke<void>("open_outside", { project: root, id, script }),
     /** As Control C does. What doesn't listen can be forced. */
     stopTerminal: (id: number) => invoke<void>("stop_terminal", { id }),
     forceTerminal: (id: number) => invoke<void>("force_terminal", { id }),

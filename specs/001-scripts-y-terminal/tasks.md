@@ -77,10 +77,19 @@
 
 ## Phase 9: Kitty y cierre (US8)
 
-- [ ] T032 [US8] «Abrir en kitty», y escoger otra terminal en Ajustes
-- [ ] T033 Revisar SC-001 a SC-006, los casos raros de la spec, claro y oscuro, 1440 × 900 y 900 × 600
-- [ ] T034 Correr todas las pruebas, `npm run test:isolation` y `ai-orchestra check`. Comparar con T003
-- [ ] T035 Escribir la sección en `docs/diseno.md`, revisar los avisos de licencia y completar `BITACORA.md`
+- [x] T032 [US8] «Abrir en kitty», y escoger otra terminal en Ajustes
+- [x] T033 Revisar SC-001 a SC-006, los casos raros de la spec, claro y oscuro, 1440 × 900 y 900 × 600
+- [x] T034 Correr todas las pruebas, `npm run test:isolation` y `ai-orchestra check`. Comparar con T003
+- [x] T035 Escribir la sección en `docs/diseno.md`, revisar los avisos de licencia y completar `BITACORA.md`
 - [ ] T036 Proponer la versión
+
+| Criterio | Cómo salió, en la ventana de Linux |
+|---|---|
+| SC-001 | Dos acciones |
+| SC-002 | 20 cierres, nada vivo a los 0.1 s |
+| SC-003 | 0.1 s |
+| SC-004 | 0.06 s, tres veces |
+| SC-005 | En ningún archivo ni en lo copiado o entregado |
+| SC-006 | 4.7 MB más que antes de empezar (311.6 contra 306.9, mediana de 5). Incluye la sección Trabajo, que se agregó en medio |
 
 **PARADA 7**: entregar y decir lo que no se probó.

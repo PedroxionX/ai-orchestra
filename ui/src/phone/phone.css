@@ -125,3 +125,9 @@
 .phone .wide-side .cells { flex: 1; font-size: 15px; }
 .phone .wide-side footer { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
 .phone .wide-side footer .btn { flex: 1 1 auto; padding: 0 12px; }
+
+.phone-note { display: flex; gap: 10px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); line-height: 1.45; }
+.phone-note > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--warning); }
+.phone-note b { display: block; }
+.phone-shelf > h2 { padding: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
+.phone-shelf code { overflow-wrap: anywhere; }

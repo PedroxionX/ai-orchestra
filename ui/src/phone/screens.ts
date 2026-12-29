@@ -27,6 +27,7 @@ export type Tab = "receives" | "files" | "issues";
 export type Screen =
   | { at: "project"; folder: string; tab: Tab }
   | { at: "file"; path: string }
+  | { at: "scripts" }
   | { at: "notebook" }
   | { at: "prompt"; origin: Origin; name: string }
   | { at: "row"; raw: string }

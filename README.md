@@ -53,7 +53,13 @@ La aplicación **no ejecuta agentes ni llama a modelos de IA**. Tú copias el pr
 
 - **Decidir sobre sus propuestas.** Tu agente propone cambios a piezas, prompts o al índice; tú los comparas y aceptas o no.
 - **Ver y corregir sus mockups.** Se abren dentro de la aplicación, aislados y sin internet. Escribes qué cambiarías, copias el prompt y la versión siguiente llega junto a las anteriores.
-- **Seguir las pruebas.** Qué falla, desde cuándo, qué cambió justo antes y qué archivos no tienen ninguna. También los cambios que se hacen con pruebas primero. La aplicación no las corre: lee el reporte.
+- **Seguir las pruebas.** Qué falla, desde cuándo, qué cambió justo antes y qué archivos no tienen ninguna. También los cambios que se hacen con pruebas primero. Las corre tu agente, o tú con un script del proyecto; la aplicación lee el reporte.
+
+**Correr lo que ya tienes**
+
+- **Tus scripts, a la vista.** Los `.sh`, `package.json`, `composer.json` y `Makefile` del proyecto en una lista, con lo que escribas de cada uno. Antes de la primera vez ves qué va a correr, y se confirma siempre.
+- **Una terminal abajo.** Con una pestaña por script: cómo va, cuánto lleva y si te espera. «Abrir en…» lleva esa carpeta a kitty o a la terminal que uses.
+- **Tu agente también, si quieres.** Apagado de inicio y por proyecto. Solo corre los que ya leíste y no son delicados, frente a ti.
 
 Se pueden tener varios proyectos abiertos a la vez. En Ajustes escoges qué secciones se ven, el modo claro u oscuro y la paleta.
 
@@ -104,6 +110,8 @@ Para Windows y Mac no hay instalador: se compila, y nadie lo ha probado todavía
 | Entregar | `ai-orchestra propose pieza.md --reason "…"` | Deja un cambio en la bandeja para que una persona decida |
 | | `ai-orchestra mockup carpeta --title "…"` | Entrega un mockup para que se vea en la aplicación |
 | | `ai-orchestra tests` | Cómo salieron las pruebas y cómo guardar otra corrida |
+| Correr | `ai-orchestra scripts` | Los scripts del proyecto y qué hace cada uno |
+| | `ai-orchestra run script` | Pide a la ventana que corra uno, si diste permiso |
 | Abrir en otro lado | `ai-orchestra web` | Lo mismo que la ventana, en el navegador de esta computadora |
 | | `ai-orchestra web --devices` | También desde tu teléfono u otra computadora, con [Tailscale](https://tailscale.com/download) |
 | | `ai-orchestra sync` | Cómo va `.ai-orchestra/` con Git. Con `on`, la mantiene igual en tus ramas y computadoras |
@@ -139,7 +147,7 @@ Cómo usar, diseñar y proponer piezas: [guía del cuaderno](config/CUADERNO.md)
 - Los archivos con secretos, como `.env` o llaves, no se leen ni se muestran.
 - Las instrucciones de fuera del proyecto, como `~/.claude/CLAUDE.md`, se leen solo si das permiso.
 
-**Código ajeno.** El contenido de un proyecto se muestra como texto y no se cargan imágenes remotas. Su código corre solo si tú corres un script o escribes en la terminal, o si un agente tiene tu permiso. Los mockups sí se ejecutan: se abren aislados, sin internet y sin poder pedirle nada a la aplicación.
+**Código ajeno.** El contenido de un proyecto se muestra como texto y no se cargan imágenes remotas. Su código corre solo si tú corres un script o escribes en la terminal, o si un agente tiene tu permiso. Lo que escriben no se guarda, y lo que parece un secreto va tapado en lo que copias. Los mockups sí se ejecutan: se abren aislados, sin internet y sin poder pedirle nada a la aplicación.
 
 **Otros dispositivos.** En el navegador solo responde a quien tiene la llave, y solo abre proyectos dentro de la carpeta que indiques. Con `--devices`, lo que ves viaja cifrado entre tus dispositivos y cada uno se acepta una vez en la terminal. `ai-orchestra devices` muestra cuáles pueden entrar y les quita el permiso.
 
@@ -165,6 +173,7 @@ cd ui && npm test
 | `core/` | El núcleo, en Rust: todas las reglas |
 | `requests/` | Lo que la pantalla puede pedir al núcleo |
 | `desktop/` | La ventana, con Tauri 2 |
+| `terminal/` | Lo único que corre algo de un proyecto; solo lo lleva la ventana |
 | `server/` | La versión para el navegador |
 | `cli/` | El comando `ai-orchestra` |
 | `ui/` | La pantalla, con React y TypeScript |

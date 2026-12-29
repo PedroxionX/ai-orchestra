@@ -2,6 +2,8 @@
 
 use super::AppState;
 use super::agents::Caller;
+#[cfg(unix)]
+use app_core::outside::{self, Outside};
 use app_core::runs::Listening;
 #[cfg(unix)]
 use app_core::scripts::Told;
@@ -21,6 +23,8 @@ use tauri_plugin_dialog::DialogExt;
 
 #[cfg(unix)]
 pub use ::terminal::Terminals;
+#[cfg(unix)]
+use ::terminal::outside::find;
 #[cfg(unix)]
 use ::terminal::{Said, Script, Size, What};
 
@@ -177,6 +181,54 @@ pub fn save_written(name: String, written: String, app: AppHandle) -> Reply<bool
     std::fs::write(&path, scripts::to_save(&written)).map(|()| true).map_err(|e| format!("No pude guardar «{}»: {e}", path.display()))
 }
 
+/// The ones of the person that are in this computer, and the one that opens.
+#[derive(Default, Serialize)]
+pub struct OutsideTerminals {
+    names: Vec<String>,
+    chosen: Option<String>,
+}
+
+#[cfg(unix)]
+fn outside_ones() -> Vec<(Outside, PathBuf)> {
+    outside::known().into_iter().filter_map(|o| find(&o.programs).map(|p| (o, p))).collect()
+}
+
+/// The one that they chose, if it is still there. Otherwise, the first one.
+#[cfg(unix)]
+fn chosen_outside(state: &AppState, mut all: Vec<(Outside, PathBuf)>) -> Option<(Outside, PathBuf)> {
+    let wanted = state.app.outside_terminal();
+    let at = all.iter().position(|(o, _)| Some(&o.name) == wanted.as_ref()).unwrap_or_default();
+    (at < all.len()).then(|| all.swap_remove(at))
+}
+
+#[cfg(unix)]
+#[tauri::command(async)]
+pub fn outside_terminals(state: State<AppState>) -> OutsideTerminals {
+    let all = outside_ones();
+    let names = all.iter().map(|(o, _)| o.name.clone()).collect();
+    OutsideTerminals { names, chosen: chosen_outside(&state, all).map(|(o, _)| o.name) }
+}
+
+#[tauri::command(async)]
+pub fn choose_outside_terminal(name: String, state: State<AppState>) -> Reply<()> {
+    state.app.save_outside_terminal(name)
+}
+
+/// In the folder of a tab: the one of its script or, in the shell, where the person is. The screen never says which folder.
+#[cfg(unix)]
+#[tauri::command(async)]
+pub fn open_outside(project: PathBuf, id: Option<u32>, script: Option<String>, state: State<AppState>) -> Reply<()> {
+    let folder = match script {
+        Some(script) => state.app.script_folder(&project, &script)?,
+        None => id.and_then(|id| state.terminals.folder(id)).unwrap_or(project),
+    };
+    if !folder.is_dir() {
+        return Err("Esa carpeta ya no está.".into());
+    }
+    let (one, program) = chosen_outside(&state, outside_ones()).ok_or("Ya no encontré ninguna terminal que sepa abrir.")?;
+    ::terminal::outside::open(&program, &one.args(&folder), &folder).map_err(|e| format!("No pude abrir {}: {e}", one.name))
+}
+
 #[tauri::command(async)]
 pub fn stop_terminal(id: u32, state: State<AppState>) {
     state.terminals.stop(id);
@@ -237,6 +289,18 @@ fn started(
     _: Option<Caller>,
 ) -> Reply<(u32, bool)> {
     Err("En Windows todavía no se corren.".into())
+}
+
+#[cfg(windows)]
+#[tauri::command(async)]
+pub fn outside_terminals() -> OutsideTerminals {
+    OutsideTerminals::default()
+}
+
+#[cfg(windows)]
+#[tauri::command(async)]
+pub fn open_outside(_project: PathBuf, _id: Option<u32>, _script: Option<String>) -> Reply<()> {
+    Err("En Windows todavía no se abre otra terminal.".into())
 }
 
 #[cfg(windows)]

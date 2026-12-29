@@ -1,9 +1,10 @@
 // The terminals at the bottom of Scripts: a bar with a tab for each one, and what the chosen one writes.
-import { Bot, ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, FlaskConical, Keyboard, Square, SquareTerminal, X } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, CircleCheckBig, CircleDashed, CircleX, FlaskConical, Keyboard, Square, SquareArrowOutUpRight, SquareTerminal, X } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useCore } from "@/lib/core";
+import { messageOf, useCore } from "@/lib/core";
 import { useShown } from "@/lib/room";
 import { ForAgent } from "./ForAgent";
+import { useOutside } from "./outside";
 import { clock, keptOf, mayForce, type Run, sayOf } from "./run";
 import { keep } from "./running";
 import { type Tab, Terminals } from "./tabs";
@@ -53,6 +54,7 @@ export function Terminal({ all, name, onNotice, onTests }: { all: Terminals; nam
   const { open, height, current, tabs } = all;
   const { run, script } = current;
   const kept = run && keptOf(run);
+  const { chosen: outside } = useOutside();
   useEffect(() => {
     if (!open || !host.current) return;
     current.show(host.current).catch(() => setFailed(true));
@@ -109,6 +111,7 @@ export function Terminal({ all, name, onNotice, onTests }: { all: Terminals; nam
             : mayForce(run, Date.now()) ? <button type="button" className="btn small text-error!" title="Termina el script y todo lo que abrió, sin esperar" onClick={() => current.force()}>Forzar</button>
               : <button type="button" className="btn small" disabled={run.state === "starting" || run.stopAt !== null} title="Lo mismo que Ctrl C" onClick={() => current.stop()}><Square className="size-3.5" />Detener</button>}
         </>}
+        {open && outside !== null && <button type="button" className="btn small plain scr-outside" title={`Abre esta carpeta en ${outside}, en su propia ventana. Cuál usar se escoge en Ajustes.`} onClick={() => void current.openOutside().catch((e) => onNotice(messageOf(e)))}><SquareArrowOutUpRight className="size-3.5" /><span>Abrir en {outside}</span></button>}
         <button type="button" className="icon-btn" aria-expanded={open} aria-label={open ? "Guardar la terminal en su barra" : "Abrir la terminal"} title={open ? "Guardarla en su barra. Lo que corre sigue" : "Abrir la terminal"} onClick={() => all.toggle()}>
           {open ? <ChevronDown /> : <ChevronUp />}
         </button>

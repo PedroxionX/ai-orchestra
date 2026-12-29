@@ -26,7 +26,8 @@ ui/            la pantalla, en React; `src/types` se genera desde Rust
 config/
   tipos.toml   reglas generales de tipos de archivo
   lenguajes/   qué leer de cada lenguaje para los datos UML y la estructura, y cómo dice lo que importa
-  tecnologias.toml   cómo se reconoce una tecnología y con qué se prueba
+  tecnologias.toml   cómo se reconoce una tecnología, con qué se prueba y dónde se buscan scripts
+  terminales.toml    qué terminales de la persona se saben abrir, y cómo
   vitrina.toml       qué mockups se pueden mostrar, y cómo
 installer/     el instalador para Linux
 pieces/        las diez piezas iniciales
@@ -46,6 +47,7 @@ docs/
 | Tipos para TypeScript | `ts-rs` | Estable e igual para escritorio y web. |
 | Servir la pantalla | `axum`, con `tokio` | La opción habitual en Rust; casi todo lo que usa ya venía con Tauri. |
 | Lienzo | Propio, en `ui/src/canvas` | `@xyflow/react` no fue fluida en esta computadora: 22 cuadros por segundo con 70 clases, contra 54 a 57 del propio. |
+| Terminal | `portable-pty` y `xterm.js` | Una terminal de verdad en Linux y Mac, y la forma habitual de dibujarla. kitty no se puede incrustar: en Wayland una ventana no se mete en otra. |
 | Editor de Markdown | CodeMirror 6 | Muestra fichas y formato dentro del texto, con deshacer y selección, y lo que guarda es el texto exacto. Lexical aún no llega a su versión 1. |
 
 ### Cómo aguanta 5,000 archivos
@@ -879,6 +881,23 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 
 **En el teléfono** todavía no sale.
 
+### Scripts y terminal
+
+**Hecho.** Correr desde la ventana los scripts que el proyecto ya tiene. La spec está en [specs/001-scripts-y-terminal/](../specs/001-scripts-y-terminal/spec.md), con lo que se investigó y lo que se descartó.
+
+- **La lista** sale de los `.sh`, de `package.json`, `composer.json` y `Makefile`. Qué se busca está en `config/tecnologias.toml`. La aplicación no dice qué hace un script: enseña su comentario inicial y lo que escribió la persona, cada cosa con su nombre.
+- **Lo que escribe la persona** de cada uno está en `.ai-orchestra/scripts/` y viaja con el proyecto. Lo que ya leyó y si los agentes pueden correrlos se quedan en su carpeta personal: nadie más puede aprobar por ella.
+- **Correr:** la primera vez, y si cambió, se enseñan la orden, la carpeta y el contenido. Después se confirma cada vez. La pantalla manda el nombre del script y la huella de lo que se vio, nunca una orden.
+- **Solo la ventana corre algo.** Lo hace `terminal/`, que ni el navegador ni el comando llevan dentro. En el navegador y en el teléfono se ven los scripts, y dice que ahí no se corren.
+- **La terminal** es una por proyecto, más una pestaña por script. Al cerrar la ventana o el proyecto se pregunta una vez y se termina todo lo que se abrió ahí. Lo que escriben se queda en la memoria.
+- **Los secretos con forma conocida** se tapan en lo que se copia, se guarda o se le da a un agente. En la terminal se ven, como en cualquier otra.
+- **En Pruebas:** un script marcado «Es de pruebas» sale como botón y, al terminar, su corrida aparece ahí.
+- **Un agente** puede pedir uno con `ai-orchestra run`, si la persona prendió el permiso en ese proyecto. Le llega a la ventana por una conexión local que solo abre esa cuenta. Corre si ella ya lo leyó, no cambió y no es delicado. El permiso limita a la aplicación, no al agente: uno que ya usa la terminal de la persona puede correr lo que quiera ahí.
+- **«Abrir en kitty»**, o en la terminal que la persona escoja en Ajustes, abre la carpeta de esa pestaña en su propia ventana. Las que conoce están en `config/terminales.toml`. Desde ahí ya no es de la aplicación: no la cierra ni la mira.
+- **Medido en esta computadora:** 200 scripts entre 4,400 archivos salen en 0.1 s; detener uno que escribe sin parar, 0.06 s; 20 cierres con algo corriendo no dejaron nada. Sin abrir la terminal, la ventana usa unos 5 MB más que la `0.10.1`, con todo lo que se agregó desde entonces.
+
+**Falta:** Windows, donde solo se ven. Probarlo en Mac. Lo que se suelta de la terminal, como un servicio, no se puede seguir ni detener.
+
 ### Al día con Git
 
 **Aprobado, y se construye por partes.** Están hechas las dos primeras: el núcleo y la terminal, y el renglón con su cajón. Falta decidir los choques en la pantalla y «Todo el proyecto». El mockup es «Renglón», la A, en la etiqueta `mockup-git-aprobado`.
@@ -985,6 +1004,8 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 | `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |
 | `ai-orchestra tdd [número]` | Los cambios con pruebas primero, en qué paso va cada uno y las pruebas que se rompieron. Con `--next`, el texto de lo que sigue; recibe `--piece`. |
 | `ai-orchestra work [número]` | Las tarjetas y su estado; con un número, lo que dice una. Con `--next`, el texto para trabajar en ella. Con `--to` y `--author`, un agente la mueve, hasta donde llega. Con `--title`, propone una; recibe `--reason`, `--about`, `--criterion`, `--epic` y `--kind`. |
+| `ai-orchestra scripts` | Los scripts del proyecto, lo que la persona dice de cada uno y cuáles puede correr un agente. |
+| `ai-orchestra run script` | Le pide a la ventana que corra uno, y da lo que escribió. Solo con permiso de la persona. Ver arriba. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |
 | `ai-orchestra structure archivo` | Lo que declara un archivo de código, con su línea y quién puede usarlo. |
 | `ai-orchestra web [carpeta]` | Lo mismo que la ventana, en el navegador de esta computadora. Ver abajo. |
@@ -1037,10 +1058,10 @@ La ventana, el navegador y la terminal pueden estar abiertos a la vez: las prefe
 **En un teléfono** cambia el acomodo, no lo que hace. Usa las mismas piezas de la pantalla, y lo suyo está en `ui/src/phone/`:
 
 - **Cuándo:** con menos de 640 px de ancho, o acostado y con el dedo. No cambia de acomodo mientras hay algo sin guardar.
-- **Tres pestañas abajo:** Proyecto, Cuaderno y Propuestas. Lo demás se abre como una pantalla encima, y el botón «atrás» del teléfono regresa una. Al recargar sigue en la misma.
+- **Tres pestañas abajo:** Proyecto, Cuaderno y Propuestas. Lo demás se abre como una pantalla encima, también los scripts, que ahí solo se ven; y el botón «atrás» del teléfono regresa una. Al recargar sigue en la misma.
 - **Las piezas se ajustan en un panel** que sube desde abajo y se arrastra a tres alturas. El prompt se ve atrás y cambia al momento.
 - **Los cambios van en una columna:** lo que se quita y lo que se agrega, en su lugar, con lo que sigue igual guardado aparte.
-- **Solo en la computadora:** el lienzo, la arquitectura, preparar el índice, corregir una propuesta antes de aceptarla, marcar un prompt como usado y, de un mockup, señalar un punto o ver sus versiones anteriores.
+- **Solo en la computadora:** el lienzo, la arquitectura, correr scripts, preparar el índice, corregir una propuesta antes de aceptarla, marcar un prompt como usado y, de un mockup, señalar un punto o ver sus versiones anteriores.
 
 ### Idiomas
 

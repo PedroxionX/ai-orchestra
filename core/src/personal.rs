@@ -52,6 +52,8 @@ pub struct PersonalState {
     pub declined_pieces: Vec<String>,
     /// The ones that may come in through the browser, besides this computer.
     pub devices: Vec<Device>,
+    /// The terminal that opens a folder in its own window, by its name. `None` until the person chooses.
+    pub outside_terminal: Option<String>,
     /// The last one opened goes first.
     pub recent: Vec<RecentProject>,
 }

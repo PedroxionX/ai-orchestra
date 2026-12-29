@@ -61,6 +61,25 @@ impl App {
         Ok(scripts::for_agent(&project, self.personal().folder(), id, how, written))
     }
 
+    /// Where one runs.
+    pub fn script_folder(&self, project: &Path, id: &str) -> Reply<PathBuf> {
+        let project = Project::open(project).map_err(text)?;
+        let all = scripts::view(&project, self.personal().folder()).map_err(text)?.scripts;
+        let one = all.into_iter().find(|s| s.id == id && !s.gone).ok_or("Ese script ya no está en el proyecto.")?;
+        Ok(project.root().join(one.folder))
+    }
+
+    /// The terminal of the person, by its name, if they chose one.
+    pub fn outside_terminal(&self) -> Option<String> {
+        self.personal().state.outside_terminal.clone()
+    }
+
+    pub fn save_outside_terminal(&self, name: String) -> Reply<()> {
+        let mut p = self.personal();
+        p.state.outside_terminal = Some(name);
+        p.save().map_err(text)
+    }
+
     pub fn personal_folder(&self) -> PathBuf {
         self.personal().folder().to_path_buf()
     }

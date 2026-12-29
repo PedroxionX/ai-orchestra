@@ -1,0 +1,68 @@
+# Las terminales que «Abrir en…» sabe abrir en una carpeta, en su propia ventana.
+# Si la persona no escogió una en Ajustes, se usa la primera de aquí que esté instalada.
+# `programas` se busca en las carpetas de programas; con `/` o `~/` es una ruta. `{carpeta}` es la que se abre.
+# `sistema` es para las que solo hay en uno: "linux" o "macos".
+formato = 1
+
+[[terminales]]
+nombre = "kitty"
+programas = ["kitty", "~/.local/kitty.app/bin/kitty", "/Applications/kitty.app/Contents/MacOS/kitty"]
+argumentos = ["--directory={carpeta}"]
+
+[[terminales]]
+nombre = "Ghostty"
+programas = ["ghostty"]
+argumentos = ["--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "WezTerm"
+programas = ["wezterm", "/Applications/WezTerm.app/Contents/MacOS/wezterm"]
+argumentos = ["start", "--cwd", "{carpeta}"]
+
+[[terminales]]
+nombre = "Alacritty"
+programas = ["alacritty", "/Applications/Alacritty.app/Contents/MacOS/alacritty"]
+argumentos = ["--working-directory", "{carpeta}"]
+
+[[terminales]]
+nombre = "foot"
+programas = ["foot"]
+argumentos = ["--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Ptyxis"
+programas = ["ptyxis"]
+argumentos = ["--new-window", "--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Terminal de GNOME"
+programas = ["gnome-terminal"]
+argumentos = ["--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Consola de GNOME"
+programas = ["kgx"]
+argumentos = ["--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Konsole"
+programas = ["konsole"]
+argumentos = ["--workdir", "{carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Terminal de Xfce"
+programas = ["xfce4-terminal"]
+argumentos = ["--working-directory={carpeta}"]
+sistema = "linux"
+
+[[terminales]]
+nombre = "Terminal"
+programas = ["/usr/bin/open"]
+argumentos = ["-a", "Terminal", "{carpeta}"]
+sistema = "macos"

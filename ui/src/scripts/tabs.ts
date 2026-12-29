@@ -124,6 +124,12 @@ export class Tab {
     this.run = null;
   }
 
+  /** Its folder in the terminal that the person already uses. */
+  async openOutside() {
+    const id = await this.id?.catch(() => null);
+    await this.core.openOutside(id ?? null, this.script?.id ?? null);
+  }
+
   stop() {
     this.asked();
     void this.id?.then((id) => this.core.stopTerminal(id)).catch(() => {});
@@ -355,10 +361,10 @@ export class Terminals {
   async runAsked(ask: number, script: NonNullable<Tab["script"]>) {
     if (this.of(script.id)?.alive) return false;
     let asked = false;
-    const tab = this.add({ ...script, byAgent: true }, (size, tell) => {
+    const tab: Tab = this.add({ ...script, byAgent: true }, (size, tell) => {
       asked = true;
       return this.core.runAsked(ask, size, tell);
-    }, { started: () => this.onNews(script.id, `Un agente pidió correr «${script.title}».`), refused: () => {} });
+    }, { started: () => { if (!tab.seen) this.onNews(script.id, `Un agente pidió correr «${script.title}».`); }, refused: () => {} });
     this.changed();
     await tab.startAway().catch(() => this.remove(tab));
     return asked;

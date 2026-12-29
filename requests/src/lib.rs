@@ -854,6 +854,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_browser_cannot_run_anything_even_asking_by_hand() {
+        let d = tempfile::tempdir().unwrap();
+        let app = App::new(d.path().to_path_buf(), false, std::sync::Arc::new(|_| ()));
+        for name in ["run_script", "review_script", "run_asked", "let_agents", "open_terminal", "write_terminal", "open_outside"] {
+            let said = app.call(Some(d.path()), name, serde_json::json!({ "project": d.path(), "id": "run.sh" })).unwrap_err();
+            assert!(said.contains("No existe la petición"), "{name}: {said}");
+        }
+    }
+
+    #[test]
     fn the_sections_stay_as_they_were_left() {
         let d = tempfile::tempdir().unwrap();
         let new = || App::new(d.path().into(), true, std::sync::Arc::new(|_| {}));
