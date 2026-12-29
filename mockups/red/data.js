@@ -20,17 +20,25 @@ const SERVICES = {
 };
 const LINKS = { cable: ["cable", "Cable"], wifi: ["wifi", "Wi-Fi"] };
 
+/** The home network, as it was written down. The public address is from a range reserved for examples. */
+const LAN = {
+  cidr: "192.168.40.0/24", base: "192.168.40.", gateway: "192.168.40.1", dns: "192.168.40.1", lends: [100, 199], domain: "casa.lan",
+  wan: { ip: "198.51.100.24", down: 300, up: 50 }, vpn: { name: "Tailscale", cidr: "100.64.0.0/10" },
+  forwards: [{ from: "2222/tcp", m: "frambuesa", to: 22, why: "Git por SSH desde fuera de la casa" }],
+};
+const HOW = { fixed: "Fija, puesta en el equipo", kept: "Reservada en el router", lent: "La presta el router" }, HOW_SHORT = { fixed: "Fija", kept: "Reservada", lent: "Prestada" };
+
 /** The network as it was written down. `null` means that nobody knows; it is never guessed. */
 const HOME = () => ({
-  name: "casa-jacaranda", path: "~/redes/casa-jacaranda",
+  name: "casa-jacaranda", path: "~/redes/casa-jacaranda", lan: LAN,
   machines: [
-    { id: "colibri", kind: "laptop", model: "Laptop", addr: "192.168.40.21", place: "home", slot: 1, link: "wifi", since: "2023-06" },
-    { id: "cenzontle", kind: "pc", model: "PC de escritorio", addr: "192.168.40.22", place: "home", slot: 0, link: null, since: "2023-06" },
-    { id: "gorrion", kind: "mac", model: "Mac mini", addr: "192.168.40.24", place: "home", slot: 2, link: "wifi", since: null },
-    { id: "tecolote", kind: "pc", model: "PC sin pantalla", addr: "192.168.40.23", place: "home", slot: 3, link: "cable", since: "2025-03-08" },
-    { id: "frambuesa", kind: "board", model: "Raspberry Pi 4", addr: "192.168.40.10", place: "home", slot: 4, link: "cable", since: "2023-06" },
-    { id: "router", kind: "router", model: "Del proveedor", addr: "192.168.40.1", place: "home", slot: 5, link: "cable", since: "2023-06" },
-    { id: "albatros", kind: "vps", model: "VPS rentado", addr: "203.0.113.18", place: "out", slot: 0, since: "2026-02-20" },
+    { id: "colibri", kind: "laptop", model: "Laptop", addr: "192.168.40.21", how: "kept", place: "home", slot: 1, link: "wifi", since: "2023-06" },
+    { id: "cenzontle", kind: "pc", model: "PC de escritorio", addr: "192.168.40.22", how: "kept", ssh: "ana", place: "home", slot: 0, link: null, since: "2023-06" },
+    { id: "gorrion", kind: "mac", model: "Mac mini", addr: "192.168.40.24", how: "lent", ssh: "ana", place: "home", slot: 2, link: "wifi", since: null },
+    { id: "tecolote", kind: "pc", model: "PC sin pantalla", addr: "192.168.40.23", how: "kept", ssh: "casa", place: "home", slot: 3, link: "cable", since: "2025-03-08" },
+    { id: "frambuesa", kind: "board", model: "Raspberry Pi 4", addr: "192.168.40.10", how: "fixed", ssh: "casa", place: "home", slot: 4, link: "cable", since: "2023-06" },
+    { id: "router", kind: "router", model: "Del proveedor", addr: "192.168.40.1", how: "fixed", place: "home", slot: 5, link: "cable", since: "2023-06" },
+    { id: "albatros", kind: "vps", model: "VPS rentado", addr: "203.0.113.18", how: "fixed", ssh: "casa", place: "out", slot: 0, since: "2026-02-20" },
     { id: "vercel", kind: "cloud", model: "Servicio de otros", addr: null, place: "out", slot: 1, since: "2026-02-20" },
   ],
   spans: [
