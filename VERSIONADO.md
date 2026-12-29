@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.11.0**, del 2026-12-29.
+**Versión actual: 0.12.0**, del 2026-12-29.
 
 ## Cómo se numera
 
@@ -20,6 +20,14 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.12.0 (2026-12-29)
+
+- **En qué quedó una tarjeta:** un agente que no termina deja qué está hecho, qué falta y el paso siguiente, con `ai-orchestra work 21 --to "En curso" --author "Codex" --note "…"`. Se ve en la tarjeta, la puedes quitar y va en el prompt de quien siga.
+- **Ocultar el panel derecho del lienzo:** un botón en la barra izquierda, debajo de «Conexiones», deja más espacio para el diagrama. No se recuerda al cerrar la aplicación.
+- **Aviso de skills que Claude Code no carga:** un archivo suelto en `.claude/skills/` no es una skill; Problemas dice a dónde pasarlo.
+- **Más secretos reconocidos:** las llaves de una petición, `Bearer` y `Basic`, y las cookies. Se tapan en lo que recibe un agente, y un archivo de `.ai-orchestra/` que las tenga ya no se sube hasta que digas que no es un secreto.
+- Probado solo en Linux. En teléfono no sale Trabajo ni el botón del panel.
 
 ### 0.11.0 (2026-12-29)
 
