@@ -120,9 +120,9 @@ function addressDrawer() {
 function foundList() {
   if (S.scan !== "done") return `${scanAsk()}${S.scan === "ask" ? "" : `<section><h3>O que los busque ${HERE}</h3><p class="quiet">Encuentra los que están prendidos, con su dirección y su MAC. Tú escoges cuáles anotar.</p>${scanButton()}</section>`}`;
   const has = new Set(net().machines.map((x) => x.addr)), all = [...HOME().machines.filter((x) => octet(x.addr) && !has.has(x.addr)).map((x) => ({ id: x.id, kind: x.kind, ip: x.addr, mac: REAL[x.id].mac })), ...strangers().map((x) => ({ id: slug(x.host ?? `aparato-${x.ip}`).replace(/_/g, "-"), kind: "other", ip: net().lan.base + x.ip, mac: x.mac, about: x.guess }))];
-  return `<section><h3>Contestaron y no están anotados</h3>${all.length ? `<ul class="run-list">${all.map((x) => `<li>${I(KINDS[x.kind].icon)}<span class="grow"><b>${esc(x.id)}</b><small><code>${x.ip}</code>${x.about ? ` ${x.about}` : ""}</small></span><button class="btn small" data-do="addFound" data-a="${x.ip}" data-b="${x.id} ${x.kind} ${x.mac}">Agregar</button></li>`).join("")}</ul>` : `<p class="quiet">Ya anotaste todos.</p>`}</section>`;
+  return `<section><h3>Contestaron en la red</h3>${all.length ? `<ul class="run-list">${all.map((x) => `<li>${I(KINDS[x.kind].icon)}<span class="grow"><b>${esc(x.id)}</b><small><code>${x.ip}</code>${x.about ? ` ${x.about}` : ""}</small></span><button class="btn small" data-do="addFound" data-a="${x.ip}" data-b="${x.id} ${x.kind} ${x.mac}">${net().machines.some((y) => y.id === x.id && !y.addr) ? "Ponerle esta IP" : "Agregar"}</button></li>`).join("")}</ul>` : `<p class="quiet">Ya anotaste todos.</p>`}</section>`;
 }
-DO.addFound = (ip, rest) => { const [id, kind, mac] = rest.split(" "); addMachine(net(), { id, kind, mac, addr: ip }); };
+DO.addFound = (ip, rest) => { const [id, kind, mac] = rest.split(" "); const old = machine(id); if (old && !old.addr) Object.assign(old, { addr: ip, mac }); else addMachine(net(), { id, kind, mac, addr: ip }); };
 DO.tab = (t) => { S.tab = t; S.perm = S.after = null; };
 
 VIEW.a = {

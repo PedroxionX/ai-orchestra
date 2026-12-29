@@ -107,10 +107,10 @@ const dfLine = (r) => `/dev/root  ${size(r.disk[1]).replace(" ", "").replace("B"
 const memLine = (r) => `Mem:  ${r.ram[1]}Gi  ${r.ram[0]}Gi  ${(r.ram[1] - r.ram[0]).toFixed(1)}Gi`;
 const NEEDS_PASSWORD = new Set(["tecolote", "gorrion", "cenzontle"]);
 /** A made-up shell. It knows a few commands, enough to try it. */
-function answer(id, line) {
+function answer(id, line, trusted = false) {
   const x = machine(id), r = { ...REAL[id], ...known(id) }, mac = r.os?.startsWith("macOS"), ok = (...l) => ({ lines: l, code: 0 }), no = (t, code = 127) => ({ lines: [t], code });
   let words = line.trim().split(/\s+/); if (!r.os) return no("Este mockup no sabe qué contestaría este equipo.", 1);
-  if (words[0] === "sudo") { words = words.slice(words[1] === "-n" ? 2 : 1); if (NEEDS_PASSWORD.has(id)) return no("sudo: se requiere una contraseña", 1); }
+  if (words[0] === "sudo") { words = words.slice(words[1] === "-n" ? 2 : 1); if (NEEDS_PASSWORD.has(id) && !trusted) return no("sudo: se requiere una contraseña", 1); }
   const [c, ...a] = words, all = words.join(" "), base = net().lan;
   if (mac && ["ip", "ss", "free", "systemctl", "journalctl"].includes(c)) return no(`zsh: command not found: ${c}`);
   if (c === "hostname") return ok(a[0] === "-I" ? [x.addr, r.vpn].filter(Boolean).join(" ") : r.host);
@@ -188,7 +188,7 @@ function historyOf(id) { const all = S.log.filter((l) => l.m === id); return `<s
 function runHere(id) {
   const no = blocked(id, "term"), x = machine(id), hard = no && no !== "ask", mine = scriptsHere().sort((a, b) => SCRIPTS[b].on.includes(id) - SCRIPTS[a].on.includes(id));
   if (!canSsh(x)) return `<p class="quiet">${x.kind === "cloud" ? "No es un equipo tuyo" : "Este equipo no deja entrar por SSH"}: aquí no se puede correr nada.</p>`;
-  return `<section>${hard ? `<div class="note">${I("unplug")}<span>${no}: por ahora no se puede correr nada aquí.</span></div>` : ""}<button class="btn wide" data-do="shell" data-a="${id}" ${hard ? "disabled" : ""}>${I("terminal")}Abrir una terminal${id === HERE ? "" : ` en ${esc(id)}`}${no === "ask" ? I("lock") : ""}</button>${id === HERE || !x.addr ? "" : `<small><code>ssh ${esc(sshTo(x))}</code></small>`}</section>
+  return `<section>${hard ? `<div class="note">${I("unplug")}<span>${no}: por ahora no se puede correr nada aquí.</span></div>` : ""}<button class="btn wide" data-do="shell" data-a="${id}" ${hard ? "disabled" : ""}>${I("terminal")}Abrir terminal${id === HERE ? "" : ` en ${esc(id)}`}${no === "ask" ? I("lock") : ""}</button>${id === HERE || !x.addr ? "" : `<small><code>ssh ${esc(sshTo(x))}</code></small>`}</section>
 <section><h3>Scripts de esta red</h3>${mine.length ? `<ul class="run-list">${mine.map((s) => { const b = blocked(id); return `<li><span class="grow"><b>${SCRIPTS[s].name}</b>${careful(s) ? ` <span class="tag warning">${I("triangle-alert")}Delicado</span>` : ""}<small><code>${fileName(s)}</code></small></span><button class="btn small" data-do="ask" data-a="${s}" data-b="${id}" ${b && b !== "ask" ? "disabled" : ""} aria-label="Correr ${SCRIPTS[s].name} en ${esc(id)}">${I(b === "ask" ? "lock" : "play")}Correr</button></li>`; }).join("")}</ul>` : `<p class="quiet">Todavía no hay. Los que pongas en <code>scripts/</code> salen aquí.</p>`}</section>${historyOf(id)}`;
 }
 /** Something was asked that isn't allowed yet: the question opens with only that marked. */
@@ -217,7 +217,7 @@ function cutOff(id) { for (const t of [...S.term.tabs]) if (t.kind === "ssh" && 
 /* ===== The terminal ===== */
 const promptOf = (id) => (id === HERE ? `ana@${HERE}:~/redes/${net().name}$ ` : `${machine(id).ssh ?? "ana"}@${id}:~$ `);
 const logLines = (all) => all.map((l) => { const m = typeof l === "string" ? l.match(/^(\S+@\S+[$] )(.*)$/) : null; return `<div class="${/sudo: se requiere|No route to host|Destination Host/.test(l) ? "bad" : ""}">${m ? `<span class="prompt">${esc(m[1])}</span>${esc(m[2])}` : esc(l) || " "}</div>`; }).join("");
-const sshPane = (t) => `<div class="screen scroll" data-keep="t-${t.id}" data-end><div role="log" aria-label="Lo que dice la terminal">${logLines(t.lines)}</div><div class="typing"><span class="prompt">${esc(promptOf(t.m))}</span><input id="term-in" data-term="${t.id}" value="${esc(t.value)}" aria-label="Escribe una orden para ${esc(t.m)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>`;
+const sshPane = (t) => `<div class="screen scroll" data-keep="t-${t.id}" data-end><div role="log" aria-label="Lo que dice la terminal">${logLines(t.lines)}</div><div class="typing"><span class="prompt">${t.secret ? `[sudo] contraseña para ${esc(machine(t.m).ssh ?? "ana")}: ` : esc(promptOf(t.m))}</span><input id="term-in" ${t.secret ? 'type="password"' : ""} data-term="${t.id}" value="${esc(t.value)}" aria-label="Escribe una orden para ${esc(t.m)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>`;
 function runPane(r, only) {
   const id = only ?? r.seen, o = r.on[id], bad = ["bad", "gone"].includes(o.state), pass = o.lines.some((l) => /contraseña/.test(l)), ids = Object.keys(r.on);
   const after = o.state === "live" ? "" : `<div class="after ${bad ? "bad" : ""}"><span class="grow">${sign(RUN[o.state])}<small>${bad ? `Terminó con el código ${o.plan.code}. ${pass ? "Pidió una contraseña, y aquí no se escribe ninguna: hazlo en una terminal." : o.state === "gone" ? "No llegó a correr." : ""}` : o.state === "ok" ? `Tardó ${clock(o.t)}.` : "No se sabe hasta dónde llegó."} Lo que escribió se olvida al cerrar la pestaña.</small></span>${bad ? `${o.state === "bad" ? `<button class="btn small" data-do="shell" data-a="${id}">${I("terminal")}Terminal en ${esc(id)}</button>` : ""}<button class="btn small" data-do="copy">${I("copy")}Copiar para mi agente</button>` : ""}<button class="btn small" data-do="ask" data-a="${r.s}" data-b="${id}">${I("rotate-ccw")}Otra vez aquí</button></div>`;
@@ -236,9 +236,10 @@ document.addEventListener("input", (e) => { const id = e.target.dataset?.term; i
 document.addEventListener("click", (e) => { if (e.target.closest(".screen") && !String(getSelection())) $("#term-in")?.focus({ preventScroll: true }); });
 document.addEventListener("keydown", (e) => {
   const id = e.target.dataset?.term; if (!id) return; const t = S.term.tabs.find((y) => y.id === id), line = t.value;
-  if (e.key === "Enter") { e.preventDefault(); t.lines.push(promptOf(t.m) + line); t.value = ""; if (line.trim()) { t.hist.push(line); t.pos = t.hist.length; if (/^(exit|logout)$/.test(line.trim())) { DO.tabEnd(id); say(`Cerraste la sesión en ${t.m}.`); } else if (line.trim() === "clear") t.lines = []; else t.lines.push(...answer(t.m, line).lines); } S.focus = "#term-in"; draw(); }
+  if (e.key === "Enter" && t.secret) { e.preventDefault(); t.lines.push(`[sudo] contraseña para ${machine(t.m).ssh ?? "ana"}: `, ...answer(t.m, t.secret, true).lines); t.secret = null; t.value = ""; S.focus = "#term-in"; draw(); }
+  else if (e.key === "Enter") { e.preventDefault(); t.lines.push(promptOf(t.m) + line); t.value = ""; if (line.trim()) { t.hist.push(line); t.pos = t.hist.length; if (/^(exit|logout)$/.test(line.trim())) { DO.tabEnd(id); say(`Cerraste la sesión en ${t.m}.`); } else if (line.trim() === "clear") t.lines = []; else if (/^sudo (?!-n)/.test(line.trim()) && NEEDS_PASSWORD.has(t.m)) t.secret = line.trim(); else t.lines.push(...answer(t.m, line).lines); } S.focus = "#term-in"; draw(); }
   else if (["ArrowUp", "ArrowDown"].includes(e.key) && t.hist.length) { e.preventDefault(); t.pos = Math.max(0, Math.min(t.hist.length, t.pos + (e.key === "ArrowUp" ? -1 : 1))); t.value = e.target.value = t.hist[t.pos] ?? ""; }
-  else if (e.ctrlKey && e.key.toLowerCase() === "c" && !String(getSelection())) { e.preventDefault(); t.lines.push(`${promptOf(t.m)}${line}^C`); t.value = ""; draw(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === "c" && !String(getSelection())) { e.preventDefault(); t.lines.push(t.secret ? "^C" : `${promptOf(t.m)}${line}^C`); t.secret = null; t.value = ""; draw(); }
 });
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.matches?.("[data-pull]")) return; e.preventDefault(); const y = e.clientY, h = termHeight();
