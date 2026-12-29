@@ -6,7 +6,8 @@ trata = "La red dibujada en un plano, o en una tabla con un renglón por equipo.
 opciones = ["A. Plano", "B. Carriles"]
 autor = "Claude Code"
 creada = 1798545008080
-estado = "por_revisar"
+estado = "aprobado"
+aprobada = 3
 
 [[versiones]]
 creada = 1798342510662
