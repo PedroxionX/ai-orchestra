@@ -38,6 +38,13 @@ pub fn prepare(p: &Project, personal: &Path, library: &Library, which: &str) -> 
         let ask = l.of("Si eso sigue así, dímelo antes de empezar.", "If that is still the case, tell me before you start.");
         add("contexto", l.of("Está bloqueada", "It is blocked"), format!("{}\n\n{ask}", if why.is_empty() { none } else { why }));
     }
+    if let Some(note) = &t.note {
+        let check = l.of(
+            "Lo anotó un agente. Compruébalo en los archivos antes de seguir.",
+            "An agent wrote this. Check it in the files before you go on.",
+        );
+        add("contexto", l.of("En qué quedó", "How far it got"), format!("{note}\n\n{check}"));
+    }
     if !t.links.is_empty() {
         let known = targets(p, personal)?;
         let lines: Vec<String> = t.links.iter().map(|x| format!("- {}", linked(x, &known, l))).collect();
@@ -95,13 +102,31 @@ fn linked(x: &WorkLink, known: &[WorkTarget], l: Language) -> String {
 
 fn at_the_end(number: u32, id: Option<&String>, board: &WorkBoard, l: Language) -> String {
     let (reach, done) = (board.name(&board.reach), board.name(board.done()));
-    // In a terminal, a name with symbols would need more care than its key.
-    let plain = reach.chars().all(|c| c.is_alphanumeric() || c == ' ');
-    let to = if plain { format!("\"{reach}\"") } else { board.reach.clone() };
     let which = id.cloned().unwrap_or_else(|| number.to_string());
-    write_in!(
+    let order = |state: &str| {
+        let name = board.name(state);
+        // In a terminal, a name with symbols would need more care than its key.
+        let plain = name.chars().all(|c| c.is_alphanumeric() || c == ' ');
+        let to = if plain { format!("\"{name}\"") } else { state.into() };
+        write_in!(
+            l,
+            "ai-orchestra work {which} --to {to} --author \"tu nombre\"",
+            "ai-orchestra work {which} --to {to} --author \"your name\""
+        )
+    };
+    let ready = write_in!(
         l,
-        "Deja la tarjeta {number} en «{reach}»:\n\n    ai-orchestra work {which} --to {to} --author \"tu nombre\"\n\nA «{done}» la paso yo.",
-        "Leave card {number} in \"{reach}\":\n\n    ai-orchestra work {which} --to {to} --author \"your name\"\n\nI move it to \"{done}\" myself."
-    )
+        "Deja la tarjeta {number} en «{reach}»:\n\n    {}\n\nA «{done}» la paso yo.",
+        "Leave card {number} in \"{reach}\":\n\n    {}\n\nI move it to \"{done}\" myself.",
+        order(&board.reach)
+    );
+    // The state before that one, for what is left halfway.
+    let Some(before) = board.position(&board.reach).and_then(|at| board.states[..at].last()) else { return ready };
+    let halfway = write_in!(
+        l,
+        "Si no la terminas, di qué está hecho, qué falta y el paso siguiente:\n\n    {} --note \"…\"",
+        "If you don't finish it, say what is done, what is left and the next step:\n\n    {} --note \"…\"",
+        order(&before.id)
+    );
+    format!("{ready}\n\n{halfway}")
 }

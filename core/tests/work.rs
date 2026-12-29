@@ -66,7 +66,11 @@ impl Work {
     }
 
     fn agent(&self, which: &str, to: &str) -> Result<WorkCard, String> {
-        hand_over(&self.p, &self.me, which, to, "Claude Code").map_err(|e| e.to_string())
+        hand_over(&self.p, &self.me, which, to, "Claude Code", None).map_err(|e| e.to_string())
+    }
+
+    fn agent_says(&self, to: &str, note: &str) -> Result<Option<String>, String> {
+        hand_over(&self.p, &self.me, "1", to, "Claude Code", Some(note)).map(|c| c.text.note).map_err(|e| e.to_string())
     }
 }
 
@@ -112,6 +116,7 @@ fn everything_that_is_written_comes_back() {
         points: Some(8),
         tags: vec!["pagos".into(), "letra ñ".into()],
         blocked: Some(String::new()),
+        note: Some("Falta \"probar\".".into()),
         about: "**Como** cliente…\n\n## Tareas\n\nEsto es texto.\n\n```\n## Tareas".into(),
         criteria: vec![item("El pago aparece.", true), item("Si falla, lo dice.", false)],
         tasks: vec![item("Pedir la cuenta", false)],
@@ -138,8 +143,9 @@ fn everything_that_is_written_comes_back() {
         t.points = Some(0);
         t.links.push(t.links[0].clone());
         t.blocked = None;
+        t.note = Some(" ".into());
     });
-    assert_eq!(w.card(&id).text, WorkText { points: None, blocked: None, ..full });
+    assert_eq!(w.card(&id).text, WorkText { points: None, blocked: None, note: None, ..full });
 }
 
 #[test]
@@ -295,6 +301,31 @@ fn an_agent_gets_as_far_as_the_person_said() {
     assert!(w.agent(&other, "Por revisar").unwrap_err().contains("ya la pasó de «Por revisar»"));
     let third = w.add("c", None);
     assert!(w.agent(&third, "Publicando").unwrap_err().starts_with("Un agente llega hasta «Por revisar». A «Publicando»"));
+}
+
+#[test]
+fn how_far_it_got_waits_for_whoever_goes_on() {
+    let (d, me) = with(&[]);
+    let w = Work::of(&d, &me);
+    let id = w.add("a", Some("por-hacer"));
+    let note = || w.card(&id).text.note;
+    let said = "Ya guarda. Falta avisar. Sigue: probar sin conexión.";
+    assert_eq!(w.agent_says("En curso", "Ya guarda.\n  Falta avisar.\nSigue: probar sin conexión.\n").unwrap().as_deref(), Some(said));
+    assert!(file(&d, &id).contains(&format!("\n\nquedo = \"{said}\"\n")), "{}", file(&d, &id));
+    // Another one that starts, or the person when they move it, don't lose it.
+    w.agent("1", "En curso").unwrap();
+    w.go(&id, "por-hacer", WorkSpot::Usual);
+    assert_eq!(note().as_deref(), Some(said));
+    for (bad, why) in [(" \n ".to_string(), "Falta decir en qué quedó."), ("x".repeat(1001), "pasa de 1000 letras")] {
+        assert!(w.agent_says("En curso", &bad).unwrap_err().contains(why));
+    }
+    assert_eq!((note().as_deref(), w.card(&id).state.as_deref()), (Some(said), Some("por-hacer")));
+    // Once it is ready, what was left is no longer true, unless the agent says something else.
+    w.agent("1", "Por revisar").unwrap();
+    assert_eq!(note(), None);
+    assert_eq!(w.agent_says("Por revisar", "Falta probarla en Mac.").unwrap().as_deref(), Some("Falta probarla en Mac."));
+    assert_eq!(w.edit(&id, |t| t.note = None), WorkEdit::Saved);
+    assert_eq!(note(), None);
 }
 
 #[test]
@@ -506,7 +537,7 @@ fn the_prompt_says_everything_that_is_needed() {
     let id = w.add("Avisar", Some("por-hacer"));
     assert_eq!(
         text("1"),
-        "<tarea>\nAvisar\n</tarea>\n\n<al-terminar>\nDeja la tarjeta 1 en «Por revisar»:\n\n    ai-orchestra work 1 --to \"Por revisar\" --author \"tu nombre\"\n\nA «Hecho» la paso yo.\n</al-terminar>\n"
+        "<tarea>\nAvisar\n</tarea>\n\n<al-terminar>\nDeja la tarjeta 1 en «Por revisar»:\n\n    ai-orchestra work 1 --to \"Por revisar\" --author \"tu nombre\"\n\nA «Hecho» la paso yo.\n\nSi no la terminas, di qué está hecho, qué falta y el paso siguiente:\n\n    ai-orchestra work 1 --to \"En curso\" --author \"tu nombre\" --note \"…\"\n</al-terminar>\n"
     );
     let epic = add_epic(&w.p, &w.me, "Avisos `al` cliente").unwrap().0;
     let seen = w.view().epics[0].text.clone();
@@ -517,6 +548,7 @@ fn the_prompt_says_everything_that_is_needed() {
         t.epic = Some(epic);
         t.about = "No llega.\n\ncontraseña: Taller2026".into();
         t.blocked = Some("Falta la cuenta.".into());
+        t.note = Some("Ya sale el texto. Sigue: mandarlo.".into());
         t.criteria = vec![item("Llega una vez.", true)];
         t.tasks = vec![item("Hecha", true), item("Escribir el texto", false)];
         t.links = vec![
@@ -534,6 +566,7 @@ fn the_prompt_says_everything_that_is_needed() {
         "<tarea>\nCorrige esta falla: Avisar\n\nNo llega.\n\n[oculto: parece un secreto]\n</tarea>\n\n\
 <contexto titulo=\"Épica: Avisos 'al' cliente\">\nQue nadie llame.\n</contexto>\n\n\
 <contexto titulo=\"Está bloqueada\">\nFalta la cuenta.\n\nSi eso sigue así, dímelo antes de empezar.\n</contexto>\n\n\
+<contexto titulo=\"En qué quedó\">\nYa sale el texto. Sigue: mandarlo.\n\nLo anotó un agente. Compruébalo en los archivos antes de seguir.\n</contexto>\n\n\
 <contexto titulo=\"Lee antes\">\n- Prompt: `.ai-orchestra/cuaderno/prompts/avisar.md`\n- Spec: `specs/002-avisos`. Van 1 de 3 tareas.\n- Mockup: `no/esta.html` (ya no está)\n- Cambio 1 de TDD: Los acentos salen mal. En qué va: `ai-orchestra tdd 1`\n- Commit: `ccccccc`, Evita guardar dos veces\n- Commit: `1234567`\n</contexto>\n\n\
 <instrucciones titulo=\"Tareas que faltan\">\n- Escribir el texto\n</instrucciones>\n\n\
 <terminado-cuando>\n- Llega una vez.\n</terminado-cuando>"

@@ -90,6 +90,8 @@ pub struct WorkText {
     pub tags: Vec<String>,
     /// Why it can't go on. Empty if it is blocked and nobody said why.
     pub blocked: Option<String>,
+    /// How far an agent got, for whoever goes on: what is done, what is left and the next step.
+    pub note: Option<String>,
     /// In Markdown.
     pub about: String,
     pub criteria: Vec<WorkItem>,

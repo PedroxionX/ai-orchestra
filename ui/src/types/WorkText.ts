@@ -13,6 +13,10 @@ export type WorkText = { kind: WorkKind, title: string, epic: string | null, pri
  */
 blocked: string | null, 
 /**
+ * How far an agent got, for whoever goes on: what is done, what is left and the next step.
+ */
+note: string | null, 
+/**
  * In Markdown.
  */
 about: string, criteria: Array<WorkItem>, tasks: Array<WorkItem>, links: Array<WorkLink>, };

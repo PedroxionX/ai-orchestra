@@ -63,6 +63,12 @@ fn an_agent_reads_the_cards_proposes_one_and_leaves_them_to_be_reviewed() {
     assert!(out.contains("\n    ai-orchestra work 1 --to \"Por revisar\" --author \"tu nombre\"\n"), "{out}");
     assert!(!work(&["1", "--next", "--plain"], "").0.contains('<'));
 
+    // One that stops halfway says how far it got, and the next one gets it.
+    let note = ["1", "--to", "En curso", "--author", "Codex", "--note", "Falta el acento."];
+    assert_eq!(work(&note, "").2, 0);
+    assert!(work(&["1"], "").0.starts_with("1 HU: Avisar\n  En curso, left there by Codex\n  How far it got: Falta el acento.\n"));
+    assert!(work(&["1", "--next"], "").0.contains("<contexto titulo=\"En qué quedó\">\nFalta el acento.\n"));
+
     // The line that the text gives is the one that works.
     let (out, _, code) = work(&["1", "--to", "Por revisar", "--author", "Claude Code"], "");
     assert_eq!(
@@ -108,6 +114,9 @@ fn an_agent_reads_the_cards_proposes_one_and_leaves_them_to_be_reviewed() {
         &["--next"],
         &["--to", "En curso"],
         &["1", "--author", "x"],
+        &["1", "--note", "x"],
+        &["--note", "x"],
+        &["--title", "x", "--author", "y", "--reason", "z", "--note", "x"],
         &["1", "2"],
         &["--kind", "cosa"],
     ] {

@@ -69,7 +69,8 @@ La abro y corrijo todo en su lugar, sin botón de guardar.
 2. **Given** una tarjeta aceptada, **When** el agente termina, **Then** la lleva hasta «Por revisar», y la tarjeta dice quién la dejó y cuándo.
 3. **Given** cualquier tarjeta, **When** un agente pide pasarla a «Hecho», sacarla de ahí o mover una sin aceptar, **Then** no se mueve y se le dice por qué.
 4. **Given** una tarjeta, **When** la copio como prompt, **Then** veo antes el texto exacto, y es el mismo que da el comando.
-5. **Given** que cambio, agrego o quito estados, **When** los guardo, **Then** siempre queda claro cuál es hasta donde llega un agente y cuál es el de lo terminado.
+5. **Given** una tarjeta que un agente dejó a medias, **When** dice en qué quedó, **Then** la tarjeta lo enseña, lo puedo quitar y va en el prompt de quien siga. Al llegar a «Por revisar» se va, si no dice otra cosa.
+6. **Given** que cambio, agrego o quito estados, **When** los guardo, **Then** siempre queda claro cuál es hasta donde llega un agente y cuál es el de lo terminado.
 
 ---
 
@@ -131,6 +132,7 @@ Sprints con objetivo, puntos, límite por estado y avance por épica. Los cuatro
 - **FR-009**: NO DEBE ejecutarse Git para mostrar los commits que se pueden enlazar.
 - **FR-010**: Lo que se ve DEBE existir también en texto: `ai-orchestra work`.
 - **FR-011**: Lo que no se conoce de un archivo, como un dato de una versión posterior, DEBE conservarse al guardarlo.
+- **FR-012**: Un agente DEBE poder decir en qué quedó una tarjeta: qué está hecho, qué falta y el paso siguiente. Es una sola nota corta, no un historial.
 
 ### Key Entities
 

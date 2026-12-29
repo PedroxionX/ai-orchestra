@@ -241,7 +241,7 @@ const LINKS: [(WorkLinkKind, &str); 5] = [
 ];
 /// What a card says before its text, in order. The groups go apart because Git only joins two changes if their lines don't touch:
 /// moving a card in one computer and writing in it in another is the usual.
-const OF_A_CARD: [&[&str]; 13] = [
+const OF_A_CARD: [&[&str]; 14] = [
     &["formato", "numero", "tipo"],
     &["propuesta_de", "propuesta_porque", "estado", "lugar", "desde", "la_dejo"],
     // Always there: it keeps apart where the card is and what is added to it.
@@ -251,6 +251,7 @@ const OF_A_CARD: [&[&str]; 13] = [
     &["puntos"],
     &["etiquetas"],
     &["bloqueada"],
+    &["quedo"],
     &["prompts"],
     &["specs"],
     &["mockups"],
@@ -345,6 +346,7 @@ pub fn read_card(id: &str, text: &str) -> Result<WorkCard, String> {
             points: r.number("puntos")?,
             tags: r.list("etiquetas")?,
             blocked: r.text("bloqueada")?,
+            note: r.text("quedo")?,
             about,
             criteria,
             tasks,
@@ -374,6 +376,7 @@ pub fn write_card(c: &WorkCard, before: Option<&str>, l: Language) -> Result<Str
         ("epica", &t.epic),
         ("prioridad", &priority),
         ("bloqueada", &t.blocked),
+        ("quedo", &t.note),
     ] {
         value.iter().for_each(|x| drop(v.insert(key, x.as_str().into())));
     }

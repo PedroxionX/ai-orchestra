@@ -32,3 +32,7 @@
 - [x] T015 Todas las pruebas, `npm run test:isolation` y `ai-orchestra check`
 - [x] T016 `REGLAS.md`, `docs/diseno.md`, `README.md`, `AGENTS.md` y `BITACORA.md`
 - [x] T017 Proponer la versión
+
+## Phase 5: En qué quedó (US4)
+
+- [x] T018 La nota de un agente en la tarjeta, en su prompt, en el comando y en la pantalla

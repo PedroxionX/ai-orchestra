@@ -208,7 +208,7 @@ export function movedWords(v: WorkView, card: WorkCard, move: WorkMove): string 
 
 /** The names of what somebody else changed at the same time. */
 const FIELDS: Record<string, string> = {
-  kind: "el tipo", title: "el título", epic: "la épica", priority: "la prioridad", points: "los puntos", tags: "las etiquetas", blocked: "el bloqueo",
+  kind: "el tipo", title: "el título", epic: "la épica", priority: "la prioridad", points: "los puntos", tags: "las etiquetas", blocked: "el bloqueo", note: "en qué quedó",
   about: "de qué trata", criteria: "los criterios", tasks: "las tareas", links: "los enlaces", tone: "el color", goal: "para qué es",
 };
 export function fieldWords(fields: readonly string[]): string {

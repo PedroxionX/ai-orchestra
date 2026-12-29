@@ -69,7 +69,7 @@ Nothing is changed unless a person accepts it.
   ai-orchestra work number --next   The text to work on it, the same that the window copies
   ai-orchestra work number --to \"state\" --author \"name\"
                                     Leaves an accepted card in another state. An agent gets up to the one that the person chose,
-                                    and never to the last one, which is what is finished
+                                    and never to the last one, which is what is finished. With --note, it also says how far it got
   ai-orchestra work --title \"…\" --author \"name\" --reason \"why\"
                                     Proposes a card. It isn't work until the person accepts it. It can also have --about,
                                     --criterion, --epic and --kind
@@ -94,6 +94,7 @@ Nothing is changed unless a person accepts it.
   --criterion \"…\"                 For work: what tells that it is ready. Once for each one
   --epic name                       For work: the number or the title of an epic
   --kind name                       For work: story, task or bug
+  --note \"…\"                      For work, with --to: what is done, what is left and the next step, for whoever goes on
   --step name                       For specs: constitution, specify, clarify, plan, tasks, analyze, implement or converge
   --ask \"…\"                       For specs: what you want, in your words
   --agent name                      For specs: who the text is for, such as codex, if it isn't the one that Spec Kit has
@@ -215,6 +216,7 @@ struct Args {
     corrects: Option<u32>,
     did: Vec<String>,
     to: Option<String>,
+    note: Option<String>,
     kind: Option<WorkKind>,
     epic: Option<String>,
     criteria: Vec<String>,
@@ -286,6 +288,7 @@ fn read_args(mut list: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--did" => args.did.push(list.next().ok_or("--did needs a text.")?),
             "--to" => args.to = Some(list.next().ok_or("--to needs the name of a state, as `ai-orchestra work` gives it.")?),
+            "--note" => args.note = Some(list.next().ok_or("--note needs a text.")?),
             "--kind" => args.kind = Some(list.next().and_then(|k| kind_from(&k)).ok_or("--kind needs one of these: story, task, bug.")?),
             "--epic" => args.epic = Some(list.next().ok_or("--epic needs the number or the title of an epic.")?),
             "--criterion" => args.criteria.push(list.next().ok_or("--criterion needs a text.")?),
@@ -361,8 +364,10 @@ fn run(args: &Args) -> Result<Answer, Failure> {
     if args.author.is_some() && !matches!(order.first(), Some(&("propose" | "mockup" | "work"))) {
         return Err(Failure::Usage("`--author` only works with `propose`, `mockup` and `work`.".into()));
     }
-    if (args.to.is_some() || args.kind.is_some() || args.epic.is_some() || !args.criteria.is_empty()) && order.first() != Some(&"work") {
-        return Err(Failure::Usage("`--to`, `--kind`, `--epic` and `--criterion` only work with `work`.".into()));
+    if (args.to.is_some() || args.note.is_some() || args.kind.is_some() || args.epic.is_some() || !args.criteria.is_empty())
+        && order.first() != Some(&"work")
+    {
+        return Err(Failure::Usage("`--to`, `--note`, `--kind`, `--epic` and `--criterion` only work with `work`.".into()));
     }
     let titled = args.title.is_some() || args.about.is_some();
     let designing = args.run.is_some() || !args.options.is_empty() || !args.with.is_empty();

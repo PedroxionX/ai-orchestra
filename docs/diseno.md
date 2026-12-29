@@ -873,7 +873,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 - **Tres vistas de las mismas tarjetas:** Columnas, Mesa y Lista. «Agrupar por» escoge estado o épica en cualquiera, y cada vista recuerda lo suyo.
 - **Los archivos** están en `.ai-orchestra/trabajo/`: uno por tarjeta, uno por épica y `tablero.toml` con los estados y lo opcional. Viajan con la carpeta. Si el proyecto no la tiene, se guardan en la personal y la pantalla lo dice.
 - **Dos papeles siempre tienen un estado:** hasta dónde llega un agente y qué es lo terminado. Lo demás se renombra, se ordena, se agrega y se quita.
-- **Un agente** usa `ai-orchestra work`. Lo que propone espera a que la persona acepte, y no puede dejar una tarjeta en el estado de lo terminado: eso lo cuida el núcleo, no el comando.
+- **Un agente** usa `ai-orchestra work`. Lo que propone espera a que la persona acepte, y no puede dejar una tarjeta en el estado de lo terminado: eso lo cuida el núcleo, no el comando. Si la deja a medias, `--note` dice en qué quedó: se ve en la tarjeta y va en el prompt de quien siga.
 - **Escribir se guarda solo,** campo por campo. Si alguien cambió ese mismo dato por fuera, no se pisa: la pantalla enseña los dos caminos.
 - **Enlaza, no copia.** Un enlace a algo que ya no está lo dice. En Specs, cada una dice cuántas de sus HU están hechas; en la tarjeta, cuántas tareas de su spec. Ninguna termina a la otra.
 - **El teclado hace lo mismo que el ratón:** flechas para ir, Mayús con flechas para mover, Enter para abrir, N para agregar y / para buscar. En la Lista, un número la pasa a ese estado.
@@ -1003,7 +1003,7 @@ Mientras la rama en la que estás lleve su propia copia, queda en pausa: no se t
 | `ai-orchestra specs [spec]` | Las specs de Spec Kit, su avance y qué sigue; con una, sus documentos, dudas, tareas y guías. Con `--next` o `--step`, el texto que prepara ese paso; recibe `--piece`, `--ask` y `--agent`. Con `--fix documento`, el que lo corrige con los comentarios. |
 | `ai-orchestra tests` | Cómo salieron las pruebas la última vez, desde cuándo falla cada una y la línea exacta para guardar otra corrida. Con `--save`, la guarda. Con `nombre --fix`, el texto para corregir esa prueba. Ver arriba. |
 | `ai-orchestra tdd [número]` | Los cambios con pruebas primero, en qué paso va cada uno y las pruebas que se rompieron. Con `--next`, el texto de lo que sigue; recibe `--piece`. |
-| `ai-orchestra work [número]` | Las tarjetas y su estado; con un número, lo que dice una. Con `--next`, el texto para trabajar en ella. Con `--to` y `--author`, un agente la mueve, hasta donde llega. Con `--title`, propone una; recibe `--reason`, `--about`, `--criterion`, `--epic` y `--kind`. |
+| `ai-orchestra work [número]` | Las tarjetas y su estado; con un número, lo que dice una. Con `--next`, el texto para trabajar en ella. Con `--to` y `--author`, un agente la mueve, hasta donde llega; `--note` agrega en qué quedó. Con `--title`, propone una; recibe `--reason`, `--about`, `--criterion`, `--epic` y `--kind`. |
 | `ai-orchestra scripts` | Los scripts del proyecto, lo que la persona dice de cada uno y cuáles puede correr un agente. |
 | `ai-orchestra run script` | Le pide a la ventana que corra uno, y da lo que escribió. Solo con permiso de la persona. Ver arriba. |
 | `ai-orchestra map [carpeta]` | Lo que se ve en el explorador, en texto. |

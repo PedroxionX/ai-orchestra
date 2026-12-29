@@ -1,5 +1,5 @@
 // A card or an epic, open: everything is corrected in its place, and it is saved by itself.
-import { Check, ClipboardCheck, Copy, Eye, FlaskConical, GitCommitHorizontal, GripVertical, Layers, type LucideIcon, Maximize2, MessageSquareText, Minimize2, OctagonAlert, PanelsTopLeft, Plus, Trash2, TriangleAlert, Unlink, X, Bot, Hash } from "lucide-react";
+import { Check, ClipboardCheck, Copy, Eye, FlaskConical, Footprints, GitCommitHorizontal, GripVertical, Layers, type LucideIcon, Maximize2, MessageSquareText, Minimize2, OctagonAlert, PanelsTopLeft, Plus, Trash2, TriangleAlert, Unlink, X, Bot, Hash } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, type TextareaHTMLAttributes, useId, useLayoutEffect, useRef, useState } from "react";
 import { plural, toneStyle } from "@/lib/look";
 import { MarkdownBox } from "@/markdown/MarkdownText";
@@ -78,7 +78,7 @@ function Notices(of: Of) {
   const { w, card } = of;
   const write = writes(of);
   const reason = useRef<HTMLInputElement>(null);
-  const { blocked } = card.text;
+  const { blocked, note } = card.text;
   const before = useRef(blocked);
   useLayoutEffect(() => {
     if (before.current === null && blocked === "") reason.current?.focus();
@@ -99,6 +99,7 @@ function Notices(of: Of) {
           <input ref={reason} className="wk-bare" value={blocked} placeholder="Por qué" aria-label="Por qué está bloqueada" onChange={(e) => write({ blocked: e.target.value })} />
         </Notice>
       )}
+      {note !== null && <Notice icon={Footprints} title="En qué quedó" acts={<button type="button" className="btn small" onClick={() => write({ note: null })}>Quitar</button>}><small className="selectable">{note}</small></Notice>}
     </>
   );
 }

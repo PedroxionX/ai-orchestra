@@ -18,6 +18,7 @@ use ts_rs::TS;
 
 const MAX_TITLE: usize = 200;
 const MAX_STATE: usize = 40;
+const MAX_NOTE: usize = 1_000;
 const MAX_TEXT: usize = 50_000;
 /// Decimals of a place. After these there is no room, and all of them are placed again.
 const MAX_DECIMALS: i32 = 9;
@@ -337,7 +338,7 @@ pub fn edit_card(p: &Project, personal: &Path, id: &str, before: &WorkText, afte
             }
         )* };
     }
-    join!(kind title epic priority points tags blocked about criteria tasks links);
+    join!(kind title epic priority points tags blocked note about criteria tasks links);
     if !clash.is_empty() {
         return Ok((WorkEdit::Clash(clash), WorkUndo::default()));
     }
@@ -426,9 +427,9 @@ pub fn propose_card(p: &Project, personal: &Path, new: &NewCardProposal) -> Resu
     Ok(card)
 }
 
-/// An agent moves an accepted card, up to the state that the person chose. `which` is its number or its file, and `to` the name of
-/// the state.
-pub fn hand_over(p: &Project, personal: &Path, which: &str, to: &str, by: &str) -> Result<WorkCard, Error> {
+/// An agent moves an accepted card, up to the state that the person chose. `which` is its number or its file, `to` the name of the
+/// state and `note` how far it got.
+pub fn hand_over(p: &Project, personal: &Path, which: &str, to: &str, by: &str, note: Option<&str>) -> Result<WorkCard, Error> {
     let d = Desk::open(p, personal)?;
     let mut card = one(&d.cards, which)?.clone();
     if card.proposal.is_some() {
@@ -438,6 +439,7 @@ pub fn hand_over(p: &Project, personal: &Path, which: &str, to: &str, by: &str) 
     if by.is_empty() {
         return Err(Error::Work(say!("Falta decir quién la mueve.", "Who moves it is missing.")));
     }
+    let note = note.map(noted).transpose()?;
     let b = &d.board;
     let limit = b.position(&b.reach).unwrap_or_default();
     let (reach, done) = (b.name(&b.reach), b.name(b.done()));
@@ -458,6 +460,10 @@ pub fn hand_over(p: &Project, personal: &Path, which: &str, to: &str, by: &str) 
             "La persona ya la pasó de «{reach}», así que no se mueve. Si le falta algo, propón otra tarjeta. Lo terminado está en «{done}».",
             "The person already took it past \"{reach}\", so it isn't moved. If something is missing, propose another card. What is finished is in \"{done}\"."
         )));
+    }
+    // When it is ready, what was left before no longer is.
+    if note.is_some() || at == limit {
+        card.text.note = note;
     }
     let state = Some(b.states[at].id.clone());
     let mut steps = into(&d, &mut card, state, Some(&by), &WorkSpot::Usual)?;
@@ -673,6 +679,20 @@ fn named(title: &str) -> Result<String, Error> {
     Ok(title)
 }
 
+fn noted(note: &str) -> Result<String, Error> {
+    let note = line(note);
+    if note.is_empty() {
+        return Err(Error::Work(say!("Falta decir en qué quedó.", "How far it got is missing.")));
+    }
+    if note.chars().count() > MAX_NOTE {
+        return Err(Error::Work(say!(
+            "Lo que dice en qué quedó pasa de {MAX_NOTE} letras. Basta con qué está hecho, qué falta y el paso siguiente.",
+            "What says how far it got has over {MAX_NOTE} characters. What is done, what is left and the next step are enough."
+        )));
+    }
+    Ok(note)
+}
+
 fn long(text: &str) -> Result<String, Error> {
     let text = text.replace("\r\n", "\n").trim().to_string();
     if text.chars().count() > MAX_TEXT {
@@ -685,6 +705,7 @@ fn tidy(t: &mut WorkText) -> Result<(), Error> {
     t.title = named(&t.title)?;
     t.about = long(&t.about)?;
     t.blocked = t.blocked.as_deref().map(line);
+    t.note = t.note.as_deref().map(line).filter(|n| !n.is_empty());
     t.epic = t.epic.take().filter(|e| !e.is_empty());
     t.points = t.points.filter(|n| *n > 0);
     let mut tags: Vec<String> = vec![];

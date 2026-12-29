@@ -5,7 +5,7 @@ import type { WorkText } from "../types/WorkText.ts";
 import type { WorkView } from "../types/WorkView.ts";
 import { accepted, ago, arranged, BACKLOG, BLOCKED, byProgress, criteriaWords, farOf, fieldWords, isOver, moved, movedWords, nearest, NO_EPIC, NO_FILTER, ofSprint, parsed, pasted, progressOf, pushed, put, reordered, sieve, split, spotIn, storiesOf, tagsOf, waiting } from "./work.ts";
 
-const TEXT: WorkText = { kind: "story", title: "", epic: null, priority: null, points: null, tags: [], blocked: null, about: "", criteria: [], tasks: [], links: [] };
+const TEXT: WorkText = { kind: "story", title: "", epic: null, priority: null, points: null, tags: [], blocked: null, note: null, about: "", criteria: [], tasks: [], links: [] };
 const card = (number: number, state: string | null, text: Partial<WorkText> = {}, more: Partial<WorkCard> = {}): WorkCard => ({
   id: `${number}-x`, number, repeated: false, state, place: number, since: null, by: null, proposal: null, text: { ...TEXT, title: `Tarjeta ${number}`, ...text }, ...more,
 });

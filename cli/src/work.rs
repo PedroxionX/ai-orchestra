@@ -13,6 +13,9 @@ pub fn run(args: &Args, which: Option<&str>) -> Result<Answer, Failure> {
         args.kind.is_some() || args.epic.is_some() || !args.criteria.is_empty() || args.about.is_some() || args.reason.is_some();
     let usage = |m: &str| Err(Failure::Usage(m.into()));
     match which {
+        _ if args.note.is_some() && args.to.is_none() => {
+            return usage("`--note` goes with `--to`: `ai-orchestra work 21 --to \"state\" --author \"your name\" --note \"…\"`.");
+        }
         None if args.title.is_some() => return propose(args),
         None if proposing => return usage("To propose a card, `--title` is needed: `ai-orchestra work --title \"…\"`."),
         Some(_) if proposing || args.title.is_some() => {
@@ -99,6 +102,9 @@ fn show(args: &Args, which: &str) -> Result<Answer, Failure> {
     if let Some(why) = &t.blocked {
         text += &format!("  Blocked: {}\n", if why.is_empty() { "nobody wrote why" } else { why });
     }
+    if let Some(note) = &t.note {
+        text += &format!("  How far it got: {note}\n");
+    }
     if !t.about.is_empty() {
         text += &format!("\n{}\n", t.about);
     }
@@ -127,7 +133,7 @@ fn hand_over(args: &Args, which: &str) -> Result<Answer, Failure> {
     let (project, _) = here(args)?;
     let by = args.author.as_deref().ok_or_else(|| Failure::Usage("Say who you are, with `--author \"your name\"`.".into()))?;
     let personal = personal_folder()?;
-    let c = work::hand_over(&project, &personal, which, args.to.as_deref().unwrap_or_default(), by)?;
+    let c = work::hand_over(&project, &personal, which, args.to.as_deref().unwrap_or_default(), by, args.note.as_deref())?;
     let board = work::view(&project, &personal)?.board;
     let state = c.state.as_deref().map_or("the backlog", |s| board.name(s));
     let left = c.text.criteria.iter().filter(|i| !i.done).count();

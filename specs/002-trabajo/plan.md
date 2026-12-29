@@ -81,6 +81,7 @@ El orden y los renglones vacíos del encabezado están a propósito: Git junta s
 - **Deshacer** guarda los archivos como estaban. Si alguno cambió después, no lo pisa.
 - **Las reglas del agente están en el núcleo**, no en el comando.
 - **El tablero es del proyecto, no de cada copia de trabajo de Git**: un agente que trabaja en otra copia ve y mueve las mismas tarjetas.
+- **En qué quedó** es un dato del encabezado, `quedo`, en su propio grupo. Lo escribe un agente al mover la tarjeta y dura hasta que otro lo cambia, la persona lo quita o la tarjeta llega a revisión.
 - **Cada tarjeta dice desde cuándo está donde está**, y quién la dejó si fue un agente. Con eso se sabe qué se terminó en un sprint, sin guardar otra lista.
 - **Los commits** para enlazar se leen del historial que Git deja en `.git/logs/HEAD`: es leer un archivo, no ejecutar Git. Se puede escribir uno a mano.
 - **Las secciones de criterios y tareas** se reconocen por su título al final del texto, en español o en inglés.
