@@ -101,6 +101,7 @@ Para que una pieza pida entregar así su resultado, pon `se_ve_en = "vitrina"` e
 
 - `ai-orchestra architecture` dice qué partes tiene el proyecto, cómo se hablan y si el diagrama puede estar desactualizado. Si todavía no hay, explica cómo escribirlo. Se propone igual, con un archivo `arquitectura.toml`.
 - `ai-orchestra scripts` dice qué scripts hay y cuáles puedes correr: los que una persona ya leyó y no son delicados, si lo permitió. `ai-orchestra run nombre` lo corre en la ventana, a su vista, y te da lo que escribió. Si dice que no, díselo a la persona y espera; no lo corras por otro lado.
+- Si el proyecto tiene `.ai-orchestra/red.toml`, es una red de equipos. `ai-orchestra network` dice qué hay, qué hace cada uno y lo último que se leyó; no se conecta. Un cambio a `red.toml` se propone, con `ai-orchestra propose`. Para correr algo en un equipo: `ai-orchestra run nombre --on equipo --author "tu nombre" --reason "por qué"`. Queda a la espera de la persona, y cómo salió se ve en `ai-orchestra network`. No entres tú por SSH.
 
 ## Al terminar: bitácora y archivo
 
