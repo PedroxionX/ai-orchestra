@@ -5,3 +5,11 @@ title = ""
 group = ""
 about = ""
 marks = ["careful", "stays_open"]
+
+[[scripts]]
+id = "ui/package.json#test"
+file = "ui/package.json"
+title = ""
+group = ""
+about = ""
+marks = ["tests"]
