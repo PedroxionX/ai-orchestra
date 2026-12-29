@@ -23,3 +23,10 @@ creada = 1798541914693
 archivo = ".ai-orchestra/mockups/red/index.html"
 carpeta = ".ai-orchestra/mockups/red"
 copia = true
+
+[[versiones.comentarios]]
+texto = "Esto de tener multiples terminales me gusto, dejalo tambien para Scripts dentro de un proyecto de software no solo de red, igual agregando otra pestana"
+x = 43.5
+y = 98.0
+en = "Abrir una terminal en otro equipo"
+ruta = '[id="stage"] > div > section > header > div:nth-of-type(2) > button > svg'
