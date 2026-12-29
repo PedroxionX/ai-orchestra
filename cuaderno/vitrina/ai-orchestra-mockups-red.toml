@@ -6,10 +6,13 @@ trata = "Dos formas de administrar una red: dibujada en un plano, o en carriles 
 opciones = ["A. Plano", "B. Carriles"]
 autor = "Claude Code"
 creada = 1798342510662
-estado = "por_revisar"
+estado = "en_correccion"
 
 [[versiones]]
 creada = 1798342510662
 archivo = ".ai-orchestra/mockups/red/index.html"
 carpeta = ".ai-orchestra/mockups/red"
 copia = true
+
+[[versiones.comentarios]]
+texto = "Honestamente  se queda BASTANTE corta a lo que yo queria, no muestra informacion BASICA como la IP, y mas compleja ni te digo, en general esto es lo que yo hubiera usado como un prototipo muy temprano pero creo que apenas y llega a eso, tampoco buscaba un simulador packet tracer por obvias limitaciones pero esto no permite de ninguna manera siquiera algo como una ejecucion remota, siendo que ai orchestra ya acepta el uso de scripts"
