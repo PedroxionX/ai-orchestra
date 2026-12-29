@@ -1,0 +1,26 @@
+"use strict";
+/* What each machine answers when it is checked. It isn't in the project: it is known only if the application may connect, and it always goes with its date.
+   Everything is made up. RAM and disk are [used, total]. A port says who can reach it: "home", "vpn" or "world". */
+const REAL = {
+  colibri: { host: "colibri", os: "Fedora 43", kernel: "7.3.10", arch: "x86_64", cpu: "Ryzen 5, 12 hilos", load: 14, ram: [6.1, 16], disk: [212, 476], up: "3 h 12 min", temp: 51, updates: 0, ms: 0, iface: "wlp2s0", speed: "433 Mb/s", radio: "5 GHz, −52 dBm", mac: "3c:a9:f4:1b:72:21", vpn: "100.96.14.21", ports: [] },
+  tecolote: { host: "tecolote", os: "Debian 13", kernel: "6.12.57", arch: "x86_64", cpu: "Core i5, 6 hilos", load: 4, ram: [3.2, 16], disk: [1910, 3640], up: "96 días", temp: 44, updates: 3, ms: 0.4, iface: "enp3s0", speed: "1 Gb/s", mac: "70:85:c2:5e:0d:23", vpn: "100.96.14.23", key: "SHA256:u4Qx…9cTe", ports: [[22, "SSH", "sshd", "home"], [139, "Archivos, el viejo", "smbd", "home"], [445, "Archivos", "smbd", "home"]] },
+  frambuesa: { host: "frambuesa", os: "Raspberry Pi OS 13", kernel: "6.12.47", arch: "arm64", cpu: "Cortex-A72, 4 núcleos", load: 9, ram: [1.3, 4], disk: [27.3, 29], up: "41 días", temp: 58, updates: 12, ms: 0.6, iface: "eth0", speed: "1 Gb/s", mac: "dc:a6:32:8f:41:10", vpn: "100.96.14.10", key: "SHA256:Zk1r…pV3A", ports: [[22, "SSH", "sshd", "world"], [3000, "Git", "gitea", "home"]] },
+  gorrion: { host: "gorrion", os: "macOS 26.2", kernel: "Darwin 25.2", arch: "arm64", cpu: "M4, 10 núcleos", load: 6, ram: [9.4, 16], disk: [188, 494], up: "6 días", temp: null, updates: 1, ms: 4.8, iface: "en1", speed: "1.2 Gb/s", radio: "5 GHz, −58 dBm", mac: "a4:83:e7:30:c9:24", vpn: null, key: "SHA256:mB7d…x0Lq", ports: [[22, "SSH", "sshd", "home"], [5900, "Pantalla compartida", "screensharingd", "home"]] },
+  cenzontle: { host: "cenzontle", os: "Fedora 43", kernel: "7.3.10", arch: "x86_64", cpu: "Ryzen 7, 16 hilos", load: 2, ram: [4.4, 32], disk: [640, 1860], up: "2 h 40 min", temp: 39, updates: 21, ms: 0.5, iface: "enp6s0", speed: "2.5 Gb/s", mac: "b4:2e:99:a7:16:22", vpn: null, key: "SHA256:c8Wn…Qy5E", ports: [[22, "SSH", "sshd", "home"]] },
+  router: { host: "router", os: null, ms: 0.9, iface: "LAN", speed: "4 × 1 Gb/s", mac: "e0:19:54:c2:aa:01", vpn: null, ports: [[53, "DNS", null, "home"], [80, "Su página", null, "home"], [443, "Su página", null, "home"]] },
+  albatros: { host: "albatros", os: "Ubuntu 24.04", kernel: "6.8.0", arch: "x86_64", cpu: "2 núcleos virtuales", load: 11, ram: [0.7, 2], disk: [11.2, 40], up: "128 días", temp: null, updates: 34, ms: 38, iface: "eth0", speed: "1 Gb/s", mac: "52:54:00:6b:3f:18", vpn: "100.96.14.18", key: "SHA256:T0fj…8sMd", cert: ["mirador.example", "17 ene 2027"], ports: [[22, "SSH", "sshd", "vpn"], [80, "Web, sin cifrar", "caddy", "world"], [443, "Web", "caddy", "world"]] },
+};
+/** Who answered in the home network and isn't written down. The maker comes from the first half of its MAC. */
+const STRANGERS = [
+  { ip: 104, mac: "24:6f:28:d1:07:5a", host: "ESP_D1075A", maker: "Espressif", guess: "Suele ser un foco, un enchufe o un sensor" },
+  { ip: 117, mac: "f8:0f:f9:44:be:90", host: "tele-sala", maker: "Google", guess: "Por su nombre, la televisión" },
+  { ip: 131, mac: "9e:41:d7:20:6c:3b", host: null, maker: null, guess: "Su MAC cambia sola, como la de un teléfono" },
+];
+
+/* The scripts of this network: files of the project, in scripts/. `on` is where the person said that each one runs. */
+const SCRIPTS = {
+  estado: { file: "scripts/estado.sh", name: "Cómo está cada equipo", group: "Revisar", about: "Dice disco, memoria y si algún servicio se cayó. No cambia nada.", on: ["frambuesa", "tecolote", "albatros"], read: true, lines: ["#!/usr/bin/env bash", "# Disco, memoria y servicios caídos. No cambia nada.", "uptime -p", "df -h / | tail -1", "free -h | sed -n 2p", "systemctl --failed --no-legend"] },
+  respaldar: { file: "scripts/respaldar-repos.sh", name: "Respaldar los repositorios", group: "Cuidar", about: "Copia los repositorios de frambuesa a tecolote. Lo que ya estaba igual no se copia.", on: ["frambuesa"], read: true, lines: ["#!/usr/bin/env bash", "# Copia los repositorios a tecolote.", "set -e", "origen=/var/lib/gitea/repositories/", "destino=casa@192.168.40.23:/respaldos/git/", 'rsync -az --delete --stats "$origen" "$destino" | grep -E "Number of|Total"'] },
+  registros: { file: "scripts/limpiar-registros.sh", name: "Liberar espacio de registros", group: "Cuidar", about: "Borra los registros de más de dos semanas.", on: ["frambuesa"], marks: ["careful"], lines: ["#!/usr/bin/env bash", "# Borra registros viejos y dice cuánto quedó libre.", "set -e", "sudo -n journalctl --vacuum-time=14d", "sudo -n find /var/lib/gitea/log -name '*.log.*' -mtime +14 -delete", "df -h / | tail -1"] },
+  actualizar: { file: "scripts/actualizar.sh", name: "Actualizar los paquetes", group: "Cuidar", about: "Instala lo pendiente. Puede reiniciar servicios, así que corta Git y los sitios un momento.", on: ["frambuesa", "tecolote", "albatros"], marks: ["careful"], lines: ["#!/usr/bin/env bash", "# Instala lo pendiente. No reinicia el equipo.", "set -e", "sudo -n apt-get update -q", "sudo -n apt-get upgrade -y -q", "[ -f /var/run/reboot-required ] && echo 'Falta reiniciar el equipo'", "exit 0"] },
+};

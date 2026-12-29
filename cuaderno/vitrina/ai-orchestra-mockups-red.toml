@@ -5,9 +5,8 @@ titulo = "Una red como proyecto"
 trata = "La red dibujada en un plano, o en una tabla con un renglón por equipo. Cada uno dice su IP, MAC, puertos, sistema y disco, y se le corren scripts o se le abre una terminal por SSH. Arriba se cambia de propuesta y de situación."
 opciones = ["A. Plano", "B. Carriles"]
 autor = "Claude Code"
-creada = 1798541914693
-estado = "aprobado"
-aprobada = 2
+creada = 1798545008080
+estado = "por_revisar"
 
 [[versiones]]
 creada = 1798342510662
@@ -31,6 +30,7 @@ x = 43.5
 y = 98.0
 en = "Abrir una terminal en otro equipo"
 ruta = '[id="stage"] > div > section > header > div:nth-of-type(2) > button > svg'
+hizo = "Scripts de un proyecto de software también tiene varias terminales: «+» abre otra en su propia pestaña, y cada proyecto guarda las suyas. Pregunta antes de cerrar solo si algo sigue corriendo. En la red ya se pueden abrir dos en el mismo equipo. Está en la situación 11."
 
 [[versiones.comentarios]]
 texto = 'La vista"Datos" me parece muy buena, sin embargo Uso y tiempo no'
@@ -38,9 +38,18 @@ x = 65.5
 y = 66.3
 en = "Datos"
 ruta = '[id="stage"] > div:nth-of-type(2) > div > button:nth-of-type(1)'
+hizo = "Se quitó «Uso y tiempo» y «Datos» quedó como la única tabla. Quién usa qué pasó a su columna «Qué hace», y los cambios, con su fecha y su porqué, están al abrir el primer renglón, que es la red."
 
 [[versiones.comentarios]]
 texto = "Quiero tanto la opcion A como B, las dos son muy ricas en informacion, asegurate de que muestren lo mismo y una no omita datos que otra si"
+hizo = "Se quedan las dos, con un botón abajo para pasar de Plano a Carriles sin perder lo elegido. Se compararon dato por dato, hasta 312 por vista, y no falta ninguno. El Plano ganó la tabla «Datos» y Carriles, los datos y cambios de la red y ver una fecha anterior. La terminal ahora va abajo en las dos."
 
 [[versiones.comentarios]]
 texto = "Realiza la tarea utilizando la metodologia sdd"
+hizo = "Se escribió primero la spec, en specs/003-red/spec.md, con la tabla de datos que las dos vistas deben enseñar, y el mockup se corrigió contra ella. Las terminales en software están en la spec 001, historia 9. Las dos son borradores: falta tu aprobación antes del plan y el código."
+
+[[versiones]]
+creada = 1798545008080
+archivo = ".ai-orchestra/mockups/red/index.html"
+carpeta = ".ai-orchestra/mockups/red"
+copia = true
