@@ -6,7 +6,8 @@ trata = "Queda solo Tablero, con una terminal hasta abajo. Arriba se cambia de s
 opciones = ["Tablero"]
 autor = "Claude Code"
 creada = 1798435497170
-estado = "en_correccion"
+estado = "aprobado"
+aprobada = 2
 
 [[versiones]]
 creada = 1798433770277
