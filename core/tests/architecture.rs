@@ -89,7 +89,10 @@ fn it_is_drawn_and_warns_when_a_source_changes() {
 #[test]
 fn the_example_says_that_it_is_not_the_project_and_cannot_be_handed_in() {
     for (language, warning) in [("es", "no describe este proyecto"), ("en", "it doesn't describe this project")] {
-        let d = temp_project(&[("web/package.json", PACKAGE), (".ai-orchestra/ajustes.toml", &format!("formato = 1\nidioma = \"{language}\"\n"))]);
+        let d = temp_project(&[
+            ("web/package.json", PACKAGE),
+            (".ai-orchestra/ajustes.toml", &format!("formato = 1\nidioma = \"{language}\"\n")),
+        ]);
         let text = view(&open(&d)).unwrap().assignment;
         let (before, rest) = text.split_once("```toml\n").unwrap();
         assert!(before.contains(warning), "the warning goes before the example: {text}");
