@@ -1,0 +1,15 @@
+formato = 1
+archivo = ".ai-orchestra/mockups/diez-funciones/index.html"
+carpeta = ".ai-orchestra/mockups/diez-funciones"
+titulo = "Scripts y red con 10 funciones"
+trata = "Tres formas de sumar historial, revisión previa, llaves sin guardar, opciones, cambios, deshacer, secuencias, vigilancia, lo anotado contra lo real y copias. Arriba, «¿Dónde está?» lleva a cada función en cada propuesta."
+opciones = ["A · Mesa", "B · Recorrido", "C · Plano vivo"]
+autor = "Claude"
+creada = 1798609476966
+estado = "por_revisar"
+
+[[versiones]]
+creada = 1798609476966
+archivo = ".ai-orchestra/mockups/diez-funciones/index.html"
+carpeta = ".ai-orchestra/mockups/diez-funciones"
+copia = true
