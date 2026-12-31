@@ -3,7 +3,7 @@
 | Sistema | Probado en | Instalador |
 |---|---|---|
 | Linux | Fedora, x86_64 | En [Releases](https://github.com/PedroxionX/ai-orchestra/releases) |
-| Mac | macOS 26.4.1, Apple M1 | Se arma desde este repositorio |
+| Mac | macOS 26.4.1, Apple M1 | En [Releases](https://github.com/PedroxionX/ai-orchestra/releases), desde la `0.13.1` |
 | Windows | Nadie lo ha compilado ni abierto ahí | Se compila desde este repositorio |
 
 ## Linux
@@ -46,7 +46,9 @@ Queda en `target/instalador/`.
 
 Hace falta `gh`, con tu cuenta. Si `Cargo.toml` tiene una versión que no está en GitHub, la publica con su instalador; si no, pregunta si subes solo los commits. Pregunta antes de subir, corre todas las pruebas y se puede repetir si algo se corta.
 
-Una versión nueva se publica desde Linux. Después, en una Mac, la misma orden le agrega el `.dmg` sin tocar lo de Linux. Se niega si el programa cambió después de la etiqueta de esa versión.
+Se publica con el instalador del sistema donde la corres. Después, en el otro, la misma orden agrega el que falta sin tocar el primero; se niega si el programa cambió después de la etiqueta de esa versión.
+
+Si se publica primero desde una Mac, no queda marcada como la última: `install.sh` y `ai-orchestra update` siguen dando la anterior en Linux hasta que se agregue su archivo.
 
 ## Mac
 

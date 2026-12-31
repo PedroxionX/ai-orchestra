@@ -1,6 +1,6 @@
 # Versiones
 
-**Versión actual: 0.13.0**, del 2026-12-29.
+**Versión actual: 0.13.1**, del 2026-12-30.
 
 ## Cómo se numera
 
@@ -20,6 +20,15 @@ Tres números, como `0.1.0`, igual que las herramientas con las que está hecha 
 - Para publicarla, con todo en commits: `./push-release.sh`. Enseña qué va a subir, pregunta, corre las pruebas, arma el instalador y crea la etiqueta y la página en GitHub.
 
 ## Historial
+
+### 0.13.1 (2026-12-30)
+
+- **Instalador para Mac:** un `.dmg` para procesadores de Apple y macOS 14 o más nuevo, con el comando `ai-orchestra` dentro. No lleva firma de Apple: la primera vez hay que autorizarlo.
+- **⌘Q y «Salir» desde el Dock** preguntan antes de perder algo sin guardar o de detener lo que corre. Antes salían sin preguntar.
+- **Un mockup ya no puede salir a internet en Mac.** En Linux ya no podía.
+- **En Mac, la terminal sabe en qué carpeta está,** y las instrucciones de tu organización se buscan donde Claude Code las lee ahí.
+- **En Mac falta:** una red nueva no detecta el nombre del equipo, el rango ni el router, y `ai-orchestra update` avisa pero no instala.
+- Probado en una sola Mac, con macOS 26.4.1 y Apple M1, y sin conectarse a equipos de verdad.
 
 ### 0.13.0 (2026-12-29)
 

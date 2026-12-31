@@ -88,7 +88,7 @@ Descarga la última versión publicada, comprueba que llegó completa y la insta
 - **Actualizar:** `ai-orchestra update`, o **Actualizar AI Orchestra** en la ventana. Antes de instalar te dice qué cambia.
 - **Quitar:** `./install.sh --uninstall`. Tus prompts y piezas se quedan.
 
-En una Mac con procesador de Apple y macOS 14 o más nuevo se instala desde un `.dmg`, que se arma con `installer/mac/pack.sh`. Todavía no está en Releases, y no lleva firma de Apple: la primera vez hay que autorizarla. Para Windows no hay instalador y nadie lo ha probado. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
+En una Mac con procesador de Apple y macOS 14 o más nuevo se instala desde el `.dmg` de [Releases](https://github.com/PedroxionX/ai-orchestra/releases), a partir de la `0.13.1`. No lleva firma de Apple: la primera vez hay que autorizarla. Para Windows no hay instalador y nadie lo ha probado. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
 
 ## Primeros pasos
 
