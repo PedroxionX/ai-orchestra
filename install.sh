@@ -12,10 +12,16 @@ get() { curl --proto '=https' -fsSL --connect-timeout 10 --speed-limit 1000 --sp
 
 case ${1:-} in
   "") ;;
-  --uninstall) exec sh "$(dirname "$0")/installer/linux/install.sh" --uninstall ;;
+  --uninstall)
+    [ "$(uname -s)" != Darwin ] || stop "On a Mac, move AI Orchestra from Applications to the Trash. Your prompts and pieces stay."
+    exec sh "$(dirname "$0")/installer/linux/install.sh" --uninstall ;;
   *) echo "Unknown option: $1. Use ./install.sh or ./install.sh --uninstall" >&2; exit 2 ;;
 esac
-[ "$(uname -s)" = Linux ] || stop "There is an installer only for Linux. On $(uname -s) it has to be compiled: see docs/instalar.md"
+case $(uname -s) in
+  Linux) ;;
+  Darwin) stop "On a Mac it is installed from its .dmg, at $releases. The steps are in docs/instalar.md" ;;
+  *) stop "There is no installer for $(uname -s) yet. It has to be compiled: see docs/instalar.md" ;;
+esac
 for tool in curl tar sha256sum; do
   command -v "$tool" >/dev/null || stop "This needs \`$tool\`, and it isn't installed."
 done

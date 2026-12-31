@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Pushes what is committed and, if Cargo.toml has a new version, publishes it on GitHub with its Linux installer.
+# On a Mac, it adds the installer for Mac to a version that is already published.
 # It asks once before pushing anything. If it stops halfway, run it again: it continues where it was.
 set -Eeuo pipefail
 cd "$(dirname "$0")"
@@ -19,7 +20,10 @@ check() {
   cargo clippy -q --workspace --all-targets -- -D warnings
   cargo test -q --workspace
   (cd ui && npm run build && npm test)
-  cargo build -q --release -p cli -p desktop --features desktop/custom-protocol
+  # On a Mac nothing else can handle the window, so the one of the tests does what it reads. The installer builds its own.
+  local features=desktop/custom-protocol
+  [ "$(uname -s)" != Darwin ] || features+=,desktop/driven
+  cargo build -q --release -p cli -p desktop --features "$features"
   (cd ui && npm run test:isolation)
   target/release/ai-orchestra check
   clean || stop "The tests changed a file. Look at it with git diff, commit it and try again."
@@ -45,7 +49,53 @@ tag="v$version"
 published=$(retry gh release list --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName') ||
   stop "Couldn't read the published versions. Nothing was pushed."
 
+# The installer for Mac of a version that is already published. What the others have there isn't touched.
+add_mac() {
+  local name
+  name="ai-orchestra-$version-macos-$(uname -m).dmg"
+  # It has to be the program of that version: only what packs it and what is read may be newer.
+  local newer
+  newer=$(git diff --name-only "$tag" HEAD -- . ':!installer' ':!docs' ':!*.md' ':!push-release.sh' ':!install.sh')
+  [ -z "$newer" ] || stop "The program changed after $tag, so its installer would be another one. Raise the version. What changed:
+$newer"
+  check
+  installer/mac/pack.sh
+  work=$(mktemp -d)
+  disk=$(mktemp -d)
+  # `rmdir` and not `rm`: what is inside may be the installer, still open as a disk.
+  trap 'hdiutil detach -quiet -force "$disk" 2>/dev/null || true; rmdir "$disk" 2>/dev/null || true; rm -rf "$work"' EXIT
+  mkdir "$work/to" "$work/back"
+  cp "target/instalador/$name" "$work/to/"
+  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$disk" "$work/to/$name"
+  local inside
+  inside=$("$disk/AI Orchestra.app/Contents/MacOS/ai-orchestra" --version) || true
+  # It stays busy for a moment after what was inside runs.
+  retry hdiutil detach -quiet "$disk"
+  [ "$inside" = "ai-orchestra $version" ] || stop "The installer has another version inside. Nothing was uploaded."
+  # The lines of the others stay as they are.
+  retry gh release download "$tag" --dir "$work" --pattern SHA256SUMS.txt --clobber || stop "Couldn't read SHA256SUMS.txt from $tag. Nothing was uploaded."
+  { grep -vF " $name" "$work/SHA256SUMS.txt" || true; (cd "$work/to" && shasum -a 256 "$name"); } >"$work/to/SHA256SUMS.txt"
+  # First the installer: a list that names something that isn't there yet would be worse.
+  retry gh release upload "$tag" "$work/to/$name" --clobber
+  retry gh release upload "$tag" "$work/to/SHA256SUMS.txt" --clobber
+  retry gh release download "$tag" --dir "$work/back" --clobber
+  (cd "$work/back" && shasum -a 256 --quiet -c SHA256SUMS.txt) || stop "What was uploaded isn't the same. Run this again."
+  gh release view "$tag" --json body --jq .body >"$work/notes.md"
+  if ! grep -qF "$name" "$work/notes.md"; then
+    printf '\nPara Mac con procesador %s: `%s`. Pide macOS 14 o más nuevo. Cómo se instala: [docs/instalar.md](https://github.com/PedroxionX/ai-orchestra/blob/main/docs/instalar.md#mac).\n' "$(uname -m)" "$name" >>"$work/notes.md"
+    retry gh release edit "$tag" --notes-file "$work/notes.md" >/dev/null
+  fi
+  echo "Added: $name, in $(gh release view "$tag" --json url --jq .url)"
+}
+
 if grep -qxF "$tag" <<<"$published"; then
+  if [ "$(uname -s)" = Darwin ]; then
+    there=$(retry gh release view "$tag" --json assets --jq '.assets[].name') || stop "Couldn't read what $tag has. Nothing was pushed."
+    if ! grep -qxF "ai-orchestra-$version-macos-$(uname -m).dmg" <<<"$there"; then
+      read -rp "$tag has no installer for this Mac ($(uname -m)). Test, build and add it? [y/N] " answer || true
+      [ "${answer:-}" != y ] || add_mac
+    fi
+  fi
   [ "$ahead" != 0 ] || { echo "Nothing to do: everything is on GitHub and $tag is published."; exit; }
   echo "$tag is already published. Commits that aren't on GitHub: $ahead"
   git log --format='  %h %s' origin/main..HEAD
@@ -60,7 +110,7 @@ if grep -qxF "$tag" <<<"$published"; then
   exit
 fi
 
-[ "$(uname -s)" = Linux ] || stop "$tag is new, and versions are published from Linux."
+[ "$(uname -s)" = Linux ] || stop "$tag is new, and versions are published from Linux. Then run this here again, to add the installer for Mac."
 [ "$(printf '%s\n' "$tag" "$published" | sort -V | tail -1)" = "$tag" ] || stop "$tag is older than what is already published."
 grep -qF "**Versión actual: $version**" VERSIONADO.md || stop "VERSIONADO.md doesn't say that the current version is $version."
 notes=$(awk -v v="$version" '/^#/ { on = $1 == "###" && $2 == v; next } on' VERSIONADO.md)
