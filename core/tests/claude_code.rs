@@ -156,6 +156,8 @@ fn outside_files_need_permission() {
     let without_permission = instructions(&p, "", &Permissions::default());
     assert_eq!(paths(&without_permission), ["CLAUDE.md"]);
     assert_eq!(without_permission.not_permitted, [OutsidePlace::Organization, OutsidePlace::Personal, OutsidePlace::ParentFolders]);
+    let there = if cfg!(target_os = "macos") { "/Library/Application Support/ClaudeCode/CLAUDE.md" } else { "/etc/claude-code/CLAUDE.md" };
+    assert_eq!(without_permission.organization, there, "each system has its own");
 
     let everything =
         Permissions { personal: Some(r.join("casa/.claude")), organization: Some(r.join("org/CLAUDE.md")), parent_folders: true };

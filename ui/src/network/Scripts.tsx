@@ -15,7 +15,7 @@ import { Kept, PermitForm, useAsk, Wanted } from "./ask";
 import { listed } from "./facts";
 import { sshTo } from "./machine";
 import { I, Sign, useNet } from "./parts";
-import { PanelHead } from "./Plan";
+import { PanelHead } from "./Plan.tsx";
 
 /** Where each one is going to run, and the order that is being written. By the file of each script; the order is `""`. */
 export interface Where {

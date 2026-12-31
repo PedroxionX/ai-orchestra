@@ -127,7 +127,7 @@ impl Terminal {
 }
 
 fn folder_of(leader: Pid) -> Option<PathBuf> {
-    std::fs::read_link(format!("/proc/{leader}/cwd")).ok().filter(|f| f.is_dir())
+    session::folder(leader).filter(|f| f.is_dir())
 }
 
 #[derive(Default)]

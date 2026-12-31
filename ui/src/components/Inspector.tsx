@@ -2,7 +2,7 @@ import { BookOpen, Bot, Clock, Copy, House, Lock, Terminal, Unlink, X } from "lu
 import type { ReactNode } from "react";
 import { useCore } from "@/lib/core";
 import { copy, type Loaded, useLoaded } from "@/lib/hooks";
-import { isLater, PLACES, reason, relevant, splitIssues } from "@/lib/instructions";
+import { isLater, placesOf, reason, relevant, splitIssues } from "@/lib/instructions";
 import { iconNamed, lookOf, plural, toneStyle, withTilde } from "@/lib/look";
 import { type FolderNode, nameOf, parentOf, type Project } from "@/lib/project";
 import type { Connection } from "@/types/Connection";
@@ -126,16 +126,17 @@ export function FileInspector({ project, file, extra, outline, onOutline, onOpen
   );
 }
 
-export function Permission({ places, onAllow }: { places: OutsidePlace[]; onAllow: (place: OutsidePlace) => void }) {
+export function Permission({ instructions, onAllow }: { instructions: Instructions; onAllow: (place: OutsidePlace) => void }) {
+  const places = placesOf(instructions);
   if (!places.length) return null;
   return (
     <div className="rounded-[9px] bg-surface-2 px-3 py-2.5">
       <p className="flex items-center gap-2 font-semibold"><Lock className="size-4" aria-hidden />Falta mirar fuera del proyecto</p>
       <small className="mb-1 block">Claude Code también lee estos lugares. Si das permiso, se muestran en solo lectura. Se pide una vez.</small>
-      {places.map((p) => (
-        <div key={p} className="flex items-center gap-2 py-1">
-          <span className="min-w-0 flex-1 leading-tight"><b className="font-medium">{PLACES[p].name}</b><small className="block">{PLACES[p].what}</small></span>
-          <button type="button" className="btn small" aria-label={`Permitir ${PLACES[p].name}`} onClick={() => onAllow(p)}>Permitir</button>
+      {places.map(({ place, name, what }) => (
+        <div key={place} className="flex items-center gap-2 py-1">
+          <span className="min-w-0 flex-1 leading-tight"><b className="font-medium">{name}</b><small className="block">{what}</small></span>
+          <button type="button" className="btn small" aria-label={`Permitir ${name}`} onClick={() => onAllow(place)}>Permitir</button>
         </div>
       ))}
     </div>
@@ -169,7 +170,7 @@ export function FolderInspector({ project, home, node, extra, instructions, onOp
           ))}
         </ol>
       </Section>
-      {instructions.data && <Permission places={instructions.data.not_permitted} onAllow={onAllow} />}
+      {instructions.data && <Permission instructions={instructions.data} onAllow={onAllow} />}
       {near.length > 0 && <Section title={node.path ? "Problemas que le afectan" : "Problemas"} count={near.length}>{near.slice(0, LIMIT).map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} />)}</Section>}
       {far.length > 0 && <Section title="En el resto del proyecto" count={far.length}>{far.slice(0, 8).map((i, n) => <IssueRow key={n} issue={i} onOpen={onOpen} />)}</Section>}
       <small className="block">Es lo que hace Claude Code de fábrica. Sus ajustes pueden cambiarlo.</small>

@@ -471,6 +471,7 @@ fn shows_the_structure_of_a_file() {
     assert_eq!(run(&["structure"], "").2, 2);
 }
 
+#[cfg(target_os = "linux")]
 /// Runs it as if it were installed in `home`, with a `curl` that answers what GitHub would say. It never uses the network.
 fn update(home: &Path, args: &[&str], latest: &str) -> (String, String, i32) {
     let (bin, fake) = (home.join(".local/bin"), home.join("fake"));

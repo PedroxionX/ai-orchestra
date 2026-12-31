@@ -25,7 +25,7 @@ import { LEVELS, type Net, type Sign } from "./facts";
 import { Lanes } from "./Lanes";
 import { sshTo } from "./machine";
 import { type Around, I, NetProvider } from "./parts";
-import { Plan } from "./Plan";
+import { Plan } from "./Plan.tsx";
 import { NetworkScripts } from "./Scripts";
 
 /** The ones that a network has. The others are of a project with files. */

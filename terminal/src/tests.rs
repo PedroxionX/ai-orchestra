@@ -17,7 +17,8 @@ impl Place {
 
     fn open(&self, all: &Terminals) -> Seen {
         let mut c = CommandBuilder::new("/bin/bash");
-        c.args(["--noprofile", "--norc", "-i"]);
+        // Without the history of `!`: the bash of a Mac looks for it in `$!;`.
+        c.args(["--noprofile", "--norc", "+H", "-i"]);
         c.cwd(&self.0);
         c.env("PS1", "$ ");
         c.env("TERM", "xterm-256color");
@@ -388,9 +389,7 @@ fn it_knows_where_the_person_is() {
     let shell = place.open(&all);
     shell_is_ready(&all, shell.id);
     all.write(shell.id, "cd sub\r");
-    if cfg!(target_os = "linux") {
-        wait_until("it moves", || all.folder(shell.id) == Some(place.0.canonicalize().unwrap().join("sub")));
-    }
+    wait_until("it moves", || all.folder(shell.id) == Some(place.0.canonicalize().unwrap().join("sub")));
     assert_eq!(all.folder(9999), None);
 }
 

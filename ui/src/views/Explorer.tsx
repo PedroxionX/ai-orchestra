@@ -21,7 +21,7 @@ import type { Place } from "@/lib/unsaved";
 import { Notebook } from "@/notebook/Notebook";
 import { ProjectIndex } from "@/project-index/ProjectIndex";
 import { Proposals, useTray } from "@/proposals/Proposals";
-import { Showcase, useMockups } from "@/proposals/Showcase";
+import { Showcase, useMockups } from "@/proposals/Showcase.tsx";
 import { allSpecs, type At, goTo as goToFirst, specOf } from "@/specs/specs";
 import { SpecNote, SpecsSection, useSpecs } from "@/specs/SpecsSection";
 import { ScriptsSection, useScripts } from "@/scripts/ScriptsSection";

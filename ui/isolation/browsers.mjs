@@ -1,8 +1,9 @@
 // A Chrome and the window of the app, handled only with what the system has. Each one gives `run(code)`: what a page answers.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 export const has = (program) => spawnSync("which", [program], { encoding: "utf8" }).stdout.trim();
@@ -64,8 +65,45 @@ export async function chrome(program) {
   };
 }
 
+const ON_MAC = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+export const browser = has("google-chrome") || has("chromium") || has("chromium-browser") || (existsSync(ON_MAC) && ON_MAC);
+
+/** The window of a Mac, built with the feature `driven`: it does what it reads. It is seen while the test lasts. */
+async function macWindow(program, env) {
+  const { p, close } = start(program, [], { stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, ...env } });
+  const waiting = new Map();
+  let last = 0;
+  let open = true;
+  const closed = new Promise((done) => p.once("exit", () => { open = false; for (const { no } of waiting.values()) no(new Error("The window closed")); done(); }));
+  p.stdin.on("error", () => {});
+  createInterface({ input: p.stdout }).on("line", (line) => {
+    if (!line.startsWith("driven ")) return;
+    const answer = JSON.parse(line.slice(7));
+    waiting.get(answer.id)?.ok(answer);
+    waiting.delete(answer.id);
+  });
+  const send = (what, ms = 5000) => new Promise((ok, no) => {
+    if (!open) return no(new Error("The window closed"));
+    const id = ++last;
+    waiting.set(id, { ok, no });
+    setTimeout(() => { if (waiting.delete(id)) no(new Error(`The window didn't answer: ${JSON.stringify(what).slice(0, 80)}`)); }, ms).unref();
+    p.stdin.write(`${JSON.stringify({ id, ...what })}\n`);
+  });
+  const run = async (code) => {
+    const { said } = await send({ do: "run", code: `(() => { try { return JSON.stringify({ value: (() => { ${code} })() ?? null }); } catch (e) { return JSON.stringify({ failed: String(e) }); } })()` });
+    const { value, failed } = JSON.parse(JSON.parse(said));
+    if (failed) throw new Error(failed);
+    return value;
+  };
+  // What is asked before the page is there gets lost.
+  await until("the page", () => open && send({ do: "run", code: `!!document.querySelector("#root *")` }, 500).then((a) => a.said === "true", () => false), 20000)
+    .catch(async (e) => { await close(); throw new Error(`${e.message}. Was it built with the feature driven?`); });
+  return { run, windows: async () => (await send({ do: "count" })).windows, leave: (how) => send({ do: how }), isOpen: () => open, closed, close };
+}
+
 /** The real window, in a screen that nobody sees if there is `mutter`; otherwise, in this one. */
 export async function appWindow(program, env) {
+  if (process.platform === "darwin") return macWindow(program, env);
   const port = 20000 + Math.floor(Math.random() * 20000);
   const driver = ["WebKitWebDriver", `--port=${port}`];
   const hidden = has("mutter") && has("dbus-run-session");

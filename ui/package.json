@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
-    "test:isolation": "node --test --test-timeout=60000 isolation/isolation.test.mjs"
+    "test:isolation": "node --test --test-timeout=60000 --test-concurrency=1 isolation/isolation.test.mjs isolation/leaving.test.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

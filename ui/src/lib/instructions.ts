@@ -4,6 +4,7 @@ import { useLoaded } from "@/lib/hooks";
 import { isInside, nameOf, parentOf, type Project } from "@/lib/project";
 import { useRoom } from "@/lib/room";
 import type { Instruction } from "@/types/Instruction";
+import type { Instructions } from "@/types/Instructions";
 import type { Issue } from "@/types/Issue";
 import type { OutsidePlace } from "@/types/OutsidePlace";
 
@@ -23,10 +24,14 @@ export function reason(i: Instruction, folder: string): string {
   return own ? `La de ${own}` : "La de la raíz del proyecto";
 }
 
-export const PLACES: Record<OutsidePlace, { name: string; what: string }> = {
-  personal: { name: "~/.claude", what: "tus instrucciones personales" },
-  organization: { name: "/etc/claude-code", what: "las de tu organización" },
-  parent_folders: { name: "Carpetas de arriba", what: "las que están sobre el proyecto" },
+/** The one of the organization isn't the same in every system. */
+export const placesOf = ({ not_permitted, organization }: Pick<Instructions, "not_permitted" | "organization">) => {
+  const all: Record<OutsidePlace, { name: string; what: string }> = {
+    personal: { name: "~/.claude", what: "tus instrucciones personales" },
+    organization: { name: parentOf(organization), what: "las de tu organización" },
+    parent_folders: { name: "Carpetas de arriba", what: "las que están sobre el proyecto" },
+  };
+  return not_permitted.map((place) => ({ place, ...all[place] }));
 };
 
 /** Issues that matter for an agent working in a folder, and the rest. */

@@ -32,7 +32,7 @@ import { ApproveDialog, EditPieceDialog, EmptyState, NewPieceDialog, NewPromptDi
 import { Draft } from "./draft";
 import { PromptEditor } from "./editor";
 import { blocksOf, CHANGED } from "./files";
-import { Logbook } from "./Logbook";
+import { Logbook } from "./Logbook.tsx";
 import { same } from "./logbook";
 import { Marked, MarkStrip } from "./MarkStrip";
 import { type Panel, PiecePanel } from "./PiecePanel";

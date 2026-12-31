@@ -10,4 +10,8 @@ items: Array<Instruction>,
 /**
  * Places that also count but were not checked for lack of permission.
  */
-not_permitted: Array<OutsidePlace>, };
+not_permitted: Array<OutsidePlace>, 
+/**
+ * Where the ones of the organization would be in this computer.
+ */
+organization: string, };

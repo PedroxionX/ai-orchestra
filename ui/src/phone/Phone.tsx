@@ -12,7 +12,7 @@ import { lookOf, plural, toneStyle, withTilde } from "@/lib/look";
 import { type FolderNode, nameOf, type Project } from "@/lib/project";
 import { Notebook } from "@/notebook/Notebook";
 import { Proposals, useTray } from "@/proposals/Proposals";
-import { MockupRows, MockupScreen, useMockups } from "@/proposals/Showcase";
+import { MockupRows, MockupScreen, useMockups } from "@/proposals/Showcase.tsx";
 import type { Instructions } from "@/types/Instructions";
 import type { Issue } from "@/types/Issue";
 import type { Props as ExplorerProps } from "@/views/Explorer";
@@ -152,7 +152,7 @@ function Receives({ project, home, node, instructions, onOpen, onAllow }: { proj
           </li>
         ))}
       </ol>
-      <Permission places={instructions.data.not_permitted} onAllow={onAllow} />
+      <Permission instructions={instructions.data} onAllow={onAllow} />
     </>
   );
 }

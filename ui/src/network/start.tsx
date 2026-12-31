@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { type ReadLine, readLines, some } from "./facts";
 import { Found, ScanAsk, ScanButton } from "./lan";
 import { Badge, Head, I, Service, useNet } from "./parts";
-import { PanelHead } from "./Plan";
+import { PanelHead } from "./Plan.tsx";
 
 const asNew = (l: ReadLine) => ({ name: l.name, model: l.model, address: l.address, mac: l.mac, service: l.service, ...(l.kind && { kind: l.kind }) });
 

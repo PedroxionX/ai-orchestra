@@ -19,12 +19,16 @@ const SKILLS_DIR: &str = ".claude/skills";
 /// What makes a folder a skill, or a plugin with its own.
 const SKILL_FILES: [&str; 2] = ["SKILL.md", ".claude-plugin/plugin.json"];
 
+/// Where the administrator of a computer leaves the instructions of the organization.
+pub const ORGANIZATION: &str =
+    if cfg!(target_os = "macos") { "/Library/Application Support/ClaudeCode/CLAUDE.md" } else { "/etc/claude-code/CLAUDE.md" };
+
 /// Places outside the project that may be read. None by default.
 #[derive(Debug, Clone, Default)]
 pub struct Permissions {
     /// Claude Code's personal folder, usually `~/.claude`.
     pub personal: Option<PathBuf>,
-    /// The organization's instructions; on Linux, `/etc/claude-code/CLAUDE.md`.
+    /// The organization's instructions, usually `ORGANIZATION`.
     pub organization: Option<PathBuf>,
     /// The folders that contain the project.
     pub parent_folders: bool,
@@ -37,6 +41,8 @@ pub struct Instructions {
     pub items: Vec<Instruction>,
     /// Places that also count but were not checked for lack of permission.
     pub not_permitted: Vec<OutsidePlace>,
+    /// Where the ones of the organization would be in this computer.
+    pub organization: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
@@ -266,7 +272,7 @@ pub fn instructions(p: &Project, folder: &str, permissions: &Permissions) -> Ins
             }
         }
     }
-    Instructions { items: c.items, not_permitted }
+    Instructions { items: c.items, not_permitted, organization: ORGANIZATION.into() }
 }
 
 enum Pending {

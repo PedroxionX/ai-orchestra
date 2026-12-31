@@ -6,11 +6,17 @@ mod agents;
 #[cfg(windows)]
 #[path = "agents_windows.rs"]
 mod agents;
+#[cfg(all(target_os = "macos", feature = "driven"))]
+mod driven;
 #[cfg(unix)]
 mod network;
 #[cfg(windows)]
 #[path = "network_windows.rs"]
 mod network;
+#[cfg(target_os = "macos")]
+mod quit;
+#[cfg(target_os = "macos")]
+mod shut;
 mod terminal;
 
 use app_core::personal::data_folder;
@@ -127,7 +133,11 @@ fn dragged(window: &Window, event: &DragDropEvent) {
 const MOCKUPS: &str = if cfg!(windows) { "http://vitrina.localhost/" } else { "vitrina://localhost/" };
 
 fn mockup(app: &AppHandle, asked: &str) -> http::Response<Vec<u8>> {
-    let file = app.state::<AppState>().app.mockup_file(MOCKUPS, asked.trim_start_matches('/'));
+    #[cfg(target_os = "macos")]
+    let shut = tauri::is_dev() || shut::is_shut();
+    #[cfg(not(target_os = "macos"))]
+    let shut = true;
+    let file = app.state::<AppState>().app.mockup_file(MOCKUPS, asked.trim_start_matches('/')).filter(|_| shut);
     let Some((rules, bytes)) = file else { return http::Response::builder().status(404).body(vec![]).unwrap_or_default() };
     let response = rules.into_iter().fold(http::Response::builder(), |r, (name, value)| r.header(name, value));
     response.body(bytes).unwrap_or_default()
@@ -167,6 +177,17 @@ fn main() {
         .setup(move |app| {
             let _ = window.set(app.handle().clone());
             let _ = agents::refresh(app.handle());
+            #[cfg(target_os = "macos")]
+            quit::ask_first(app.handle());
+            // While developing, the UI comes from an address that these rules would stop.
+            #[cfg(target_os = "macos")]
+            if !tauri::is_dev() {
+                for window in app.webview_windows().values() {
+                    shut::shut(window)?;
+                }
+            }
+            #[cfg(all(target_os = "macos", feature = "driven"))]
+            driven::listen(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

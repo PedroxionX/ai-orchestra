@@ -465,7 +465,9 @@ fn what_an_agent_asks_only_waits_and_leaves_once_answered() {
 #[test]
 fn a_new_address_keeps_what_was_allowed_only_when_it_is_the_same_machine() {
     let place = Place::new(HOME);
-    let (root, personal) = (place.project.path(), place.personal.path());
+    // The real one: on a Mac the temporary folder is behind a link.
+    let (project, personal) = (place.open(), place.personal.path());
+    let root = project.root();
     network::permit(root, personal, &place.view().network, "frambuesa", 1, &[]).unwrap();
     network::readdress(root, "frambuesa", "192.168.40.77", None).unwrap();
     let v = place.view();

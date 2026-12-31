@@ -11,7 +11,7 @@ import { CodeMap } from "./CodeMap";
 import { Panel } from "./Panel";
 import type { PanelProps } from "./parts";
 import { Runs } from "./Runs";
-import { Tdd } from "./Tdd";
+import { Tdd } from "./Tdd.tsx";
 import type { Bench } from "./tdd";
 import { headline, type Pick, settle, stageOf } from "./tests";
 

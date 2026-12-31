@@ -3,6 +3,7 @@
 
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::{Pid, getsid};
+use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -31,6 +32,32 @@ pub fn name(p: Pid) -> String {
     let listed =
         std::process::Command::new("/bin/ps").args(["-o", "comm=", "-p", &p.to_string()]).output().map(|o| o.stdout).unwrap_or_default();
     String::from_utf8_lossy(&listed).trim().rsplit('/').next().unwrap_or_default().into()
+}
+
+/// Where it is now.
+#[cfg(target_os = "linux")]
+pub fn folder(p: Pid) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{p}/cwd")).ok()
+}
+
+#[cfg(target_os = "macos")]
+pub fn folder(p: Pid) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let size = std::mem::size_of::<libc::proc_vnodepathinfo>();
+    // SAFETY: it is only numbers and letters, so all zeros is a valid one.
+    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    // SAFETY: the system writes at most `size` bytes, which is what `info` measures.
+    let wrote = unsafe { libc::proc_pidinfo(p.as_raw(), libc::PROC_PIDVNODEPATHINFO, 0, (&raw mut info).cast(), size as i32) };
+    if usize::try_from(wrote).ok()? < size {
+        return None;
+    }
+    let letters: Vec<u8> = info.pvi_cdir.vip_path.as_flattened().iter().map(|c| *c as u8).take_while(|c| *c != 0).collect();
+    (!letters.is_empty()).then(|| std::ffi::OsStr::from_bytes(&letters).into())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn folder(_: Pid) -> Option<PathBuf> {
+    None
 }
 
 pub fn members(leaders: &[Pid]) -> Vec<Pid> {

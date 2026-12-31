@@ -1,7 +1,8 @@
 // A mockup can't read the files of a project, call AI Orchestra nor go out to the internet. It is checked with a
 // hostile one, delivered as any other and opened in the real app: in Chrome and in the window.
 //
-//   npm run test:isolation      in ui/, after `npm run build` and building `cli` and `desktop` in release
+//   npm run test:isolation      in ui/, after `npm run build` and building `cli` and `desktop` in release; on a Mac,
+//                               `desktop` with the features `custom-protocol` and `driven`
 import assert from "node:assert/strict";
 import dgram from "node:dgram";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -12,12 +13,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { appWindow, chrome, has, says, start, until, wait } from "./browsers.mjs";
+import { appWindow, browser, chrome, has, says, start, until, wait } from "./browsers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const built = (name) => join(HERE, "../../target/release", name);
 const [cli, desktop] = [built("ai-orchestra"), built("desktop")];
-const browser = has("google-chrome") || has("chromium") || has("chromium-browser");
 const work = mkdtempSync(join(tmpdir(), "isolation-"));
 after(() => rmSync(work, { recursive: true, force: true }));
 
@@ -136,7 +136,7 @@ test("in Chrome it reaches nothing", { skip: !browser && "There is no Chrome" ||
   }
 });
 
-const noWindow = process.platform !== "linux" ? "Only on Linux" : !has("WebKitWebDriver") ? "There is no WebKitWebDriver" : missing(cli, desktop);
+const noWindow = process.platform === "win32" ? "Not on Windows" : process.platform === "linux" && !has("WebKitWebDriver") ? "There is no WebKitWebDriver" : missing(cli, desktop);
 test("in the window it reaches nothing", { skip: noWindow }, async () => {
   const world = await internet();
   const { root, env } = project("window", world);

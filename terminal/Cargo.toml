@@ -11,3 +11,6 @@ publish.workspace = true
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.28", features = ["process", "signal", "term"] }
 portable-pty = "0.9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"

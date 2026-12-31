@@ -55,7 +55,7 @@ export function FolderReading({ project, node, instructions, onOpen, onAllow, on
             </section>
           );
         })}
-        {instructions.data && <div className="mt-2 ml-3 max-w-[420px]"><Permission places={instructions.data.not_permitted} onAllow={onAllow} /></div>}
+        {instructions.data && <div className="mt-2 ml-3 max-w-[420px]"><Permission instructions={instructions.data} onAllow={onAllow} /></div>}
       </div>
     </div>
   );

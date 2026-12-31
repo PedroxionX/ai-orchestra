@@ -1,7 +1,7 @@
 //! What the app remembers about the user, in their personal folder. Never stored in a project:
 //! what they write about one is in its own `.ai-orchestra/`.
 
-use crate::claude::{OutsidePlace, Permissions};
+use crate::claude::{ORGANIZATION, OutsidePlace, Permissions};
 use crate::files;
 use crate::index::Zone;
 use crate::model::Error;
@@ -246,7 +246,7 @@ impl Personal {
         let p = self.state.permissions;
         Permissions {
             personal: home().filter(|_| p.personal).map(|c| c.join(".claude")),
-            organization: p.organization.then(|| "/etc/claude-code/CLAUDE.md".into()),
+            organization: p.organization.then(|| ORGANIZATION.into()),
             parent_folders: p.parent_folders,
         }
     }

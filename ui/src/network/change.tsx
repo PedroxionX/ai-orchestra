@@ -3,7 +3,7 @@ import { type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { type Draft, hasChange } from "./desk";
 import { listed } from "./facts";
 import { I, Service, tone, useNet } from "./parts";
-import { PanelHead } from "./Plan";
+import { PanelHead } from "./Plan.tsx";
 
 const Pick = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => <button type="button" className="opt" aria-pressed={on} onClick={onClick}>{children}</button>;
 
