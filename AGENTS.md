@@ -33,11 +33,12 @@ Antes de cambiar algo, busca tu tarea en [.ai-orchestra/INDICE.md](.ai-orchestra
 - Pruebas del núcleo: `cargo test -p app-core`. Para ver lo que entiende de un proyecto: `cargo run --release --example outline -- carpeta`.
 - Comando de terminal, `ai-orchestra`: `cargo run -p cli -- help`; sus pruebas: `cargo test -p cli`.
 - La ventana y el navegador piden lo mismo, en `requests/`: una petición nueva se agrega ahí y en `ui/src/lib/core.ts`. Para abrirla en el navegador, compila antes la pantalla (`npm run build` en `ui/`) y usa `cargo run --release -p cli -- web`.
-- Un mockup es código ajeno. Si cambias cómo se sirve o se abre (`showcase.rs`, `showcase.js`, `Frame.tsx`, `Review.tsx`), corre también `npm run test:isolation` en `ui/`, con la pantalla, `cli` y `desktop` recién compilados.
+- Un mockup es código ajeno. Si cambias cómo se sirve o se abre (`showcase.rs`, `showcase.js`, `Frame.tsx`, `Review.tsx`), corre también `npm run test:isolation` en `ui/`, con la pantalla, `cli` y `desktop` recién compilados. En Mac, `desktop` se compila con `--features desktop/custom-protocol,desktop/driven`; ahí la prueba también revisa que ⌘Q pregunte antes de perder algo.
+- En Mac el disco no distingue mayúsculas: si hay `Plan.tsx` y `plan.ts`, el primero se importa con su terminación. `ui/src/lib/imports.test.ts` lo revisa.
 - Pruebas de la pantalla: `npm test` en `ui/`. Para compilar y abrir la aplicación: `./run.sh`.
 - Los agentes solo hacen commits. Subir y publicar lo hace una persona con `./push-release.sh`.
 - Probar e instalar en Mac: sigue [.ai-orchestra/cuaderno/prompts/probar-en-mac.md](.ai-orchestra/cuaderno/prompts/probar-en-mac.md).
-- Instalador para Linux: `installer/linux/pack.sh`. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
+- Instaladores: `installer/linux/pack.sh` y `installer/mac/pack.sh`, cada uno en su sistema. Cómo se instala y qué falta en Windows y Mac: [docs/instalar.md](docs/instalar.md).
 - `ui/src/types` se genera al correr las pruebas de Rust: no se edita a mano.
 - Antes de un commit: `cargo run -q -p cli -- check` dice qué quedó fuera de lugar. Su código está en `core/src/check.rs` y `cli/src/check.rs`.
 - Los errores de `examples/` (enlaces rotos, guías sin leer) son a propósito: las pruebas los buscan.

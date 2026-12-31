@@ -503,9 +503,9 @@ estado = "por_revisar"
 
 - **En la ventana** se sirve por una dirección propia, `vitrina:`, y el motor completo queda sin red.
 - **En el navegador** se sirve en `/mockup/<pase>/<mockup>/…`. Un marco no puede mandar la llave, así que lleva un pase que sale de ella, solo sirve para ver mockups y deja de valer al quitarle el permiso al dispositivo.
-- **Dos salidas que la política normal no cubre** son la conexión anticipada, que piden muchas páginas con letras de Google, y WebRTC. En la ventana no salen, por no tener red. En Chrome las cierra `Connection-Allowlist`, desde la versión 152. En Firefox y Safari se quita de la página lo que se puede; una hecha a propósito todavía podría abrir una conexión, sin nada tuyo que contar.
+- **Dos salidas que la política normal no cubre** son la conexión anticipada, que piden muchas páginas con letras de Google, y WebRTC. En la ventana de Linux no salen, por no tener red. En la de Mac, WebKit abre la conexión anticipada y busca nombres sin pasar por ese camino, así que además se bloquean con una lista de contenido, `desktop/src/shut.rs`; sin ella no se entrega ningún mockup. En Chrome las cierra `Connection-Allowlist`, desde la versión 152. En Firefox y Safari se quita de la página lo que se puede; una hecha a propósito todavía podría abrir una conexión, sin nada tuyo que contar.
 - **Un ayudante** pequeño va al principio de cada página, `showcase.js`: dice qué se bloqueó o qué faltó, pasa la tecla Esc, evita que la página mueva la pantalla de AI Orchestra y le presta un `localStorage` que se olvida al cerrar. Es comodidad, no seguridad: el aislamiento no depende de él.
-- **La prueba** es `npm run test:isolation`, en `ui/`. Entrega un mockup hostil, que intenta todas las salidas, y lo abre en la aplicación real: en Chrome y en la ventana. Comprueba qué alcanzó, qué salió y que la aplicación sigue igual. La misma página, sin aislar, sí sale.
+- **La prueba** es `npm run test:isolation`, en `ui/`. Entrega un mockup hostil, que intenta todas las salidas, y lo abre en la aplicación real: en Chrome y en la ventana. Comprueba qué alcanzó, qué salió y que la aplicación sigue igual. La misma página, sin aislar, sí sale. En Mac no hay otro programa que maneje la ventana: se compila con la opción `driven`, que obedece lo que lee y nunca va en el instalador.
 - **Lo que falta:** en la ventana, un mockup que se queda trabado puede trabar también la pantalla, porque Linux los corre juntos. En Chrome corren aparte.
 
 **Nunca queda un cuadro vacío.** Si el tipo de archivo no se puede mostrar, si sus archivos ya no están, si la página abre en blanco, si no termina de abrir o si se va a otra parte, se dice qué pasó y se ofrece la orden para verlo por fuera y un recado para pedirle al agente otra versión.
@@ -897,7 +897,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 - **«Abrir en kitty»**, o en la terminal que la persona escoja en Ajustes, abre la carpeta de esa pestaña en su propia ventana. Las que conoce están en `config/terminales.toml`. Desde ahí ya no es de la aplicación: no la cierra ni la mira.
 - **Medido en esta computadora:** 200 scripts entre 4,400 archivos salen en 0.1 s; detener uno que escribe sin parar, 0.06 s; 20 cierres con algo corriendo no dejaron nada. Sin abrir la terminal, la ventana usa unos 5 MB más que la `0.10.1`, con todo lo que se agregó desde entonces.
 
-**Falta:** Windows, donde solo se ven. Probarlo en Mac. Lo que se suelta de la terminal, como un servicio, no se puede seguir ni detener.
+**Falta:** Windows, donde solo se ven. Lo que se suelta de la terminal, como un servicio, no se puede seguir ni detener.
 
 ### Una red
 
@@ -915,7 +915,7 @@ Para leer el XML se usa `quick-xml`, que Tauri ya trae en la ventana, y para esc
 - **Un agente** la lee con `ai-orchestra network` y propone cambios a `red.toml`. También pide correr un script o reiniciar algo: queda a la espera, y la persona lo ve entero y lo acepta cada vez.
 - **En el navegador y en el teléfono** solo se ve.
 
-**Falta:** el rango, el internet y los puertos abiertos se escriben en `red.toml`, no en la pantalla. En Windows solo se ve. No se ha probado en Mac ni con equipos de verdad: las pruebas usaron una red aislada en una sola computadora.
+**Falta:** el rango, el internet y los puertos abiertos se escriben en `red.toml`, no en la pantalla. En Windows solo se ve. En Mac no se detectan el nombre, el rango ni el router. No se ha probado con equipos de verdad: las pruebas usaron una red aislada en una sola computadora.
 
 ### Al día con Git
 

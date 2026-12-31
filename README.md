@@ -27,7 +27,7 @@ Un agente como Claude Code trabaja con lo que le dicen archivos repartidos por e
 La aplicación **no ejecuta agentes ni llama a modelos de IA**. Tú copias el prompt y se lo das a tu agente; él te responde con archivos, y tú decides qué se queda.
 
 > [!NOTE]
-> Es una versión temprana, probada solo en Linux (Fedora, x86_64). La ventana está en español y el comando de terminal, en inglés. El orden en que se leen las instrucciones es el de Claude Code; los prompts sirven para cualquier agente.
+> Es una versión temprana, probada en Linux (Fedora, x86_64) y, con menos uso, en una Mac con procesador de Apple. La ventana está en español y el comando de terminal, en inglés. El orden en que se leen las instrucciones es el de Claude Code; los prompts sirven para cualquier agente.
 
 ## Qué puedes hacer
 
@@ -88,7 +88,7 @@ Descarga la última versión publicada, comprueba que llegó completa y la insta
 - **Actualizar:** `ai-orchestra update`, o **Actualizar AI Orchestra** en la ventana. Antes de instalar te dice qué cambia.
 - **Quitar:** `./install.sh --uninstall`. Tus prompts y piezas se quedan.
 
-Para Windows y Mac no hay instalador: se compila, y nadie lo ha probado todavía. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
+En una Mac con procesador de Apple y macOS 14 o más nuevo se instala desde un `.dmg`, que se arma con `installer/mac/pack.sh`. Todavía no está en Releases, y no lleva firma de Apple: la primera vez hay que autorizarla. Para Windows no hay instalador y nadie lo ha probado. Los pasos están en [Instalar AI Orchestra](docs/instalar.md).
 
 ## Primeros pasos
 
@@ -186,7 +186,7 @@ cd ui && npm test
 | `config/` | Tipos de archivo, lenguajes y tecnologías que se reconocen, y la guía del cuaderno |
 | `pieces/` | Las piezas iniciales |
 | `examples/` | Proyectos inventados para las pruebas |
-| `installer/` | El instalador para Linux |
+| `installer/` | Los instaladores para Linux y Mac |
 
 Para saber más: [diseño técnico](docs/diseno.md), [reglas y decisiones](REGLAS.md) y [bitácora](BITACORA.md) de cómo se ha construido con agentes.
 
@@ -196,7 +196,7 @@ Los errores y las ideas van en [Issues](https://github.com/PedroxionX/ai-orchest
 
 Para cambiar código, abre primero un issue y lee [REGLAS.md](REGLAS.md). El código va en inglés; los textos y documentos, en español. Las pruebas tienen que pasar.
 
-Lo que más ayuda ahora es probarlo en Windows y Mac.
+Lo que más ayuda ahora es probarlo en Windows y en más computadoras Mac.
 
 ## Licencia
 

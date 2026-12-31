@@ -1,8 +1,10 @@
 # Instalar AI Orchestra
 
-**Probado solo en Linux (Fedora, x86_64). En Windows y Mac está preparado, pero nadie lo ha compilado ni abierto ahí.**
-
-El instalador para Linux se descarga de [Releases](https://github.com/PedroxionX/ai-orchestra/releases). Para Windows y Mac todavía no hay: se compila desde este repositorio.
+| Sistema | Probado en | Instalador |
+|---|---|---|
+| Linux | Fedora, x86_64 | En [Releases](https://github.com/PedroxionX/ai-orchestra/releases) |
+| Mac | macOS 26.4.1, Apple M1 | Se arma desde este repositorio |
+| Windows | Nadie lo ha compilado ni abierto ahí | Se compila desde este repositorio |
 
 ## Linux
 
@@ -44,9 +46,56 @@ Queda en `target/instalador/`.
 
 Hace falta `gh`, con tu cuenta. Si `Cargo.toml` tiene una versión que no está en GitHub, la publica con su instalador; si no, pregunta si subes solo los commits. Pregunta antes de subir, corre todas las pruebas y se puede repetir si algo se corta.
 
-## Windows y Mac, sin probar
+Una versión nueva se publica desde Linux. Después, en una Mac, la misma orden le agrega el `.dmg` sin tocar lo de Linux. Se niega si el programa cambió después de la etiqueta de esa versión.
 
-Cada uno se compila en su propio sistema, con Rust y Node instalados. Windows pide además las «Build Tools» de Visual Studio con C++; Mac, las herramientas de línea de comandos de Xcode.
+## Mac
+
+Pide macOS 14 o más nuevo. El `.dmg` sirve para el tipo de procesador en el que se armó; el probado es para los de Apple, `arm64`.
+
+1. Abre `ai-orchestra-<versión>-macos-arm64.dmg` y arrastra **AI Orchestra** a **Applications**.
+2. Si lo descargaste de internet, macOS no lo abre la primera vez, porque Apple no ha comprobado de quién es. En la terminal, y solo si confías en de dónde lo bajaste:
+
+   ```sh
+   xattr -dr com.apple.quarantine "/Applications/AI Orchestra.app"
+   ```
+
+   Sin terminal: ábrelo, cierra el aviso y ve a Configuración del Sistema, Privacidad y seguridad, «Abrir de todos modos». Es el camino que describe Apple; aquí no se ha probado.
+3. El comando viene dentro de la aplicación. Para usarlo como `ai-orchestra`:
+
+   ```sh
+   mkdir -p ~/.local/bin
+   ln -sf "/Applications/AI Orchestra.app/Contents/MacOS/ai-orchestra" ~/.local/bin/ai-orchestra
+   ```
+
+   Si la terminal no lo encuentra, agrega `export PATH="$HOME/.local/bin:$PATH"` al final de `~/.zprofile` y abre otra. Si se cierra solo y dice `killed`, falta el paso 2.
+
+- **Actualizar:** se repite el paso 1 con la versión nueva; el comando se actualiza con ella. `ai-orchestra update` y el botón de la ventana todavía no instalan en Mac: dicen dónde está la nueva.
+- **Quitar:** mueve AI Orchestra de Applications a la papelera y borra `~/.local/bin/ai-orchestra`. Tus prompts y piezas se quedan en `~/.local/share/ai-orchestra/`, la misma carpeta que en Linux.
+
+### Armar el instalador
+
+Con Rust, Node y las herramientas de línea de comandos de Xcode:
+
+```sh
+installer/mac/pack.sh
+```
+
+Queda en `target/instalador/`.
+
+### Qué se probó y qué falta
+
+Se probó en la ventana de verdad: abrir un proyecto, aceptar una propuesta del comando, armar y copiar un prompt, corregir un `.md`, claro y oscuro, correr un script, la terminal, y salir con algo sin guardar o corriendo, cerrando la ventana y con ⌘Q. También que un mockup no puede salir a internet.
+
+Falta:
+
+- Autorizarla desde Configuración del Sistema, y una Mac con procesador Intel.
+- Conectarse por SSH a equipos de verdad. Al crear una red, en Mac no se detectan el nombre del equipo, el rango ni el router: se escriben a mano.
+- Soltar archivos sobre la ventana, y usarla varios días.
+- La pantalla dice «Ctrl K»; en Mac también sirve ⌘K.
+
+## Windows, sin probar
+
+Se compila en Windows, con Rust, Node y las «Build Tools» de Visual Studio con C++.
 
 ```sh
 cd ui
@@ -56,16 +105,11 @@ npx --prefix ui tauri build
 cargo build --release -p cli
 ```
 
-| Sistema | Instalador de la ventana | Comando |
-|---|---|---|
-| Windows | `target/release/bundle/nsis/*.exe` | `target/release/ai-orchestra.exe` |
-| Mac | `target/release/bundle/dmg/*.dmg` | `target/release/ai-orchestra` |
-
-El comando no va dentro de esos instaladores: se copia a una carpeta del `PATH`. La configuración está en `desktop/tauri.windows.conf.json` y `desktop/tauri.macos.conf.json`.
+El instalador de la ventana queda en `target/release/bundle/nsis/*.exe` y el comando en `target/release/ai-orchestra.exe`. El comando no va dentro del instalador: se copia a una carpeta del `PATH`. La configuración está en `desktop/tauri.windows.conf.json`.
 
 Lo que falta revisar ahí:
 
-- Que compile, abra y guarde. La carpeta personal sería `.local/share/ai-orchestra` dentro de la del usuario, que no es la costumbre de esos sistemas.
-- Los scripts y la terminal: en Mac es el mismo código que en Linux, sin probar; en Windows solo se ven.
-- Guardar corridas de pruebas en Windows: `ai-orchestra tests` da órdenes para Linux y Mac. Ahí sirve `ai-orchestra tests --save reporte.xml`.
-- La firma. Sin ella, Windows y Mac avisan que el programa es de un autor desconocido.
+- Que compile, abra y guarde. La carpeta personal sería `.local/share/ai-orchestra` dentro de la del usuario, que no es la costumbre de ese sistema.
+- Los scripts y la terminal: solo se ven.
+- Guardar corridas de pruebas: `ai-orchestra tests` da órdenes para Linux y Mac. Ahí sirve `ai-orchestra tests --save reporte.xml`.
+- La firma. Sin ella, Windows avisa que el programa es de un autor desconocido.
